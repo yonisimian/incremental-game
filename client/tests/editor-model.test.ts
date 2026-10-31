@@ -32,7 +32,6 @@ import {
   listCategories,
   addCategory,
   renameCategory,
-  moveCategory,
   removeCategory,
   moveToCategory,
   nodeFlavor,
@@ -1518,13 +1517,6 @@ describe('categories', () => {
     expect(
       tree.flavors.every((f) => f.categories.find((c) => c.id === second)?.name === 'Defence'),
     ).toBe(true)
-  })
-
-  it('moves a category within the order, but not past either end', () => {
-    const tree = twoCategories()
-    expect(moveCategory(tree, second, -1)).toBe(true)
-    expect(tree.categories[0].id).toBe(second)
-    expect(moveCategory(tree, second, -1)).toBe(false)
   })
 
   it('deletes only an empty category', () => {

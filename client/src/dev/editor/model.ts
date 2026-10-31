@@ -559,16 +559,6 @@ export function shiftCategory(tree: TreeFile, id: string, dx: number, dy: number
   }
 }
 
-/** Move a category one place earlier (`-1`) or later (`1`). `false` at either end. */
-export function moveCategory(tree: TreeFile, id: string, step: 1 | -1): boolean {
-  const i = tree.categories.findIndex((c) => c.id === id)
-  const j = i + step
-  if (i < 0 || j < 0 || j >= tree.categories.length) return false
-  const [moved] = tree.categories.splice(i, 1)
-  tree.categories.splice(j, 0, moved)
-  return true
-}
-
 /** Delete an empty category. Blocked while it holds nodes, or when it's the last one. */
 export function removeCategory(tree: TreeFile, id: string): MutationResult {
   const category = tree.categories.find((c) => c.id === id)

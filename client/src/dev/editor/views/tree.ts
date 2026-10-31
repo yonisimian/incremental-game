@@ -31,7 +31,6 @@ import {
   setCategoryIcon,
   setCategoryColor,
   DEFAULT_CATEGORY_ICON,
-  moveCategory,
   removeCategory,
   moveToCategory,
   shiftCategory,
@@ -74,8 +73,6 @@ function buildLayout(): string {
         <button id="ed-cat-next" class="ed-btn" title="Next category">▶</button>
         <label class="ed-checkbox"><input id="ed-cat-all" type="checkbox" /> All</label>
         <button id="ed-cat-add" class="ed-btn">➕ Category</button>
-        <button id="ed-cat-earlier" class="ed-btn" title="Move this category earlier">⇠ Move</button>
-        <button id="ed-cat-later" class="ed-btn" title="Move this category later">Move ⇢</button>
         <button id="ed-cat-delete" class="ed-btn" title="Delete this (empty) category">🗑 Category</button>
       </div>
       <div class="ed-body">
@@ -151,8 +148,6 @@ export function createTreeView(): EditorView {
       const catColor = host.querySelector<HTMLInputElement>('#ed-cat-color')!
       const catAll = host.querySelector<HTMLInputElement>('#ed-cat-all')!
       const catAdd = host.querySelector<HTMLButtonElement>('#ed-cat-add')!
-      const catEarlier = host.querySelector<HTMLButtonElement>('#ed-cat-earlier')!
-      const catLater = host.querySelector<HTMLButtonElement>('#ed-cat-later')!
       const catDelete = host.querySelector<HTMLButtonElement>('#ed-cat-delete')!
 
       // Keep the shown category valid across a re-mount (import / reset).
@@ -178,8 +173,6 @@ export function createTreeView(): EditorView {
         catIcon.value = row ? row.icon : ''
         if (row) catColor.value = row.color
         catPrev.disabled = catNext.disabled = row === null || rows.length < 2
-        catEarlier.disabled = row === null || i === 0
-        catLater.disabled = row === null || i === rows.length - 1
         catDelete.disabled = row === null || row.size > 0 || rows.length < 2
         catDelete.title =
           row !== null && row.size > 0
@@ -327,19 +320,6 @@ export function createTreeView(): EditorView {
         ctx.setStatus(`Added category ${id}`)
         showCategory(id)
         catName.select()
-      })
-
-      const move = (by: 1 | -1): void => {
-        if (categoryId === null || !moveCategory(tree, categoryId, by)) return
-        ctx.markDirty()
-        ctx.setStatus(`Moved category ${categoryId}`)
-        syncCategoryBar()
-      }
-      catEarlier.addEventListener('click', () => {
-        move(-1)
-      })
-      catLater.addEventListener('click', () => {
-        move(1)
       })
 
       catDelete.addEventListener('click', () => {
