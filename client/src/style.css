@@ -1401,6 +1401,29 @@ kbd {
   line-height: 1;
 }
 
+/* How many of the island's upgrades the player can buy now, on the label's
+   corner, like a notification count. */
+.tree-island-badge {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.45rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 0.65rem;
+  line-height: 1.1rem;
+}
+
+/* The minimap's mark on an island with something to buy. */
+.tree-island-dot {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 16;
+}
+
 /* Tree nodes — fixed-size, icon-only buttons centered on their coords.
    Clicking opens the detail popup (Buy/Cancel), so nodes are never disabled. */
 .upgrade-btn.tree-node {

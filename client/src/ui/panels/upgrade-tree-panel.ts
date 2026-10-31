@@ -52,8 +52,6 @@ let shownView = WHOLE_TREE
 let shownBounds: TreeBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 }
 let lastMatchId: string | null = null
 let prevHtml = ''
-/** The island labels last drawn; replaced only when they change, so a tap isn't lost. */
-let prevLabels = ''
 
 // ─── Module-local reveal state ───────────────────────────────────────
 //
@@ -68,7 +66,7 @@ let prevLabels = ''
 //
 // A pulse ends on the ring animation's `animationend` (see bind()), so its
 // length lives only in the CSS. Until then every render keeps the `revealed`
-// class, because `syncNodes` copies attributes from fresh markup.
+// class, because `syncButtons` copies attributes from fresh markup.
 
 let seenIds = new Set<string>()
 const pulsing = new Set<string>()
@@ -153,7 +151,7 @@ function renderVisibleTree(state: Readonly<GameState>, newMatch = false) {
 
 /** Everything a render draws, to tell whether an update changed anything. */
 function treeHtml(tree: UpgradeTreeRender): string {
-  return tree.islandsSvg + tree.edgesSvg + tree.labels + tree.nodes
+  return tree.islandsSvg + tree.islandDots + tree.edgesSvg + tree.labels + tree.nodes
 }
 
 /** End a node's reveal pulse when its ring animation finishes. */
@@ -300,7 +298,7 @@ function flyToIsland(id: string): void {
  * the map's), and a frame for what's on screen, which `frameMinimap` moves.
  * Hidden from assistive tech: the island labels are the accessible way in.
  */
-function renderMinimap(islandsSvg: string, bounds: TreeBounds): string {
+function renderMinimap(islandsSvg: string, islandDots: string, bounds: TreeBounds): string {
   const x = bounds.minX - FIT_MARGIN
   const y = bounds.minY - FIT_MARGIN
   const w = bounds.maxX - bounds.minX + 2 * FIT_MARGIN
@@ -308,7 +306,7 @@ function renderMinimap(islandsSvg: string, bounds: TreeBounds): string {
   return `
     <svg class="tree-minimap" viewBox="${x} ${y} ${w} ${h}" style="aspect-ratio: ${w} / ${h}"
          aria-hidden="true">
-      <g class="tree-minimap-islands">${islandsSvg}</g>
+      <g class="tree-minimap-islands">${islandsSvg}${islandDots}</g>
       <rect class="tree-minimap-frame" vector-effect="non-scaling-stroke" />
     </svg>`
 }
@@ -354,7 +352,7 @@ function stopPan(e: Event): void {
 
 /** Build the static markup wrapper. Inner edges+nodes are recomputed on update(). */
 function renderShell(
-  { islandsSvg, labels, edgesSvg, nodes, bounds }: UpgradeTreeRender,
+  { islandsSvg, islandDots, labels, edgesSvg, nodes, bounds }: UpgradeTreeRender,
   categoryBar: string,
   categoryRuler: string,
 ): string {
@@ -363,7 +361,7 @@ function renderShell(
     ? `<button class="tree-overview-btn" type="button" title="Whole map"
                aria-label="Show the whole map">⤢</button>`
     : ''
-  const minimap = islandsSvg ? renderMinimap(islandsSvg, bounds) : ''
+  const minimap = islandsSvg ? renderMinimap(islandsSvg, islandDots, bounds) : ''
   // Size SVG to encompass all node positions; +200px slack handles bounding-box edges.
   // Shift via CSS left/top if any coords go negative so SVG-local (0,0) aligns with canvas (0,0).
   const svgOffsetX = Math.min(0, bounds.minX)
@@ -423,7 +421,6 @@ export const upgradeTreePanel: Panel = {
     const { bounds } = tree
     shownBounds = bounds
     prevHtml = treeHtml(tree)
-    prevLabels = tree.labels
     container.innerHTML = renderShell(tree, renderCategoryBar(state), renderCategoryRuler(state))
 
     // 4. Wire pan/zoom on the new DOM, seeded from this view's saved state or
@@ -479,47 +476,53 @@ export const upgradeTreePanel: Panel = {
     const svg = canvas.querySelector<SVGSVGElement>('.tree-edges')
     if (svg) svg.innerHTML = tree.islandsSvg + tree.edgesSvg
     const minimap = document.querySelector('.tree-minimap-islands')
-    if (minimap) minimap.innerHTML = tree.islandsSvg
+    if (minimap) minimap.innerHTML = tree.islandsSvg + tree.islandDots
     const labels = canvas.querySelector('.tree-island-labels')
-    if (labels && tree.labels !== prevLabels) labels.innerHTML = tree.labels
-    prevLabels = tree.labels
-    syncNodes(canvas, tree.nodes)
+    if (labels) syncButtons(labels, tree.labels, '.tree-island-label', 'island', null)
+    syncButtons(canvas, tree.nodes, '.tree-node', 'upgrade', labels)
   },
 }
 
 /**
- * Patch the node buttons in place from freshly rendered markup. Replacing them
- * would drop any click whose pointerdown landed on the old button. A node that
- * wasn't there before (a reveal in the Hidden / Peek modes) goes in at its tree
- * position, so DOM order still matches a full render.
+ * Patch the `selector` buttons under `parent` in place from freshly rendered
+ * markup, matching them by their `data-<key>`. Replacing them would drop any
+ * click whose pointerdown landed on the old button. A button that wasn't there
+ * before (a node revealed in the Hidden / Peek modes) goes in at its place in
+ * the markup, after `first` (or at the start), so DOM order still matches a
+ * full render.
  */
-function syncNodes(canvas: HTMLElement, nodesHtml: string): void {
+function syncButtons(
+  parent: Element,
+  html: string,
+  selector: string,
+  key: string,
+  first: Element | null,
+): void {
   const template = document.createElement('template')
-  template.innerHTML = nodesHtml
-  const current = new Map<string, HTMLButtonElement>()
-  for (const node of canvas.querySelectorAll<HTMLButtonElement>('.tree-node')) {
-    current.set(node.dataset.upgrade ?? '', node)
-  }
-  // The element the next new node goes after: the edges layer, then each node in turn.
-  let prev: Element | null = canvas.querySelector('.tree-edges')
-  for (const next of template.content.querySelectorAll<HTMLButtonElement>('.tree-node')) {
-    const id = next.dataset.upgrade ?? ''
-    const node = current.get(id)
+  template.innerHTML = html
+  const keyOf = (el: Element) => el.getAttribute(`data-${key}`) ?? ''
+  const current = new Map<string, Element>()
+  for (const el of parent.querySelectorAll(selector)) current.set(keyOf(el), el)
+  // The element the next new button goes after: `first`, then each button in turn.
+  let prev = first
+  for (const next of template.content.querySelectorAll(selector)) {
+    const id = keyOf(next)
+    const el = current.get(id)
     current.delete(id)
-    if (!node) {
+    if (!el) {
       if (prev) prev.after(next)
-      else canvas.prepend(next)
+      else parent.prepend(next)
       prev = next
       continue
     }
-    prev = node
-    for (const { name } of [...node.attributes]) {
-      if (!next.hasAttribute(name)) node.removeAttribute(name)
+    prev = el
+    for (const { name } of [...el.attributes]) {
+      if (!next.hasAttribute(name)) el.removeAttribute(name)
     }
     for (const { name, value } of next.attributes) {
-      if (node.getAttribute(name) !== value) node.setAttribute(name, value)
+      if (el.getAttribute(name) !== value) el.setAttribute(name, value)
     }
-    if (node.innerHTML !== next.innerHTML) node.innerHTML = next.innerHTML
+    if (el.innerHTML !== next.innerHTML) el.innerHTML = next.innerHTML
   }
   for (const stale of current.values()) stale.remove()
 }

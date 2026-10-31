@@ -1,6 +1,7 @@
 import type { GameState } from '../game.js'
 import { upgradeBlockReason } from '../game.js'
 import {
+  canBuy,
   escapeAttr,
   formatUpgradeCost,
   isUnlocked,
@@ -142,10 +143,13 @@ export interface TreeBounds {
 
 /**
  * Output of `renderUpgradeTree` — separate island, edge, label and node layers
- * + bounds. `islandsSvg` and `labels` are empty unless `islands` was asked for.
+ * + bounds. `islandsSvg`, `islandDots` and `labels` are empty unless `islands`
+ * was asked for. `islandDots` marks each island with something to buy, for
+ * the minimap.
  */
 export interface UpgradeTreeRender {
   readonly islandsSvg: string
+  readonly islandDots: string
   readonly labels: string
   readonly edgesSvg: string
   readonly nodes: string
@@ -329,11 +333,11 @@ export function renderUpgradeTree(
     })
     .join('')
 
-  const { islandsSvg, labels } = options.islands
+  const { islandsSvg, islandDots, labels } = options.islands
     ? renderIslands(state, tree, isVisible)
-    : { islandsSvg: '', labels: '' }
+    : { islandsSvg: '', islandDots: '', labels: '' }
 
-  return { islandsSvg, labels, edgesSvg, nodes, bounds }
+  return { islandsSvg, islandDots, labels, edgesSvg, nodes, bounds }
 }
 
 /** Radius of the tint around each node; neighbours (96px apart) overlap into one blob. */
@@ -342,31 +346,38 @@ const ISLAND_RADIUS = 72
 /** World px from an island's topmost node center up to its label's bottom edge. */
 const ISLAND_LABEL_GAP = 56
 
+/** Radius of the minimap's "something to buy" dot, in world px (a few screen px there). */
+const ISLAND_DOT_RADIUS = 64
+
 /**
  * Each category as an island: a `<g>` of circles, one per drawn node, filled
  * with the category's color (the group's opacity, set in CSS, merges the
- * circles into one blob), and a label centered above it.
+ * circles into one blob), and a label centered above it. The label counts the
+ * island's upgrades the player can buy now, and the minimap gets a dot where
+ * the label is.
  *
- * The tint covers only drawn nodes, so Hidden / Peek never give a hidden node
- * away. The label sits over every node in the round, hidden or not, so it
- * never moves as nodes appear.
+ * The tint and the count cover only drawn nodes, so Hidden / Peek never give a
+ * hidden node away. The label sits over every node in the round, hidden or
+ * not, so it never moves as nodes appear.
  */
 function renderIslands(
   state: Readonly<GameState>,
   tree: readonly UpgradeDefinition[],
   isVisible: (id: string) => boolean,
-): { islandsSvg: string; labels: string } {
+): { islandsSvg: string; islandDots: string; labels: string } {
   const modeDef = getModeDefinition(state.mode!)
   const flavor = getModeFlavor(modeDef)
   const groups: string[] = []
+  const dots: string[] = []
   const labels: string[] = []
   for (const { id } of modeDef.categories ?? []) {
     const members = tree.filter((u) => u.category === id && u.position)
     if (members.length === 0) continue
     const color = getCategoryColor(flavor, id)
-    const circles = members
-      .filter((u) => isVisible(u.id))
-      .map((u) => `<circle cx="${u.position!.x}" cy="${u.position!.y}" r="${ISLAND_RADIUS}" />`)
+    const drawn = members.filter((u) => isVisible(u.id))
+    const circles = drawn.map(
+      (u) => `<circle cx="${u.position!.x}" cy="${u.position!.y}" r="${ISLAND_RADIUS}" />`,
+    )
     groups.push(
       `<g class="tree-island" data-island="${id}" fill="${color}">${circles.join('')}</g>`,
     )
@@ -374,13 +385,22 @@ function renderIslands(
     const xs = members.map((u) => u.position!.x)
     const top = Math.min(...members.map((u) => u.position!.y))
     const x = (Math.min(...xs) + Math.max(...xs)) / 2
+    const y = top - ISLAND_LABEL_GAP
     const name = escapeAttr(getCategoryName(flavor, id))
+    const buyable = drawn.filter((u) => canBuy(state, u)).length
+    const badge = buyable > 0 ? `<span class="tree-island-badge">${buyable}</span>` : ''
+    const title = buyable > 0 ? `${name} — ${buyable} to buy now` : name
     labels.push(`
       <button class="tree-island-label" type="button" data-island="${id}"
-              style="left: ${x}px; top: ${top - ISLAND_LABEL_GAP}px; --island-color: ${color}">
+              style="left: ${x}px; top: ${y}px; --island-color: ${color}"
+              aria-label="${title}" title="${title}">
         <span class="tree-island-icon" aria-hidden="true">${escapeAttr(getCategoryIcon(flavor, id))}</span>
-        <span>${name}</span>
+        <span aria-hidden="true">${name}</span>
+        ${badge}
       </button>`)
+    if (buyable > 0) {
+      dots.push(`<circle class="tree-island-dot" cx="${x}" cy="${y}" r="${ISLAND_DOT_RADIUS}" />`)
+    }
   }
-  return { islandsSvg: groups.join(''), labels: labels.join('') }
+  return { islandsSvg: groups.join(''), islandDots: dots.join(''), labels: labels.join('') }
 }

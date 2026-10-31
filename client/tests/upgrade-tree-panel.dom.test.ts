@@ -537,6 +537,18 @@ describe('upgrade tree panel islands', () => {
     })
   })
 
+  it('updates a count on the label button in place', () => {
+    mountTree(makeState(0))
+    const attack = document.querySelector<HTMLElement>('.tree-island-label[data-island="c6"]')!
+    expect(attack.querySelector('.tree-island-badge')).toBeNull()
+
+    current = makeState(1000)
+    upgradeTreePanel.update!(current)
+    expect(document.querySelector('.tree-island-label[data-island="c6"]')).toBe(attack)
+    expect(attack.querySelector('.tree-island-badge')?.textContent).toBe('1')
+    expect(document.querySelectorAll('.tree-minimap .tree-island-dot').length).toBeGreaterThan(0)
+  })
+
   it('keeps the label buttons across an update that changes nothing about them', () => {
     mountTree(makeState(0))
     const before = document.querySelector('.tree-island-label')

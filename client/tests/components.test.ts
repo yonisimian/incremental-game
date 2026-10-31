@@ -308,6 +308,29 @@ describe('renderUpgradeTree islands', () => {
     expect(labels).toContain('Highlight')
   })
 
+  it('counts what the player can buy now on the label, with a minimap dot', () => {
+    // 10 wood buys uh (5) but not u1 (25); uh2 still needs uh.
+    const state = islandState()
+    state.player.resources.r0 = 10
+    const { labels, islandDots } = renderUpgradeTree(state, { islands: true })
+    expect(labels).toMatch(/data-island="c5"[^>]*aria-label="Highlight — 1 to buy now"/)
+    expect(labels).toContain('<span class="tree-island-badge">1</span>')
+    expect(labels).toMatch(/data-island="c1"[^>]*aria-label="Base Production"/)
+    expect(islandDots.match(/<circle\b/g)).toHaveLength(1)
+    expect(islandDots).toContain('cx="0" cy="-56"')
+  })
+
+  it("doesn't count a hidden node, even one the player could buy", () => {
+    const state = islandState()
+    state.player.resources.r0 = 10
+    const { labels, islandDots } = renderUpgradeTree(state, {
+      islands: true,
+      visible: new Set(['uh2', 'u1']),
+    })
+    expect(labels).not.toContain('tree-island-badge')
+    expect(islandDots).toBe('')
+  })
+
   it('leaves a hidden node out of the tint but keeps the label where it was', () => {
     const shown = renderUpgradeTree(islandState(), { islands: true })
     const hidden = renderUpgradeTree(islandState(), {
