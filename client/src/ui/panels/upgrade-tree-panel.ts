@@ -15,19 +15,22 @@ import { setupPanZoom, type PanZoomHandle, type PanZoomState } from '../pan-zoom
 
 // ─── Tunables ────────────────────────────────────────────────────────
 //
-// Tweak these to change how the tree starts and how far the user can zoom.
-// `INITIAL_ZOOM` is clamped to [MIN_ZOOM, MAX_ZOOM], so make sure it sits
-// inside the range or it'll snap to the nearest bound on mount.
+// Tweak these to change how far the user can zoom. `MIN_ZOOM` must stay low
+// enough to fit the whole map on a phone.
 
-const MIN_ZOOM = 0.2
+const MIN_ZOOM = 0.15
 const MAX_ZOOM = 2.5
-const INITIAL_ZOOM = MIN_ZOOM
 
-// A category opens zoomed to fit the viewport, but no closer than
-// `FIT_MAX_ZOOM`, so a one-node category isn't blown up. `FIT_MARGIN` is the
-// world-space room around the nodes' centers: half a node plus some air.
+// The map, an island, or a category opens zoomed to fit the viewport, but no
+// closer than `FIT_MAX_ZOOM`, so a one-node island isn't blown up. `FIT_MARGIN`
+// is the world-space room around the nodes' centers: the island tint's reach.
+// `LABEL_ROOM` is the screen space kept free above for the island labels.
 const FIT_MAX_ZOOM = 1
-const FIT_MARGIN = 64
+const FIT_MARGIN = 80
+const LABEL_ROOM = 64
+
+/** Past this factor of the whole-map fit, the view counts as zoomed in. */
+const ZOOMED_IN = 1.05
 
 /** The reveal animation that always runs (reduced motion too); its end clears the pulse. */
 const REVEAL_RING_ANIMATION = 'tree-reveal-ring'
@@ -45,6 +48,8 @@ const WHOLE_TREE = '*'
 let panZoomHandle: PanZoomHandle | null = null
 const savedViews = new Map<string, PanZoomState>()
 let shownView = WHOLE_TREE
+/** The drawn tree's bounds, which the overview button fits. */
+let shownBounds: TreeBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 }
 let lastMatchId: string | null = null
 let prevHtml = ''
 /** The island labels last drawn; replaced only when they change, so a tap isn't lost. */
@@ -236,28 +241,50 @@ function onCategoryStop(e: Event): void {
 }
 
 /**
- * Compute centered initial pan so the tree's bounding-box center aligns with
- * viewport center. The whole tree starts at INITIAL_ZOOM; a category is zoomed
- * to fit.
+ * The view that fits `bounds` (plus `FIT_MARGIN`) in the viewport, centered,
+ * with `labelRoom` screen px kept free at the top.
  */
-function computeCenteredInitialState(
-  viewport: HTMLElement,
-  bounds: TreeBounds,
-  fit: boolean,
-): PanZoomState {
-  const treeCx = (bounds.minX + bounds.maxX) / 2
-  const treeCy = (bounds.minY + bounds.maxY) / 2
+function fitView(viewport: HTMLElement, bounds: TreeBounds, labelRoom: number): PanZoomState {
   const vp = viewport.getBoundingClientRect()
+  const room = { width: vp.width, height: Math.max(0, vp.height - labelRoom) }
   const content = {
     width: bounds.maxX - bounds.minX + 2 * FIT_MARGIN,
     height: bounds.maxY - bounds.minY + 2 * FIT_MARGIN,
   }
-  const zoom = fit ? fitZoom(content, vp, INITIAL_ZOOM, FIT_MAX_ZOOM) : INITIAL_ZOOM
+  const zoom = fitZoom(content, room, MIN_ZOOM, FIT_MAX_ZOOM)
   return {
-    panX: vp.width / 2 - treeCx * zoom,
-    panY: vp.height / 2 - treeCy * zoom,
+    panX: room.width / 2 - ((bounds.minX + bounds.maxX) / 2) * zoom,
+    panY: labelRoom + room.height / 2 - ((bounds.minY + bounds.maxY) / 2) * zoom,
     zoom,
   }
+}
+
+/** The bounds of every node of category `id` in the round, hidden ones too. */
+function islandBounds(state: Readonly<GameState>, id: string): TreeBounds {
+  const ps = state.upgrades.filter((u) => u.category === id && u.position).map((u) => u.position!)
+  const xs = ps.map((p) => p.x)
+  const ys = ps.map((p) => p.y)
+  return {
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minY: Math.min(...ys),
+    maxY: Math.max(...ys),
+  }
+}
+
+/** Fly to the whole map (the overview button), or to the island tapped. */
+function onMapClick(e: Event): void {
+  const target = e.target as Element
+  // A node opens its detail popup instead (bindUpgradeEvents).
+  if (target.closest('.tree-node')) return
+  const viewport = document.getElementById('tree-viewport')
+  if (!viewport || !panZoomHandle) return
+  if (target.closest('.tree-overview-btn')) {
+    panZoomHandle.flyTo(fitView(viewport, shownBounds, LABEL_ROOM))
+    return
+  }
+  const island = target.closest('[data-island]')?.getAttribute('data-island')
+  if (island) panZoomHandle.flyTo(fitView(viewport, islandBounds(getState(), island), LABEL_ROOM))
 }
 
 /** Build the static markup wrapper. Inner edges+nodes are recomputed on update(). */
@@ -266,6 +293,11 @@ function renderShell(
   categoryBar: string,
   categoryRuler: string,
 ): string {
+  // The map (islands drawn) gets a button back to the whole of it.
+  const overview = islandsSvg
+    ? `<button class="tree-overview-btn" type="button" title="Whole map"
+               aria-label="Show the whole map">⤢</button>`
+    : ''
   // Size SVG to encompass all node positions; +200px slack handles bounding-box edges.
   // Shift via CSS left/top if any coords go negative so SVG-local (0,0) aligns with canvas (0,0).
   const svgOffsetX = Math.min(0, bounds.minX)
@@ -283,6 +315,7 @@ function renderShell(
         <div class="tree-island-labels">${labels}</div>
         ${nodes}
       </div>
+      ${overview}
     </div>
     ${categoryRuler}
   `
@@ -321,26 +354,28 @@ export const upgradeTreePanel: Panel = {
     resetUpgradeDetail()
     const tree = renderVisibleTree(state, newMatch)
     const { bounds } = tree
+    shownBounds = bounds
     prevHtml = treeHtml(tree)
     prevLabels = tree.labels
     container.innerHTML = renderShell(tree, renderCategoryBar(state), renderCategoryRuler(state))
 
     // 4. Wire pan/zoom on the new DOM, seeded from this view's saved state or
-    //    centered defaults on its first visit.
+    //    fitted to the screen on its first visit.
     const viewport = document.getElementById('tree-viewport')
     const canvas = document.getElementById('tree-canvas')
-    const fit = shownCategories(state) !== null
-    shownView = fit && currentCategory !== null ? currentCategory : WHOLE_TREE
+    const oneCategory = shownCategories(state) !== null
+    shownView = oneCategory && currentCategory !== null ? currentCategory : WHOLE_TREE
     if (viewport && canvas) {
-      const initialState =
-        savedViews.get(shownView) ?? computeCenteredInitialState(viewport, bounds, fit)
+      const fitted = fitView(viewport, bounds, oneCategory ? 0 : LABEL_ROOM)
       panZoomHandle = setupPanZoom(viewport, canvas, {
-        initialState,
+        initialState: savedViews.get(shownView) ?? fitted,
         minZoom: MIN_ZOOM,
         maxZoom: MAX_ZOOM,
-        // Island labels divide by it to keep their on-screen size.
         onChange: ({ zoom }) => {
+          // Island labels divide by it to keep their on-screen size.
           canvas.style.setProperty('--tree-zoom', String(zoom))
+          // The overview button only shows once there's more map than the screen.
+          viewport.classList.toggle('zoomed-in', zoom > fitted.zoom * ZOOMED_IN)
         },
       })
     }
@@ -350,6 +385,7 @@ export const upgradeTreePanel: Panel = {
     // Tree nodes open a detail popup (with Buy/Cancel) instead of buying on click.
     bindUpgradeEvents('tree-canvas', openUpgradeDetail)
     document.getElementById('tree-canvas')?.addEventListener('animationend', endPulse)
+    document.getElementById('tree-viewport')?.addEventListener('click', onMapClick)
     document.querySelector('.tree-category-bar')?.addEventListener('click', onCategoryArrow)
     document.querySelector('.tree-category-ruler')?.addEventListener('click', onCategoryStop)
   },

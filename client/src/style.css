@@ -1294,6 +1294,40 @@ kbd {
    merge into one flat tint instead of darkening where they meet. */
 .tree-island {
   opacity: 0.14;
+  /* The edges layer ignores the pointer; a tint takes it, to fly to its island. */
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Back to the whole map: floats in the viewport's corner, over the tree. Shown
+   only when zoomed in, so it never covers a label of the whole map. */
+.tree-overview-btn {
+  position: absolute;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    visibility 0.2s;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tree-viewport.zoomed-in .tree-overview-btn {
+  visibility: visible;
+  opacity: 1;
 }
 
 /* Island labels sit between the tints and the nodes. */
@@ -1314,7 +1348,7 @@ kbd {
   align-items: center;
   gap: 0.1rem;
   width: max-content;
-  max-width: 5.5rem;
+  max-width: 5rem;
   padding: 0.2rem 0.4rem;
   border: 1px solid color-mix(in srgb, var(--island-color) 45%, transparent);
   border-radius: 10px;

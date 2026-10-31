@@ -453,6 +453,57 @@ describe('upgrade tree panel islands', () => {
     expect(canvas.style.getPropertyValue('--tree-zoom')).toBe(scale)
   })
 
+  describe('flying', () => {
+    // A 400×400 viewport, and reduced motion so every flight lands at once.
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 400 }),
+      )
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    const viewport = () => document.getElementById('tree-viewport')!
+    const zoom = () =>
+      Number(document.getElementById('tree-canvas')!.style.getPropertyValue('--tree-zoom'))
+    const tint = (id: string) => document.querySelector(`.tree-island[data-island="${id}"] circle`)!
+
+    it('opens on the whole map, with no way back to show', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-open' })
+      expect(zoom()).toBeLessThan(1)
+      expect(viewport().classList.contains('zoomed-in')).toBe(false)
+    })
+
+    it('flies into an island from its label, and back out from ⤢', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-label' })
+      const whole = zoom()
+      document.querySelector<HTMLElement>('.tree-island-label[data-island="c6"]')!.click()
+      expect(zoom()).toBeGreaterThan(whole)
+      expect(viewport().classList.contains('zoomed-in')).toBe(true)
+
+      document.querySelector<HTMLElement>('.tree-overview-btn')!.click()
+      expect(zoom()).toBe(whole)
+      expect(viewport().classList.contains('zoomed-in')).toBe(false)
+    })
+
+    it('flies into an island from its tint', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-tint' })
+      const whole = zoom()
+      tint('c3').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      expect(zoom()).toBeGreaterThan(whole)
+    })
+
+    it('opens the detail from a node rather than flying', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-node' })
+      const whole = zoom()
+      nodeOf('a-unlock').click()
+      expect(zoom()).toBe(whole)
+      expect(document.getElementById('upgrade-detail-buy')).not.toBeNull()
+    })
+  })
+
   it('keeps the label buttons across an update that changes nothing about them', () => {
     mountTree(makeState(0))
     const before = document.querySelector('.tree-island-label')
