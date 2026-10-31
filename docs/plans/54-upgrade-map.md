@@ -1,6 +1,40 @@
 # 54 — The upgrade map
 
-## Status: Proposed
+## Status: Implemented
+
+Built as planned, with these differences:
+
+- **Gutters.** 288 world px across and 384 down, not 192. Labels keep one
+  size on screen, so on a phone at the whole-map zoom they need about 100px
+  between neighbouring islands; the vertical gutters also hold the labels.
+- **Bank.** The draft layout also moves `sb-unlock` into the Click island.
+  It sat far below Click to dodge Highlight, and on the map it read as part
+  of the island below. Click shrinks from 768px to 192px tall.
+- **Overview button and minimap.** Shown only once zoomed in past 1.05× the
+  whole-map fit. At the fit, every corner of the viewport holds a label or a
+  node, and neither control does anything there.
+- **Fit.** `MIN_ZOOM` drops to 0.15 so the map fits a phone. A fit keeps 64
+  screen px free at the top for the labels and 80 world px around the nodes
+  (the tint's reach).
+- **Buyable count.** A number badge on the label's corner, like a
+  notification count, rather than "3 buyable" text; the label's
+  `aria-label` spells it out. The minimap's dot sits where the label is.
+- **Labels update in place.** `syncNodes` becomes `syncButtons`, which
+  patches the labels the same way, so a changing count can't swallow a tap.
+  A node revealed by an update now goes after the labels layer, matching a
+  full render.
+- **`--tree-zoom`.** Pan/zoom's `onChange` came with the tints and labels
+  (step 4), which need it, rather than with fly-to.
+- **Editor.** Islands draw only in the All view. The category bar gains a
+  color input; a new category starts gray (`#94a3b8`).
+- **Removal.** `fitZoom` moves to `pan-zoom.ts` and `tree-categories.ts` is
+  deleted. The renderer's `scope` option goes too.
+- **Order of commits.** The layout fixes (bank, wider gutters) landed as
+  their own data commits once screenshots showed the collisions.
+
+Known: at round start every island's root is affordable, so nearly every
+label shows a 1. True, but it carries little information until the economy
+grows.
 
 Replaces the one-category-at-a-time view from
 [52](52-upgrade-category-subtrees.md) and
