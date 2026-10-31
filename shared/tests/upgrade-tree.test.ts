@@ -134,11 +134,37 @@ describe('flattenUpgradeTree', () => {
 describe('idler tree conversion (golden)', () => {
   it('flattens to the expected absolute positions', () => {
     const positionById = new Map(getModeDefinition('idler').upgrades.map((u) => [u.id, u.position]))
-    expect(positionById.get('goal')).toEqual({ x: 48, y: 48 })
-    expect(positionById.get('sc-unlock')).toEqual({ x: 792, y: 144 })
-    // sc-af-cp is a layout child of sc-unlock (offset 0,96) → absolute (792, 240).
-    expect(positionById.get('sc-af-cp')).toEqual({ x: 792, y: 240 })
-    expect(positionById.get('sh-unlock')).toEqual({ x: 888, y: 432 })
+    expect(positionById.get('goal')).toEqual({ x: 336, y: 240 })
+    expect(positionById.get('sc-unlock')).toEqual({ x: 792, y: 816 })
+    // sc-af-cp is a layout child of sc-unlock (offset 0,96) → absolute (792, 912).
+    expect(positionById.get('sc-af-cp')).toEqual({ x: 792, y: 912 })
+    expect(positionById.get('sh-unlock')).toEqual({ x: 1248, y: 816 })
+  })
+
+  it('keeps every category on its own island, a gutter apart', () => {
+    // The upgrade map tints and labels each category as one island, so two
+    // categories' node bounds must stay at least two node pitches apart.
+    const GUTTER = 192
+    const def = getModeDefinition('idler')
+    const boxes = (def.categories ?? []).map((c) => {
+      const ps = def.upgrades.filter((u) => u.category === c.id).map((u) => u.position!)
+      const xs = ps.map((p) => p.x)
+      const ys = ps.map((p) => p.y)
+      return {
+        id: c.id,
+        minX: Math.min(...xs),
+        maxX: Math.max(...xs),
+        minY: Math.min(...ys),
+        maxY: Math.max(...ys),
+      }
+    })
+    for (const [i, a] of boxes.entries()) {
+      for (const b of boxes.slice(i + 1)) {
+        const gapX = Math.max(b.minX - a.maxX, a.minX - b.maxX)
+        const gapY = Math.max(b.minY - a.maxY, a.minY - b.maxY)
+        expect(Math.max(gapX, gapY), `${a.id} vs ${b.id}`).toBeGreaterThanOrEqual(GUTTER)
+      }
+    }
   })
 
   it('groups the tree into its categories, with Highlight apart from Click', () => {
