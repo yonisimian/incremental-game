@@ -284,7 +284,72 @@ function onMapClick(e: Event): void {
     return
   }
   const island = target.closest('[data-island]')?.getAttribute('data-island')
-  if (island) panZoomHandle.flyTo(fitView(viewport, islandBounds(getState(), island), LABEL_ROOM))
+  if (island) flyToIsland(island)
+}
+
+function flyToIsland(id: string): void {
+  const viewport = document.getElementById('tree-viewport')
+  if (!viewport || !panZoomHandle) return
+  panZoomHandle.flyTo(fitView(viewport, islandBounds(getState(), id), LABEL_ROOM))
+}
+
+// ─── Minimap ─────────────────────────────────────────────────────────
+
+/**
+ * The whole map in the viewport's corner: the island tints (the same markup as
+ * the map's), and a frame for what's on screen, which `frameMinimap` moves.
+ * Hidden from assistive tech: the island labels are the accessible way in.
+ */
+function renderMinimap(islandsSvg: string, bounds: TreeBounds): string {
+  const x = bounds.minX - FIT_MARGIN
+  const y = bounds.minY - FIT_MARGIN
+  const w = bounds.maxX - bounds.minX + 2 * FIT_MARGIN
+  const h = bounds.maxY - bounds.minY + 2 * FIT_MARGIN
+  return `
+    <svg class="tree-minimap" viewBox="${x} ${y} ${w} ${h}" style="aspect-ratio: ${w} / ${h}"
+         aria-hidden="true">
+      <g class="tree-minimap-islands">${islandsSvg}</g>
+      <rect class="tree-minimap-frame" vector-effect="non-scaling-stroke" />
+    </svg>`
+}
+
+/** Move the minimap's frame over the world area a `width`×`height` viewport shows. */
+function frameMinimap(frame: Element, view: Readonly<PanZoomState>, width: number, height: number) {
+  frame.setAttribute('x', String(-view.panX / view.zoom))
+  frame.setAttribute('y', String(-view.panY / view.zoom))
+  frame.setAttribute('width', String(width / view.zoom))
+  frame.setAttribute('height', String(height / view.zoom))
+}
+
+/**
+ * Fly to the island nearest the tapped point. Islands are a few pixels across
+ * on the minimap, so a tap needn't hit one: the nearest node decides.
+ */
+function onMinimapClick(e: MouseEvent): void {
+  // Keep the map's own click handler out of it.
+  e.stopPropagation()
+  const svg = e.currentTarget as SVGSVGElement
+  const rect = svg.getBoundingClientRect()
+  const [vx, vy, vw, vh] = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number)
+  if (rect.width <= 0 || rect.height <= 0) return
+  const x = vx + ((e.clientX - rect.left) / rect.width) * vw
+  const y = vy + ((e.clientY - rect.top) / rect.height) * vh
+  let nearest: string | undefined
+  let best = Infinity
+  for (const u of getState().upgrades) {
+    if (!u.position || !u.category) continue
+    const d = Math.hypot(u.position.x - x, u.position.y - y)
+    if (d < best) {
+      best = d
+      nearest = u.category
+    }
+  }
+  if (nearest) flyToIsland(nearest)
+}
+
+/** A press on the minimap is a tap, never the start of a pan of the map. */
+function stopPan(e: Event): void {
+  e.stopPropagation()
 }
 
 /** Build the static markup wrapper. Inner edges+nodes are recomputed on update(). */
@@ -298,6 +363,7 @@ function renderShell(
     ? `<button class="tree-overview-btn" type="button" title="Whole map"
                aria-label="Show the whole map">⤢</button>`
     : ''
+  const minimap = islandsSvg ? renderMinimap(islandsSvg, bounds) : ''
   // Size SVG to encompass all node positions; +200px slack handles bounding-box edges.
   // Shift via CSS left/top if any coords go negative so SVG-local (0,0) aligns with canvas (0,0).
   const svgOffsetX = Math.min(0, bounds.minX)
@@ -316,6 +382,7 @@ function renderShell(
         ${nodes}
       </div>
       ${overview}
+      ${minimap}
     </div>
     ${categoryRuler}
   `
@@ -367,15 +434,20 @@ export const upgradeTreePanel: Panel = {
     shownView = oneCategory && currentCategory !== null ? currentCategory : WHOLE_TREE
     if (viewport && canvas) {
       const fitted = fitView(viewport, bounds, oneCategory ? 0 : LABEL_ROOM)
+      // Measured once per render, not on every pan step.
+      const { width, height } = viewport.getBoundingClientRect()
+      const frame = viewport.querySelector('.tree-minimap-frame')
       panZoomHandle = setupPanZoom(viewport, canvas, {
         initialState: savedViews.get(shownView) ?? fitted,
         minZoom: MIN_ZOOM,
         maxZoom: MAX_ZOOM,
-        onChange: ({ zoom }) => {
+        onChange: (view) => {
           // Island labels divide by it to keep their on-screen size.
-          canvas.style.setProperty('--tree-zoom', String(zoom))
-          // The overview button only shows once there's more map than the screen.
-          viewport.classList.toggle('zoomed-in', zoom > fitted.zoom * ZOOMED_IN)
+          canvas.style.setProperty('--tree-zoom', String(view.zoom))
+          // The overview button and the minimap only show once there's more
+          // map than the screen.
+          viewport.classList.toggle('zoomed-in', view.zoom > fitted.zoom * ZOOMED_IN)
+          if (frame) frameMinimap(frame, view, width, height)
         },
       })
     }
@@ -386,6 +458,9 @@ export const upgradeTreePanel: Panel = {
     bindUpgradeEvents('tree-canvas', openUpgradeDetail)
     document.getElementById('tree-canvas')?.addEventListener('animationend', endPulse)
     document.getElementById('tree-viewport')?.addEventListener('click', onMapClick)
+    const minimap = document.querySelector<SVGSVGElement>('.tree-minimap')
+    minimap?.addEventListener('pointerdown', stopPan)
+    minimap?.addEventListener('click', onMinimapClick)
     document.querySelector('.tree-category-bar')?.addEventListener('click', onCategoryArrow)
     document.querySelector('.tree-category-ruler')?.addEventListener('click', onCategoryStop)
   },
@@ -403,6 +478,8 @@ export const upgradeTreePanel: Panel = {
     // (its inline `transform` style is the live pan/zoom and must persist).
     const svg = canvas.querySelector<SVGSVGElement>('.tree-edges')
     if (svg) svg.innerHTML = tree.islandsSvg + tree.edgesSvg
+    const minimap = document.querySelector('.tree-minimap-islands')
+    if (minimap) minimap.innerHTML = tree.islandsSvg
     const labels = canvas.querySelector('.tree-island-labels')
     if (labels && tree.labels !== prevLabels) labels.innerHTML = tree.labels
     prevLabels = tree.labels

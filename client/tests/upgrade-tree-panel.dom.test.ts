@@ -426,7 +426,9 @@ describe('upgrade tree panel categories', () => {
 
 describe('upgrade tree panel islands', () => {
   const islands = () =>
-    [...document.querySelectorAll<SVGGElement>('.tree-island')].map((g) => g.dataset.island)
+    [...document.querySelectorAll<SVGGElement>('.tree-edges .tree-island')].map(
+      (g) => g.dataset.island,
+    )
   const labels = () =>
     [...document.querySelectorAll<HTMLElement>('.tree-island-label')].map((l) =>
       l.textContent.trim(),
@@ -456,7 +458,7 @@ describe('upgrade tree panel islands', () => {
   describe('flying', () => {
     // A 400×400 viewport, and reduced motion so every flight lands at once.
     beforeEach(() => {
-      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 400 }),
       )
       vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
@@ -468,7 +470,8 @@ describe('upgrade tree panel islands', () => {
     const viewport = () => document.getElementById('tree-viewport')!
     const zoom = () =>
       Number(document.getElementById('tree-canvas')!.style.getPropertyValue('--tree-zoom'))
-    const tint = (id: string) => document.querySelector(`.tree-island[data-island="${id}"] circle`)!
+    const tint = (id: string) =>
+      document.querySelector(`.tree-edges .tree-island[data-island="${id}"] circle`)!
 
     it('opens on the whole map, with no way back to show', () => {
       mountTree({ ...makeState(0), matchId: 'fly-open' })
@@ -493,6 +496,36 @@ describe('upgrade tree panel islands', () => {
       const whole = zoom()
       tint('c3').dispatchEvent(new MouseEvent('click', { bubbles: true }))
       expect(zoom()).toBeGreaterThan(whole)
+    })
+
+    it('frames what the screen shows on the minimap', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-frame' })
+      document.querySelector<HTMLElement>('.tree-island-label[data-island="c6"]')!.click()
+      const frame = document.querySelector('.tree-minimap-frame')!
+      expect(Number(frame.getAttribute('width'))).toBeCloseTo(400 / zoom())
+      expect(Number(frame.getAttribute('height'))).toBeCloseTo(400 / zoom())
+    })
+
+    it('flies to the island nearest a tap on the minimap', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-minimap' })
+      const canvas = document.getElementById('tree-canvas')!
+      document.querySelector<HTMLElement>('.tree-island-label[data-island="c6"]')!.click()
+      const atAttack = canvas.style.transform
+      document.querySelector<HTMLElement>('.tree-overview-btn')!.click()
+
+      // Tap a little off Attack's root, mapped through the minimap's viewBox
+      // onto its (mocked) 400×400 box.
+      const minimap = document.querySelector<SVGSVGElement>('.tree-minimap')!
+      const [vx, vy, vw, vh] = minimap.getAttribute('viewBox')!.split(' ').map(Number)
+      const root = mode.upgrades.find((u) => u.id === 'a-unlock')!.position!
+      minimap.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          clientX: ((root.x + 40 - vx) / vw) * 400,
+          clientY: ((root.y + 40 - vy) / vh) * 400,
+        }),
+      )
+      expect(canvas.style.transform).toBe(atAttack)
     })
 
     it('opens the detail from a node rather than flying', () => {

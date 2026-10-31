@@ -1325,7 +1325,39 @@ kbd {
   cursor: pointer;
 }
 
-.tree-viewport.zoomed-in .tree-overview-btn {
+/* The whole map in the other corner, with a frame for what's on screen. Shown
+   only when zoomed in, like the overview button. Its aspect ratio comes from
+   the map, inline. */
+.tree-minimap {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  width: 5rem;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    visibility 0.2s;
+}
+
+/* Stronger than on the map: the minimap's islands are only a few px across. */
+.tree-minimap-islands .tree-island {
+  opacity: 0.75;
+}
+
+.tree-minimap-frame {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.tree-viewport.zoomed-in .tree-overview-btn,
+.tree-viewport.zoomed-in .tree-minimap {
   visibility: visible;
   opacity: 1;
 }
