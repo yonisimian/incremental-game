@@ -5,6 +5,7 @@ import {
   escapeAttr,
   formatUpgradeCost,
   isUnlocked,
+  treeGateReason,
   formatTime,
   formatScore,
   playerDisplayName,
@@ -167,7 +168,12 @@ export interface UpgradeTreeRender {
  * - `unlocked` — ids whose prerequisites are met, when the caller already
  *   computed them (`unlockedUpgradeIds`); absent = checked per upgrade here.
  * - `islands` — tint each category's drawn nodes in its color and label it,
- *   so the whole tree reads as a map of islands.
+ *   so the whole tree reads as a map of islands. Labels count what the player
+ *   can buy now, except with `plain`.
+ * - `plain` — style nodes by `treeGateReason` instead of a player's purchase
+ *   state (the pre-game reader has no player to judge against). Only
+ *   coming-soon reads as locked: prerequisites already show as edges, and
+ *   dimming every gated node would make the tree hard to read.
  */
 export interface UpgradeTreeOptions {
   readonly visible?: ReadonlySet<string>
@@ -175,6 +181,7 @@ export interface UpgradeTreeOptions {
   readonly pulsing?: ReadonlySet<string>
   readonly unlocked?: ReadonlySet<string>
   readonly islands?: boolean
+  readonly plain?: boolean
 }
 
 /**
@@ -300,8 +307,9 @@ export function renderUpgradeTree(
     .map((u) => {
       if (!u.position || !isVisible(u.id)) return ''
       const maxed = isMaxed(u, state.player.upgrades[u.id] ?? 0)
-      const reason = upgradeBlockReason(state, u.id)
-      const stateClass = reason === null ? '' : NODE_STATE_CLASS[reason]
+      const reason = options.plain ? treeGateReason(u) : upgradeBlockReason(state, u.id)
+      const dimmed = reason !== null && !(options.plain && reason === 'prerequisite')
+      const stateClass = dimmed ? NODE_STATE_CLASS[reason] : ''
       // Just became visible — pulses once (see the panel's reveal tracking).
       const cls = options.pulsing?.has(u.id) ? ' revealed' : ''
 
@@ -328,7 +336,7 @@ export function renderUpgradeTree(
     .join('')
 
   const { islandsSvg, islandDots, labels } = options.islands
-    ? renderIslands(state, tree, isVisible)
+    ? renderIslands(state, tree, isVisible, !options.plain)
     : { islandsSvg: '', islandDots: '', labels: '' }
 
   return { islandsSvg, islandDots, labels, edgesSvg, nodes, bounds }
@@ -347,8 +355,8 @@ const ISLAND_DOT_RADIUS = 64
  * Each category as an island: a `<g>` of circles, one per drawn node, filled
  * with the category's color (the group's opacity, set in CSS, merges the
  * circles into one blob), and a label centered above it. The label counts the
- * island's upgrades the player can buy now, and the minimap gets a dot where
- * the label is.
+ * island's upgrades the player can buy now (when `counts`; the pre-game reader
+ * has no player), and the minimap gets a dot where the label is.
  *
  * The tint and the count cover only drawn nodes, so Hidden / Peek never give a
  * hidden node away. The label sits over every node in the round, hidden or
@@ -358,6 +366,7 @@ function renderIslands(
   state: Readonly<GameState>,
   tree: readonly UpgradeDefinition[],
   isVisible: (id: string) => boolean,
+  counts: boolean,
 ): { islandsSvg: string; islandDots: string; labels: string } {
   const modeDef = getModeDefinition(state.mode!)
   const flavor = getModeFlavor(modeDef)
@@ -381,7 +390,7 @@ function renderIslands(
     const x = (Math.min(...xs) + Math.max(...xs)) / 2
     const y = top - ISLAND_LABEL_GAP
     const name = escapeAttr(getCategoryName(flavor, id))
-    const buyable = drawn.filter((u) => canBuy(state, u)).length
+    const buyable = counts ? drawn.filter((u) => canBuy(state, u)).length : 0
     const badge = buyable > 0 ? `<span class="tree-island-badge">${buyable}</span>` : ''
     const title = buyable > 0 ? `${name} — ${buyable} to buy now` : name
     labels.push(`

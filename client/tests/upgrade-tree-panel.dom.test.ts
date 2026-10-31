@@ -293,8 +293,11 @@ describe('upgrade tree panel islands', () => {
   })
 
   describe('flying', () => {
-    // A 400×400 viewport, and reduced motion so every flight lands at once.
+    // A 400×400 viewport (and minimap box), and reduced motion so every
+    // flight lands at once.
     beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
         DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 400 }),
       )

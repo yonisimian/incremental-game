@@ -60,6 +60,32 @@ export interface PanZoomHandle {
 /** Default flight length, in ms. */
 const FLY_DURATION_MS = 300
 
+/** A world-space box, e.g. the tree's node positions. */
+interface WorldBounds {
+  readonly minX: number
+  readonly maxX: number
+  readonly minY: number
+  readonly maxY: number
+}
+
+/**
+ * The pan that puts `bounds`' center in the middle of `viewport` at `zoom`.
+ * Measures with client sizes, not the bounding rect: they ignore transforms on
+ * ancestors (a dialog's opening scale), and they exclude the border, as the
+ * canvas's origin does.
+ */
+export function centeredPanZoom(
+  viewport: HTMLElement,
+  bounds: WorldBounds,
+  zoom: number,
+): PanZoomState {
+  return {
+    panX: viewport.clientWidth / 2 - ((bounds.minX + bounds.maxX) / 2) * zoom,
+    panY: viewport.clientHeight / 2 - ((bounds.minY + bounds.maxY) / 2) * zoom,
+    zoom,
+  }
+}
+
 /** Drag distance threshold in screen pixels — beyond this, suppress the trailing click. */
 const DRAG_CLICK_THRESHOLD = 5
 
@@ -142,9 +168,9 @@ export function setupPanZoom(
     // Glide the world point at the viewport's center, and the zoom (on a log
     // scale, so zooming in and out feel alike), rather than pan and zoom
     // separately, which would swing the view sideways mid-flight.
-    const vp = viewport.getBoundingClientRect()
-    const cx = vp.width / 2
-    const cy = vp.height / 2
+    // Client sizes, like centeredPanZoom: a dialog's opening scale mustn't skew them.
+    const cx = viewport.clientWidth / 2
+    const cy = viewport.clientHeight / 2
     const from = { x: (cx - state.panX) / state.zoom, y: (cy - state.panY) / state.zoom }
     const to = { x: (cx - target.panX) / zoom, y: (cy - target.panY) / zoom }
     const logFrom = Math.log(state.zoom)

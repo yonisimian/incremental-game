@@ -29,6 +29,12 @@ Built as planned, with these differences:
   color input; a new category starts gray (`#94a3b8`).
 - **Removal.** `fitZoom` moves to `pan-zoom.ts` and `tree-categories.ts` is
   deleted. The renderer's `scope` option goes too.
+- **Shared with the tree reader.** Merging main brought #182's
+  `mountTreeView`, shared by the panel and the About dialog's tree reader.
+  The map's shell, fit, fly-to and minimap moved into it, so the reader
+  shows the map too, without buyable counts (it has no player). Fits and
+  flights measure the viewport with client sizes, as `centeredPanZoom` does,
+  so a dialog's opening scale can't skew them.
 - **Order of commits.** The layout fixes (bank, wider gutters) landed as
   their own data commits once screenshots showed the collisions.
 

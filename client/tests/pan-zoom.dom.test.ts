@@ -40,9 +40,8 @@ function mount(onChange?: (s: Readonly<PanZoomState>) => void) {
   const canvas = document.createElement('div')
   viewport.appendChild(canvas)
   document.body.appendChild(viewport)
-  vi.spyOn(viewport, 'getBoundingClientRect').mockReturnValue(
-    DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 400 }),
-  )
+  vi.spyOn(viewport, 'clientWidth', 'get').mockReturnValue(400)
+  vi.spyOn(viewport, 'clientHeight', 'get').mockReturnValue(400)
   const handle = setupPanZoom(viewport, canvas, {
     initialState: { panX: 0, panY: 0, zoom: 1 },
     minZoom: 0.1,
