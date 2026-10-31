@@ -11,6 +11,9 @@ import {
 } from './helpers.js'
 import { TIME_LEFT_ATTR, counterAttr, scoreFillAttr } from './counters.js'
 import {
+  getCategoryColor,
+  getCategoryIcon,
+  getCategoryName,
   getModeDefinition,
   getModeFlavor,
   getPrerequisiteUpgradeIds,
@@ -18,6 +21,7 @@ import {
   getUpgradeIcon,
   isMaxed,
   type PurchaseBlockReason,
+  type UpgradeDefinition,
 } from '@game/shared'
 
 // ─── Slot budgets ───────────────────────────────────────────────────
@@ -136,8 +140,13 @@ export interface TreeBounds {
   readonly maxY: number
 }
 
-/** Output of `renderUpgradeTree` — separate edges and nodes layers + bounds. */
-interface UpgradeTreeRender {
+/**
+ * Output of `renderUpgradeTree` — separate island, edge, label and node layers
+ * + bounds. `islandsSvg` and `labels` are empty unless `islands` was asked for.
+ */
+export interface UpgradeTreeRender {
+  readonly islandsSvg: string
+  readonly labels: string
   readonly edgesSvg: string
   readonly nodes: string
   readonly bounds: TreeBounds
@@ -155,6 +164,8 @@ interface UpgradeTreeRender {
  *   computed them (`unlockedUpgradeIds`); absent = checked per upgrade here.
  * - `scope` — the ids of the category being shown. Bounds, nodes and edges
  *   cover only these; absent = the whole tree.
+ * - `islands` — tint each category's drawn nodes in its color and label it,
+ *   so the whole tree reads as a map of islands.
  */
 export interface UpgradeTreeOptions {
   readonly visible?: ReadonlySet<string>
@@ -162,6 +173,7 @@ export interface UpgradeTreeOptions {
   readonly pulsing?: ReadonlySet<string>
   readonly unlocked?: ReadonlySet<string>
   readonly scope?: ReadonlySet<string>
+  readonly islands?: boolean
 }
 
 /**
@@ -317,5 +329,58 @@ export function renderUpgradeTree(
     })
     .join('')
 
-  return { edgesSvg, nodes, bounds }
+  const { islandsSvg, labels } = options.islands
+    ? renderIslands(state, tree, isVisible)
+    : { islandsSvg: '', labels: '' }
+
+  return { islandsSvg, labels, edgesSvg, nodes, bounds }
+}
+
+/** Radius of the tint around each node; neighbours (96px apart) overlap into one blob. */
+const ISLAND_RADIUS = 72
+
+/** World px from an island's topmost node center up to its label's bottom edge. */
+const ISLAND_LABEL_GAP = 56
+
+/**
+ * Each category as an island: a `<g>` of circles, one per drawn node, filled
+ * with the category's color (the group's opacity, set in CSS, merges the
+ * circles into one blob), and a label centered above it.
+ *
+ * The tint covers only drawn nodes, so Hidden / Peek never give a hidden node
+ * away. The label sits over every node in the round, hidden or not, so it
+ * never moves as nodes appear.
+ */
+function renderIslands(
+  state: Readonly<GameState>,
+  tree: readonly UpgradeDefinition[],
+  isVisible: (id: string) => boolean,
+): { islandsSvg: string; labels: string } {
+  const modeDef = getModeDefinition(state.mode!)
+  const flavor = getModeFlavor(modeDef)
+  const groups: string[] = []
+  const labels: string[] = []
+  for (const { id } of modeDef.categories ?? []) {
+    const members = tree.filter((u) => u.category === id && u.position)
+    if (members.length === 0) continue
+    const color = getCategoryColor(flavor, id)
+    const circles = members
+      .filter((u) => isVisible(u.id))
+      .map((u) => `<circle cx="${u.position!.x}" cy="${u.position!.y}" r="${ISLAND_RADIUS}" />`)
+    groups.push(
+      `<g class="tree-island" data-island="${id}" fill="${color}">${circles.join('')}</g>`,
+    )
+
+    const xs = members.map((u) => u.position!.x)
+    const top = Math.min(...members.map((u) => u.position!.y))
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2
+    const name = escapeAttr(getCategoryName(flavor, id))
+    labels.push(`
+      <button class="tree-island-label" type="button" data-island="${id}"
+              style="left: ${x}px; top: ${top - ISLAND_LABEL_GAP}px; --island-color: ${color}">
+        <span class="tree-island-icon" aria-hidden="true">${escapeAttr(getCategoryIcon(flavor, id))}</span>
+        <span>${name}</span>
+      </button>`)
+  }
+  return { islandsSvg: groups.join(''), labels: labels.join('') }
 }

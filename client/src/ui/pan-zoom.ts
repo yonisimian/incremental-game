@@ -33,6 +33,12 @@ interface PanZoomOptions {
    * over the viewport. Touch/pen panning is unaffected.
    */
   readonly mousePanButton?: number
+  /**
+   * Called after every pan/zoom change, and once on setup with the initial
+   * state. For things that follow the view, like labels that keep their
+   * on-screen size.
+   */
+  readonly onChange?: (state: Readonly<PanZoomState>) => void
 }
 
 export interface PanZoomHandle {
@@ -87,6 +93,7 @@ export function setupPanZoom(
 
   function applyTransform(): void {
     canvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`
+    options.onChange?.(state)
   }
 
   function viewportLocal(e: { clientX: number; clientY: number }): { x: number; y: number } {

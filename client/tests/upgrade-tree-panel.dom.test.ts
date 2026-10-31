@@ -423,3 +423,41 @@ describe('upgrade tree panel categories', () => {
     expect(nodeOf('g1-af').classList.contains('revealed')).toBe(true)
   })
 })
+
+describe('upgrade tree panel islands', () => {
+  const islands = () =>
+    [...document.querySelectorAll<SVGGElement>('.tree-island')].map((g) => g.dataset.island)
+  const labels = () =>
+    [...document.querySelectorAll<HTMLElement>('.tree-island-label')].map((l) =>
+      l.textContent.trim(),
+    )
+
+  it('tints and labels every category of the whole tree', () => {
+    mountTree(makeState(0))
+    expect(islands()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'])
+    expect(labels()).toHaveLength(9)
+    expect(labels()[6]).toContain('Attack')
+  })
+
+  it('draws no island in the one-category view', () => {
+    setTreeCategories(true)
+    mountTree(makeState(0))
+    expect(islands()).toEqual([])
+    expect(labels()).toEqual([])
+  })
+
+  it('keeps the canvas zoom in --tree-zoom, for the labels', () => {
+    mountTree(makeState(0))
+    const canvas = document.getElementById('tree-canvas')!
+    const scale = /scale\((.+)\)/.exec(canvas.style.transform)![1]
+    expect(canvas.style.getPropertyValue('--tree-zoom')).toBe(scale)
+  })
+
+  it('keeps the label buttons across an update that changes nothing about them', () => {
+    mountTree(makeState(0))
+    const before = document.querySelector('.tree-island-label')
+    current = makeState(1000)
+    upgradeTreePanel.update!(current)
+    expect(document.querySelector('.tree-island-label')).toBe(before)
+  })
+})

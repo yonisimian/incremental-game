@@ -1289,6 +1289,52 @@ kbd {
   stroke-dasharray: 4 6;
 }
 
+/* Category islands (the whole-tree view): a blob of circles per category in its
+   color. The opacity is on the group, not the circles, so overlapping circles
+   merge into one flat tint instead of darkening where they meet. */
+.tree-island {
+  opacity: 0.14;
+}
+
+/* Island labels sit between the tints and the nodes. */
+.tree-island-labels {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* An island's name, centered above its top node. It divides by the canvas
+   zoom (kept in --tree-zoom by pan/zoom), so it stays one size on screen: large
+   over the islands when zoomed out, out of the way when zoomed in. Anchored at
+   its bottom center, which the scale keeps in place. */
+.tree-island-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  width: max-content;
+  max-width: 5.5rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--island-color) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--island-color);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  transform: translate(-50%, -100%) scale(calc(1 / var(--tree-zoom, 1)));
+  transform-origin: 50% 100%;
+  cursor: pointer;
+}
+
+.tree-island-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
 /* Tree nodes — fixed-size, icon-only buttons centered on their coords.
    Clicking opens the detail popup (Buy/Cancel), so nodes are never disabled. */
 .upgrade-btn.tree-node {

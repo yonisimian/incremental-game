@@ -1,7 +1,7 @@
 import { getCategoryIcon, getCategoryName, getModeDefinition, getModeFlavor } from '@game/shared'
 import { type Panel, renderActivePanel } from '../panels.js'
 import { type GameState, getState, startingPlayer } from '../../game.js'
-import { renderUpgradeTree, type TreeBounds } from '../components.js'
+import { renderUpgradeTree, type TreeBounds, type UpgradeTreeRender } from '../components.js'
 import {
   type TreeVisibility,
   getTreeVisibility,
@@ -47,6 +47,8 @@ const savedViews = new Map<string, PanZoomState>()
 let shownView = WHOLE_TREE
 let lastMatchId: string | null = null
 let prevHtml = ''
+/** The island labels last drawn; replaced only when they change, so a tap isn't lost. */
+let prevLabels = ''
 
 // ─── Module-local reveal state ───────────────────────────────────────
 //
@@ -124,7 +126,9 @@ function renderVisibleTree(state: Readonly<GameState>, newMatch = false) {
     pulsing.clear()
   }
   const scope = categoryScope(state)
-  if (mode === 'full') return renderUpgradeTree(state, { scope })
+  // The whole tree is a map of category islands; one category needs no tint.
+  const islands = scope === undefined
+  if (mode === 'full') return renderUpgradeTree(state, { scope, islands })
 
   // Reveals are tracked over the whole round, not just the category on screen:
   // a node revealed in another category keeps its pulse until that category is
@@ -138,7 +142,13 @@ function renderVisibleTree(state: Readonly<GameState>, newMatch = false) {
     pulsing,
     unlocked,
     scope,
+    islands,
   })
+}
+
+/** Everything a render draws, to tell whether an update changed anything. */
+function treeHtml(tree: UpgradeTreeRender): string {
+  return tree.islandsSvg + tree.edgesSvg + tree.labels + tree.nodes
 }
 
 /** End a node's reveal pulse when its ring animation finishes. */
@@ -252,9 +262,7 @@ function computeCenteredInitialState(
 
 /** Build the static markup wrapper. Inner edges+nodes are recomputed on update(). */
 function renderShell(
-  edgesSvg: string,
-  nodes: string,
-  bounds: TreeBounds,
+  { islandsSvg, labels, edgesSvg, nodes, bounds }: UpgradeTreeRender,
   categoryBar: string,
   categoryRuler: string,
 ): string {
@@ -270,8 +278,9 @@ function renderShell(
       <div class="tree-canvas" id="tree-canvas">
         <svg class="tree-edges" width="${svgW}" height="${svgH}" overflow="visible"
              style="left: ${svgOffsetX}px; top: ${svgOffsetY}px">
-          ${edgesSvg}
+          ${islandsSvg}${edgesSvg}
         </svg>
+        <div class="tree-island-labels">${labels}</div>
         ${nodes}
       </div>
     </div>
@@ -310,15 +319,11 @@ export const upgradeTreePanel: Panel = {
     // 3. Build fresh DOM. Re-rendering wipes the container (and any open detail
     //    popup mounted inside the viewport), so clear popup state to match.
     resetUpgradeDetail()
-    const { edgesSvg, nodes, bounds } = renderVisibleTree(state, newMatch)
-    prevHtml = edgesSvg + nodes
-    container.innerHTML = renderShell(
-      edgesSvg,
-      nodes,
-      bounds,
-      renderCategoryBar(state),
-      renderCategoryRuler(state),
-    )
+    const tree = renderVisibleTree(state, newMatch)
+    const { bounds } = tree
+    prevHtml = treeHtml(tree)
+    prevLabels = tree.labels
+    container.innerHTML = renderShell(tree, renderCategoryBar(state), renderCategoryRuler(state))
 
     // 4. Wire pan/zoom on the new DOM, seeded from this view's saved state or
     //    centered defaults on its first visit.
@@ -333,6 +338,10 @@ export const upgradeTreePanel: Panel = {
         initialState,
         minZoom: MIN_ZOOM,
         maxZoom: MAX_ZOOM,
+        // Island labels divide by it to keep their on-screen size.
+        onChange: ({ zoom }) => {
+          canvas.style.setProperty('--tree-zoom', String(zoom))
+        },
       })
     }
   },
@@ -348,17 +357,20 @@ export const upgradeTreePanel: Panel = {
   update(state) {
     // Keep the open detail popup's live fields (cost / Buy-enabled) in sync.
     updateUpgradeDetail(state)
-    const { edgesSvg, nodes } = renderVisibleTree(state)
-    const html = edgesSvg + nodes
+    const tree = renderVisibleTree(state)
+    const html = treeHtml(tree)
     if (html === prevHtml) return
     prevHtml = html
     const canvas = document.getElementById('tree-canvas')
     if (!canvas) return
-    // Refresh the SVG + nodes but keep the canvas element itself
+    // Refresh the SVG, labels and nodes but keep the canvas element itself
     // (its inline `transform` style is the live pan/zoom and must persist).
     const svg = canvas.querySelector<SVGSVGElement>('.tree-edges')
-    if (svg) svg.innerHTML = edgesSvg
-    syncNodes(canvas, nodes)
+    if (svg) svg.innerHTML = tree.islandsSvg + tree.edgesSvg
+    const labels = canvas.querySelector('.tree-island-labels')
+    if (labels && tree.labels !== prevLabels) labels.innerHTML = tree.labels
+    prevLabels = tree.labels
+    syncNodes(canvas, tree.nodes)
   },
 }
 
