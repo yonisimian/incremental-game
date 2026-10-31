@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CURRENT_TREE_VERSION,
+  getCategoryColor,
   getCategoryName,
   getModeDefinition,
   getModeFlavor,
@@ -50,7 +51,7 @@ function minimalTree(): TreeFile {
         generators: [],
         attacks: [],
         pacts: [],
-        categories: [{ id: 'c0', name: 'C0', icon: '📁' }],
+        categories: [{ id: 'c0', name: 'C0', icon: '📁', color: '#808080' }],
       },
     ],
     categories: [{ id: 'c0', upgrades: [] }],
@@ -145,8 +146,8 @@ describe('tree codec — categories', () => {
     ]
     tree.flavors[0].upgrades = [flavorFor('a'), flavorFor('b')]
     tree.flavors[0].categories = [
-      { id: 'c0', name: 'First', icon: '📁' },
-      { id: 'c1', name: 'Second', icon: '📁' },
+      { id: 'c0', name: 'First', icon: '📁', color: '#808080' },
+      { id: 'c1', name: 'Second', icon: '📁', color: '#808080' },
     ]
     return tree
   }
@@ -159,12 +160,19 @@ describe('tree codec — categories', () => {
       ['b', 'c1'],
     ])
     expect(getCategoryName(getModeFlavor(def), 'c1')).toBe('Second')
+    expect(getCategoryColor(getModeFlavor(def), 'c1')).toBe('#808080')
+  })
+
+  it('rejects a category color that is not #rrggbb', () => {
+    const tree = twoCategories()
+    tree.flavors[0].categories[0].color = 'red'
+    expect(() => parseTreeFile(tree)).toThrow(/#rrggbb/u)
   })
 
   it('accepts an empty category', () => {
     const tree = twoCategories()
     tree.categories.push({ id: 'c2', upgrades: [] })
-    tree.flavors[0].categories.push({ id: 'c2', name: 'Empty', icon: '📁' })
+    tree.flavors[0].categories.push({ id: 'c2', name: 'Empty', icon: '📁', color: '#808080' })
     expect(() => toModeDefinition(tree)).not.toThrow()
   })
 
@@ -175,7 +183,7 @@ describe('tree codec — categories', () => {
   it('rejects a duplicate category id', () => {
     const tree = twoCategories()
     tree.categories[1].id = 'c0'
-    tree.flavors[0].categories = [{ id: 'c0', name: 'First', icon: '📁' }]
+    tree.flavors[0].categories = [{ id: 'c0', name: 'First', icon: '📁', color: '#808080' }]
     expect(() => toModeDefinition(tree)).toThrow(/duplicate category id 'c0'/u)
   })
 
@@ -195,13 +203,13 @@ describe('tree codec — categories', () => {
 
   it('rejects a flavor missing a category name', () => {
     const tree = twoCategories()
-    tree.flavors[0].categories = [{ id: 'c0', name: 'First', icon: '📁' }]
+    tree.flavors[0].categories = [{ id: 'c0', name: 'First', icon: '📁', color: '#808080' }]
     expect(() => toModeDefinition(tree)).toThrow(/missing flavor for category 'c1'/u)
   })
 
   it('rejects a flavor naming an unknown category', () => {
     const tree = twoCategories()
-    tree.flavors[0].categories.push({ id: 'c9', name: 'Ghost', icon: '📁' })
+    tree.flavors[0].categories.push({ id: 'c9', name: 'Ghost', icon: '📁', color: '#808080' })
     expect(() => toModeDefinition(tree)).toThrow(/unknown category 'c9'/u)
   })
 

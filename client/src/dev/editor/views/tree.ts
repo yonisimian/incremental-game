@@ -29,6 +29,7 @@ import {
   addCategory,
   renameCategory,
   setCategoryIcon,
+  setCategoryColor,
   DEFAULT_CATEGORY_ICON,
   moveCategory,
   removeCategory,
@@ -67,6 +68,8 @@ function buildLayout(): string {
                aria-label="Category icon" />
         <input id="ed-cat-name" class="ed-input ed-category-name" type="text"
                aria-label="Category name" />
+        <input id="ed-cat-color" class="ed-category-color" type="color"
+               aria-label="Category color" title="Island color" />
         <button id="ed-cat-next" class="ed-btn" title="Next category">▶</button>
         <label class="ed-checkbox"><input id="ed-cat-all" type="checkbox" /> All</label>
         <button id="ed-cat-add" class="ed-btn">➕ Category</button>
@@ -144,6 +147,7 @@ export function createTreeView(): EditorView {
       const catNext = host.querySelector<HTMLButtonElement>('#ed-cat-next')!
       const catIcon = host.querySelector<HTMLInputElement>('#ed-cat-icon')!
       const catName = host.querySelector<HTMLInputElement>('#ed-cat-name')!
+      const catColor = host.querySelector<HTMLInputElement>('#ed-cat-color')!
       const catAll = host.querySelector<HTMLInputElement>('#ed-cat-all')!
       const catAdd = host.querySelector<HTMLButtonElement>('#ed-cat-add')!
       const catEarlier = host.querySelector<HTMLButtonElement>('#ed-cat-earlier')!
@@ -168,9 +172,10 @@ export function createTreeView(): EditorView {
         const i = rows.findIndex((r) => r.id === categoryId)
         const row = i >= 0 ? rows[i] : null
         catAll.checked = categoryId === null
-        catName.disabled = catIcon.disabled = row === null
+        catName.disabled = catIcon.disabled = catColor.disabled = row === null
         catName.value = row ? row.name : 'All categories'
         catIcon.value = row ? row.icon : ''
+        if (row) catColor.value = row.color
         catPrev.disabled = catNext.disabled = row === null || rows.length < 2
         catEarlier.disabled = row === null || i === 0
         catLater.disabled = row === null || i === rows.length - 1
@@ -304,6 +309,14 @@ export function createTreeView(): EditorView {
         setCategoryIcon(tree, categoryId, catIcon.value.trim() || DEFAULT_CATEGORY_ICON)
         ctx.markDirty()
         ctx.setStatus(`Set ${categoryId}'s icon`)
+        syncCategoryBar()
+      })
+
+      catColor.addEventListener('change', () => {
+        if (categoryId === null) return
+        setCategoryColor(tree, categoryId, catColor.value)
+        ctx.markDirty()
+        ctx.setStatus(`Set ${categoryId}'s color`)
         syncCategoryBar()
       })
 

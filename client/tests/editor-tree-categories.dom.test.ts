@@ -33,6 +33,7 @@ function mount(): { tree: TreeFile; status: string[] } {
 const button = (id: string) => document.querySelector<HTMLButtonElement>(`#${id}`)!
 const nameField = () => document.querySelector<HTMLInputElement>('#ed-cat-name')!
 const iconField = () => document.querySelector<HTMLInputElement>('#ed-cat-icon')!
+const colorField = () => document.querySelector<HTMLInputElement>('#ed-cat-color')!
 const drawn = () =>
   [...document.querySelectorAll<HTMLElement>('.ed-node')].map((n) => n.dataset.nodeId)
 
@@ -93,12 +94,21 @@ describe('tree editor categories', () => {
     expect(tree.flavors[0].categories[0].icon).toBe('🏆')
   })
 
+  it('sets the color of the category on screen', () => {
+    const { tree } = mount()
+    expect(colorField().value).toBe('#facc15')
+    colorField().value = '#123456'
+    colorField().dispatchEvent(new Event('change'))
+    expect(tree.flavors[0].categories[0].color).toBe('#123456')
+  })
+
   it('adds a category, switches to it, and deletes it while empty', () => {
     const { tree } = mount()
     const before = tree.categories.length
     button('ed-cat-add').click()
     expect(tree.categories).toHaveLength(before + 1)
     expect(iconField().value).toBe('📁')
+    expect(colorField().value).toBe('#94a3b8')
     expect(drawn()).toEqual([])
     expect(button('ed-cat-delete').disabled).toBe(false)
     button('ed-cat-delete').click()

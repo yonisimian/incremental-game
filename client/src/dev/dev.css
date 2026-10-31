@@ -557,6 +557,15 @@ body {
   text-align: center;
 }
 
+.ed-category-color {
+  width: 2.25rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
 .ed-category-name {
   width: 14rem;
   font-weight: 600;

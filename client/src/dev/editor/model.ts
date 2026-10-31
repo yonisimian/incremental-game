@@ -473,21 +473,25 @@ export function reparentNode(tree: TreeFile, id: string, newParentId: string | n
 
 // ─── Categories ──────────────────────────────────────────────────────
 //
-// Categories group the top-level nodes; their names and icons live in every
-// flavor's `categories` table, kept in sync with the mechanics list so the tree stays
-// loadable (the runtime rejects a missing or orphaned name). Array order is the
-// order the game's arrows step through.
+// Categories group the top-level nodes; their names, icons and colors live in
+// every flavor's `categories` table, kept in sync with the mechanics list so the
+// tree stays loadable (the runtime rejects a missing or orphaned entry). Array
+// order is the order the game's arrows step through.
 
-/** An editable category row: id + primary-flavor name and icon + how many nodes it holds. */
+/** An editable category row: id + primary-flavor display data + how many nodes it holds. */
 export interface CategoryRow {
   readonly id: string
   readonly name: string
   readonly icon: string
+  readonly color: string
   readonly size: number
 }
 
 /** The icon a new category starts with. */
 export const DEFAULT_CATEGORY_ICON = '📁'
+
+/** The color a new category starts with: a neutral gray. */
+const DEFAULT_CATEGORY_COLOR = '#94a3b8'
 
 /** Every category in order, named from the primary flavor. */
 export function listCategories(tree: TreeFile): CategoryRow[] {
@@ -498,6 +502,7 @@ export function listCategories(tree: TreeFile): CategoryRow[] {
     id: c.id,
     name: flavor.get(c.id)?.name ?? c.id,
     icon: flavor.get(c.id)?.icon ?? DEFAULT_CATEGORY_ICON,
+    color: flavor.get(c.id)?.color ?? DEFAULT_CATEGORY_COLOR,
     size: sizes.get(c.id) ?? 0,
   }))
 }
@@ -509,28 +514,39 @@ export function addCategory(tree: TreeFile): string {
   while (taken.has(`c${n}`)) n++
   const id = `c${n}`
   tree.categories.push({ id, upgrades: [] })
-  for (const flavor of tree.flavors) {
-    flavor.categories.push({ id, name: id, icon: DEFAULT_CATEGORY_ICON })
-  }
+  for (const flavor of tree.flavors) flavor.categories.push(newCategoryFlavor(id))
   return id
 }
 
 /** Rename a category in every flavor. */
 export function renameCategory(tree: TreeFile, id: string, name: string): void {
-  for (const flavor of tree.flavors) {
-    const entry = flavor.categories.find((c) => c.id === id)
-    if (entry) entry.name = name
-    else flavor.categories.push({ id, name, icon: DEFAULT_CATEGORY_ICON })
-  }
+  for (const flavor of tree.flavors) categoryFlavor(flavor, id).name = name
 }
 
 /** Set a category's icon in every flavor. */
 export function setCategoryIcon(tree: TreeFile, id: string, icon: string): void {
-  for (const flavor of tree.flavors) {
-    const entry = flavor.categories.find((c) => c.id === id)
-    if (entry) entry.icon = icon
-    else flavor.categories.push({ id, name: id, icon })
+  for (const flavor of tree.flavors) categoryFlavor(flavor, id).icon = icon
+}
+
+/** Set a category's color in every flavor. */
+export function setCategoryColor(tree: TreeFile, id: string, color: string): void {
+  for (const flavor of tree.flavors) categoryFlavor(flavor, id).color = color
+}
+
+type CategoryFlavorEntry = TreeFile['flavors'][number]['categories'][number]
+
+function newCategoryFlavor(id: string): CategoryFlavorEntry {
+  return { id, name: id, icon: DEFAULT_CATEGORY_ICON, color: DEFAULT_CATEGORY_COLOR }
+}
+
+/** A flavor's entry for category `id`, added with defaults when it's missing. */
+function categoryFlavor(flavor: TreeFile['flavors'][number], id: string): CategoryFlavorEntry {
+  let entry = flavor.categories.find((c) => c.id === id)
+  if (!entry) {
+    entry = newCategoryFlavor(id)
+    flavor.categories.push(entry)
   }
+  return entry
 }
 
 /** Move a category one place earlier (`-1`) or later (`1`). `false` at either end. */

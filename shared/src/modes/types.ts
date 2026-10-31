@@ -75,6 +75,8 @@ export interface CategoryFlavor {
   readonly name: string
   /** Icon on the category's button in the tree's ruler. */
   readonly icon: string
+  /** `#rrggbb` tint of the category's island on the tree map, and its label. */
+  readonly color: string
 }
 
 /** Cosmetic skin for a mode — all display strings, icons, labels. */

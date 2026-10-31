@@ -1056,47 +1056,56 @@
         {
           "id": "c0",
           "name": "Goal",
-          "icon": "👑"
+          "icon": "👑",
+          "color": "#facc15"
         },
         {
           "id": "c1",
           "name": "Base Production",
-          "icon": "🌱"
+          "icon": "🌱",
+          "color": "#4ade80"
         },
         {
           "id": "c2",
           "name": "Global Production",
-          "icon": "🌳"
+          "icon": "🌳",
+          "color": "#2dd4bf"
         },
         {
           "id": "c3",
           "name": "Generators",
-          "icon": "⚙️"
+          "icon": "⚙️",
+          "color": "#fb923c"
         },
         {
           "id": "c4",
           "name": "Click",
-          "icon": "🖱️"
+          "icon": "🖱️",
+          "color": "#60a5fa"
         },
         {
           "id": "c5",
           "name": "Highlight",
-          "icon": "🔎"
+          "icon": "🔎",
+          "color": "#c084fc"
         },
         {
           "id": "c6",
           "name": "Attack",
-          "icon": "💥"
+          "icon": "💥",
+          "color": "#f87171"
         },
         {
           "id": "c7",
           "name": "Diplomacy",
-          "icon": "🌍"
+          "icon": "🌍",
+          "color": "#f472b6"
         },
         {
           "id": "c8",
           "name": "Espionage",
-          "icon": "🕵"
+          "icon": "🕵",
+          "color": "#94a3b8"
         }
       ]
     }
