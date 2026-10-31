@@ -24,6 +24,7 @@ import {
   removeNode,
   nodePosition,
   setNodePosition,
+  shiftCategory,
   parentOf,
   subtreeIdsOf,
   reparentNode,
@@ -399,6 +400,23 @@ describe('nodePosition', () => {
 
   it('returns null for an unknown id', () => {
     expect(nodePosition(makeTree(), 'nope')).toBeNull()
+  })
+})
+
+describe('shiftCategory', () => {
+  it('moves every node of the category, and only its roots change offset', () => {
+    const tree = makeTree()
+    const category = categoryOf(tree, 'a')!
+    shiftCategory(tree, category, 24, -48)
+    expect(nodePosition(tree, 'a')).toEqual({ x: 24, y: -48 })
+    expect(nodePosition(tree, 'c')).toEqual({ x: 134, y: 12 })
+    expect(findNode(tree, 'b')!.offset).toEqual({ x: 100, y: 50 })
+  })
+
+  it('does nothing for an unknown category', () => {
+    const tree = makeTree()
+    shiftCategory(tree, 'nope', 24, 24)
+    expect(nodePosition(tree, 'a')).toEqual({ x: 0, y: 0 })
   })
 })
 

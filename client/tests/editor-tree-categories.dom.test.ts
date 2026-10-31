@@ -120,3 +120,44 @@ describe('tree editor categories', () => {
     expect(button('ed-cat-delete').disabled).toBe(true)
   })
 })
+
+describe('tree editor islands', () => {
+  const islands = () =>
+    [...document.querySelectorAll<SVGGElement>('.ed-island')].map((g) => g.dataset.island)
+  const showAll = () => { document.querySelector<HTMLInputElement>('#ed-cat-all')!.click(); }
+  const rootOffset = (tree: TreeFile, category: string) => ({
+    ...tree.categories.find((c) => c.id === category)!.upgrades[0].offset,
+  })
+
+  it('draws every island under All, and none for one category', () => {
+    mount()
+    expect(islands()).toEqual([])
+    showAll()
+    expect(islands()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'])
+    expect(document.querySelectorAll('.ed-island-label')).toHaveLength(9)
+  })
+
+  it('drags a whole island by its label, snapped, and leaves the others', () => {
+    const { tree, status } = mount()
+    showAll()
+    const attack = rootOffset(tree, 'c6')
+    const espionage = rootOffset(tree, 'c8')
+    const label = document.querySelector<HTMLElement>('.ed-island-label[data-island="c6"]')!
+    const zoom = Number(
+      /scale\((.+)\)/.exec(document.querySelector<HTMLElement>('.ed-canvas')!.style.transform)![1],
+    )
+
+    label.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 0, clientY: 0 }),
+    )
+    // 100 world px right (snaps to 96), 50 down (snaps to 48).
+    window.dispatchEvent(
+      new PointerEvent('pointermove', { clientX: 100 * zoom, clientY: 50 * zoom }),
+    )
+    window.dispatchEvent(new PointerEvent('pointerup'))
+
+    expect(rootOffset(tree, 'c6')).toEqual({ x: attack.x + 96, y: attack.y + 48 })
+    expect(rootOffset(tree, 'c8')).toEqual(espionage)
+    expect(status.at(-1)).toBe('Moved island c6')
+  })
+})

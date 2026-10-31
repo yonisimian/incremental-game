@@ -888,6 +888,24 @@ body {
   pointer-events: none;
 }
 
+/* Islands (All view): the game map's category tints, which drag the whole
+   category. The edges layer ignores the pointer; a tint takes it. */
+.ed-island {
+  opacity: 0.18;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.ed-island-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-size: 28px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: grab;
+  user-select: none;
+}
+
 .ed-edge {
   stroke: rgba(79, 195, 247, 0.45);
   stroke-width: 2;

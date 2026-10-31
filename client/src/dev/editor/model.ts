@@ -549,6 +549,16 @@ function categoryFlavor(flavor: TreeFile['flavors'][number], id: string): Catego
   return entry
 }
 
+/**
+ * Move every node of category `id` by (`dx`, `dy`). Only its roots' offsets
+ * change, so the island moves as one block and keeps its shape.
+ */
+export function shiftCategory(tree: TreeFile, id: string, dx: number, dy: number): void {
+  for (const root of tree.categories.find((c) => c.id === id)?.upgrades ?? []) {
+    root.offset = { x: root.offset.x + dx, y: root.offset.y + dy }
+  }
+}
+
 /** Move a category one place earlier (`-1`) or later (`1`). `false` at either end. */
 export function moveCategory(tree: TreeFile, id: string, step: 1 | -1): boolean {
   const i = tree.categories.findIndex((c) => c.id === id)

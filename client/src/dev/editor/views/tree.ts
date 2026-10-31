@@ -34,6 +34,7 @@ import {
   moveCategory,
   removeCategory,
   moveToCategory,
+  shiftCategory,
 } from '../model.js'
 import { renderCanvas, GRID, type CanvasBounds } from '../canvas.js'
 import { renderInspector, renderInspectorEmpty, type Currency } from '../inspector.js'
@@ -376,14 +377,29 @@ export function createTreeView(): EditorView {
         }
       }
 
-      let drag: {
-        id: string
-        startClientX: number
-        startClientY: number
-        startX: number
-        startY: number
-        moved: boolean
-      } | null = null
+      // A drag moves one node, or (from an island's tint or label in the All
+      // view) a whole category, by the snapped distance it has covered so far.
+      // An island drag applies only the change since the last move.
+      let drag:
+        | {
+            kind: 'node'
+            id: string
+            startClientX: number
+            startClientY: number
+            startX: number
+            startY: number
+            moved: boolean
+          }
+        | {
+            kind: 'island'
+            id: string
+            startClientX: number
+            startClientY: number
+            dx: number
+            dy: number
+            moved: boolean
+          }
+        | null = null
 
       onDragMove = (e: PointerEvent): void => {
         if (!drag) return
@@ -391,7 +407,13 @@ export function createTreeView(): EditorView {
         const dx = (e.clientX - drag.startClientX) / zoom
         const dy = (e.clientY - drag.startClientY) / zoom
         if (!drag.moved && Math.hypot(dx, dy) > 2) drag.moved = true
-        setNodePosition(tree, drag.id, snap(drag.startX + dx), snap(drag.startY + dy))
+        if (drag.kind === 'node') {
+          setNodePosition(tree, drag.id, snap(drag.startX + dx), snap(drag.startY + dy))
+        } else {
+          shiftCategory(tree, drag.id, snap(dx) - drag.dx, snap(dy) - drag.dy)
+          drag.dx = snap(dx)
+          drag.dy = snap(dy)
+        }
         renderCanvasOnly()
       }
 
@@ -400,7 +422,7 @@ export function createTreeView(): EditorView {
         window.removeEventListener('pointerup', onDragEnd!)
         if (drag?.moved) {
           ctx.markDirty()
-          ctx.setStatus(`Moved ${drag.id}`)
+          ctx.setStatus(drag.kind === 'node' ? `Moved ${drag.id}` : `Moved island ${drag.id}`)
         }
         drag = null
       }
@@ -408,11 +430,28 @@ export function createTreeView(): EditorView {
       canvas.addEventListener('pointerdown', (e) => {
         const card = (e.target as HTMLElement).closest<HTMLElement>('.ed-node')
         const id = card?.dataset.nodeId
+        const island = (e.target as Element).closest('[data-island]')?.getAttribute('data-island')
+        if (id === undefined && island && e.button === 0) {
+          e.stopPropagation()
+          drag = {
+            kind: 'island',
+            id: island,
+            startClientX: e.clientX,
+            startClientY: e.clientY,
+            dx: 0,
+            dy: 0,
+            moved: false,
+          }
+          window.addEventListener('pointermove', onDragMove!)
+          window.addEventListener('pointerup', onDragEnd!)
+          return
+        }
         if (id === undefined) return
         e.stopPropagation() // don't let the viewport start a pan
         const pos = nodePosition(tree, id)
         if (!pos) return
         drag = {
+          kind: 'node',
           id,
           startClientX: e.clientX,
           startClientY: e.clientY,
