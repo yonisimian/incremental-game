@@ -166,8 +166,6 @@ export interface UpgradeTreeRender {
  * - `pulsing` — ids that just became visible; they get the `revealed` class.
  * - `unlocked` — ids whose prerequisites are met, when the caller already
  *   computed them (`unlockedUpgradeIds`); absent = checked per upgrade here.
- * - `scope` — the ids of the category being shown. Bounds, nodes and edges
- *   cover only these; absent = the whole tree.
  * - `islands` — tint each category's drawn nodes in its color and label it,
  *   so the whole tree reads as a map of islands.
  */
@@ -176,7 +174,6 @@ export interface UpgradeTreeOptions {
   readonly stubs?: boolean
   readonly pulsing?: ReadonlySet<string>
   readonly unlocked?: ReadonlySet<string>
-  readonly scope?: ReadonlySet<string>
   readonly islands?: boolean
 }
 
@@ -219,10 +216,7 @@ export function renderUpgradeTree(
 ): UpgradeTreeRender {
   const modeDef = getModeDefinition(state.mode!)
   const flavor = getModeFlavor(modeDef)
-  // Only the drawn set is narrowed. `state` stays whole, so purchase checks
-  // (upgradeBlockReason) still see every upgrade in the round.
-  const { scope } = options
-  const tree = scope ? state.upgrades.filter((u) => scope.has(u.id)) : state.upgrades
+  const tree = state.upgrades
 
   // Bounds — initialize with sentinels so the first node defines the box (not
   // 0,0). Otherwise a tree whose nodes all sit far from origin gets bogus

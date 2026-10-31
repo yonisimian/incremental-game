@@ -227,9 +227,9 @@ const UpgradeNodeSchema = z
 // ─── Category (a group of top-level upgrades) ────────────────────────
 
 /**
- * A named group of the tree's top-level upgrades, shown as its own sub-tree when
- * the player turns categories on. `id` is abstract (`c0`, `c1`, …); the name
- * lives in the flavor. Array order is the order the panel's arrows step through.
+ * A named group of the tree's top-level upgrades, drawn as an island on the
+ * tree map. `id` is abstract (`c0`, `c1`, …); the name lives in the flavor.
+ * Array order is the order the editor's arrows step through.
  */
 const CategorySchema = z.strictObject({
   id: z.string(),

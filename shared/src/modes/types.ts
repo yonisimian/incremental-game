@@ -71,9 +71,9 @@ export interface PactFlavor {
 export interface CategoryFlavor {
   /** Category id (matches CategoryDefinition.id). */
   readonly id: string
-  /** Display name, shown as the upgrade tree's title (e.g. 'Attack'). */
+  /** Display name, on the category's island label on the tree map (e.g. 'Attack'). */
   readonly name: string
-  /** Icon on the category's button in the tree's ruler. */
+  /** Icon on the category's island label, above the name. */
   readonly icon: string
   /** `#rrggbb` tint of the category's island on the tree map, and its label. */
   readonly color: string
@@ -122,7 +122,7 @@ export interface ModeDefinition {
   /** Upgrade definitions for this mode (with modifier data). */
   readonly upgrades: readonly UpgradeDefinition[]
   /**
-   * Upgrade categories, in the order the tree panel steps through them. Each
+   * Upgrade categories, each drawn as an island on the tree map. Each
    * upgrade names its own in `UpgradeDefinition.category`. Absent = the mode is
    * one tree (modes built in code, such as test stubs).
    */

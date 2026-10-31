@@ -124,7 +124,9 @@ describe('tree editor categories', () => {
 describe('tree editor islands', () => {
   const islands = () =>
     [...document.querySelectorAll<SVGGElement>('.ed-island')].map((g) => g.dataset.island)
-  const showAll = () => { document.querySelector<HTMLInputElement>('#ed-cat-all')!.click(); }
+  const showAll = () => {
+    document.querySelector<HTMLInputElement>('#ed-cat-all')!.click()
+  }
   const rootOffset = (tree: TreeFile, category: string) => ({
     ...tree.categories.find((c) => c.id === category)!.upgrades[0].offset,
   })

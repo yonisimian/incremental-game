@@ -4,9 +4,9 @@
  * canvas must mount while its host is visible so pan/zoom sees real dimensions
  * — the shell guarantees this by mounting on section-switch.
  *
- * Like the game with categories on, the canvas shows one category at a time,
- * stepped through with arrows; "All" shows the whole tree, as the game does
- * with categories off.
+ * The canvas shows one category at a time, stepped through with arrows; "All"
+ * shows the whole tree as the game's map does, islands included, and dragging
+ * an island there moves the whole category.
  */
 
 import type { TreeFile } from '@game/shared'

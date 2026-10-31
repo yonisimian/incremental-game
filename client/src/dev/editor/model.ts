@@ -476,7 +476,7 @@ export function reparentNode(tree: TreeFile, id: string, newParentId: string | n
 // Categories group the top-level nodes; their names, icons and colors live in
 // every flavor's `categories` table, kept in sync with the mechanics list so the
 // tree stays loadable (the runtime rejects a missing or orphaned entry). Array
-// order is the order the game's arrows step through.
+// order is the order the editor's arrows step through.
 
 /** An editable category row: id + primary-flavor display data + how many nodes it holds. */
 export interface CategoryRow {

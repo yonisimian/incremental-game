@@ -479,8 +479,8 @@ function buildPrerequisitesSection(ctx: InspectorContext): HTMLElement {
   const hitLabel = el('label', 'ed-checkbox')
   hitLabel.append(hitBox, document.createTextNode(' also requires being hit by an enemy attack'))
 
-  // The game shows one category at a time, so a prerequisite in another
-  // category is refused when the tree loads. Options from other categories
+  // A prerequisite in another category would join two islands of the map, so
+  // it's refused when the tree loads. Options from other categories
   // carry their category's name, and picking one shows a warning.
   const ownCategory = ctx.categoryById.get(ctx.node.id)
   const categoryName = new Map(ctx.categories.map((c) => [c.id, c.name]))

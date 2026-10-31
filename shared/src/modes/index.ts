@@ -175,10 +175,9 @@ function validateFlavor(id: string, def: ModeDefinition, f: ModeFlavor): void {
 /**
  * Validate a mode's upgrade categories, when it has any: unique ids, every
  * upgrade in a declared category, and no prerequisite reaching into another
- * category, since the tree panel shows one category at a time and the edge
- * would point off-screen. Whether such links should ever be allowed is still
- * open (plan 52). A category may be empty: goal filtering empties the trophy's
- * category in most rounds, and the panel skips it.
+ * category, since the tree map draws each category as its own island and the
+ * edge would cross the gutter between them. A category may be empty: goal
+ * filtering empties the trophy's category in most rounds, and the map skips it.
  */
 function validateCategories(id: string, def: ModeDefinition): void {
   if (!def.categories) return

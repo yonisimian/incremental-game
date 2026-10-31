@@ -1,5 +1,5 @@
-import { getCategoryIcon, getCategoryName, getModeDefinition, getModeFlavor } from '@game/shared'
-import { type Panel, renderActivePanel } from '../panels.js'
+import { getModeDefinition } from '@game/shared'
+import type { Panel } from '../panels.js'
 import { type GameState, getState, startingPlayer } from '../../game.js'
 import { renderUpgradeTree, type TreeBounds, type UpgradeTreeRender } from '../components.js'
 import {
@@ -8,10 +8,9 @@ import {
   unlockedUpgradeIds,
   visibleUpgradeIds,
 } from '../tree-visibility.js'
-import { fitZoom, getTreeCategories, roundCategories, stepCategory } from '../tree-categories.js'
-import { bindUpgradeEvents, escapeAttr } from '../helpers.js'
+import { bindUpgradeEvents } from '../helpers.js'
 import { openUpgradeDetail, updateUpgradeDetail, resetUpgradeDetail } from '../upgrade-detail.js'
-import { setupPanZoom, type PanZoomHandle, type PanZoomState } from '../pan-zoom.js'
+import { fitZoom, setupPanZoom, type PanZoomHandle, type PanZoomState } from '../pan-zoom.js'
 
 // ─── Tunables ────────────────────────────────────────────────────────
 //
@@ -21,8 +20,8 @@ import { setupPanZoom, type PanZoomHandle, type PanZoomState } from '../pan-zoom
 const MIN_ZOOM = 0.15
 const MAX_ZOOM = 2.5
 
-// The map, an island, or a category opens zoomed to fit the viewport, but no
-// closer than `FIT_MAX_ZOOM`, so a one-node island isn't blown up. `FIT_MARGIN`
+// The map, or an island, opens zoomed to fit the viewport, but no closer than
+// `FIT_MAX_ZOOM`, so a one-node island isn't blown up. `FIT_MARGIN`
 // is the world-space room around the nodes' centers: the island tint's reach.
 // `LABEL_ROOM` is the screen space kept free above for the island labels.
 const FIT_MAX_ZOOM = 1
@@ -38,16 +37,10 @@ const REVEAL_RING_ANIMATION = 'tree-reveal-ring'
 // ─── Module-local pan/zoom state ─────────────────────────────────────
 //
 // Persists pan/zoom across tab switches within a match (good UX), and resets
-// on match boundary (avoid stale state leaking into a fresh run). Each
-// category keeps its own view, so returning to one finds it as it was left;
-// the whole tree is one more view under `WHOLE_TREE`. `shownView` is the key of
-// the view on screen, which the next render saves under.
-
-const WHOLE_TREE = '*'
+// on match boundary (avoid stale state leaking into a fresh run).
 
 let panZoomHandle: PanZoomHandle | null = null
-const savedViews = new Map<string, PanZoomState>()
-let shownView = WHOLE_TREE
+let savedView: PanZoomState | null = null
 /** The drawn tree's bounds, which the overview button fits. */
 let shownBounds: TreeBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 }
 let lastMatchId: string | null = null
@@ -72,34 +65,6 @@ let seenIds = new Set<string>()
 const pulsing = new Set<string>()
 /** The visibility mode `seenIds` was seeded under; a mid-match change re-seeds it. */
 let seenMode: TreeVisibility | null = null
-
-// ─── Module-local category state ─────────────────────────────────────
-//
-// The category on screen when the player shows one at a time. Reset to the
-// round's first at the match boundary and kept across tab switches, like
-// pan/zoom.
-
-let currentCategory: string | null = null
-
-// ─── Helpers ─────────────────────────────────────────────────────────
-
-/** The round's non-empty categories when the player shows one at a time, else `null`. */
-function shownCategories(state: Readonly<GameState>): readonly string[] | null {
-  if (!getTreeCategories()) return null
-  const ids = roundCategories(getModeDefinition(state.mode!), state.upgrades)
-  return ids.length > 0 ? ids : null
-}
-
-/**
- * The ids of the upgrades in the category on screen, or `undefined` for the
- * whole tree. Falls back to the round's first category when none is picked yet.
- */
-function categoryScope(state: Readonly<GameState>): ReadonlySet<string> | undefined {
-  const ids = shownCategories(state)
-  if (!ids) return undefined
-  if (currentCategory === null || !ids.includes(currentCategory)) currentCategory = ids[0]
-  return new Set(state.upgrades.filter((u) => u.category === currentCategory).map((u) => u.id))
-}
 
 /** Record upgrades that became visible since the last render; each starts a pulse. */
 function trackReveals(visible: ReadonlySet<string>): void {
@@ -128,14 +93,9 @@ function renderVisibleTree(state: Readonly<GameState>, newMatch = false) {
     seenMode = mode
     pulsing.clear()
   }
-  const scope = categoryScope(state)
-  // The whole tree is a map of category islands; one category needs no tint.
-  const islands = scope === undefined
-  if (mode === 'full') return renderUpgradeTree(state, { scope, islands })
+  // The tree is a map of category islands.
+  if (mode === 'full') return renderUpgradeTree(state, { islands: true })
 
-  // Reveals are tracked over the whole round, not just the category on screen:
-  // a node revealed in another category keeps its pulse until that category is
-  // drawn, since only a drawn node's animation can end it.
   const unlocked = unlockedUpgradeIds(state)
   trackReveals(visibleUpgradeIds(state, mode, unlocked))
   return renderUpgradeTree(state, {
@@ -144,8 +104,7 @@ function renderVisibleTree(state: Readonly<GameState>, newMatch = false) {
     stubs: mode === 'hidden',
     pulsing,
     unlocked,
-    scope,
-    islands,
+    islands: true,
   })
 }
 
@@ -161,81 +120,6 @@ function endPulse(e: AnimationEvent): void {
   const id = node.dataset.upgrade
   if (id) pulsing.delete(id)
   node.classList.remove('revealed')
-}
-
-/**
- * The bar above the tree when categories are on: the category's name as the
- * title, with an arrow to each neighbour (wrapping around) and that neighbour's
- * name above it. No arrows when the round has one category. Call after
- * `renderVisibleTree`, which settles `currentCategory`.
- */
-function renderCategoryBar(state: Readonly<GameState>): string {
-  const ids = shownCategories(state)
-  const current = currentCategory
-  if (!ids || current === null) return ''
-  const flavor = getModeFlavor(getModeDefinition(state.mode!))
-  const name = (id: string) => escapeAttr(getCategoryName(flavor, id))
-  const arrow = (step: 1 | -1) => {
-    const target = name(stepCategory(ids, current, step))
-    const glyph = step === 1 ? '▶' : '◀'
-    return `
-      <button class="tree-category-arrow" type="button" data-category-step="${step}"
-              aria-label="${step === 1 ? 'Next' : 'Previous'} category: ${target}">
-        <span class="tree-category-target">${target}</span>
-        <span class="tree-category-glyph" aria-hidden="true">${glyph}</span>
-      </button>`
-  }
-  const arrows = ids.length > 1
-  return `
-    <div class="tree-category-bar">
-      ${arrows ? arrow(-1) : ''}
-      <h3 class="tree-category-title">${name(current)}</h3>
-      ${arrows ? arrow(1) : ''}
-    </div>`
-}
-
-/**
- * The ruler under the tree when categories are on: one icon button per round
- * category, in arrow order, the current one marked. Not drawn when the round
- * has one category. Call after `renderVisibleTree`, like the bar.
- */
-function renderCategoryRuler(state: Readonly<GameState>): string {
-  const ids = shownCategories(state)
-  if (!ids || ids.length < 2) return ''
-  const flavor = getModeFlavor(getModeDefinition(state.mode!))
-  const buttons = ids.map((id) => {
-    const name = escapeAttr(getCategoryName(flavor, id))
-    const current = id === currentCategory ? ' aria-current="true"' : ''
-    return `
-      <button class="tree-category-stop" type="button" data-category="${escapeAttr(id)}"
-              title="${name}" aria-label="${name}"${current}>
-        ${escapeAttr(getCategoryIcon(flavor, id))}
-      </button>`
-  })
-  return `<nav class="tree-category-ruler" aria-label="Upgrade categories">${buttons.join('')}</nav>`
-}
-
-/** Show category `id`, if it's one of the round's. */
-function showCategory(id: string): void {
-  const state = getState()
-  if (id === currentCategory || !shownCategories(state)?.includes(id)) return
-  currentCategory = id
-  renderActivePanel(state)
-}
-
-/** Show the neighbouring category the clicked arrow points at. */
-function onCategoryArrow(e: Event): void {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-category-step]')
-  const ids = shownCategories(getState())
-  if (!btn || !ids || currentCategory === null) return
-  // Future: hotkeys and swipe (on mobile) could step categories the same way.
-  showCategory(stepCategory(ids, currentCategory, btn.dataset.categoryStep === '1' ? 1 : -1))
-}
-
-/** Jump to the category whose ruler button was clicked. */
-function onCategoryStop(e: Event): void {
-  const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-category]')
-  if (btn?.dataset.category) showCategory(btn.dataset.category)
 }
 
 /**
@@ -351,12 +235,15 @@ function stopPan(e: Event): void {
 }
 
 /** Build the static markup wrapper. Inner edges+nodes are recomputed on update(). */
-function renderShell(
-  { islandsSvg, islandDots, labels, edgesSvg, nodes, bounds }: UpgradeTreeRender,
-  categoryBar: string,
-  categoryRuler: string,
-): string {
-  // The map (islands drawn) gets a button back to the whole of it.
+function renderShell({
+  islandsSvg,
+  islandDots,
+  labels,
+  edgesSvg,
+  nodes,
+  bounds,
+}: UpgradeTreeRender): string {
+  // A map (a mode with categories) gets a button back to the whole of it.
   const overview = islandsSvg
     ? `<button class="tree-overview-btn" type="button" title="Whole map"
                aria-label="Show the whole map">⤢</button>`
@@ -369,7 +256,6 @@ function renderShell(
   const svgW = bounds.maxX - svgOffsetX + 200
   const svgH = bounds.maxY - svgOffsetY + 200
   return `
-    ${categoryBar}
     <div class="tree-viewport" id="tree-viewport">
       <div class="tree-canvas" id="tree-canvas">
         <svg class="tree-edges" width="${svgW}" height="${svgH}" overflow="visible"
@@ -382,7 +268,6 @@ function renderShell(
       ${overview}
       ${minimap}
     </div>
-    ${categoryRuler}
   `
 }
 
@@ -394,24 +279,21 @@ export const upgradeTreePanel: Panel = {
   icon: '🌳',
 
   render(container, state) {
-    // 1. Save the previous incarnation's pan/zoom under the view it showed,
-    //    BEFORE tearing it down. (Order matters: must come before the
+    // 1. Save the previous incarnation's pan/zoom BEFORE tearing it down. (Order matters: must come before the
     //    match-boundary reset, otherwise a fresh match would receive the
     //    previous match's pan/zoom.)
     if (panZoomHandle) {
-      savedViews.set(shownView, { ...panZoomHandle.getState() })
+      savedView = { ...panZoomHandle.getState() }
       panZoomHandle.cleanup()
       panZoomHandle = null
     }
 
-    // 2. Match boundary → discard every saved view. Pan/zoom resets to
-    //    centered defaults at the start of every new game, and the reveal
-    //    tracking re-seeds in renderVisibleTree.
+    // 2. Match boundary → discard the saved view. Every new game opens on the
+    //    whole map, and the reveal tracking re-seeds in renderVisibleTree.
     const newMatch = state.matchId !== lastMatchId
     if (newMatch) {
       lastMatchId = state.matchId
-      currentCategory = null
-      savedViews.clear()
+      savedView = null
     }
 
     // 3. Build fresh DOM. Re-rendering wipes the container (and any open detail
@@ -421,21 +303,19 @@ export const upgradeTreePanel: Panel = {
     const { bounds } = tree
     shownBounds = bounds
     prevHtml = treeHtml(tree)
-    container.innerHTML = renderShell(tree, renderCategoryBar(state), renderCategoryRuler(state))
+    container.innerHTML = renderShell(tree)
 
-    // 4. Wire pan/zoom on the new DOM, seeded from this view's saved state or
-    //    fitted to the screen on its first visit.
+    // 4. Wire pan/zoom on the new DOM, seeded from the saved view, or fitted to
+    //    the whole map on a match's first visit.
     const viewport = document.getElementById('tree-viewport')
     const canvas = document.getElementById('tree-canvas')
-    const oneCategory = shownCategories(state) !== null
-    shownView = oneCategory && currentCategory !== null ? currentCategory : WHOLE_TREE
     if (viewport && canvas) {
-      const fitted = fitView(viewport, bounds, oneCategory ? 0 : LABEL_ROOM)
+      const fitted = fitView(viewport, bounds, LABEL_ROOM)
       // Measured once per render, not on every pan step.
       const { width, height } = viewport.getBoundingClientRect()
       const frame = viewport.querySelector('.tree-minimap-frame')
       panZoomHandle = setupPanZoom(viewport, canvas, {
-        initialState: savedViews.get(shownView) ?? fitted,
+        initialState: savedView ?? fitted,
         minZoom: MIN_ZOOM,
         maxZoom: MAX_ZOOM,
         onChange: (view) => {
@@ -458,8 +338,6 @@ export const upgradeTreePanel: Panel = {
     const minimap = document.querySelector<SVGSVGElement>('.tree-minimap')
     minimap?.addEventListener('pointerdown', stopPan)
     minimap?.addEventListener('click', onMinimapClick)
-    document.querySelector('.tree-category-bar')?.addEventListener('click', onCategoryArrow)
-    document.querySelector('.tree-category-ruler')?.addEventListener('click', onCategoryStop)
   },
 
   update(state) {
