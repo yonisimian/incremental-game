@@ -1,6 +1,23 @@
 # 57 — How to play slides
 
-## Status: Proposed
+## Status: In progress — step 1 built
+
+Step 1 as built, with these departures from the text below:
+
+- **Text-only slides with no `picture` or `lesson` fields yet.** Those come
+  with steps 2 and 4.
+- **Each system is introduced by the upgrade that unlocks it**, found by its
+  `systemUnlock` / `panelUnlock` effect, and tabs are named by the panels' own
+  labels. A rename in the tree or a panel changes the copy with it. A DOM test
+  fails if a slide falls back to "an upgrade" or shows a raw id.
+- **The dots sit in their own row above Previous / count / Next.** Ten dots at
+  a 24px touch target need the dialog's full width on a phone.
+- **No slide animation at all**, so nothing to turn off under
+  `prefers-reduced-motion`.
+- **← / → page only while the slideshow is the top dialog.** The last slide's
+  tree button opens the tree reader over it.
+- **The lobby button sits under the join row**, a quiet outline button that
+  doesn't compete with Quick Match and Create Room.
 
 Sits beside [55 — Contextual hints](55-contextual-hints.md) and
 [56 — Tutorial lessons](56-tutorial-lessons.md): slides are for reading, lessons
