@@ -1952,6 +1952,7 @@
         }
       },
       "purchaseLimit": 1,
+      "startOwned": true,
       "effects": [
         {
           "type": "systemUnlock",

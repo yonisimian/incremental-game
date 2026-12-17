@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test.js'
-import { buyUpgrade, earn, startRoomMatch, unlockClicking } from './fixtures/journeys.js'
+import { buyUpgrade, earn, startRoomMatch, openClicker } from './fixtures/journeys.js'
 import { expectUnchanged } from './fixtures/assertions.js'
 
 test('NOTIF-01 wide-screen toasts sit beside the panels, pause on hover, and close on click', async ({
@@ -12,7 +12,7 @@ test('NOTIF-01 wide-screen toasts sit beside the panels, pause on hover, and clo
   await viewer.page.setViewportSize({ width: 1080, height: 800 })
   await Promise.all([signer.open(), viewer.open()])
   await startRoomMatch(signer, viewer, { type: 'timed', durationSec: 90 })
-  await unlockClicking(signer.page)
+  await openClicker(signer.page)
   await earn(signer.page, 130) // ir-unlock + pact-node-2
 
   // A mutual pact the signer unlocks is announced to the viewer as an info toast.

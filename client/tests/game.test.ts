@@ -247,9 +247,10 @@ describe('game.ts', () => {
       expect(game.getState().player.score).toBe(0)
     })
 
-    it('is a no-op in idler mode', () => {
+    it('is a no-op while clicking is locked', () => {
       enterIdlerPlaying(game)
       expect(game.getState().screen).toBe('playing')
+      game.handleServerMessage(makeStateUpdate()) // sc-unlock: 0
 
       game.doClick()
       expect(game.getState().player.score).toBe(0)
@@ -1716,7 +1717,8 @@ describe('game.ts', () => {
     })
 
     it('cycleClickTarget is a no-op when clicking is locked', () => {
-      enterIdlerPlaying(game) // sc-unlock not owned → clicking locked
+      enterIdlerPlaying(game)
+      game.handleServerMessage(makeStateUpdate()) // sc-unlock: 0 → clicking locked
       game.cycleClickTarget()
       expect(game.getClickTarget(idlerDef)).toBe('r0') // unchanged
     })

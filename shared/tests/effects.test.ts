@@ -1519,10 +1519,11 @@ describe('unlock gates granted by mode-level starting effects', () => {
 
   it('systemUnlock activates click, which an upgrade otherwise gates', () => {
     const base = baseline()
-    expect(isClickUnlocked(createInitialState(base), base)).toBe(false)
+    const locked = { ...createInitialState(base), upgrades: {} }
+    expect(isClickUnlocked(locked, base)).toBe(false)
 
     const mode = withStarting({ type: 'systemUnlock', system: 'click' })
-    expect(isClickUnlocked(createInitialState(mode), mode)).toBe(true)
+    expect(isClickUnlocked(locked, mode)).toBe(true)
   })
 
   it('systemUnlock activates the highlight battery, which is hidden by default', () => {

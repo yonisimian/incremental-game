@@ -8,7 +8,6 @@
     { "kind": "buy", "upgradeId": "be-mf-sr", "count": 2 },
     { "kind": "buy", "upgradeId": "sh-unlock" },
     { "kind": "set_highlight", "highlight": "r1" },
-    { "kind": "buy", "upgradeId": "sc-unlock" },
     { "kind": "set_click_rate", "resource": "r1", "cps": 20 },
     { "kind": "buy", "upgradeId": "be-af-sr", "count": 3 },
     { "kind": "buy", "upgradeId": "be-mf-sr", "count": 2 },
