@@ -414,13 +414,11 @@ describe('analyzeDominance — idler acceptance', () => {
   })
 
   it('classifies the subsystem-unlock nodes as `gateway`, not overpowered', () => {
-    // `sc-unlock`/`sh-unlock` gate the click/highlight systems; ablating them
-    // strips the gate, so their contribution would spuriously absorb the whole
-    // subsystem. They must be labelled `gateway` and excluded from the ranking.
-    for (const id of ['sc-unlock', 'sh-unlock']) {
-      const row = report.rows.find((r) => r.id === id)
-      expect(row?.finding).toBe('gateway')
-    }
+    // `sh-unlock` gates the highlight system; ablating it strips the gate, so its
+    // contribution would spuriously absorb the whole subsystem. It must be
+    // labelled `gateway` and excluded from the ranking.
+    const row = report.rows.find((r) => r.id === 'sh-unlock')
+    expect(row?.finding).toBe('gateway')
   })
 })
 

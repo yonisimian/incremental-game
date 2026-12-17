@@ -175,7 +175,7 @@ describe('relations panel', () => {
     const discounts: PactCostFactor[] = [
       { pact: 'p2', scope: 'upgrade', id: 'be-af-mr', costFactor: 0.75 },
       { pact: 'p2', scope: 'upgrade', id: 'sh-unlock', costFactor: 0.75 },
-      { pact: 'p2', scope: 'upgrade', id: 'sc-unlock', costFactor: 0.75 },
+      { pact: 'p2', scope: 'upgrade', id: 'sc-af-cp', costFactor: 0.75 },
     ]
     const html = render(makeState({ signed: ['p2'], discounts }))
     expect(html).toContain('−25% on 3 upgrades the enemy already owns')

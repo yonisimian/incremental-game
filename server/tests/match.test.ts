@@ -360,9 +360,7 @@ describe('Match', () => {
 
     it('reveals opponent peak CPS only to a viewer who unlocked `e-se-cps`', () => {
       const m = enterPlaying()
-      // p2 unlocks clicks (sc-unlock, no prereq) then clicks → non-zero peak CPS.
-      m.grantResourcesForTest('p2', { r0: 50 })
-      m.handleMessage('p2', buyMsg('sc-unlock', 1))
+      // p2 clicks → non-zero peak CPS.
       m.handleMessage('p2', clickMsg(2))
       // Walk the espionage chain to e-se-cps: e-se-mr → e-se-mr-ps → e-se-cps.
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
@@ -467,12 +465,7 @@ describe('Match', () => {
       registerMode('idler', patched)
       try {
         const m = enterPlaying()
-        // Both unlock clicking (sc-unlock — +1 clickIncome, no passive change);
-        // only p1 unlocks the fixture, and an attacker never debuffs itself.
-        m.grantResourcesForTest('p1', { r0: 50 })
-        m.grantResourcesForTest('p2', { r0: 50 })
-        m.handleMessage('p1', buyMsg('sc-unlock', 1))
-        m.handleMessage('p2', buyMsg('sc-unlock', 1))
+        // Only p1 unlocks the fixture, and an attacker never debuffs itself.
         m.grantResourcesForTest('p1', UNLOCK_FUNDS)
         m.handleMessage('p1', buyMsg('a-unlock', 2))
         m.handleMessage('p1', buyMsg(FIXTURE_UNLOCK, 3))
@@ -516,10 +509,6 @@ describe('Match', () => {
       registerMode('idler', patched)
       try {
         const m = enterPlaying()
-        m.grantResourcesForTest('p1', { r0: 50 })
-        m.grantResourcesForTest('p2', { r0: 50 })
-        m.handleMessage('p1', buyMsg('sc-unlock', 1))
-        m.handleMessage('p2', buyMsg('sc-unlock', 1))
         m.grantResourcesForTest('p1', UNLOCK_FUNDS)
         m.handleMessage('p1', buyMsg('a-unlock', 2))
         m.handleMessage('p1', buyMsg(FIXTURE_UNLOCK, 3))
@@ -1224,9 +1213,8 @@ describe('Match', () => {
 
     it('cannot buy r0 upgrade with r1', () => {
       const m = enterIdlerWithHighlight()
-      // Drain the seed r0 (~55) by buying sc-unlock (50 r0), then build up only
-      // r1 by highlighting it. The player ends with ample r1 but little r0.
-      m.handleMessage('p1', buyMsg('sc-unlock', 2))
+      // sh-unlock spent the seed r0; build up only r1 by highlighting it. The
+      // player ends with ample r1 but little r0.
       m.handleMessage('p1', highlightMsg('r1', 3))
       vi.advanceTimersByTime(10_000) // r1 climbs (~45), r0 stays low (~15)
       // sc-af-cp costs 25 r0 — unaffordable from r0 despite plentiful r1
@@ -1236,18 +1224,8 @@ describe('Match', () => {
       expect(u.player.upgrades['sc-af-cp']).toBe(0)
     })
 
-    it('rejects clicks in idler mode', () => {
-      const m = enterIdlerPlaying()
-      m.handleMessage('p1', clickMsg(1))
-      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
-      const u = latestUpdate(ws1)
-      expect(u.player.score).toBeLessThan(2)
-    })
-
     it('credits a clicked non-score resource without adding to score', () => {
       const m = enterIdlerPlaying()
-      vi.advanceTimersByTime(50_000) // accumulate ~50 r0
-      m.handleMessage('p1', buyMsg('sc-unlock', 1)) // clickIncome now +1
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
 
       // Baseline: r0 and r1 share the same passive rate (1/sec, no highlight),
@@ -1266,8 +1244,6 @@ describe('Match', () => {
 
     it('credits the score resource on click (adds to score)', () => {
       const m = enterIdlerPlaying()
-      vi.advanceTimersByTime(50_000) // accumulate ~50 r0
-      m.handleMessage('p1', buyMsg('sc-unlock', 1)) // clickIncome now +1
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
 
       const before = latestUpdate(ws1)
@@ -2507,9 +2483,7 @@ describe('Match', () => {
       registerMode('idler', patched)
       try {
         const m = enterPlaying()
-        // Both unlock clicking (50 🪵 each, symmetric); p1 signs the pact.
-        m.handleMessage('p1', buyMsg('sc-unlock', 1))
-        m.handleMessage('p2', buyMsg('sc-unlock', 1))
+        // p1 signs the pact.
         signTrade(m, 'p1', 2)
         // p2 clicks 🍺 four times: peak CPS 4, 🪵 untouched.
         m.handleMessage(
@@ -2530,7 +2504,7 @@ describe('Match', () => {
         m.handleMessage('p1', clickMsg(4, 'r0'))
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         // Same seed funds, same spend, same passive 🪵 income: the difference is
-        // the one click — sc-unlock's +1 plus the mirrored 2 × 4.
+        // the one click — the base +1 plus the mirrored 2 × 4.
         const gap = latestUpdate(ws1).player.resources.r0 - latestUpdate(ws2).player.resources.r0
         expect(gap).toBeCloseTo(9, 6)
       } finally {
@@ -2784,8 +2758,6 @@ describe('Match', () => {
       try {
         const m = enterPlaying()
         armSigner(m)
-        m.grantResourcesForTest('p1', { r0: 50 })
-        m.handleMessage('p1', buyMsg('sc-unlock', 3))
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         /** What one click adds over a broadcast interval, net of passive income. */
         const clickWorth = (seq: number): number => {
@@ -2831,12 +2803,25 @@ describe('Match', () => {
       const GIFT_WINDOW_SEC = 10
       const CLICKS_PER_SEC = 3
 
-      /** p3 as Drum Accord: one-sided, open 10s, giving the partner 3 clicks/s. */
-      function withDrums(body: () => void) {
+      /**
+       * p3 as Drum Accord: one-sided, open 10s, giving the partner 3 clicks/s.
+       * `gateClicks` locks clicking behind an upgrade nobody owns.
+       */
+      function withDrums(body: () => void, gateClicks = false) {
         const base = getModeDefinition('idler')
         const patched = withActiveTradeRoute()
         const drums: ModeDefinition = {
           ...patched,
+          upgrades: gateClicks
+            ? patched.upgrades.map((u) =>
+                u.id === 'sc-af-cp'
+                  ? {
+                      ...u,
+                      effects: [...(u.effects ?? []), { type: 'systemUnlock', system: 'click' }],
+                    }
+                  : u,
+              )
+            : patched.upgrades,
           pacts: patched.pacts.map((p) =>
             p.id === 'p3'
               ? {
@@ -2877,8 +2862,6 @@ describe('Match', () => {
         withDrums(() => {
           const m = enterPlaying()
           armSigner(m)
-          m.grantResourcesForTest('p2', { r0: 50 })
-          m.handleMessage('p2', buyMsg('sc-unlock', 1))
           vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
           const click = p2ClickWorth(m, 2)
           expect(click).toBeGreaterThan(0)
@@ -2912,14 +2895,12 @@ describe('Match', () => {
       it('judges both gifts on the same instant, so simultaneous windows pay the same', () => {
         withDrums(() => {
           const m = enterPlaying()
-          // Two identical players: both sign, unlock clicking, and open their
-          // windows in the same instant. Each is the other's giver.
+          // Two identical players: both sign and open their windows in the
+          // same instant. Each is the other's giver.
           for (const p of ['p1', 'p2'] as const) {
             m.grantResourcesForTest(p, priceOf(relationsUpgrade, signP3))
             m.handleMessage(p, buyMsg(relationsUpgrade.id, 1))
             m.handleMessage(p, buyMsg(signP3.id, 2))
-            m.grantResourcesForTest(p, { r0: 50 })
-            m.handleMessage(p, buyMsg('sc-unlock', 3))
             m.grantResourcesForTest(p, { r0: 100 })
           }
           vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
@@ -2940,8 +2921,6 @@ describe('Match', () => {
         withDrums(() => {
           const m = enterPlaying()
           armSigner(m)
-          m.grantResourcesForTest('p2', { r0: 50 })
-          m.handleMessage('p2', buyMsg('sc-unlock', 1))
           m.handleMessage('p2', clickMsg(2, 'r1'))
           vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
           const r0Passive = p2GainOver('r0')
@@ -2954,7 +2933,7 @@ describe('Match', () => {
         })
       })
 
-      it('gives nothing to a partner who has not unlocked clicking', () => {
+      it('gives nothing to a partner who cannot click', () => {
         withDrums(() => {
           const m = enterPlaying()
           armSigner(m)
@@ -2967,7 +2946,7 @@ describe('Match', () => {
           // No rate is advertised either — though the treaty itself is visible.
           expect(latestUpdate(ws2).incomingAutoClicksPerSec).toBeUndefined()
           expect(latestUpdate(ws2).opponent.pacts).toEqual(['p3'])
-        })
+        }, true)
       })
     })
 

@@ -265,9 +265,9 @@ describe('createInitialState', () => {
     const a = createInitialState(def)
     const b = createInitialState(def)
     a.resources.r0 = 999
-    a.upgrades['sc-unlock'] = 1
+    a.upgrades['sh-unlock'] = 1
     expect(b.resources.r0).toBe(50)
-    expect(b.upgrades['sc-unlock']).toBe(0)
+    expect(b.upgrades['sh-unlock']).toBe(0)
   })
 })
 

@@ -12,7 +12,7 @@ import type { GameState } from '../src/game.js'
 import { roundStats } from '../src/stats/round-stats.js'
 import { dataPanel } from '../src/ui/panels/data-panel.js'
 
-// `sc-unlock` grants +1 clickIncome, so an un-debuffed click is worth 1.
+// The idler starts with +1 clickIncome, so an un-debuffed click is worth 1.
 function makeIdlerState(debuffs: Modifier[] = []): GameState {
   const goal = { type: 'timed' as const, label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
   return {
@@ -22,7 +22,7 @@ function makeIdlerState(debuffs: Modifier[] = []): GameState {
     player: {
       score: 0,
       resources: { r0: 0, r1: 0 },
-      upgrades: { 'sc-unlock': 1 },
+      upgrades: {},
       generators: {},
       pendingAttacks: [],
       meta: { highlight: 'r0' },
@@ -71,7 +71,7 @@ function sectionOf(el: HTMLElement, id: string): HTMLElement {
   return el.querySelector(`#${id}`)!.closest<HTMLElement>('.data-section')!
 }
 
-/** An idler state owning `upgrades` (on top of `sc-unlock`), its clock at `gameSec`. */
+/** An idler state owning `upgrades`, its clock at `gameSec`. */
 function withUpgrades(
   upgrades: Record<string, number>,
   gameSec = 0,

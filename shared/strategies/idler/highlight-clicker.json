@@ -5,7 +5,6 @@
   "actions": [
     { "kind": "buy", "upgradeId": "sh-unlock" },
     { "kind": "set_highlight", "highlight": "r0" },
-    { "kind": "buy", "upgradeId": "sc-unlock" },
     { "kind": "set_click_rate", "resource": "r0", "cps": 20 },
     { "kind": "buy", "upgradeId": "sc-af-cp", "count": 4 },
     { "kind": "buy", "upgradeId": "sh-mf-hp", "count": 5 },

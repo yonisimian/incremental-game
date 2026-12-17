@@ -11,8 +11,8 @@ import {
 } from '../src/index.js'
 import type { Modifier, ModeDefinition, PlayerState } from '../src/index.js'
 
-// The clicker branch of the idler tree: `sc-unlock` gates clicking, `sc-af-cp`
-// adds flat click power, and `sc-mf-cp` multiplies it.
+// The clicker branch of the idler tree: clicking is unlocked from the start,
+// `sc-af-cp` adds flat click power, and `sc-mf-cp` multiplies it.
 
 function idlerState(): { def: ModeDefinition; state: PlayerState } {
   const def = getModeDefinition('idler')
@@ -24,29 +24,20 @@ function clickIncome(state: PlayerState, def: ModeDefinition): number {
 }
 
 describe('isClickUnlocked', () => {
-  it('is locked until the unlock upgrade is owned', () => {
+  it('is unlocked from the start', () => {
     const { def, state } = idlerState()
-    expect(isClickUnlocked(state, def)).toBe(false)
-    state.upgrades['sc-unlock'] = 1
     expect(isClickUnlocked(state, def)).toBe(true)
   })
 })
 
 describe('clicker upgrade click income', () => {
-  it('yields no click income before clicking is unlocked', () => {
+  it('grants base click income from the start', () => {
     const { def, state } = idlerState()
-    expect(clickIncome(state, def)).toBe(0)
-  })
-
-  it('grants base click income once unlocked', () => {
-    const { def, state } = idlerState()
-    state.upgrades['sc-unlock'] = 1
     expect(clickIncome(state, def)).toBe(1)
   })
 
   it('adds flat click power per level of sc-af-cp', () => {
     const { def, state } = idlerState()
-    state.upgrades['sc-unlock'] = 1
     state.upgrades['sc-af-cp'] = 1
     expect(clickIncome(state, def)).toBe(2) // base 1 + 1 flat
     state.upgrades['sc-af-cp'] = 3
@@ -55,7 +46,6 @@ describe('clicker upgrade click income', () => {
 
   it('compounds the sc-mf-cp multiplier across levels', () => {
     const { def, state } = idlerState()
-    state.upgrades['sc-unlock'] = 1
     state.upgrades['sc-af-cp'] = 1 // click power = 2
     state.upgrades['sc-mf-cp'] = 2 // x1.1 compounded twice
     expect(clickIncome(state, def)).toBeCloseTo(2 * 1.1 ** 2)
@@ -66,7 +56,7 @@ describe('clicker upgrade click income', () => {
   // flat bonus is now multiplied, wherever its node sits.
   it('multiplies sc-pcps like every other flat bonus, regardless of tree order', () => {
     const { def, state } = idlerState()
-    Object.assign(state.upgrades, { 'sc-unlock': 1, 'sc-af-cp': 3, 'sc-mf-cp': 2, 'sc-pcps': 1 })
+    Object.assign(state.upgrades, { 'sc-af-cp': 3, 'sc-mf-cp': 2, 'sc-pcps': 1 })
     state.meta.peakCps = 4
     expect(clickIncome(state, def)).toBeCloseTo((1 + 3 + 4) * 1.1 ** 2, 9) // 9.68
   })
@@ -76,7 +66,7 @@ describe('enemy click debuffs', () => {
   /** A victim with the plan-35 build: 9.68 per click undebuffed. */
   function victim(): { def: ModeDefinition; state: PlayerState } {
     const { def, state } = idlerState()
-    Object.assign(state.upgrades, { 'sc-unlock': 1, 'sc-af-cp': 3, 'sc-mf-cp': 2, 'sc-pcps': 1 })
+    Object.assign(state.upgrades, { 'sc-af-cp': 3, 'sc-mf-cp': 2, 'sc-pcps': 1 })
     state.meta.peakCps = 4
     return { def, state }
   }

@@ -65,7 +65,6 @@ describe('isValidPurchase', () => {
       resources: { r0: 50 },
       upgrades: {
         'sh-unlock': 0,
-        'sc-unlock': 0,
       },
       generators: {},
       pendingAttacks: [],
@@ -82,7 +81,7 @@ describe('isValidPurchase', () => {
 
   it('accepts at exact cost', () => {
     expect(
-      isValidPurchase(makeState({ resources: { r0: 50 } }), 'sc-unlock', testUpgradeMap, idlerDef),
+      isValidPurchase(makeState({ resources: { r0: 50 } }), 'sh-unlock', testUpgradeMap, idlerDef),
     ).toBe(true)
   })
 
@@ -91,7 +90,6 @@ describe('isValidPurchase', () => {
       resources: { r0: 100 },
       upgrades: {
         'sh-unlock': 1,
-        'sc-unlock': 0,
       },
     })
     expect(isValidPurchase(state, 'sh-unlock', testUpgradeMap, idlerDef)).toBe(false)
@@ -99,7 +97,7 @@ describe('isValidPurchase', () => {
 
   it('rejects if too expensive', () => {
     expect(
-      isValidPurchase(makeState({ resources: { r0: 49 } }), 'sc-unlock', testUpgradeMap, idlerDef),
+      isValidPurchase(makeState({ resources: { r0: 49 } }), 'sh-unlock', testUpgradeMap, idlerDef),
     ).toBe(false)
   })
 

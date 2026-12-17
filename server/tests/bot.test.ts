@@ -341,7 +341,7 @@ describe('Bot', () => {
         pendingAttacks: [],
       }
 
-      expect(bot.decide(state)).toContainEqual({ type: 'buy', upgradeId: 'sc-unlock' })
+      expect(bot.decide(state)).toContainEqual({ type: 'buy', upgradeId: 'sh-unlock' })
     })
 
     // The bot fires one active attack so a solo player meets the

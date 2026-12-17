@@ -73,7 +73,7 @@ const A1 = unlockOf(base, 'a1')
 /** a2 is the tree's first passive. */
 const P0 = unlockOf(base, 'a2')
 /** A node with no unlock at all — never slot-blocked. */
-const PLAIN = 'sc-unlock'
+const PLAIN = 'sc-af-cp'
 
 /** A playing state on `mode` with the attack panel open and `owned` nodes held. */
 function makeState(mode: ModeDefinition, owned: Record<string, number>): GameState {

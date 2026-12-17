@@ -3,7 +3,6 @@
   "name": "Click Rush",
   "mode": "idler",
   "actions": [
-    { "kind": "buy", "upgradeId": "sc-unlock" },
     { "kind": "set_click_rate", "resource": "r0", "cps": 20 },
     { "kind": "buy", "upgradeId": "sc-af-cp", "count": 5 },
     { "kind": "buy", "upgradeId": "be-af-mr", "count": 4 },
