@@ -93,7 +93,7 @@ function renderVisibleTree(state: Readonly<GameState>, newMatch = false) {
 
 /** Everything a render draws, to tell whether an update changed anything. */
 function treeHtml(tree: UpgradeTreeRender): string {
-  return tree.islandsSvg + tree.islandDots + tree.edgesSvg + tree.labels + tree.nodes
+  return tree.islandsSvg + tree.islandDots + tree.edgesSvg + tree.labels + tree.menu + tree.nodes
 }
 
 /** End a node's reveal pulse when its ring animation finishes. */
@@ -166,6 +166,8 @@ export const upgradeTreePanel: Panel = {
     if (minimap) minimap.innerHTML = tree.islandsSvg + tree.islandDots
     const labels = canvas.querySelector('.tree-island-labels')
     if (labels) syncButtons(labels, tree.labels, '.tree-island-label', 'island', null)
+    const menu = document.querySelector('.tree-island-menu')
+    if (menu) syncButtons(menu, tree.menu, '.tree-island-btn', 'island', null)
     syncButtons(canvas, tree.nodes, '.tree-node', 'upgrade', labels)
   },
 }

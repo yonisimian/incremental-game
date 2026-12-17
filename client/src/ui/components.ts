@@ -144,14 +144,15 @@ export interface TreeBounds {
 
 /**
  * Output of `renderUpgradeTree` — separate island, edge, label and node layers
- * + bounds. `islandsSvg`, `islandDots` and `labels` are empty unless `islands`
- * was asked for. `islandDots` marks each island with something to buy, for
- * the minimap.
+ * + bounds. `islandsSvg`, `islandDots`, `labels` and `menu` are empty unless
+ * `islands` was asked for. `islandDots` marks each island with something to
+ * buy, for the minimap. `menu` is the whole map's compact grid of islands.
  */
 export interface UpgradeTreeRender {
   readonly islandsSvg: string
   readonly islandDots: string
   readonly labels: string
+  readonly menu: string
   readonly edgesSvg: string
   readonly nodes: string
   readonly bounds: TreeBounds
@@ -323,7 +324,7 @@ export function renderUpgradeTree(
       return `
         <button
           class="upgrade-btn tree-node ${stateClass}${cls}"
-          data-upgrade="${u.id}"
+          data-upgrade="${u.id}"${u.category ? ` data-category="${u.category}"` : ''}
           style="left: ${u.position.x}px; top: ${u.position.y}px"
           aria-label="${escapeAttr(title)}"
           title="${escapeAttr(title)}"
@@ -335,11 +336,11 @@ export function renderUpgradeTree(
     })
     .join('')
 
-  const { islandsSvg, islandDots, labels } = options.islands
+  const { islandsSvg, islandDots, labels, menu } = options.islands
     ? renderIslands(state, tree, isVisible, !options.plain)
-    : { islandsSvg: '', islandDots: '', labels: '' }
+    : { islandsSvg: '', islandDots: '', labels: '', menu: '' }
 
-  return { islandsSvg, islandDots, labels, edgesSvg, nodes, bounds }
+  return { islandsSvg, islandDots, labels, menu, edgesSvg, nodes, bounds }
 }
 
 /** Radius of the tint around each node; neighbours (96px apart) overlap into one blob. */
@@ -352,11 +353,59 @@ const ISLAND_LABEL_GAP = 56
 const ISLAND_DOT_RADIUS = 64
 
 /**
+ * Islands whose centers (across) or tops (down) lie within this many world px
+ * share a column or row of the menu: two node pitches, well under a gutter.
+ */
+const ISLAND_GRID_SNAP = 192
+
+/**
+ * 1-based indexes of `values` grouped into runs, where a value more than
+ * `snap` past the previous one starts the next run.
+ */
+function snapToGrid(values: readonly number[], snap: number): number[] {
+  const sorted = [...new Set(values)].sort((a, b) => a - b)
+  const index = new Map<number, number>()
+  let run = 0
+  sorted.forEach((v, i) => {
+    if (i === 0 || v - sorted[i - 1] > snap) run++
+    index.set(v, run)
+  })
+  return values.map((v) => index.get(v)!)
+}
+
+/**
+ * Each category's cell in the menu: its island's row and column on the map.
+ * Taken from the whole mode, not the round, so an island left out of a round
+ * (the trophy) leaves its cell empty instead of shifting the others.
+ */
+function islandCells(
+  upgrades: readonly UpgradeDefinition[],
+  categories: readonly { readonly id: string }[],
+): Map<string, { row: number; col: number }> {
+  const placed = categories.flatMap(({ id }) => {
+    const ps = upgrades.filter((u) => u.category === id && u.position).map((u) => u.position!)
+    if (ps.length === 0) return []
+    const xs = ps.map((p) => p.x)
+    return [{ id, x: (Math.min(...xs) + Math.max(...xs)) / 2, y: Math.min(...ps.map((p) => p.y)) }]
+  })
+  const rows = snapToGrid(
+    placed.map((p) => p.y),
+    ISLAND_GRID_SNAP,
+  )
+  const cols = snapToGrid(
+    placed.map((p) => p.x),
+    ISLAND_GRID_SNAP,
+  )
+  return new Map(placed.map((p, i) => [p.id, { row: rows[i], col: cols[i] }]))
+}
+
+/**
  * Each category as an island: a `<g>` of circles, one per drawn node, filled
  * with the category's color (the group's opacity, set in CSS, merges the
  * circles into one blob), and a label centered above it. The label counts the
  * island's upgrades the player can buy now (when `counts`; the pre-game reader
- * has no player), and the minimap gets a dot where the label is.
+ * has no player), and the minimap gets a dot where the label is. The menu has
+ * the same buttons in a grid, each in its island's row and column.
  *
  * The tint and the count cover only drawn nodes, so Hidden / Peek never give a
  * hidden node away. The label sits over every node in the round, hidden or
@@ -367,12 +416,14 @@ function renderIslands(
   tree: readonly UpgradeDefinition[],
   isVisible: (id: string) => boolean,
   counts: boolean,
-): { islandsSvg: string; islandDots: string; labels: string } {
+): { islandsSvg: string; islandDots: string; labels: string; menu: string } {
   const modeDef = getModeDefinition(state.mode!)
   const flavor = getModeFlavor(modeDef)
+  const cells = islandCells(modeDef.upgrades, modeDef.categories ?? [])
   const groups: string[] = []
   const dots: string[] = []
   const labels: string[] = []
+  const menu: string[] = []
   for (const { id } of modeDef.categories ?? []) {
     const members = tree.filter((u) => u.category === id && u.position)
     if (members.length === 0) continue
@@ -393,17 +444,30 @@ function renderIslands(
     const buyable = counts ? drawn.filter((u) => canBuy(state, u)).length : 0
     const badge = buyable > 0 ? `<span class="tree-island-badge">${buyable}</span>` : ''
     const title = buyable > 0 ? `${name} — ${buyable} to buy now` : name
+    const content = `
+        <span class="tree-island-icon" aria-hidden="true">${escapeAttr(getCategoryIcon(flavor, id))}</span>
+        <span aria-hidden="true">${name}</span>
+        ${badge}`
     labels.push(`
       <button class="tree-island-label" type="button" data-island="${id}"
               style="left: ${x}px; top: ${y}px; --island-color: ${color}"
-              aria-label="${title}" title="${title}">
-        <span class="tree-island-icon" aria-hidden="true">${escapeAttr(getCategoryIcon(flavor, id))}</span>
-        <span aria-hidden="true">${name}</span>
-        ${badge}
+              aria-label="${title}" title="${title}">${content}
+      </button>`)
+    const cell = cells.get(id)
+    const place = cell ? `grid-row: ${cell.row}; grid-column: ${cell.col}; ` : ''
+    menu.push(`
+      <button class="tree-island-btn" type="button" data-island="${id}"
+              style="${place}--island-color: ${color}"
+              aria-label="${title}" title="${title}">${content}
       </button>`)
     if (buyable > 0) {
       dots.push(`<circle class="tree-island-dot" cx="${x}" cy="${y}" r="${ISLAND_DOT_RADIUS}" />`)
     }
   }
-  return { islandsSvg: groups.join(''), islandDots: dots.join(''), labels: labels.join('') }
+  return {
+    islandsSvg: groups.join(''),
+    islandDots: dots.join(''),
+    labels: labels.join(''),
+    menu: menu.join(''),
+  }
 }

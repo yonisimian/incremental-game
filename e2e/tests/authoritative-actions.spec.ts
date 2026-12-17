@@ -5,6 +5,7 @@ import {
   opponentScore,
   ownScore,
   rematchRoomMatch,
+  showUpgrade,
   startRoomMatch,
   unlockClicking,
 } from './fixtures/journeys.js'
@@ -231,9 +232,7 @@ test('ACT-07 detail dialog supports locked, cancel, backdrop, and Escape paths',
   const observer = await players.create('Detail-B')
   await Promise.all([actor.open(), observer.open()])
   await startRoomMatch(actor, observer, { type: 'timed', durationSec: 35 })
-  await openPanel(actor.page, 1)
-
-  const locked = actor.page.locator('[data-upgrade="be-mf-mr"]')
+  const locked = await showUpgrade(actor.page, 'be-mf-mr')
   await locked.click()
   await expect(actor.page.locator('#upgrade-detail-buy')).toBeDisabled()
   await actor.page.locator('#upgrade-detail-cancel').click()

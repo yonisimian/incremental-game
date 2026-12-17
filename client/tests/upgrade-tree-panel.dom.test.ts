@@ -285,6 +285,43 @@ describe('upgrade tree panel islands', () => {
     expect(islands()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'])
   })
 
+  /** Each menu button's `row/column`, by island. */
+  const cells = (): Record<string, string> =>
+    Object.fromEntries(
+      [...document.querySelectorAll<HTMLElement>('.tree-island-btn')].map((b): [string, string] => {
+        const style = b.getAttribute('style') ?? ''
+        const row = /grid-row: (\d+)/.exec(style)?.[1]
+        const col = /grid-column: (\d+)/.exec(style)?.[1]
+        return [b.dataset.island ?? '', `${row}/${col}`]
+      }),
+    )
+
+  it("lays the whole map's menu out as the map: each island in its row and column", () => {
+    mountTree(makeState(0))
+    expect(cells()).toEqual({
+      c0: '1/1',
+      c1: '1/2',
+      c2: '1/3',
+      c3: '2/1',
+      c4: '2/2',
+      c5: '2/3',
+      c6: '3/1',
+      c7: '3/2',
+      c8: '3/3',
+    })
+  })
+
+  it("leaves the trophy's cell empty in a timed round, so nothing shifts", () => {
+    const timed = getAvailableUpgrades(mode, {
+      type: 'timed',
+      label: '⏱ Timed',
+      durationSec: ROUND_DURATION_SEC,
+    })
+    mountTree({ ...makeState(0), upgrades: timed })
+    expect(cells()).not.toHaveProperty('c0')
+    expect(cells()).toMatchObject({ c1: '1/2', c3: '2/1' })
+  })
+
   it('keeps the canvas zoom in --tree-zoom, for the labels', () => {
     mountTree(makeState(0))
     const canvas = document.getElementById('tree-canvas')!
@@ -317,6 +354,12 @@ describe('upgrade tree panel islands', () => {
       mountTree({ ...makeState(0), matchId: 'fly-open' })
       expect(zoom()).toBeLessThan(1)
       expect(viewport().classList.contains('zoomed-in')).toBe(false)
+    })
+
+    it('marks the viewport as a map, settled, so the stylesheet shows only labels until zoomed in', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-map' })
+      expect(viewport().classList.contains('tree-map')).toBe(true)
+      expect(viewport().classList.contains('settling')).toBe(false)
     })
 
     it('flies into an island from its label, and back out from ⤢', () => {

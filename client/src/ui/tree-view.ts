@@ -132,12 +132,14 @@ function frameMinimap(frame: Element, view: Readonly<PanZoomState>, width: numbe
  * Size the SVG to every node position; +200px slack covers the nodes' own
  * size. Shift it via left/top when coords go negative, so SVG-local (0,0)
  * stays on canvas (0,0). A map (a mode with categories) also gets a button back
- * to the whole of it, and the minimap.
+ * to the whole of it, the minimap, and the menu of islands; its `tree-map`
+ * class shows only that menu until zoomed in (style.css).
  */
 function renderShell({
   islandsSvg,
   islandDots,
   labels,
+  menu,
   edgesSvg,
   nodes,
   bounds,
@@ -147,12 +149,13 @@ function renderShell({
                aria-label="Show the whole map">⤢</button>`
     : ''
   const minimap = islandsSvg ? renderMinimap(islandsSvg, islandDots, bounds) : ''
+  const islandMenu = islandsSvg ? `<div class="tree-island-menu">${menu}</div>` : ''
   const svgOffsetX = Math.min(0, bounds.minX)
   const svgOffsetY = Math.min(0, bounds.minY)
   const svgW = bounds.maxX - svgOffsetX + 200
   const svgH = bounds.maxY - svgOffsetY + 200
   return `
-    <div class="tree-viewport" id="tree-viewport">
+    <div class="tree-viewport${islandsSvg ? ' tree-map settling' : ''}" id="tree-viewport">
       <div class="tree-canvas" id="tree-canvas">
         <svg class="tree-edges" width="${svgW}" height="${svgH}" overflow="visible"
              style="left: ${svgOffsetX}px; top: ${svgOffsetY}px">
@@ -161,6 +164,7 @@ function renderShell({
         <div class="tree-island-labels">${labels}</div>
         ${nodes}
       </div>
+      ${islandMenu}
       ${overview}
       ${minimap}
     </div>
@@ -198,6 +202,10 @@ export function mountTreeView(
       if (frame) frameMinimap(frame, view, width, height)
     },
   })
+  // The opening view is in place: lay it out without transitions (measuring
+  // forces the layout), then let later zooms fade the trees in and out.
+  viewport.getBoundingClientRect()
+  viewport.classList.remove('settling')
   const flyToIsland = (id: string): void => {
     panZoom.flyTo(fitView(viewport, islandBounds(options.upgrades, id)))
   }
