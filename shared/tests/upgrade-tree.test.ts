@@ -104,9 +104,9 @@ describe('idler tree conversion (golden)', () => {
   it('flattens to the expected absolute positions', () => {
     const positionById = new Map(getModeDefinition('idler').upgrades.map((u) => [u.id, u.position]))
     expect(positionById.get('goal')).toEqual({ x: 48, y: 48 })
-    expect(positionById.get('sc-af-cp')).toEqual({ x: 792, y: 144 })
-    // sc-mf-cp is a layout child of sc-af-cp (offset 0,96) → absolute (792, 240).
-    expect(positionById.get('sc-mf-cp')).toEqual({ x: 792, y: 240 })
+    expect(positionById.get('sc-unlock')).toEqual({ x: 792, y: 144 })
+    // sc-af-cp is a layout child of sc-unlock (offset 0,96) → absolute (792, 240).
+    expect(positionById.get('sc-af-cp')).toEqual({ x: 792, y: 240 })
     expect(positionById.get('sh-unlock')).toEqual({ x: 888, y: 432 })
   })
 })

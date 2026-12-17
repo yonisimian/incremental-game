@@ -50,20 +50,6 @@ async function loadGame(): Promise<GameModule> {
   return await import('../src/game.js')
 }
 
-/** Re-register the idler with clicking locked behind an upgrade nobody owns. */
-async function gateClicks(): Promise<void> {
-  const shared = await import('@game/shared')
-  const base = shared.getModeDefinition('idler')
-  shared.registerMode('idler', {
-    ...base,
-    upgrades: base.upgrades.map((u) =>
-      u.id === 'sc-af-cp'
-        ? { ...u, effects: [...(u.effects ?? []), { type: 'systemUnlock', system: 'click' }] }
-        : u,
-    ),
-  })
-}
-
 const defaultTimedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
 
 const idlerDef = getModeDefinition('idler')
@@ -83,7 +69,7 @@ function makeRoundStart(overrides: Partial<RoundStartMessage> = {}): RoundStartM
 
 const defaultUpgrades: Record<string, number> = {
   'sh-unlock': 0,
-  'a-unlock': 0,
+  'sc-unlock': 0,
 }
 
 function makeStateUpdate(overrides: Partial<StateUpdateMessage> = {}): StateUpdateMessage {
@@ -261,10 +247,10 @@ describe('game.ts', () => {
       expect(game.getState().player.score).toBe(0)
     })
 
-    it('is a no-op while clicking is locked', async () => {
-      await gateClicks()
+    it('is a no-op while clicking is locked', () => {
       enterIdlerPlaying(game)
       expect(game.getState().screen).toBe('playing')
+      game.handleServerMessage(makeStateUpdate()) // sc-unlock: 0
 
       game.doClick()
       expect(game.getState().player.score).toBe(0)
@@ -745,7 +731,7 @@ describe('game.ts', () => {
           },
         }),
       )
-      game.doBuy('a-unlock') // costs 50, optimistic
+      game.doBuy('sc-unlock') // costs 50, optimistic
 
       // Server acks all pending batches and reports the post-purchase state
       game.handleServerMessage(
@@ -754,7 +740,7 @@ describe('game.ts', () => {
           player: {
             score: 50,
             resources: { r0: 0 },
-            upgrades: { ...defaultUpgrades, 'a-unlock': 1 },
+            upgrades: { ...defaultUpgrades, 'sc-unlock': 1 },
             generators: {},
             pendingAttacks: [],
             meta: {},
@@ -764,7 +750,7 @@ describe('game.ts', () => {
 
       // No pending → adopts server state exactly
       expect(game.getState().player.resources.r0).toBe(0)
-      expect(game.getState().player.upgrades['a-unlock']).toBe(1)
+      expect(game.getState().player.upgrades['sc-unlock']).toBe(1)
     })
 
     it('replays unacked purchases on top of server state', () => {
@@ -785,9 +771,9 @@ describe('game.ts', () => {
         }),
       )
 
-      // Buy a-unlock (costs 50) — optimistic
-      game.doBuy('a-unlock')
-      expect(game.getState().player.upgrades['a-unlock']).toBe(1)
+      // Buy sc-unlock (costs 50) — optimistic
+      game.doBuy('sc-unlock')
+      expect(game.getState().player.upgrades['sc-unlock']).toBe(1)
       expect(game.getState().player.resources.r0).toBe(0)
 
       // Server sends update that hasn't seen the buy yet (ackSeq=0)
@@ -806,7 +792,7 @@ describe('game.ts', () => {
       )
 
       // Pending purchase should be replayed on top of server state
-      expect(game.getState().player.upgrades['a-unlock']).toBe(1)
+      expect(game.getState().player.upgrades['sc-unlock']).toBe(1)
       expect(game.getState().player.resources.r0).toBe(5) // 55 - 50
     })
 
@@ -1243,7 +1229,7 @@ describe('game.ts', () => {
           player: {
             score: amount,
             resources: { r0: amount, r1: 0 },
-            upgrades: { 'sh-unlock': 1, 'a-unlock': 0 },
+            upgrades: { 'sh-unlock': 1, 'sc-unlock': 0 },
             generators: {},
             pendingAttacks: [],
             meta: { highlight: 'r0' },
@@ -1255,8 +1241,8 @@ describe('game.ts', () => {
     it('deducts r0 for r0-cost upgrades', () => {
       enterIdlerPlaying(game)
       giveR0(game, 50)
-      game.doBuy('a-unlock') // costs 50 r0
-      expect(game.getState().player.upgrades['a-unlock']).toBe(1)
+      game.doBuy('sc-unlock') // costs 50 r0
+      expect(game.getState().player.upgrades['sc-unlock']).toBe(1)
       expect(game.getState().player.resources.r0).toBe(0)
     })
   })
@@ -1521,7 +1507,7 @@ describe('game.ts', () => {
           player: {
             score: 0,
             resources: { r0: 0, r1: 0 },
-            upgrades: {},
+            upgrades: { 'sc-unlock': 1 },
             generators: {},
             pendingAttacks: [],
             meta: { highlight: 'r0' },
@@ -1533,7 +1519,7 @@ describe('game.ts', () => {
         }),
       )
       game.doClick()
-      // The base +1 plus the mirrored 4.
+      // sc-unlock's +1 plus the mirrored 4.
       expect(game.getState().player.resources.r0).toBe(5)
     })
 
@@ -1547,7 +1533,7 @@ describe('game.ts', () => {
             player: {
               score: 0,
               resources: { r0: 0, r1: 0 },
-              upgrades: {},
+              upgrades: { 'sc-unlock': 1 },
               generators: {},
               pendingAttacks: [],
               activePacts: [{ pact: 'p3', expiresAtSec: 12 }],
@@ -1590,14 +1576,14 @@ describe('game.ts', () => {
   // ── Idler: doClick ─────────────────────────────────────────────────
 
   describe('idler doClick', () => {
-    /** Both buckets empty, so a click's credit reads directly. */
-    function emptyBuckets(g: GameModule): void {
+    /** Unlock clicking (sc-unlock grants +1 clickIncome) with both buckets empty. */
+    function unlockClicking(g: GameModule): void {
       g.handleServerMessage(
         makeStateUpdate({
           player: {
             score: 0,
             resources: { r0: 0, r1: 0 },
-            upgrades: {},
+            upgrades: { 'sc-unlock': 1 },
             generators: {},
             pendingAttacks: [],
             meta: { highlight: 'r0' },
@@ -1616,7 +1602,7 @@ describe('game.ts', () => {
           player: {
             score: 0,
             resources: { r0: 0, r1: 0 },
-            upgrades: {},
+            upgrades: { 'sc-unlock': 1 },
             generators: {},
             pendingAttacks: [],
             meta: { highlight: 'r0' },
@@ -1632,7 +1618,7 @@ describe('game.ts', () => {
 
     it('credits a clicked non-score resource without adding to score', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       game.doClick('r1')
       const s = game.getState()
       expect(s.player.resources.r1).toBe(1) // click income credited to r1
@@ -1642,7 +1628,7 @@ describe('game.ts', () => {
 
     it('credits the score resource and adds to score', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       game.doClick('r0') // r0 is the score resource
       const s = game.getState()
       expect(s.player.resources.r0).toBe(1)
@@ -1651,7 +1637,7 @@ describe('game.ts', () => {
 
     it('defaults to the score resource when no target is given', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       game.doClick()
       const s = game.getState()
       expect(s.player.resources.r0).toBe(1)
@@ -1660,7 +1646,7 @@ describe('game.ts', () => {
 
     it('falls back to the score resource for an unknown target', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       game.doClick('bogus')
       const s = game.getState()
       expect(s.player.resources.r0).toBe(1)
@@ -1672,14 +1658,14 @@ describe('game.ts', () => {
   // ── Click target (cycled by the Z hotkey) ──────────────────────────
 
   describe('click target', () => {
-    /** Both buckets empty, so a click's credit reads directly. */
-    function emptyBuckets(g: GameModule): void {
+    /** Unlock clicking with both buckets empty so the Z hotkey is active. */
+    function unlockClicking(g: GameModule): void {
       g.handleServerMessage(
         makeStateUpdate({
           player: {
             score: 0,
             resources: { r0: 0, r1: 0 },
-            upgrades: {},
+            upgrades: { 'sc-unlock': 1 },
             generators: {},
             pendingAttacks: [],
             meta: {},
@@ -1690,20 +1676,20 @@ describe('game.ts', () => {
 
     it('defaults to the score resource', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       expect(game.getClickTarget(idlerDef)).toBe('r0') // r0 is the score resource
     })
 
     it('cycleClickTarget advances to the next resource', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       game.cycleClickTarget()
       expect(game.getClickTarget(idlerDef)).toBe('r1')
     })
 
     it('cycleClickTarget wraps back to the first resource', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       game.cycleClickTarget() // r0 -> r1
       game.cycleClickTarget() // r1 -> r0 (wrap)
       expect(game.getClickTarget(idlerDef)).toBe('r0')
@@ -1711,7 +1697,7 @@ describe('game.ts', () => {
 
     it('doClick() with no target uses the cycled target', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       game.cycleClickTarget() // now targeting r1
       game.doClick()
       const s = game.getState()
@@ -1722,7 +1708,7 @@ describe('game.ts', () => {
 
     it('an explicit doClick target still wins over the cycled target', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       game.cycleClickTarget() // targeting r1
       game.doClick('r0') // explicit target overrides
       const s = game.getState()
@@ -1730,9 +1716,9 @@ describe('game.ts', () => {
       expect(s.player.score).toBe(1)
     })
 
-    it('cycleClickTarget is a no-op when clicking is locked', async () => {
-      await gateClicks()
+    it('cycleClickTarget is a no-op when clicking is locked', () => {
       enterIdlerPlaying(game)
+      game.handleServerMessage(makeStateUpdate()) // sc-unlock: 0 → clicking locked
       game.cycleClickTarget()
       expect(game.getClickTarget(idlerDef)).toBe('r0') // unchanged
     })
@@ -1745,7 +1731,7 @@ describe('game.ts', () => {
 
     it('resets to the score resource when a new round starts', () => {
       enterIdlerPlaying(game)
-      emptyBuckets(game)
+      unlockClicking(game)
       game.cycleClickTarget() // now targeting r1
       expect(game.getClickTarget(idlerDef)).toBe('r1')
 

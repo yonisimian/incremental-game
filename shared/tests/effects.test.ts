@@ -15,7 +15,7 @@ import {
   hasEnemyDataAccess,
   HIGHLIGHT_FACTOR_TARGET,
   isAttackUnlocked,
-  isHighlightActive,
+  isClickUnlocked,
   isDynamicEffect,
   isEffectAllowedOn,
   isPartnerDirectedEffect,
@@ -1517,12 +1517,13 @@ describe('unlock gates granted by mode-level starting effects', () => {
     expect(isGeneratorUnlocked(createInitialState(mode), unlocked, mode)).toBe(true)
   })
 
-  it('systemUnlock activates highlight, which an upgrade otherwise gates', () => {
+  it('systemUnlock activates click, which an upgrade otherwise gates', () => {
     const base = baseline()
-    expect(isHighlightActive(createInitialState(base), base)).toBe(false)
+    const locked = { ...createInitialState(base), upgrades: {} }
+    expect(isClickUnlocked(locked, base)).toBe(false)
 
-    const mode = withStarting({ type: 'systemUnlock', system: 'highlight' })
-    expect(isHighlightActive(createInitialState(mode), mode)).toBe(true)
+    const mode = withStarting({ type: 'systemUnlock', system: 'click' })
+    expect(isClickUnlocked(locked, mode)).toBe(true)
   })
 
   it('systemUnlock activates the highlight battery, which is hidden by default', () => {

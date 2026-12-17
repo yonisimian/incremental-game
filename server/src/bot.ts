@@ -334,7 +334,12 @@ export class IdlerBot implements BotStrategy {
       if (!def) return
       const reason = purchaseBlockReason(state, next.id, this.upgradeMap, this.modeDef)
       if (reason === 'locked-by-attack') return
-      if (reason === 'attack-slots' || reason === 'pact-slots' || reason === 'choice-group') {
+      if (
+        reason === 'maxed' ||
+        reason === 'attack-slots' ||
+        reason === 'pact-slots' ||
+        reason === 'choice-group'
+      ) {
         this.planIndex++
         continue
       }

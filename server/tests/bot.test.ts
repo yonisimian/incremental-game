@@ -337,7 +337,7 @@ describe('Bot', () => {
         resources: { r0: 50, r1: 20 },
         generators: {},
         meta: { highlight: 'r0' as const },
-        upgrades: {},
+        upgrades: { 'sc-unlock': 1 },
         pendingAttacks: [],
       }
 
@@ -385,8 +385,7 @@ describe('Bot', () => {
       /** Advance the bot past the plan steps it already owns, up to the trophy. */
       function botAtTrophy(): IdlerBot {
         const bot = new IdlerBot(stubMode(attackUpgrades))
-        // be-af-mr, a-unlock, unlock-a0 are affordable (owned or free) and get
-        // emitted-and-advanced; the 1500 trophy is not, so the plan holds there.
+        // Owned steps are skipped; the 1500 trophy is unaffordable, so the plan holds there.
         for (let i = 0; i < 4; i++) bot.decide(stateWith(100))
         return bot
       }
@@ -397,7 +396,8 @@ describe('Bot', () => {
         const bot = new IdlerBot(stubMode(attackUpgrades))
         const buys: string[] = []
         for (let i = 0; i < 6; i++) {
-          for (const a of bot.decide(stateWith(100))) if (a.type === 'buy') buys.push(a.upgradeId)
+          for (const a of bot.decide(stateWith(100, { upgrades: {} })))
+            if (a.type === 'buy') buys.push(a.upgradeId)
         }
         expect(buys).toContain('a-unlock')
         expect(buys).toContain('unlock-a0')

@@ -2805,7 +2805,7 @@ describe('Match', () => {
 
       /**
        * p3 as Drum Accord: one-sided, open 10s, giving the partner 3 clicks/s.
-       * `gateClicks` locks clicking behind an upgrade nobody owns.
+       * `gateClicks` starts players without the click unlock.
        */
       function withDrums(body: () => void, gateClicks = false) {
         const base = getModeDefinition('idler')
@@ -2813,14 +2813,7 @@ describe('Match', () => {
         const drums: ModeDefinition = {
           ...patched,
           upgrades: gateClicks
-            ? patched.upgrades.map((u) =>
-                u.id === 'sc-af-cp'
-                  ? {
-                      ...u,
-                      effects: [...(u.effects ?? []), { type: 'systemUnlock', system: 'click' }],
-                    }
-                  : u,
-              )
+            ? patched.upgrades.map((u) => (u.id === 'sc-unlock' ? { ...u, startOwned: false } : u))
             : patched.upgrades,
           pacts: patched.pacts.map((p) =>
             p.id === 'p3'

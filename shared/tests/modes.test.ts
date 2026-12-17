@@ -260,6 +260,12 @@ describe('createInitialState', () => {
     expect(state.meta.highlight).toBe('r0')
   })
 
+  it('seeds startOwned upgrades at one level and the rest at zero', () => {
+    const state = createInitialState(getModeDefinition('idler'))
+    expect(state.upgrades['sc-unlock']).toBe(1)
+    expect(state.upgrades['sh-unlock']).toBe(0)
+  })
+
   it('returns independent copies (no shared references)', () => {
     const def = getModeDefinition('idler')
     const a = createInitialState(def)

@@ -28,12 +28,6 @@
       "value": 1
     },
     {
-      "type": "baseModifier",
-      "stage": "additive",
-      "field": "clickIncome",
-      "value": 1
-    },
-    {
       "type": "attackSlots",
       "attackKind": "active",
       "value": 3
@@ -628,6 +622,12 @@
           "name": "⚙️ Capitalism",
           "icon": "⚙️",
           "description": "Your most-owned generator type produces ×3. Exclusive with Pyramid and Socialism."
+        },
+        {
+          "id": "sc-unlock",
+          "name": "🖱️ Click",
+          "icon": "🖱️",
+          "description": "Unlock clicking: earn 1 resource per click."
         },
         {
           "id": "sc-af-cp",
@@ -1945,16 +1945,19 @@
       ]
     },
     {
-      "id": "sc-af-cp",
+      "id": "sc-unlock",
       "cost": {
         "r0": {
-          "baseCost": 25,
-          "scaleType": "exponential",
-          "scaleFactor": 1.15
+          "baseCost": 50
         }
       },
-      "purchaseLimit": null,
+      "purchaseLimit": 1,
+      "startOwned": true,
       "effects": [
+        {
+          "type": "systemUnlock",
+          "system": "click"
+        },
         {
           "type": "baseModifier",
           "stage": "additive",
@@ -1968,31 +1971,60 @@
       },
       "children": [
         {
-          "id": "sc-mf-cp",
+          "id": "sc-af-cp",
           "cost": {
             "r0": {
-              "baseCost": 200,
+              "baseCost": 25,
               "scaleType": "exponential",
-              "scaleFactor": 1.5
+              "scaleFactor": 1.15
             }
           },
           "purchaseLimit": null,
           "prerequisites": {
             "type": "upgrade",
-            "id": "sc-af-cp"
+            "id": "sc-unlock"
           },
           "effects": [
             {
               "type": "baseModifier",
-              "stage": "multiplicative",
+              "stage": "additive",
               "field": "clickIncome",
-              "value": 1.1
+              "value": 1
             }
           ],
           "offset": {
             "x": 0,
             "y": 96
-          }
+          },
+          "children": [
+            {
+              "id": "sc-mf-cp",
+              "cost": {
+                "r0": {
+                  "baseCost": 200,
+                  "scaleType": "exponential",
+                  "scaleFactor": 1.5
+                }
+              },
+              "purchaseLimit": null,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sc-af-cp"
+              },
+              "effects": [
+                {
+                  "type": "baseModifier",
+                  "stage": "multiplicative",
+                  "field": "clickIncome",
+                  "value": 1.1
+                }
+              ],
+              "offset": {
+                "x": 0,
+                "y": 96
+              }
+            }
+          ]
         },
         {
           "id": "sc-clicking",
@@ -2006,7 +2038,7 @@
           "comingSoon": true,
           "prerequisites": {
             "type": "upgrade",
-            "id": "sc-af-cp"
+            "id": "sc-unlock"
           },
           "offset": {
             "x": 96,
@@ -2025,7 +2057,7 @@
           "comingSoon": true,
           "prerequisites": {
             "type": "upgrade",
-            "id": "sc-af-cp"
+            "id": "sc-unlock"
           },
           "offset": {
             "x": 192,
@@ -2297,7 +2329,7 @@
           "purchaseLimit": 1,
           "prerequisites": {
             "type": "upgrade",
-            "id": "sc-af-cp"
+            "id": "sc-unlock"
           },
           "effects": [
             {
