@@ -1,6 +1,6 @@
-# 53 — Category navigation and names
+# 55 — Category navigation and names
 
-## Status: Implemented
+## Status: Implemented, then replaced by [56 — the upgrade map](56-upgrade-map.md)
 
 Built as planned, with these differences:
 
@@ -14,14 +14,14 @@ Built as planned, with these differences:
 - **Tests.** The tree-file test of the categories' roots lives in
   `shared/tests/upgrade-tree.test.ts`, next to the existing category test.
 
-Follows [52 — per-category upgrade sub-trees](52-upgrade-category-subtrees.md)
+Follows [54 — per-category upgrade sub-trees](54-upgrade-category-subtrees.md)
 (PR #178). Lands on the same branch, `feat/upgrade-category-subtrees`.
 
 ---
 
 ## Problem
 
-Playtesting the category view from 52 showed:
+Playtesting the category view from 54 showed:
 
 - Switching category opens at the minimum zoom (0.2), so small categories are
   tiny specks in the middle of the viewport.
@@ -173,5 +173,5 @@ One commit each:
 8. `feat(client): category ruler`
 9. `docs(plans): 53 as built`
 
-If knip refuses `getCategoryIcon` before the ruler uses it (as in 51 and 52),
+If knip refuses `getCategoryIcon` before the ruler uses it (as in 51 and 54),
 commit 4 drops the lookup and commit 8 adds it.

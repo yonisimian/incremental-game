@@ -1,4 +1,4 @@
-# 54 — The upgrade map
+# 56 — The upgrade map
 
 ## Status: Implemented
 
@@ -43,8 +43,8 @@ label shows a 1. True, but it carries little information until the economy
 grows.
 
 Replaces the one-category-at-a-time view from
-[52](52-upgrade-category-subtrees.md) and
-[53](53-category-navigation.md) with a single map of category islands. Built
+[54](54-upgrade-category-subtrees.md) and
+[55](55-category-navigation.md) with a single map of category islands. Built
 on `feat/upgrade-map`, branched from `feat/upgrade-category-subtrees`, which
 stays unmerged until this lands.
 
@@ -52,7 +52,7 @@ stays unmerged until this lands.
 
 ## Problem
 
-The category view from 52/53 broke the tree into pieces, but playtesting
+The category view from 54/55 broke the tree into pieces, but playtesting
 showed:
 
 - Moving between categories is slow. The arrows step one at a time, and the
@@ -99,7 +99,7 @@ Checked against `idler.json`:
 - **Every category's roots are available from the start** (except Espionage's
   `d-alert`, which waits for the first attack suffered). No island is ever
   locked as a whole, so there's no "locked island" state to design.
-- Categories already have abstract ids, names and icons (53). Only the color
+- Categories already have abstract ids, names and icons (55). Only the color
   is new.
 
 ---
@@ -125,7 +125,7 @@ Checked against `idler.json`:
 | Overlays                   | The overview button and the minimap float over the viewport, so the tree gets the panel's full height.                                                                       |
 | Animation                  | Fly-to eases over about 300 ms. Any pointer input cancels it. Reduced motion jumps instead.                                                                                  |
 | Keyboard and search        | Not planned. They rely on knowing names, and don't help on a phone. The minimap covers the same need by place and color.                                                     |
-| Pan/zoom memory            | One view per match, kept across tab switches (as before 52). The per-category views go.                                                                                      |
+| Pan/zoom memory            | One view per match, kept across tab switches (as before 54). The per-category views go.                                                                                      |
 | The round's missing trophy | An island with no upgrade this round (the Goal outside trophy rounds) isn't drawn: no tint, no label, not on the minimap.                                                    |
 
 ---
@@ -203,7 +203,7 @@ half and its Settings section), their CSS and tests. `roundCategories` and
 ## Edge cases
 
 - **Viewport not laid out** (zero size, hidden tab): fits fall back to
-  `MIN_ZOOM`, as in 53.
+  `MIN_ZOOM`, as in 55.
 - **A one-node island** (Goal): the fit is capped at `FIT_MAX_ZOOM`, so the
   node stays its normal size.
 - **Label wider than its island** at overview zoom: the label's max width is

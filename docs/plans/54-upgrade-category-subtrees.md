@@ -1,4 +1,4 @@
-# 52 — Per-category upgrade sub-trees
+# 54 — Per-category upgrade sub-trees
 
 ## Status: Implemented
 
