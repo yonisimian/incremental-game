@@ -61,7 +61,6 @@ export function bundleSize(opts: BundleSizeOptions): Plugin {
     },
 
     closeBundle: {
-      sequential: true,
       order: 'post',
       handler() {
         const assetsDir = join(resolvedOutDir, 'assets')
