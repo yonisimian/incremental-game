@@ -1,7 +1,7 @@
 import { getModeDefinition } from '@game/shared'
 import type { Panel } from '../panels.js'
 import { type GameState, startingPlayer } from '../../game.js'
-import { renderUpgradeTree } from '../components.js'
+import { renderUpgradeTree, type UpgradeTreeRender } from '../components.js'
 import {
   type TreeVisibility,
   getTreeVisibility,
@@ -9,16 +9,12 @@ import {
   visibleUpgradeIds,
 } from '../tree-visibility.js'
 import { openUpgradeDetail, updateUpgradeDetail, resetUpgradeDetail } from '../upgrade-detail.js'
-import { centeredPanZoom, type PanZoomHandle, type PanZoomState } from '../pan-zoom.js'
-import { MIN_ZOOM, mountTreeView } from '../tree-view.js'
+import type { PanZoomHandle, PanZoomState } from '../pan-zoom.js'
+import { mountTreeView } from '../tree-view.js'
 
 // ─── Tunables ────────────────────────────────────────────────────────
 //
-// Tweak this to change how the tree starts; the zoom range lives in tree-view.ts.
-// `INITIAL_ZOOM` is clamped to [MIN_ZOOM, MAX_ZOOM], so make sure it sits
-// inside the range or it'll snap to the nearest bound on mount.
-
-const INITIAL_ZOOM = MIN_ZOOM
+// The zoom range, the fit and the map's navigation live in tree-view.ts.
 
 /** The reveal animation that always runs (reduced motion too); its end clears the pulse. */
 const REVEAL_RING_ANIMATION = 'tree-reveal-ring'
@@ -29,7 +25,7 @@ const REVEAL_RING_ANIMATION = 'tree-reveal-ring'
 // on match boundary (avoid stale state leaking into a fresh run).
 
 let panZoomHandle: PanZoomHandle | null = null
-let lastPanZoomState: PanZoomState | null = null
+let savedView: PanZoomState | null = null
 let lastMatchId: string | null = null
 let prevHtml = ''
 
@@ -46,14 +42,12 @@ let prevHtml = ''
 //
 // A pulse ends on the ring animation's `animationend` (see bind()), so its
 // length lives only in the CSS. Until then every render keeps the `revealed`
-// class, because `syncNodes` copies attributes from fresh markup.
+// class, because `syncButtons` copies attributes from fresh markup.
 
 let seenIds = new Set<string>()
 const pulsing = new Set<string>()
 /** The visibility mode `seenIds` was seeded under; a mid-match change re-seeds it. */
 let seenMode: TreeVisibility | null = null
-
-// ─── Helpers ─────────────────────────────────────────────────────────
 
 /** Record upgrades that became visible since the last render; each starts a pulse. */
 function trackReveals(visible: ReadonlySet<string>): void {
@@ -82,7 +76,8 @@ function renderVisibleTree(state: Readonly<GameState>, newMatch = false) {
     seenMode = mode
     pulsing.clear()
   }
-  if (mode === 'full') return renderUpgradeTree(state)
+  // The tree is a map of category islands.
+  if (mode === 'full') return renderUpgradeTree(state, { islands: true })
 
   const unlocked = unlockedUpgradeIds(state)
   trackReveals(visibleUpgradeIds(state, mode, unlocked))
@@ -92,7 +87,13 @@ function renderVisibleTree(state: Readonly<GameState>, newMatch = false) {
     stubs: mode === 'hidden',
     pulsing,
     unlocked,
+    islands: true,
   })
+}
+
+/** Everything a render draws, to tell whether an update changed anything. */
+function treeHtml(tree: UpgradeTreeRender): string {
+  return tree.islandsSvg + tree.islandDots + tree.edgesSvg + tree.labels + tree.menu + tree.nodes
 }
 
 /** End a node's reveal pulse when its ring animation finishes. */
@@ -112,33 +113,33 @@ export const upgradeTreePanel: Panel = {
   icon: '🌳',
 
   render(container, state) {
-    // 1. Snapshot the previous incarnation's pan/zoom BEFORE tearing it down.
+    // 1. Save the previous incarnation's pan/zoom BEFORE tearing it down.
     //    (Order matters: must come before the match-boundary reset, otherwise
     //    a fresh match would receive the previous match's pan/zoom.)
     if (panZoomHandle) {
-      lastPanZoomState = { ...panZoomHandle.getState() }
+      savedView = { ...panZoomHandle.getState() }
       panZoomHandle.cleanup()
       panZoomHandle = null
     }
 
-    // 2. Match boundary → discard the snapshot we just took. Pan/zoom resets
-    //    to centered defaults at the start of every new game, and the reveal
-    //    tracking re-seeds in renderVisibleTree.
+    // 2. Match boundary → discard the saved view. Every new game opens on the
+    //    whole map, and the reveal tracking re-seeds in renderVisibleTree.
     const newMatch = state.matchId !== lastMatchId
     if (newMatch) {
-      lastPanZoomState = null
       lastMatchId = state.matchId
+      savedView = null
     }
 
-    // 3. Build fresh DOM and wire pan/zoom, seeded from saved state or
-    //    centered defaults. Re-rendering wipes the container (and any open
-    //    detail popup mounted inside the viewport), so clear popup state to match.
+    // 3. Build fresh DOM and wire pan/zoom, seeded from the saved view, or
+    //    fitted to the whole map on a match's first visit. Re-rendering wipes
+    //    the container (and any open detail popup mounted inside the viewport),
+    //    so clear popup state to match.
     resetUpgradeDetail()
     const tree = renderVisibleTree(state, newMatch)
-    prevHtml = tree.edgesSvg + tree.nodes
+    prevHtml = treeHtml(tree)
     panZoomHandle = mountTreeView(container, tree, {
-      initialState: (viewport) =>
-        lastPanZoomState ?? centeredPanZoom(viewport, tree.bounds, INITIAL_ZOOM),
+      upgrades: state.upgrades,
+      savedView,
       // Tree nodes open a detail popup (with Buy/Cancel) instead of buying on click.
       onActivate: openUpgradeDetail,
     }).panZoom
@@ -151,53 +152,66 @@ export const upgradeTreePanel: Panel = {
   update(state) {
     // Keep the open detail popup's live fields (cost / Buy-enabled) in sync.
     updateUpgradeDetail(state)
-    const { edgesSvg, nodes } = renderVisibleTree(state)
-    const html = edgesSvg + nodes
+    const tree = renderVisibleTree(state)
+    const html = treeHtml(tree)
     if (html === prevHtml) return
     prevHtml = html
     const canvas = document.getElementById('tree-canvas')
     if (!canvas) return
-    // Refresh the SVG + nodes but keep the canvas element itself
+    // Refresh the SVG, labels and nodes but keep the canvas element itself
     // (its inline `transform` style is the live pan/zoom and must persist).
     const svg = canvas.querySelector<SVGSVGElement>('.tree-edges')
-    if (svg) svg.innerHTML = edgesSvg
-    syncNodes(canvas, nodes)
+    if (svg) svg.innerHTML = tree.islandsSvg + tree.edgesSvg
+    const minimap = document.querySelector('.tree-minimap-islands')
+    if (minimap) minimap.innerHTML = tree.islandsSvg + tree.islandDots
+    const labels = canvas.querySelector('.tree-island-labels')
+    if (labels) syncButtons(labels, tree.labels, '.tree-island-label', 'island', null)
+    const menu = document.querySelector('.tree-island-menu')
+    if (menu) syncButtons(menu, tree.menu, '.tree-island-btn', 'island', null)
+    syncButtons(canvas, tree.nodes, '.tree-node', 'upgrade', labels)
   },
 }
 
 /**
- * Patch the node buttons in place from freshly rendered markup. Replacing them
- * would drop any click whose pointerdown landed on the old button. A node that
- * wasn't there before (a reveal in the Hidden / Peek modes) goes in at its tree
- * position, so DOM order still matches a full render.
+ * Patch the `selector` buttons under `parent` in place from freshly rendered
+ * markup, matching them by their `data-<key>`. Replacing them would drop any
+ * click whose pointerdown landed on the old button. A button that wasn't there
+ * before (a node revealed in the Hidden / Peek modes) goes in at its place in
+ * the markup, after `first` (or at the start), so DOM order still matches a
+ * full render.
  */
-function syncNodes(canvas: HTMLElement, nodesHtml: string): void {
+function syncButtons(
+  parent: Element,
+  html: string,
+  selector: string,
+  key: string,
+  first: Element | null,
+): void {
   const template = document.createElement('template')
-  template.innerHTML = nodesHtml
-  const current = new Map<string, HTMLButtonElement>()
-  for (const node of canvas.querySelectorAll<HTMLButtonElement>('.tree-node')) {
-    current.set(node.dataset.upgrade ?? '', node)
-  }
-  // The element the next new node goes after: the edges layer, then each node in turn.
-  let prev: Element | null = canvas.querySelector('.tree-edges')
-  for (const next of template.content.querySelectorAll<HTMLButtonElement>('.tree-node')) {
-    const id = next.dataset.upgrade ?? ''
-    const node = current.get(id)
+  template.innerHTML = html
+  const keyOf = (el: Element) => el.getAttribute(`data-${key}`) ?? ''
+  const current = new Map<string, Element>()
+  for (const el of parent.querySelectorAll(selector)) current.set(keyOf(el), el)
+  // The element the next new button goes after: `first`, then each button in turn.
+  let prev = first
+  for (const next of template.content.querySelectorAll(selector)) {
+    const id = keyOf(next)
+    const el = current.get(id)
     current.delete(id)
-    if (!node) {
+    if (!el) {
       if (prev) prev.after(next)
-      else canvas.prepend(next)
+      else parent.prepend(next)
       prev = next
       continue
     }
-    prev = node
-    for (const { name } of [...node.attributes]) {
-      if (!next.hasAttribute(name)) node.removeAttribute(name)
+    prev = el
+    for (const { name } of [...el.attributes]) {
+      if (!next.hasAttribute(name)) el.removeAttribute(name)
     }
     for (const { name, value } of next.attributes) {
-      if (node.getAttribute(name) !== value) node.setAttribute(name, value)
+      if (el.getAttribute(name) !== value) el.setAttribute(name, value)
     }
-    if (node.innerHTML !== next.innerHTML) node.innerHTML = next.innerHTML
+    if (el.innerHTML !== next.innerHTML) el.innerHTML = next.innerHTML
   }
   for (const stale of current.values()) stale.remove()
 }

@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import type { GamePlayer } from './player.js'
 
@@ -101,10 +101,38 @@ export async function resign(page: Page): Promise<void> {
   await btn.click()
 }
 
-export async function buyUpgrade(page: Page, upgradeId: string): Promise<void> {
+/**
+ * Open the upgrade tree and fly into the island holding `upgradeId`, unless the
+ * node is already on screen. The whole map shows only its menu of islands, and
+ * a view zoomed into another island clips the node, so go out to the whole map
+ * first.
+ */
+export async function showUpgrade(page: Page, upgradeId: string): Promise<Locator> {
   await openPanel(page, 1)
   const node = page.locator(`[data-upgrade="${upgradeId}"]`)
+  if (!(await onScreen(page, node))) {
+    const overview = page.locator('.tree-overview-btn')
+    if (await overview.isVisible()) await overview.click()
+    const island = await node.getAttribute('data-category')
+    await page.locator(`.tree-island-btn[data-island="${island}"]`).click()
+  }
   await expect(node).toBeVisible()
+  return node
+}
+
+/** Whether `node` shows and its center lies inside the tree's viewport. */
+async function onScreen(page: Page, node: Locator): Promise<boolean> {
+  if (!(await node.isVisible())) return false
+  const box = await node.boundingBox()
+  const view = await page.locator('#tree-viewport').boundingBox()
+  if (!box || !view) return false
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  return x > view.x && x < view.x + view.width && y > view.y && y < view.y + view.height
+}
+
+export async function buyUpgrade(page: Page, upgradeId: string): Promise<void> {
+  const node = await showUpgrade(page, upgradeId)
   await node.click()
   const buy = page.locator('#upgrade-detail-buy')
   await expect(buy).toBeEnabled()

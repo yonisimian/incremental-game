@@ -110,13 +110,60 @@ function renderEdges(positioned: readonly PositionedNode[]): string {
   return lines.join('')
 }
 
-/** Build the canvas inner content (edges + node cards) and its bounds. */
-export function renderCanvas(tree: TreeFile, selectedId: string | null): CanvasRender {
-  const positioned = walkPositioned(tree)
+// Island tints and labels, matching the game's upgrade map: the same radius
+// and gap, so what lines up here lines up there.
+const ISLAND_RADIUS = 72
+const ISLAND_LABEL_GAP = 56
+
+/**
+ * Each category as an island, as the game's map draws it: a tint of circles in
+ * its color (`svg`) and its name above (`labels`). Both carry `data-island`, so
+ * a press on either drags the whole category.
+ */
+function renderIslands(
+  tree: TreeFile,
+  positioned: readonly PositionedNode[],
+): { svg: string; labels: string } {
+  const svg: string[] = []
+  const labels: string[] = []
+  for (const flavor of tree.flavors[0]?.categories ?? []) {
+    const members = positioned.filter((p) => p.category === flavor.id)
+    if (members.length === 0) continue
+    const circles = members.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${ISLAND_RADIUS}" />`)
+    svg.push(
+      `<g class="ed-island" data-island="${escapeHtml(flavor.id)}" fill="${escapeHtml(flavor.color)}">${circles.join('')}</g>`,
+    )
+    const xs = members.map((p) => p.x)
+    const x = (Math.min(...xs) + Math.max(...xs)) / 2
+    const y = Math.min(...members.map((p) => p.y)) - ISLAND_LABEL_GAP
+    labels.push(`
+      <div class="ed-island-label" data-island="${escapeHtml(flavor.id)}"
+           style="left:${x}px; top:${y}px; color:${escapeHtml(flavor.color)}"
+           title="Drag to move the whole category">
+        ${escapeHtml(`${flavor.icon} ${flavor.name}`)}
+      </div>`)
+  }
+  return { svg: svg.join(''), labels: labels.join('') }
+}
+
+/**
+ * Build the canvas inner content (edges + node cards) and its bounds, for one
+ * category or, when `categoryId` is `null`, the whole tree. The whole tree also
+ * draws the islands: their tints go under the edges, their labels under the
+ * nodes.
+ */
+export function renderCanvas(
+  tree: TreeFile,
+  selectedId: string | null,
+  categoryId: string | null = null,
+): CanvasRender {
+  const all = walkPositioned(tree)
+  const positioned = categoryId === null ? all : all.filter((p) => p.category === categoryId)
   const icons = iconMap(tree)
+  const islands = categoryId === null ? renderIslands(tree, positioned) : { svg: '', labels: '' }
   return {
-    edgesSvg: renderEdges(positioned),
-    nodes: positioned.map((p) => renderNode(p, selectedId, icons)).join(''),
+    edgesSvg: islands.svg + renderEdges(positioned),
+    nodes: islands.labels + positioned.map((p) => renderNode(p, selectedId, icons)).join(''),
     bounds: computeBounds(positioned),
   }
 }

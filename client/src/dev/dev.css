@@ -546,6 +546,31 @@ body {
   gap: 8px;
 }
 
+/* Second toolbar row: the category on the canvas, and its management buttons. */
+.ed-category-bar {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.ed-category-icon {
+  width: 3rem;
+  text-align: center;
+}
+
+.ed-category-color {
+  width: 2.25rem;
+  height: 2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.ed-category-name {
+  width: 14rem;
+  font-weight: 600;
+}
+
 /* ─── Form sections (resources, generators) ───────────────────────── */
 
 .ed-form-root,
@@ -861,6 +886,24 @@ body {
 .ed-edges {
   position: absolute;
   pointer-events: none;
+}
+
+/* Islands (All view): the game map's category tints, which drag the whole
+   category. The edges layer ignores the pointer; a tint takes it. */
+.ed-island {
+  opacity: 0.18;
+  pointer-events: auto;
+  cursor: grab;
+}
+
+.ed-island-label {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font-size: 28px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: grab;
+  user-select: none;
 }
 
 .ed-edge {

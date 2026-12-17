@@ -1187,6 +1187,208 @@ kbd {
   stroke-dasharray: 4 6;
 }
 
+/* Category islands (the whole-tree view): a blob of circles per category in its
+   color. The opacity is on the group, not the circles, so overlapping circles
+   merge into one flat tint instead of darkening where they meet. */
+.tree-island {
+  opacity: 0.14;
+  /* The edges layer ignores the pointer; a tint takes it, to fly to its island. */
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* Back to the whole map: floats in the viewport's corner, over the tree. Shown
+   only when zoomed in, so it never covers a label of the whole map. */
+.tree-overview-btn {
+  position: absolute;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    visibility 0.2s;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  color: var(--text);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The whole map in the other corner, with a frame for what's on screen. Shown
+   only when zoomed in, like the overview button. Its aspect ratio comes from
+   the map, inline. */
+.tree-minimap {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  width: 5rem;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  cursor: pointer;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.2s,
+    visibility 0.2s;
+}
+
+/* Stronger than on the map: the minimap's islands are only a few px across. */
+.tree-minimap-islands .tree-island {
+  opacity: 0.75;
+}
+
+.tree-minimap-frame {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+
+.tree-viewport.zoomed-in .tree-overview-btn,
+.tree-viewport.zoomed-in .tree-minimap {
+  visibility: visible;
+  opacity: 1;
+}
+
+/* The whole map shows only the menu of islands, the way into each one; the
+   nodes, edges, tints and in-map labels fade in once zoomed in, and the menu
+   fades out. Hidden, not just transparent, so what's hidden can't be tapped or
+   reached with Tab. */
+.tree-map :is(.tree-edges, .tree-node, .tree-island-labels, .tree-island-menu) {
+  transition:
+    border-color 0.15s,
+    opacity 0.2s,
+    visibility 0.2s;
+}
+
+.tree-map:not(.zoomed-in) :is(.tree-edges, .tree-node, .tree-island-labels),
+.tree-map.zoomed-in .tree-island-menu {
+  visibility: hidden;
+  opacity: 0;
+}
+
+/* Set for the moment the map mounts, so a restored view opens as it was
+   instead of fading between the menu and the trees. */
+.tree-map.settling
+  :is(
+    .tree-edges,
+    .tree-node,
+    .tree-island-labels,
+    .tree-island-menu,
+    .tree-overview-btn,
+    .tree-minimap
+  ) {
+  transition: none;
+}
+
+/* The whole map's menu: a compact grid of the islands, centered in the
+   viewport, each button in its island's row and column on the map (inline), so
+   the grid reads as the map drawn small. The grid passes drags through to the
+   map; only its buttons take the pointer. */
+.tree-island-menu {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-auto-columns: minmax(0, 6.5rem);
+  gap: 0.6rem;
+  place-content: center;
+  padding: 1rem 0.75rem;
+  pointer-events: none;
+}
+
+/* Island labels sit between the tints and the nodes. */
+.tree-island-labels {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* An island's button: its icon and name in its color. Two of them per island:
+   a label on the map, and a cell of the whole map's menu. */
+.tree-island-label,
+.tree-island-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--island-color) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  color: var(--island-color);
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+}
+
+/* The label on the map, centered above its island's top node. It divides by
+   the canvas zoom (kept in --tree-zoom by pan/zoom), so it stays one size on
+   screen. Anchored at its bottom center, which the scale keeps in place. */
+.tree-island-label {
+  position: absolute;
+  width: max-content;
+  max-width: 5rem;
+  transform: translate(-50%, -100%) scale(calc(1 / var(--tree-zoom, 1)));
+  transform-origin: 50% 100%;
+}
+
+/* A cell of the menu: as wide as its column, and roomier than the label. */
+.tree-island-btn {
+  position: relative;
+  justify-content: center;
+  min-height: 4.25rem;
+  padding: 0.5rem 0.35rem;
+  border-width: 1.5px;
+  border-radius: 12px;
+  font-size: 0.78rem;
+  pointer-events: auto;
+}
+
+.tree-island-icon {
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.tree-island-btn .tree-island-icon {
+  font-size: 1.5rem;
+}
+
+/* How many of the island's upgrades the player can buy now, on the label's
+   corner, like a notification count. */
+.tree-island-badge {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.45rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 0.65rem;
+  line-height: 1.1rem;
+}
+
+/* The minimap's mark on an island with something to buy. */
+.tree-island-dot {
+  fill: var(--accent);
+  stroke: var(--bg);
+  stroke-width: 16;
+}
+
 /* Tree nodes — fixed-size, icon-only buttons centered on their coords.
    Clicking opens the detail popup (Buy/Cancel), so nodes are never disabled. */
 .upgrade-btn.tree-node {
