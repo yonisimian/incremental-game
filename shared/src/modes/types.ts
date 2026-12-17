@@ -105,7 +105,7 @@ export interface ModeFlavor {
   readonly categories?: readonly CategoryFlavor[]
 }
 
-/** A group of upgrades the tree panel can show on its own. */
+/** A group of upgrades, drawn as one island on the tree map. */
 export interface CategoryDefinition {
   /** Abstract category id (e.g. 'c0'); the name lives in the flavor. */
   readonly id: string

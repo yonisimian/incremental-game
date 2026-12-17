@@ -119,6 +119,31 @@ describe('tree editor categories', () => {
     mount()
     expect(button('ed-cat-delete').disabled).toBe(true)
   })
+
+  it('drops a selection that a re-mounted tree puts in another category', () => {
+    const { tree } = mount()
+    document
+      .querySelector('.ed-node[data-node-id="goal"]')!
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    window.dispatchEvent(new PointerEvent('pointerup'))
+    expect(button('ed-delete-btn').disabled).toBe(false)
+
+    // An import where the goal sits in the second category re-mounts the view.
+    const imported = cloneTree(tree)
+    imported.categories[1].upgrades.push(...imported.categories[0].upgrades.splice(0))
+    view!.unmount()
+    document.body.innerHTML = ''
+    const host = document.createElement('div')
+    document.body.appendChild(host)
+    view!.mount(host, {
+      tree: imported,
+      markDirty: () => {},
+      setStatus: () => {},
+      requestRefresh: () => {},
+    })
+    expect(drawn()).toEqual([])
+    expect(button('ed-delete-btn').disabled).toBe(true)
+  })
 })
 
 describe('tree editor islands', () => {

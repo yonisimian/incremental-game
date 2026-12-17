@@ -143,6 +143,13 @@ export function createTreeView(): EditorView {
       const ids = (): string[] => tree.categories.map((c) => c.id)
       if (lastCategory === null || !ids().includes(lastCategory)) lastCategory = ids()[0]
       if (categoryId !== null && !ids().includes(categoryId)) categoryId = lastCategory
+      if (
+        selectedId !== null &&
+        categoryId !== null &&
+        categoryOf(tree, selectedId) !== categoryId
+      ) {
+        selectedId = null
+      }
 
       // Delete acts on the current selection, so it's only enabled when there is
       // one. A new root needs a category to go in, so Add with nothing selected
@@ -227,7 +234,12 @@ export function createTreeView(): EditorView {
           categories: listCategories(tree),
           categoryById: new Map(walkPositioned(tree).map((p) => [p.node.id, p.category])),
           onMoveCategory: (target) => {
-            if (!moveToCategory(tree, node.id, target)) return
+            const result = moveToCategory(tree, node.id, target)
+            if (!result.ok) {
+              ctx.setStatus(result.reason, true)
+              renderInspectorOnly()
+              return
+            }
             ctx.markDirty()
             ctx.setStatus(`Moved ${node.id} to ${target}`)
             // Follow the node unless the whole tree is on screen.

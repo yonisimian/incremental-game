@@ -575,17 +575,40 @@ export function removeCategory(tree: TreeFile, id: string): MutationResult {
 /**
  * Move a node, with its subtree, to the top level of another category. Its
  * absolute position is kept (a root's offset is from the origin, which every
- * category shares). `false` when either id is unknown or nothing changes.
+ * category shares). Refused when a prerequisite would then cross categories,
+ * which the game rejects on load.
  */
-export function moveToCategory(tree: TreeFile, nodeId: string, categoryId: string): boolean {
-  if (!tree.categories.some((c) => c.id === categoryId)) return false
-  if (categoryOf(tree, nodeId) === categoryId) return false
-  const abs = nodePosition(tree, nodeId)
-  const node = abs && detachNode(tree, nodeId)
-  if (!node) return false
-  node.offset = { x: abs.x, y: abs.y }
-  addNode(tree, null, node, categoryId)
-  return true
+export function moveToCategory(tree: TreeFile, nodeId: string, categoryId: string): MutationResult {
+  if (!tree.categories.some((c) => c.id === categoryId)) {
+    return { ok: false, reason: `No category '${categoryId}'` }
+  }
+  const positioned = walkPositioned(tree)
+  const from = positioned.find((p) => p.node.id === nodeId)
+  if (!from) return { ok: false, reason: `No node '${nodeId}'` }
+  if (from.category === categoryId) return { ok: false, reason: `${nodeId} is in ${categoryId}` }
+
+  const moving = new Set(subtreeIds(from.node))
+  const after = new Map(
+    positioned.map((p) => [p.node.id, moving.has(p.node.id) ? categoryId : p.category]),
+  )
+  const broken = positioned.flatMap((p) =>
+    prerequisiteRefs(p.node)
+      .filter(
+        (req) =>
+          (moving.has(p.node.id) || moving.has(req)) &&
+          after.has(req) &&
+          after.get(req) !== after.get(p.node.id),
+      )
+      .map((req) => `${p.node.id} requires ${req}`),
+  )
+  if (broken.length > 0) {
+    return { ok: false, reason: `Prerequisites would cross categories: ${broken.join(', ')}` }
+  }
+
+  detachNode(tree, nodeId)
+  from.node.offset = { x: from.x, y: from.y }
+  addNode(tree, null, from.node, categoryId)
+  return { ok: true }
 }
 
 // ─── Resources + generators ──────────────────────────────────────────

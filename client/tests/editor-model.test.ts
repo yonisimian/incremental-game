@@ -1530,13 +1530,25 @@ describe('categories', () => {
 
   it('moves a node with its subtree to another category, keeping its place', () => {
     const tree = twoCategories()
-    expect(moveToCategory(tree, 'b', second)).toBe(true)
+    expect(moveToCategory(tree, 'b', second)).toEqual({ ok: true })
     expect(categoryOf(tree, 'b')).toBe(second)
     expect(categoryOf(tree, 'c')).toBe(second)
     expect(parentOf(tree, 'b')).toBeNull()
     expect(nodePosition(tree, 'b')).toEqual({ x: 100, y: 50 })
     expect(nodePosition(tree, 'c')).toEqual({ x: 110, y: 60 })
-    expect(moveToCategory(tree, 'b', second)).toBe(false)
+    expect(moveToCategory(tree, 'b', second)).toMatchObject({ ok: false })
+  })
+
+  it('refuses a move that would leave a prerequisite crossing categories', () => {
+    const tree = twoCategories()
+    // d requires a: moving either one alone splits the pair.
+    expect(moveToCategory(tree, 'd', second)).toEqual({
+      ok: false,
+      reason: 'Prerequisites would cross categories: d requires a',
+    })
+    expect(moveToCategory(tree, 'a', second)).toMatchObject({ ok: false })
+    expect(categoryOf(tree, 'a')).toBe(first)
+    expect(categoryOf(tree, 'd')).toBe(first)
   })
 
   it('refuses a parent in another category', () => {
