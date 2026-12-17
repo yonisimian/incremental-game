@@ -30,7 +30,7 @@ const CostEntrySchema = z
     scaleFactor: z.number().positive().optional(),
   })
   .refine((e) => (e.scaleType === undefined) === (e.scaleFactor === undefined), {
-    message: 'scaleType and scaleFactor must be set together (or both omitted for a flat cost)',
+    error: 'scaleType and scaleFactor must be set together (or both omitted for a flat cost)',
   })
 
 /** Cost as a `currency → CostEntry` map (e.g. `{ r0: { baseCost: 15 } }`). */

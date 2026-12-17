@@ -35,7 +35,7 @@ const schema = z
     scalingFactor: z.number().gt(1).optional(),
   })
   .refine((p) => p.costFactor !== undefined || p.scalingFactor !== undefined, {
-    message:
+    error:
       'enemyCostModifier must set costFactor or scalingFactor (a ref setting neither is inert)',
     path: ['costFactor'],
   })
