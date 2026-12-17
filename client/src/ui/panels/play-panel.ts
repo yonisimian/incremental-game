@@ -32,10 +32,10 @@ function renderClickButtons(state: Readonly<GameState>): string {
     .map((key) => {
       const isTarget = key === clickTarget
       return `
-      <button class="click-card" id="click-btn-${key}" aria-label="Click for ${getResourceName(flavor, key)}">
+      <button class="click-card" id="click-btn-${key}">
         <kbd class="click-card-hotkey" aria-hidden="true"${isTarget ? '' : ' hidden'}>Space</kbd>
         <span class="click-card-emoji" aria-hidden="true">${getResourceIcon(flavor, key)}</span>
-        <span class="click-card-name">${getResourceName(flavor, key)}</span>
+        <span class="sr-only">Click for </span><span class="click-card-name">${getResourceName(flavor, key)}</span>
       </button>`
     })
     .join('')

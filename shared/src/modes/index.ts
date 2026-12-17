@@ -1242,7 +1242,7 @@ export function createInitialState(mode: ModeDefinition): PlayerState {
   return {
     score: 0,
     resources: { ...mode.initialResources },
-    upgrades: Object.fromEntries(mode.upgrades.map((u) => [u.id, 0])),
+    upgrades: Object.fromEntries(mode.upgrades.map((u) => [u.id, u.startOwned ? 1 : 0])),
     generators: Object.fromEntries(mode.generators.map((g) => [g.id, 0])),
     pendingAttacks: [],
     meta: structuredClone(mode.initialMeta),

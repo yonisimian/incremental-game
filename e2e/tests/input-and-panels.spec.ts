@@ -8,7 +8,7 @@ import {
   showUpgrade,
   startBotMatch,
   startRoomMatch,
-  unlockClicking,
+  openClicker,
   waitForEnded,
 } from './fixtures/journeys.js'
 import { expectUnchanged } from './fixtures/assertions.js'
@@ -20,7 +20,7 @@ test('INPUT-01 Ctrl panel navigation skips locks and maintains ARIA', async ({ p
   const observer = await players.create('Panel-B')
   await Promise.all([actor.open(), observer.open()])
   await startRoomMatch(actor, observer, { type: 'timed', durationSec: 90 })
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
   await earn(actor.page, 120) // a-unlock + ir-unlock + e-se-mr
   await buyUpgrade(actor.page, 'a-unlock')
   await buyUpgrade(actor.page, 'ir-unlock')
@@ -39,7 +39,7 @@ test('INPUT-02 repeat and modifier guards do not emit extra click actions', asyn
   const wire = new WireObserver(actor.page)
   await Promise.all([actor.open(), observerPlayer.open()])
   await startRoomMatch(actor, observerPlayer, { type: 'timed', durationSec: 35 })
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
 
   await actor.page.locator('.playing-top').click()
   const sentBefore = wire.sent('ACTION_BATCH').length

@@ -85,6 +85,8 @@ export interface UpgradeDefinition {
   readonly choiceLabel?: string
   /** Shown on the tree but never purchasable — a feature announced ahead of its release. */
   readonly comingSoon?: boolean
+  /** Every player starts the round owning one level of this upgrade. */
+  readonly startOwned?: boolean
   /**
    * Which upgrades must be owned before this one is buyable: a recursive
    * `all` / `any` expression over upgrade and meta requirements.

@@ -197,6 +197,7 @@ const UpgradeNodeSchema = z
     choiceGroup: z.string().optional(),
     choiceLabel: z.string().optional(),
     comingSoon: z.boolean().optional(),
+    startOwned: z.boolean().optional(),
     prerequisites: PrerequisiteSchema.optional(),
     goalType: z.enum(['timed', 'target-score', 'buy-upgrade']).optional(),
     effects: z.array(EffectRefSchema).optional(),

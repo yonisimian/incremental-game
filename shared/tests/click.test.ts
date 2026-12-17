@@ -24,17 +24,18 @@ function clickIncome(state: PlayerState, def: ModeDefinition): number {
 }
 
 describe('isClickUnlocked', () => {
-  it('is locked until the unlock upgrade is owned', () => {
+  it('starts unlocked, and gates clicking on owning sc-unlock', () => {
     const { def, state } = idlerState()
-    expect(isClickUnlocked(state, def)).toBe(false)
-    state.upgrades['sc-unlock'] = 1
     expect(isClickUnlocked(state, def)).toBe(true)
+    state.upgrades['sc-unlock'] = 0
+    expect(isClickUnlocked(state, def)).toBe(false)
   })
 })
 
 describe('clicker upgrade click income', () => {
   it('yields no click income before clicking is unlocked', () => {
     const { def, state } = idlerState()
+    state.upgrades['sc-unlock'] = 0
     expect(clickIncome(state, def)).toBe(0)
   })
 

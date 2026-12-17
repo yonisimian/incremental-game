@@ -428,6 +428,20 @@ function buildComingSoonField(ctx: InspectorContext): HTMLElement {
   return field('Availability', label)
 }
 
+function buildStartOwnedField(ctx: InspectorContext): HTMLElement {
+  const box = el('input')
+  box.type = 'checkbox'
+  box.checked = ctx.node.startOwned === true
+  box.addEventListener('change', () => {
+    if (box.checked) ctx.node.startOwned = true
+    else delete ctx.node.startOwned
+    ctx.onChange()
+  })
+  const label = el('label', 'ed-checkbox')
+  label.append(box, document.createTextNode(' owned at round start'))
+  return field('Start', label)
+}
+
 function buildPrerequisitesSection(ctx: InspectorContext): HTMLElement {
   const section = el('div', 'ed-section')
   section.append(el('h4', 'ed-section-title', 'Prerequisites'))
@@ -637,6 +651,7 @@ export function renderInspector(container: HTMLElement, ctx: InspectorContext): 
     cost.element,
     buildPurchaseLimitSection(ctx, cost.refresh),
     buildComingSoonField(ctx),
+    buildStartOwnedField(ctx),
     buildPrerequisitesSection(ctx),
     buildEffectsSection({
       effectHost: 'upgrade',

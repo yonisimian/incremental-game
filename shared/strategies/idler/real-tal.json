@@ -4,10 +4,6 @@
   "mode": "idler",
   "actions": [
     {
-      "kind": "buy",
-      "upgradeId": "sc-unlock"
-    },
-    {
       "kind": "set_click_rate",
       "resource": "r0",
       "cps": 8.5

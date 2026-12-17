@@ -149,15 +149,14 @@ export function opponentScore(page: Page) {
   return page.locator('#opponent-score, #opponent-bar-score')
 }
 
-export async function unlockClicking(page: Page): Promise<void> {
-  await buyUpgrade(page, 'sc-unlock')
+export async function openClicker(page: Page): Promise<void> {
   await openPanel(page, 0)
   await expect(page.locator('#click-btn-r0')).toBeVisible()
 }
 
 /**
  * Click Wood until the header shows more than `amount` (keep it under 1000, where
- * the header prints plain digits). Clicking must already be unlocked. The clicks
+ * the header prints plain digits). The Play panel must already be open. The clicks
  * run in-page, three per 200 ms, so they stay under the server's 20 clicks/s cap
  * however slow the browser round-trip is.
  */
@@ -176,7 +175,7 @@ export async function earn(page: Page, amount: number): Promise<void> {
 }
 
 export async function finishTargetMatch(player: GamePlayer): Promise<void> {
-  await unlockClicking(player.page)
+  await openClicker(player.page)
   const click = player.page.locator('#click-btn-r0')
   await click.evaluate((button) => {
     for (let i = 0; i < 10; i += 1) (button as HTMLButtonElement).click()
