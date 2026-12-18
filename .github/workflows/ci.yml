@@ -21,26 +21,11 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Build shared
-        run: pnpm --filter @game/shared build
-
-      - name: Typecheck
-        run: pnpm typecheck
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Lint CSS classes
-        run: pnpm lint:css
-
-      - name: Format check
-        run: pnpm format:check
+      - name: Static checks
+        run: pnpm verify
 
       - name: Test
         run: pnpm test
-
-      - name: Balance check
-        run: pnpm check:balance
 
       - name: Build client (includes bundle size check)
         run: pnpm --filter client build
