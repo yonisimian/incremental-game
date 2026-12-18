@@ -180,7 +180,10 @@ export function formatNumber(value: number, decimals = 0): string {
 export function formatDecimal(value: number, maxDecimals = 2): string {
   if (!isFinite(value)) return String(value)
   if (Math.abs(value) >= 1000) return formatNumber(value)
-  const text = value.toFixed(maxDecimals).replace(/\.?0+$/, '')
+  const fixed = value.toFixed(maxDecimals)
+  // Trim only a fraction's trailing zeros — at 0 places there is no point, and
+  // the zeros are the integer's own ("100", not "1").
+  const text = fixed.includes('.') ? fixed.replace(/\.?0+$/, '') : fixed
   return applyDecimalSeparator(text, current.decimalSeparator)
 }
 
