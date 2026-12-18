@@ -1,6 +1,6 @@
 # Purchase preview
 
-## Status: In progress · feat/purchase-preview
+## Status: In progress · feat/purchase-preview · [#197](https://github.com/yonisimian/incremental-game/pull/197)
 
 Steps 1–3 are built. Where the build differs from the plan below:
 
