@@ -28,7 +28,7 @@ pnpm format              # prettier write (format:check for CI)
 
 The client has a **DOM test tier**: files named `*.dom.test.ts` opt into happy-dom with `// @vitest-environment happy-dom` on line 1 and run under the normal `pnpm --filter client test`. Pick a tier with the "lowest tier that can fail truthfully" rule — see [.github/instructions/testing.instructions.md](.github/instructions/testing.instructions.md).
 
-`pre-push` hook runs `typecheck && format:check && lint && lint:css` — run these before pushing or the push fails. Commits use [conventional commits](https://www.conventionalcommits.org/) and land directly on `main`.
+`pre-push` hook runs `pnpm verify` (typecheck, format, lint, CSS/instructions/Markdown lints, balance check; `lint:md` includes `lint:links`, which checks every relative Markdown link) — run it before pushing or the push fails. Commits use [conventional commits](https://www.conventionalcommits.org/) and land directly on `main`.
 
 ## The shared-build dependency (most common gotcha)
 
@@ -76,6 +76,7 @@ Vanilla DOM, no framework. [client/src/game.ts](client/src/game.ts) = local stat
 
 - [docs/DESIGN.md](docs/DESIGN.md) — full architecture, game flow, deployment (Render), and the systems roadmap.
 - [docs/BALANCE.md](docs/BALANCE.md) — balancing framework and formulas.
+- `docs/plans/` — feature plans: `future/` (unscheduled), `wip/` (open branch), `done/` (numbered, with merge date, branch and PR). Rules in [.github/prompts/plan.prompt.md](.github/prompts/plan.prompt.md).
 
 ## Notes
 
