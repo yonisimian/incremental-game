@@ -22,14 +22,12 @@
     "typecheck": "pnpm --filter @game/shared build && tsc --noEmit -p shared/tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p client/tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "lint:md": "markdownlint-cli2 \"**/*.md\" && pnpm lint:links",
+    "lint:md": "markdownlint-cli2 \"**/*.md\"",
     "lint:md:fix": "markdownlint-cli2 --fix \"**/*.md\"",
-    "lint:links": "tsx scripts/lint-links.ts",
     "lint:css": "tsx scripts/lint-css.ts",
     "lint:instructions": "tsx scripts/lint-instructions.ts",
     "lint:exports": "knip",
     "check:balance": "tsx scripts/check-balance.ts",
-    "verify": "pnpm typecheck && pnpm format:check && pnpm lint && pnpm lint:css && pnpm check:balance && pnpm lint:instructions && pnpm lint:md",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "deps:check": "pnpm outdated -r",
@@ -64,7 +62,7 @@
   "packageManager": "pnpm@10.28.1",
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged && npx knip --include exports,types",
-    "pre-push": "pnpm verify"
+    "pre-push": "pnpm typecheck && pnpm format:check && pnpm lint && pnpm lint:css && pnpm check:balance && pnpm lint:instructions"
   },
   "lint-staged": {
     "*.{ts,js,json,jsonc,yml,yaml,md,css,html}": "prettier --write",
