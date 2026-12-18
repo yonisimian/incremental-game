@@ -5,7 +5,10 @@
 //  - mouse drag-pan, wheel zoom (anchored at cursor)
 //  - touch pan + pinch zoom (anchored at midpoint), simultaneous
 //  - click-vs-drag suppression so a finishing pan doesn't fire a click
+//  - animated flights to a target view, cancelled by any pan or zoom
 //
+import { prefersReducedMotion } from './vfx/shared.js'
+
 // Coordinates: world coords (x, y) live in canvas/SVG space; screen coords
 // use viewport-local pixels (event.clientX - rect.left). Pan/zoom transform:
 //   screenX = panX + worldX * zoom
@@ -33,6 +36,12 @@ interface PanZoomOptions {
    * over the viewport. Touch/pen panning is unaffected.
    */
   readonly mousePanButton?: number
+  /**
+   * Called after every pan/zoom change, and once on setup with the initial
+   * state. For things that follow the view, like labels that keep their
+   * on-screen size.
+   */
+  readonly onChange?: (state: Readonly<PanZoomState>) => void
 }
 
 export interface PanZoomHandle {
@@ -40,7 +49,16 @@ export interface PanZoomHandle {
   cleanup: () => void
   /** Snapshot the current pan/zoom state. */
   getState: () => Readonly<PanZoomState>
+  /**
+   * Glide to `target` over `durationMs` (zoom clamped to the range). Any pan,
+   * pinch or wheel cancels the flight where it is. Reduced motion, or a
+   * duration of 0, jumps straight there.
+   */
+  flyTo: (target: Readonly<PanZoomState>, durationMs?: number) => void
 }
+
+/** Default flight length, in ms. */
+const FLY_DURATION_MS = 300
 
 /** A world-space box, e.g. the tree's node positions. */
 interface WorldBounds {
@@ -102,6 +120,9 @@ export function setupPanZoom(
   let dragStartY = 0
   let dragMaxDist = 0 // max distance traveled, for click-vs-drag
 
+  // The running flight's animation frame, 0 when none.
+  let flight = 0
+
   // Pinch tracking (for two-pointer zoom + midpoint pan)
   let lastPinchDist = 0
   let lastMidX = 0
@@ -113,6 +134,7 @@ export function setupPanZoom(
 
   function applyTransform(): void {
     canvas.style.transform = `translate(${state.panX}px, ${state.panY}px) scale(${state.zoom})`
+    options.onChange?.(state)
   }
 
   function viewportLocal(e: { clientX: number; clientY: number }): { x: number; y: number } {
@@ -128,6 +150,47 @@ export function setupPanZoom(
     state.panX = anchorX - ((anchorX - state.panX) / z0) * z1
     state.panY = anchorY - ((anchorY - state.panY) / z0) * z1
     state.zoom = z1
+  }
+
+  function cancelFlight(): void {
+    if (flight !== 0) cancelAnimationFrame(flight)
+    flight = 0
+  }
+
+  function flyTo(target: Readonly<PanZoomState>, durationMs = FLY_DURATION_MS): void {
+    cancelFlight()
+    const zoom = clamp(target.zoom, minZoom, maxZoom)
+    if (durationMs <= 0 || prefersReducedMotion()) {
+      Object.assign(state, { panX: target.panX, panY: target.panY, zoom })
+      applyTransform()
+      return
+    }
+    // Glide the world point at the viewport's center, and the zoom (on a log
+    // scale, so zooming in and out feel alike), rather than pan and zoom
+    // separately, which would swing the view sideways mid-flight.
+    // Client sizes, like centeredPanZoom: a dialog's opening scale mustn't skew them.
+    const cx = viewport.clientWidth / 2
+    const cy = viewport.clientHeight / 2
+    const from = { x: (cx - state.panX) / state.zoom, y: (cy - state.panY) / state.zoom }
+    const to = { x: (cx - target.panX) / zoom, y: (cy - target.panY) / zoom }
+    const logFrom = Math.log(state.zoom)
+    const logTo = Math.log(zoom)
+    const start = performance.now()
+    const step = (now: number): void => {
+      const t = Math.min(1, (now - start) / durationMs)
+      if (t >= 1) {
+        // Land exactly on the target, not on a rounding error of it.
+        Object.assign(state, { panX: target.panX, panY: target.panY, zoom })
+      } else {
+        const e = 1 - (1 - t) ** 3 // ease-out cubic
+        state.zoom = Math.exp(logFrom + (logTo - logFrom) * e)
+        state.panX = cx - (from.x + (to.x - from.x) * e) * state.zoom
+        state.panY = cy - (from.y + (to.y - from.y) * e) * state.zoom
+      }
+      applyTransform()
+      flight = t < 1 ? requestAnimationFrame(step) : 0
+    }
+    flight = requestAnimationFrame(step)
   }
 
   function pinchDistance(): number {
@@ -187,6 +250,7 @@ export function setupPanZoom(
     // gestures like left double-click aren't swallowed by a pan. Touch/pen
     // (no meaningful `button`) always pans.
     if (e.pointerType === 'mouse' && e.button !== mousePanButton) return
+    cancelFlight()
     const local = viewportLocal(e)
     pointers.set(e.pointerId, local)
 
@@ -263,6 +327,7 @@ export function setupPanZoom(
 
   function onWheel(e: WheelEvent): void {
     e.preventDefault()
+    cancelFlight()
     const local = viewportLocal(e)
     const direction = e.deltaY > 0 ? -1 : 1
     applyZoomAt(state.zoom + direction * zoomStep, local.x, local.y)
@@ -286,6 +351,7 @@ export function setupPanZoom(
     cleanup() {
       if (cleanedUp) return
       cleanedUp = true
+      cancelFlight()
       viewport.removeEventListener('pointerdown', onPointerDown)
       viewport.removeEventListener('wheel', onWheel)
       viewport.removeEventListener('contextmenu', onContextMenu)
@@ -296,7 +362,24 @@ export function setupPanZoom(
     getState() {
       return state
     },
+    flyTo,
   }
+}
+
+interface Size {
+  readonly width: number
+  readonly height: number
+}
+
+/**
+ * The zoom that fits a world-space box of size `content` inside `viewport`
+ * (both in pixels), clamped to [`min`, `max`]. `min` when the viewport has no
+ * size yet (not laid out, or hidden).
+ */
+export function fitZoom(content: Size, viewport: Size, min: number, max: number): number {
+  if (viewport.width <= 0 || viewport.height <= 0) return min
+  const zoom = Math.min(viewport.width / content.width, viewport.height / content.height)
+  return Math.min(max, Math.max(min, zoom))
 }
 
 function clamp(value: number, min: number, max: number): number {

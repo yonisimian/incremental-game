@@ -5,9 +5,10 @@ import {
   earn,
   openPanel,
   resign,
+  showUpgrade,
   startBotMatch,
   startRoomMatch,
-  unlockClicking,
+  openClicker,
   waitForEnded,
 } from './fixtures/journeys.js'
 import { expectUnchanged } from './fixtures/assertions.js'
@@ -19,7 +20,7 @@ test('INPUT-01 Ctrl panel navigation skips locks and maintains ARIA', async ({ p
   const observer = await players.create('Panel-B')
   await Promise.all([actor.open(), observer.open()])
   await startRoomMatch(actor, observer, { type: 'timed', durationSec: 90 })
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
   await earn(actor.page, 120) // a-unlock + ir-unlock + e-se-mr
   await buyUpgrade(actor.page, 'a-unlock')
   await buyUpgrade(actor.page, 'ir-unlock')
@@ -38,7 +39,7 @@ test('INPUT-02 repeat and modifier guards do not emit extra click actions', asyn
   const wire = new WireObserver(actor.page)
   await Promise.all([actor.open(), observerPlayer.open()])
   await startRoomMatch(actor, observerPlayer, { type: 'timed', durationSec: 35 })
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
 
   await actor.page.locator('.playing-top').click()
   const sentBefore = wire.sent('ACTION_BATCH').length
@@ -85,7 +86,7 @@ test('INPUT-03 C, P, F6, and Escape execute their context-specific behavior', as
   await player.page.keyboard.press('p')
   await expect(player.page.locator('#pause-banner')).toBeHidden()
 
-  await player.page.locator('[data-upgrade="be-mf-mr"]').click()
+  await (await showUpgrade(player.page, 'be-mf-mr')).click()
   await player.page.keyboard.press('Escape')
   await expect(player.page.locator('#upgrade-detail')).toHaveCount(0)
   // Escape opens the Settings panel; resigning still takes the explicit two clicks.
@@ -174,4 +175,49 @@ test('INPUT-07 tree wheel/pan transform survives tab switches', async ({ players
   await openPanel(actor.page, 6)
   await openPanel(actor.page, 1)
   await expect(actor.page.locator('#tree-canvas')).toHaveAttribute('style', panned!)
+})
+
+test('INPUT-08 the whole map shows only a menu of the islands until zoomed in', async ({
+  players,
+}) => {
+  const player = await players.create('Map')
+  await player.open()
+  await startBotMatch(player, { type: 'timed', durationSec: 35 })
+  await openPanel(player.page, 1)
+  const node = player.page.locator('[data-upgrade="be-mf-mr"]')
+  const edges = player.page.locator('.tree-edges')
+  const island = await node.getAttribute('data-category')
+  const entry = player.page.locator(`.tree-island-btn[data-island="${island}"]`)
+  const label = player.page.locator(`.tree-island-label[data-island="${island}"]`)
+
+  await expect(entry).toBeVisible()
+  await expect(label).toBeHidden()
+  await expect(node).toBeHidden()
+  await expect(edges).toBeHidden()
+
+  // The menu's buttons sit apart, however narrow the panel.
+  const boxes = await player.page
+    .locator('.tree-island-btn')
+    .evaluateAll((buttons) => buttons.map((b) => b.getBoundingClientRect().toJSON() as DOMRect))
+  for (const [i, a] of boxes.entries()) {
+    for (const b of boxes.slice(i + 1)) {
+      const apart = a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top
+      expect(apart).toBe(true)
+    }
+  }
+
+  await entry.click()
+  await expect(node).toBeVisible()
+  await expect(edges).toBeVisible()
+  await expect(label).toBeVisible()
+  await expect(entry).toBeHidden()
+
+  // A restored zoomed-in view keeps its trees.
+  await openPanel(player.page, 6)
+  await openPanel(player.page, 1)
+  await expect(node).toBeVisible()
+
+  await player.page.locator('.tree-overview-btn').click()
+  await expect(node).toBeHidden()
+  await expect(entry).toBeVisible()
 })

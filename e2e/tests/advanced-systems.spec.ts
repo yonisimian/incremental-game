@@ -5,7 +5,7 @@ import {
   openPanel,
   resign,
   startRoomMatch,
-  unlockClicking,
+  openClicker,
   waitForEnded,
 } from './fixtures/journeys.js'
 import { expectUnchanged } from './fixtures/assertions.js'
@@ -48,7 +48,7 @@ test('SYS-01 Attack and Relations branches unlock their rendered cards', async (
   const observer = await players.create('Systems-B')
   await Promise.all([actor.open(), observer.open()])
   await startRoomMatch(actor, observer, { type: 'timed', durationSec: 90 })
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
   await earn(actor.page, 310) // a-unlock + node + ir-unlock + pact-node
 
   await buyUpgrade(actor.page, 'a-unlock')
@@ -73,10 +73,9 @@ test('SYS-02 espionage reveals only purchased resource, rate, and CPS tiers', as
   const spy = await players.create('Spy-A')
   const target = await players.create('Spy-B')
   const spyWire = new WireObserver(spy.page)
-  const targetWire = new WireObserver(target.page)
   await Promise.all([spy.open(), target.open()])
   await startRoomMatch(spy, target, { type: 'timed', durationSec: 90 })
-  await unlockClicking(spy.page)
+  await openClicker(spy.page)
   await earn(spy.page, 90) // e-se-mr + e-se-mr-ps + e-se-cps
 
   await buyUpgrade(spy.page, 'e-se-mr')
@@ -90,11 +89,8 @@ test('SYS-02 espionage reveals only purchased resource, rate, and CPS tiers', as
   await buyUpgrade(spy.page, 'e-se-mr-ps')
   await buyUpgrade(spy.page, 'e-se-cps')
   await waitForOwnedUpgrade(spyWire, 'e-se-cps')
-  await buyUpgrade(target.page, 'sc-unlock')
-  await waitForOwnedUpgrade(targetWire, 'sc-unlock')
   await openPanel(target.page, 0)
   for (let i = 0; i < 3; i += 1) await target.page.locator('#click-btn-r0').click()
-  await expect.poll(() => latestState(targetWire)?.player.upgrades['sc-unlock'] ?? 0).toBe(1)
   await expect.poll(() => latestState(spyWire)?.opponent.rates.r0).toEqual(expect.any(Number))
   await expect.poll(() => latestState(spyWire)?.opponent.peakCps ?? 0).toBeGreaterThan(0)
   await openPanel(spy.page, 5)
@@ -111,8 +107,8 @@ test('SYS-03 purchase feed is non-retroactive and sends each later purchase once
   const spyWire = new WireObserver(spy.page)
   await Promise.all([spy.open(), target.open()])
   await startRoomMatch(spy, target, { type: 'timed', durationSec: 90 })
-  // Earn up front: the target's clicking unlock must land before the feed opens.
-  await Promise.all([unlockClicking(spy.page), unlockClicking(target.page)])
+  // Earn up front, before the feed opens.
+  await Promise.all([openClicker(spy.page), openClicker(target.page)])
   await Promise.all([earn(spy.page, 100), earn(target.page, 100)])
 
   await buyUpgrade(target.page, 'a-unlock')
@@ -141,8 +137,8 @@ test('SYS-04 wire redaction progresses from generic to kind and concrete ID', as
   const targetWire = new WireObserver(target.page)
   await Promise.all([spy.open(), target.open()])
   await startRoomMatch(spy, target, { type: 'timed', durationSec: 90 })
-  // Earn up front: the target's clicking unlock must land before the feed opens.
-  await Promise.all([unlockClicking(spy.page), unlockClicking(target.page)])
+  // Earn up front, before the feed opens.
+  await Promise.all([openClicker(spy.page), openClicker(target.page)])
   await Promise.all([earn(spy.page, 200), earn(target.page, 270)])
   await buyUpgrade(spy.page, 'e-se-mr')
   await buyUpgrade(spy.page, 'e-se-mr-ps')
@@ -195,7 +191,7 @@ test('SYS-05 passive attack debuff reaches victim header and Data panel', async 
   const victim = await players.create('Debuff-B')
   await Promise.all([attacker.open(), victim.open()])
   await startRoomMatch(attacker, victim, { type: 'timed', durationSec: 90 })
-  await unlockClicking(attacker.page)
+  await openClicker(attacker.page)
   await earn(attacker.page, 130) // a-unlock + node-3
 
   await buyUpgrade(attacker.page, 'a-unlock')

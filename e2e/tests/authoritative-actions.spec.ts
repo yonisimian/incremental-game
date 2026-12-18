@@ -5,8 +5,9 @@ import {
   opponentScore,
   ownScore,
   rematchRoomMatch,
+  showUpgrade,
   startRoomMatch,
-  unlockClicking,
+  openClicker,
 } from './fixtures/journeys.js'
 import { displayedNumber } from './fixtures/assertions.js'
 import { WireObserver } from './fixtures/wire-observer.js'
@@ -50,7 +51,7 @@ test('ACT-01 optimistic purchase and click survive authoritative acknowledgement
   await startRoomMatch(actor, observer, { type: 'timed', durationSec: 35 })
 
   const before = displayedNumber(await ownScore(actor.page).textContent())
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
   const sentBefore = wire.sent('ACTION_BATCH').length
   await actor.page.locator('#click-btn-r0').click()
   const optimistic = displayedNumber(await ownScore(actor.page).textContent())
@@ -84,7 +85,7 @@ test('ACT-02 pointer, Space, and Z preserve the selected action resource', async
   const wire = new WireObserver(actor.page)
   await Promise.all([actor.open(), observerPlayer.open()])
   await startRoomMatch(actor, observerPlayer, { type: 'timed', durationSec: 35 })
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
 
   const sentBefore = wire.sent('ACTION_BATCH').length
   await actor.page.locator('#click-btn-r0').click()
@@ -182,7 +183,7 @@ test('ACT-05 excess rapid clicks reconcile down to the server-accepted state', a
   const wire = new WireObserver(actor.page)
   await Promise.all([actor.open(), observer.open()])
   await startRoomMatch(actor, observer, { type: 'timed', durationSec: 35 })
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
 
   // Burst 25 clicks and read the optimistic score in a single in-page pass. The
   // client credits each click synchronously, so doing it atomically prevents a
@@ -231,9 +232,7 @@ test('ACT-07 detail dialog supports locked, cancel, backdrop, and Escape paths',
   const observer = await players.create('Detail-B')
   await Promise.all([actor.open(), observer.open()])
   await startRoomMatch(actor, observer, { type: 'timed', durationSec: 35 })
-  await openPanel(actor.page, 1)
-
-  const locked = actor.page.locator('[data-upgrade="be-mf-mr"]')
+  const locked = await showUpgrade(actor.page, 'be-mf-mr')
   await locked.click()
   await expect(actor.page.locator('#upgrade-detail-buy')).toBeDisabled()
   await actor.page.locator('#upgrade-detail-cancel').click()
@@ -252,7 +251,7 @@ test('ACT-08 Data telemetry records actions and resets for a rematch', async ({ 
   const observer = await players.create('Data-B')
   await Promise.all([actor.open(), observer.open()])
   await startRoomMatch(actor, observer, { type: 'target-score', target: 10 })
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
   await actor.page.locator('#click-btn-r0').evaluate((button) => {
     for (let i = 0; i < 3; i += 1) (button as HTMLButtonElement).click()
   })
@@ -279,7 +278,7 @@ test('ACT-09 click VFX appears and cleans itself up', async ({ players }) => {
   const observer = await players.create('VFX-B')
   await Promise.all([actor.open(), observer.open()])
   await startRoomMatch(actor, observer, { type: 'timed', durationSec: 35 })
-  await unlockClicking(actor.page)
+  await openClicker(actor.page)
 
   await actor.page.locator('#click-btn-r0').click()
   await expect(actor.page.locator('.vfx-popup')).toBeVisible()

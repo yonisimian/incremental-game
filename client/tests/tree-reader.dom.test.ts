@@ -90,6 +90,16 @@ describe('upgrade tree reader (DOM)', () => {
     expect(dimmed.map((n) => n.dataset.upgrade)).toEqual(comingSoon)
   })
 
+  it('draws the map of islands, with nothing counted to buy', () => {
+    const overlay = openReader()
+    const labels = [...overlay.querySelectorAll<HTMLElement>('.tree-island-label')]
+    expect(labels.map((l) => l.dataset.island)).toEqual(mode.categories!.map((c) => c.id))
+    // A round's starting wood buys several roots, but the reader has no player.
+    expect(overlay.querySelector('.tree-island-badge')).toBeNull()
+    expect(overlay.querySelector('.tree-island-dot')).toBeNull()
+    expect(overlay.querySelector('.tree-overview-btn')).not.toBeNull()
+  })
+
   it('describes an upgrade with its prerequisites and no Buy button', () => {
     const overlay = openReader()
     const gated = mode.upgrades.find(

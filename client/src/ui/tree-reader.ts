@@ -1,9 +1,9 @@
 // ─── Upgrade Tree Reader ─────────────────────────────────────────────
 //
 // The whole upgrade tree, readable before playing — opened from the About
-// dialog. It is the in-game tree (same mount, pan/zoom and detail popup)
-// minus buying: nodes are styled only by what gates every player, and the
-// popup has Close instead of Buy. Costs are a round's starting costs. It shows
+// dialog. It is the in-game tree (same map, mount, pan/zoom and detail popup)
+// minus buying: nodes are styled only by what gates every player, islands count
+// nothing to buy, and the popup has Close instead of Buy. Costs are a round's starting costs. It shows
 // the full tree whatever the tree visibility setting: the player asked to see it.
 
 import {
@@ -15,15 +15,12 @@ import {
   type GameMode,
 } from '@game/shared'
 import { type GameState, getState, startingPlayer } from '../game.js'
-import { renderUpgradeTree, type TreeBounds } from './components.js'
+import { renderUpgradeTree } from './components.js'
 import { escapeAttr } from './helpers.js'
 import { openModal } from './modal.js'
-import { centeredPanZoom, type PanZoomHandle, type PanZoomState } from './pan-zoom.js'
-import { MIN_ZOOM, mountTreeView } from './tree-view.js'
+import type { PanZoomHandle } from './pan-zoom.js'
+import { mountTreeView } from './tree-view.js'
 import { openUpgradeDetail, resetUpgradeDetail } from './upgrade-detail.js'
-
-/** Room kept around the tree when fitting it to the viewport: half a node plus a gap. */
-const FIT_MARGIN = 64
 
 let panZoom: PanZoomHandle | null = null
 
@@ -42,15 +39,6 @@ function readerState(mode: GameMode): Readonly<GameState> {
   }
 }
 
-/** Center the tree and zoom so all of it fits, never past 1:1. */
-function fitToView(viewport: HTMLElement, bounds: TreeBounds): PanZoomState {
-  const fit = Math.min(
-    viewport.clientWidth / (bounds.maxX - bounds.minX + 2 * FIT_MARGIN),
-    viewport.clientHeight / (bounds.maxY - bounds.minY + 2 * FIT_MARGIN),
-  )
-  return centeredPanZoom(viewport, bounds, Math.min(1, Math.max(MIN_ZOOM, fit)))
-}
-
 /** Drop the current tree's pan/zoom listeners and popup state. */
 function teardown(): void {
   panZoom?.cleanup()
@@ -62,10 +50,11 @@ function teardown(): void {
 function showMode(stage: HTMLElement, mode: GameMode): void {
   teardown()
   const state = readerState(mode)
-  const tree = renderUpgradeTree(state, { plain: true })
+  const tree = renderUpgradeTree(state, { plain: true, islands: true })
   stage.className = `tree-reader-stage ${getModeFlavor(getModeDefinition(mode)).themeClass}`
+  // Opens fitted to the whole map, never past 1:1.
   const view = mountTreeView(stage, tree, {
-    initialState: (viewport) => fitToView(viewport, tree.bounds),
+    upgrades: state.upgrades,
     onActivate: (id) => {
       openUpgradeDetail(id, { state, readOnly: true, host: view.viewport })
     },

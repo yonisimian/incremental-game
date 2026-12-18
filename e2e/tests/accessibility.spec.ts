@@ -1,7 +1,14 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures/test.js'
-import { createRoom, openPanel, resign, startRoom, waitForEnded } from './fixtures/journeys.js'
+import {
+  createRoom,
+  openPanel,
+  resign,
+  showUpgrade,
+  startRoom,
+  waitForEnded,
+} from './fixtures/journeys.js'
 
 async function expectNoSeriousViolations(page: Page, state: string): Promise<void> {
   const results = await new AxeBuilder({ page }).analyze()
@@ -54,8 +61,7 @@ test('A11Y-01 major player screens have no serious or critical axe violations @c
   ])
   await expectNoSeriousViolations(first.page, 'playing')
 
-  await openPanel(first.page, 1)
-  await first.page.locator('[data-upgrade="be-mf-mr"]').click()
+  await (await showUpgrade(first.page, 'be-mf-mr')).click()
   await expectNoSeriousViolations(first.page, 'upgrade detail')
   await first.page.locator('#upgrade-detail-cancel').click()
 

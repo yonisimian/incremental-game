@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import type { GamePlayer } from './player.js'
 
@@ -101,10 +101,38 @@ export async function resign(page: Page): Promise<void> {
   await btn.click()
 }
 
-export async function buyUpgrade(page: Page, upgradeId: string): Promise<void> {
+/**
+ * Open the upgrade tree and fly into the island holding `upgradeId`, unless the
+ * node is already on screen. The whole map shows only its menu of islands, and
+ * a view zoomed into another island clips the node, so go out to the whole map
+ * first.
+ */
+export async function showUpgrade(page: Page, upgradeId: string): Promise<Locator> {
   await openPanel(page, 1)
   const node = page.locator(`[data-upgrade="${upgradeId}"]`)
+  if (!(await onScreen(page, node))) {
+    const overview = page.locator('.tree-overview-btn')
+    if (await overview.isVisible()) await overview.click()
+    const island = await node.getAttribute('data-category')
+    await page.locator(`.tree-island-btn[data-island="${island}"]`).click()
+  }
   await expect(node).toBeVisible()
+  return node
+}
+
+/** Whether `node` shows and its center lies inside the tree's viewport. */
+async function onScreen(page: Page, node: Locator): Promise<boolean> {
+  if (!(await node.isVisible())) return false
+  const box = await node.boundingBox()
+  const view = await page.locator('#tree-viewport').boundingBox()
+  if (!box || !view) return false
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  return x > view.x && x < view.x + view.width && y > view.y && y < view.y + view.height
+}
+
+export async function buyUpgrade(page: Page, upgradeId: string): Promise<void> {
+  const node = await showUpgrade(page, upgradeId)
   await node.click()
   const buy = page.locator('#upgrade-detail-buy')
   await expect(buy).toBeEnabled()
@@ -121,15 +149,14 @@ export function opponentScore(page: Page) {
   return page.locator('#opponent-score, #opponent-bar-score')
 }
 
-export async function unlockClicking(page: Page): Promise<void> {
-  await buyUpgrade(page, 'sc-unlock')
+export async function openClicker(page: Page): Promise<void> {
   await openPanel(page, 0)
   await expect(page.locator('#click-btn-r0')).toBeVisible()
 }
 
 /**
  * Click Wood until the header shows more than `amount` (keep it under 1000, where
- * the header prints plain digits). Clicking must already be unlocked. The clicks
+ * the header prints plain digits). The Play panel must already be open. The clicks
  * run in-page, three per 200 ms, so they stay under the server's 20 clicks/s cap
  * however slow the browser round-trip is.
  */
@@ -148,7 +175,7 @@ export async function earn(page: Page, amount: number): Promise<void> {
 }
 
 export async function finishTargetMatch(player: GamePlayer): Promise<void> {
-  await unlockClicking(player.page)
+  await openClicker(player.page)
   const click = player.page.locator('#click-btn-r0')
   await click.evaluate((button) => {
     for (let i = 0; i < 10; i += 1) (button as HTMLButtonElement).click()

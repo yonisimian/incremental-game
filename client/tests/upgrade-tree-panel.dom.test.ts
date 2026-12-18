@@ -9,6 +9,7 @@ import {
   COUNTDOWN_SEC,
   ROUND_DURATION_SEC,
   createInitialState,
+  getAvailableUpgrades,
   getModeDefinition,
 } from '@game/shared'
 import type { GameState } from '../src/game.js'
@@ -75,6 +76,7 @@ function mountTree(state: GameState): void {
 const nodeOf = (id: string) => document.querySelector<HTMLButtonElement>(`[data-upgrade="${id}"]`)!
 
 afterEach(() => {
+  vi.restoreAllMocks()
   closeUpgradeDetail()
   setTreeVisibility('full')
   document.body.innerHTML = ''
@@ -253,5 +255,188 @@ describe('upgrade tree panel node order', () => {
     const treeOrder = current.upgrades.map((u) => u.id).filter((id) => domOrder.includes(id))
     expect(domOrder).toContain('g1-af')
     expect(domOrder).toEqual(treeOrder)
+  })
+})
+
+describe('upgrade tree panel islands', () => {
+  const islands = () =>
+    [...document.querySelectorAll<SVGGElement>('.tree-edges .tree-island')].map(
+      (g) => g.dataset.island,
+    )
+  const labels = () =>
+    [...document.querySelectorAll<HTMLElement>('.tree-island-label')].map((l) =>
+      l.textContent.trim(),
+    )
+
+  it('tints and labels every category of the whole tree', () => {
+    mountTree(makeState(0))
+    expect(islands()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'])
+    expect(labels()).toHaveLength(9)
+    expect(labels()[6]).toContain('Attack')
+  })
+
+  it('leaves out the trophy island in a timed round', () => {
+    const timed = getAvailableUpgrades(mode, {
+      type: 'timed',
+      label: '⏱ Timed',
+      durationSec: ROUND_DURATION_SEC,
+    })
+    mountTree({ ...makeState(0), upgrades: timed })
+    expect(islands()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'])
+  })
+
+  /** Each menu button's `row/column`, by island. */
+  const cells = (): Record<string, string> =>
+    Object.fromEntries(
+      [...document.querySelectorAll<HTMLElement>('.tree-island-btn')].map((b): [string, string] => {
+        const style = b.getAttribute('style') ?? ''
+        const row = /grid-row: (\d+)/.exec(style)?.[1]
+        const col = /grid-column: (\d+)/.exec(style)?.[1]
+        return [b.dataset.island ?? '', `${row}/${col}`]
+      }),
+    )
+
+  it("lays the whole map's menu out as the map: each island in its row and column", () => {
+    mountTree(makeState(0))
+    expect(cells()).toEqual({
+      c0: '1/1',
+      c1: '1/2',
+      c2: '1/3',
+      c3: '2/1',
+      c4: '2/2',
+      c5: '2/3',
+      c6: '3/1',
+      c7: '3/2',
+      c8: '3/3',
+    })
+  })
+
+  it("leaves the trophy's cell empty in a timed round, so nothing shifts", () => {
+    const timed = getAvailableUpgrades(mode, {
+      type: 'timed',
+      label: '⏱ Timed',
+      durationSec: ROUND_DURATION_SEC,
+    })
+    mountTree({ ...makeState(0), upgrades: timed })
+    expect(cells()).not.toHaveProperty('c0')
+    expect(cells()).toMatchObject({ c1: '1/2', c3: '2/1' })
+  })
+
+  it('keeps the canvas zoom in --tree-zoom, for the labels', () => {
+    mountTree(makeState(0))
+    const canvas = document.getElementById('tree-canvas')!
+    const scale = /scale\((.+)\)/.exec(canvas.style.transform)![1]
+    expect(canvas.style.getPropertyValue('--tree-zoom')).toBe(scale)
+  })
+
+  describe('flying', () => {
+    // A 400×400 viewport (and minimap box), and reduced motion so every
+    // flight lands at once.
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400)
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400)
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+        DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 400 }),
+      )
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
+    })
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+
+    const viewport = () => document.getElementById('tree-viewport')!
+    const zoom = () =>
+      Number(document.getElementById('tree-canvas')!.style.getPropertyValue('--tree-zoom'))
+    const tint = (id: string) =>
+      document.querySelector(`.tree-edges .tree-island[data-island="${id}"] circle`)!
+
+    it('opens on the whole map, with no way back to show', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-open' })
+      expect(zoom()).toBeLessThan(1)
+      expect(viewport().classList.contains('zoomed-in')).toBe(false)
+    })
+
+    it('marks the viewport as a map, settled, so the stylesheet shows only labels until zoomed in', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-map' })
+      expect(viewport().classList.contains('tree-map')).toBe(true)
+      expect(viewport().classList.contains('settling')).toBe(false)
+    })
+
+    it('flies into an island from its label, and back out from ⤢', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-label' })
+      const whole = zoom()
+      document.querySelector<HTMLElement>('.tree-island-label[data-island="c6"]')!.click()
+      expect(zoom()).toBeGreaterThan(whole)
+      expect(viewport().classList.contains('zoomed-in')).toBe(true)
+
+      document.querySelector<HTMLElement>('.tree-overview-btn')!.click()
+      expect(zoom()).toBe(whole)
+      expect(viewport().classList.contains('zoomed-in')).toBe(false)
+    })
+
+    it('flies into an island from its tint', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-tint' })
+      const whole = zoom()
+      tint('c3').dispatchEvent(new MouseEvent('click', { bubbles: true }))
+      expect(zoom()).toBeGreaterThan(whole)
+    })
+
+    it('frames what the screen shows on the minimap', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-frame' })
+      document.querySelector<HTMLElement>('.tree-island-label[data-island="c6"]')!.click()
+      const frame = document.querySelector('.tree-minimap-frame')!
+      expect(Number(frame.getAttribute('width'))).toBeCloseTo(400 / zoom())
+      expect(Number(frame.getAttribute('height'))).toBeCloseTo(400 / zoom())
+    })
+
+    it('flies to the island nearest a tap on the minimap', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-minimap' })
+      const canvas = document.getElementById('tree-canvas')!
+      document.querySelector<HTMLElement>('.tree-island-label[data-island="c6"]')!.click()
+      const atAttack = canvas.style.transform
+      document.querySelector<HTMLElement>('.tree-overview-btn')!.click()
+
+      // Tap a little off Attack's root, mapped through the minimap's viewBox
+      // onto its (mocked) 400×400 box.
+      const minimap = document.querySelector<SVGSVGElement>('.tree-minimap')!
+      const [vx, vy, vw, vh] = minimap.getAttribute('viewBox')!.split(' ').map(Number)
+      const root = mode.upgrades.find((u) => u.id === 'a-unlock')!.position!
+      minimap.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          clientX: ((root.x + 40 - vx) / vw) * 400,
+          clientY: ((root.y + 40 - vy) / vh) * 400,
+        }),
+      )
+      expect(canvas.style.transform).toBe(atAttack)
+    })
+
+    it('opens the detail from a node rather than flying', () => {
+      mountTree({ ...makeState(0), matchId: 'fly-node' })
+      const whole = zoom()
+      nodeOf('a-unlock').click()
+      expect(zoom()).toBe(whole)
+      expect(document.getElementById('upgrade-detail-buy')).not.toBeNull()
+    })
+  })
+
+  it('updates a count on the label button in place', () => {
+    mountTree(makeState(0))
+    const attack = document.querySelector<HTMLElement>('.tree-island-label[data-island="c6"]')!
+    expect(attack.querySelector('.tree-island-badge')).toBeNull()
+
+    current = makeState(1000)
+    upgradeTreePanel.update!(current)
+    expect(document.querySelector('.tree-island-label[data-island="c6"]')).toBe(attack)
+    expect(attack.querySelector('.tree-island-badge')?.textContent).toBe('1')
+    expect(document.querySelectorAll('.tree-minimap .tree-island-dot').length).toBeGreaterThan(0)
+  })
+
+  it('keeps the label buttons across an update that changes nothing about them', () => {
+    mountTree(makeState(0))
+    const before = document.querySelector('.tree-island-label')
+    current = makeState(1000)
+    upgradeTreePanel.update!(current)
+    expect(document.querySelector('.tree-island-label')).toBe(before)
   })
 })

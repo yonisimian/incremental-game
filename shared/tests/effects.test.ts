@@ -1519,10 +1519,11 @@ describe('unlock gates granted by mode-level starting effects', () => {
 
   it('systemUnlock activates click, which an upgrade otherwise gates', () => {
     const base = baseline()
-    expect(isClickUnlocked(createInitialState(base), base)).toBe(false)
+    const locked = { ...createInitialState(base), upgrades: {} }
+    expect(isClickUnlocked(locked, base)).toBe(false)
 
     const mode = withStarting({ type: 'systemUnlock', system: 'click' })
-    expect(isClickUnlocked(createInitialState(mode), mode)).toBe(true)
+    expect(isClickUnlocked(locked, mode)).toBe(true)
   })
 
   it('systemUnlock activates the highlight battery, which is hidden by default', () => {
@@ -1797,6 +1798,7 @@ describe('relativeModifier mode validation', () => {
     const base = getModeDefinition('idler')
     const u: UpgradeDefinition = {
       id: 'uBad',
+      category: base.upgrades[0].category,
       cost: { r0: { baseCost: 1 } },
       purchaseLimit: 1,
       effects: [effect],
@@ -1860,6 +1862,7 @@ describe('production field mode validation', () => {
     const base = getModeDefinition('idler')
     const u: UpgradeDefinition = {
       id: 'uProd',
+      category: base.upgrades[0].category,
       cost: { r0: { baseCost: 1 } },
       purchaseLimit: 1,
       effects: [effect],
@@ -1989,6 +1992,7 @@ describe('accessEnemyData mode validation', () => {
     const base = getModeDefinition('idler')
     const u: UpgradeDefinition = {
       id: 'uIntel',
+      category: base.upgrades[0].category,
       cost: { r0: { baseCost: 1 } },
       purchaseLimit: 1,
       effects: [{ type: 'accessEnemyData', data }],

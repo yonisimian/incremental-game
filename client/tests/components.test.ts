@@ -259,6 +259,73 @@ describe('renderUpgradeTree with visibility options', () => {
   })
 })
 
+describe('renderUpgradeTree islands', () => {
+  // The stub tree split into categories: uh + uh2 in Highlight (c5), u1 in
+  // Base Production (c1). u5 has none, so it belongs to no island.
+  function islandState(): GameState {
+    const state = makeIdlerState()
+    const category: Record<string, string> = { uh: 'c5', uh2: 'c5', u1: 'c1' }
+    state.upgrades = state.upgrades.map((u) => ({ ...u, category: category[u.id] }))
+    return state
+  }
+  const circles = (svg: string, id: string) =>
+    new RegExp(`data-island="${id}"[^>]*>(.*?)</g>`).exec(svg)?.[1].match(/<circle\b/g) ?? []
+
+  it('draws no islands unless asked', () => {
+    const { islandsSvg, labels } = renderUpgradeTree(islandState())
+    expect(islandsSvg).toBe('')
+    expect(labels).toBe('')
+  })
+
+  it('tints each category in its color, one circle per node, in category order', () => {
+    const { islandsSvg } = renderUpgradeTree(islandState(), { islands: true })
+    expect([...islandsSvg.matchAll(/data-island="(c\d)"/g)].map((m) => m[1])).toEqual(['c1', 'c5'])
+    expect(islandsSvg).toContain('data-island="c5" fill="#c084fc"')
+    expect(circles(islandsSvg, 'c5')).toHaveLength(2)
+    expect(circles(islandsSvg, 'c1')).toHaveLength(1)
+  })
+
+  it('labels each island above its top node, centered', () => {
+    const { labels } = renderUpgradeTree(islandState(), { islands: true })
+    // uh (0,0) and uh2 (0,150): centered on x 0, above y 0.
+    expect(labels).toMatch(/data-island="c5"\s+style="left: 0px; top: -56px/)
+    expect(labels).toContain('Highlight')
+  })
+
+  it('counts what the player can buy now on the label, with a minimap dot', () => {
+    // 10 wood buys uh (5) but not u1 (25); uh2 still needs uh.
+    const state = islandState()
+    state.player.resources.r0 = 10
+    const { labels, islandDots } = renderUpgradeTree(state, { islands: true })
+    expect(labels).toMatch(/data-island="c5"[^>]*aria-label="Highlight — 1 to buy now"/)
+    expect(labels).toContain('<span class="tree-island-badge">1</span>')
+    expect(labels).toMatch(/data-island="c1"[^>]*aria-label="Base Production"/)
+    expect(islandDots.match(/<circle\b/g)).toHaveLength(1)
+    expect(islandDots).toContain('cx="0" cy="-56"')
+  })
+
+  it("doesn't count a hidden node, even one the player could buy", () => {
+    const state = islandState()
+    state.player.resources.r0 = 10
+    const { labels, islandDots } = renderUpgradeTree(state, {
+      islands: true,
+      visible: new Set(['uh2', 'u1']),
+    })
+    expect(labels).not.toContain('tree-island-badge')
+    expect(islandDots).toBe('')
+  })
+
+  it('leaves a hidden node out of the tint but keeps the label where it was', () => {
+    const shown = renderUpgradeTree(islandState(), { islands: true })
+    const hidden = renderUpgradeTree(islandState(), {
+      islands: true,
+      visible: new Set(['uh', 'u1']),
+    })
+    expect(circles(hidden.islandsSvg, 'c5')).toHaveLength(1)
+    expect(hidden.labels).toBe(shown.labels)
+  })
+})
+
 // ─── attackPanel ─────────────────────────────────────────────────────
 
 describe('attackPanel', () => {

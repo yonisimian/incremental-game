@@ -29,7 +29,7 @@ const schema = z
     revealAttack: z.boolean().optional(),
   })
   .refine((p) => p.leadSec !== undefined || p.revealAttack === true, {
-    message: 'attackAlert must grant a lead (leadSec), a reveal (revealAttack: true), or both',
+    error: 'attackAlert must grant a lead (leadSec), a reveal (revealAttack: true), or both',
   })
 
 /** Params for the `attackAlert` effect (inferred from its schema). */
