@@ -1,8 +1,8 @@
-# 56 — Tutorial lessons
+# 58 — Tutorial lessons
 
 ## Status: Proposed
 
-Builds on [55 — Contextual hints](55-contextual-hints.md): a lesson's
+Builds on [57 — Contextual hints](57-contextual-hints.md): a lesson's
 callouts are hint steps scoped to that lesson.
 
 ---
@@ -57,7 +57,7 @@ interface Lesson {
   initialResources?: Record<string, number>
   task: LessonTask // win condition
   bot: LessonBotScript
-  steps: readonly HintStep[] // callouts, from plan 55's engine
+  steps: readonly HintStep[] // callouts, from plan 57's engine
 }
 ```
 

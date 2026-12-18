@@ -1,4 +1,4 @@
-# 57 — How to play slides
+# 59 — How to play slides
 
 ## Status: In progress — step 1 built
 
@@ -19,8 +19,8 @@ Step 1 as built, with these departures from the text below:
 - **The lobby button sits under the join row**, a quiet outline button that
   doesn't compete with Quick Match and Create Room.
 
-Sits beside [55 — Contextual hints](55-contextual-hints.md) and
-[56 — Tutorial lessons](56-tutorial-lessons.md): slides are for reading, lessons
+Sits beside [57 — Contextual hints](57-contextual-hints.md) and
+[58 — Tutorial lessons](58-tutorial-lessons.md): slides are for reading, lessons
 for practising, hints for reminding mid-match.
 
 ---
@@ -66,7 +66,7 @@ interface Slide {
   title: string
   text: (flavor: ModeFlavor) => string // resource and panel names from the flavor
   picture?: SlidePicture
-  lesson?: string // "Try it" link to the matching lesson (plan 56)
+  lesson?: string // "Try it" link to the matching lesson (plan 58)
 }
 ```
 
@@ -115,8 +115,8 @@ button is pressed, so the lobby doesn't pay for them.
 | ------------------------------------ | ---------------------------------------------------------- | -------------------------------------- |
 | Where is the button?                 | Lobby, beside the actions / inside the About dialog / both | Both                                   |
 | Pictures                             | Rendered components / screenshots / emoji and CSS only     | Rendered, screenshots only for slide 1 |
-| Share copy with the lessons?         | One topic list feeding slides and lesson intros / separate | Shared, once 56 is built               |
-| Offer it unprompted on first launch? | Yes / no, and let 56 make that offer                       | No                                     |
+| Share copy with the lessons?         | One topic list feeding slides and lesson intros / separate | Shared, once 58 is built               |
+| Offer it unprompted on first launch? | Yes / no, and let 58 make that offer                       | No                                     |
 
 ## Tests
 
