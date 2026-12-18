@@ -1601,6 +1601,44 @@ kbd {
   color: var(--text-dim);
 }
 
+/* What a purchase changes: "🪵 Base  10 → 15 /s" rows (see ui/purchase-preview.ts). */
+.purchase-preview {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.15rem 0.6rem;
+  font-size: 0.85rem;
+  /* The popup centers its text; a table of figures reads down its left edge. */
+  text-align: left;
+}
+
+.purchase-preview[hidden] {
+  display: none;
+}
+
+.purchase-preview-row {
+  display: contents;
+}
+
+.purchase-preview-label {
+  color: var(--text-dim);
+}
+
+.purchase-preview-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase-preview-pct {
+  color: var(--success);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.upgrade-detail-preview {
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
 .upgrade-detail-lock {
   margin: 0;
   font-size: 0.85rem;
@@ -2265,6 +2303,18 @@ kbd {
 
 .generator-buy-btn.buy-max {
   background: var(--accent-dim, var(--surface));
+}
+
+/* What the button's copies would add, under its price ("+0.5 🪵/s"). */
+.generator-gain {
+  display: block;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--success);
+}
+
+.generator-gain:empty {
+  display: none;
 }
 
 /* Selling is a secondary/undo action — muted by default, danger tint on hover

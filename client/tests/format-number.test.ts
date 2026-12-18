@@ -195,6 +195,11 @@ describe('formatDecimal', () => {
     expect(formatDecimal(2, 2)).toBe('2')
   })
 
+  it('keeps an integer’s own zeros at 0 places', () => {
+    expect(formatDecimal(100, 0)).toBe('100')
+    expect(formatDecimal(10, 1)).toBe('10')
+  })
+
   it('defers to the configured notation at 1000 and above', () => {
     setNotation('name')
     expect(formatDecimal(1500, 1)).toBe('1.5K')
