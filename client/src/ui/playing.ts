@@ -25,6 +25,7 @@ import {
   bindTabEvents,
   configurePanels,
   refreshTabLocks,
+  refreshTabHints,
 } from './panels.js'
 import { getModeUI, type ModeUI } from './mode-ui.js'
 
@@ -182,6 +183,7 @@ export function updatePlaying(state: Readonly<GameState>): void {
 
   // Reflect any tab that unlocked this frame (e.g. generators panel upgrade).
   refreshTabLocks(state)
+  refreshTabHints(state)
 
   // Delegate panel-specific updates to the active panel
   updateActivePanel(state)

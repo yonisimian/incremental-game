@@ -1034,6 +1034,41 @@ kbd {
   cursor: not-allowed;
 }
 
+/* An unvisited tab with something for the player: a notification dot, and a
+   soft ring that breathes until the tab is first opened. */
+.tab-btn.hint {
+  position: relative;
+  animation: tab-hint 1.6s ease-in-out infinite;
+}
+
+.tab-btn.hint::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--bg);
+}
+
+@keyframes tab-hint {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 0%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-btn.hint {
+    animation: none;
+  }
+}
+
 /* Panel Container */
 
 /* Positioned wrapper that lets the toast overlay sit in front of the panel

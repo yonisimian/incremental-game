@@ -1,0 +1,85 @@
+// @vitest-environment happy-dom
+//
+// A tab's hint marks it until the player first opens it in a match. DOM tier
+// because what fails is the class on a live tab button and a real click.
+
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { GameState } from '../src/game.js'
+import type { Panel } from '../src/ui/panels.js'
+import {
+  bindTabEvents,
+  configurePanels,
+  refreshTabHints,
+  refreshTabLocks,
+  renderTabGrid,
+} from '../src/ui/panels.js'
+import { resetDom } from './dom-harness.js'
+
+const state = {} as GameState
+let hinting = true
+let unlocked = true
+
+const stub = (id: string): Panel => ({ id, label: id, icon: 'x', render() {} })
+const hint = { when: () => hinting, title: 'something to buy' }
+
+function mount(): void {
+  configurePanels([
+    { index: 0, panel: stub('play') },
+    { index: 1, panel: stub('upgrades'), hint },
+    { index: 2, panel: stub('gated'), isUnlocked: () => unlocked, hint },
+  ])
+  document.body.innerHTML = renderTabGrid(state)
+  bindTabEvents()
+}
+
+const tab = (i: number) => document.getElementById(`tab-${i}`)!
+const frame = () => {
+  refreshTabLocks(state)
+  refreshTabHints(state)
+}
+
+beforeEach(() => {
+  hinting = true
+  unlocked = true
+})
+
+afterEach(() => {
+  resetDom()
+})
+
+describe('tab hint', () => {
+  it('follows its condition until the tab is opened', () => {
+    mount()
+    expect(tab(1).classList.contains('hint')).toBe(true)
+    expect(tab(1).title).toBe('upgrades — something to buy')
+    hinting = false
+    frame()
+    expect(tab(1).classList.contains('hint')).toBe(false)
+    expect(tab(1).title).toBe('upgrades')
+  })
+
+  it('stops for the rest of the match once the tab is opened', () => {
+    mount()
+    tab(1).click()
+    expect(tab(1).classList.contains('hint')).toBe(false)
+    tab(0).click()
+    frame()
+    expect(tab(1).classList.contains('hint')).toBe(false)
+  })
+
+  it('comes back in a new match', () => {
+    mount()
+    tab(1).click()
+    mount()
+    expect(tab(1).classList.contains('hint')).toBe(true)
+  })
+
+  it('waits for a locked tab to unlock', () => {
+    unlocked = false
+    mount()
+    expect(tab(2).classList.contains('hint')).toBe(false)
+    unlocked = true
+    frame()
+    expect(tab(2).classList.contains('hint')).toBe(true)
+  })
+})
