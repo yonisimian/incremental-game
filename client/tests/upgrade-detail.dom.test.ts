@@ -25,7 +25,8 @@ vi.mock('../src/game.js', async (importOriginal) => ({
   doBuy: vi.fn(),
 }))
 
-const { openUpgradeDetail, closeUpgradeDetail } = await import('../src/ui/upgrade-detail.js')
+const { openUpgradeDetail, closeUpgradeDetail, updateUpgradeDetail } =
+  await import('../src/ui/upgrade-detail.js')
 
 const base = getModeDefinition('idler')
 registerMode('idler', {
@@ -150,5 +151,57 @@ describe('upgrade detail — coming soon', () => {
     expect(document.getElementById('upgrade-detail-cost')?.textContent).toContain('Coming soon')
     expect(lockText()).toBe('Not available yet — planned for a later update')
     expect(buyDisabled()).toBe(true)
+  })
+})
+
+describe('upgrade detail — purchase preview', () => {
+  /** A repeatable +1 to the wood base producer. */
+  const BASE_BOOST = 'be-af-mr'
+
+  function previewEl(): HTMLElement {
+    return document.getElementById('upgrade-detail-preview')!
+  }
+
+  it('shows what the next level changes to base and total production', () => {
+    current = makeState({})
+    openUpgradeDetail(BASE_BOOST)
+    expect(previewEl().hidden).toBe(false)
+    const text = previewEl().textContent.replace(/\s+/g, ' ')
+    expect(text).toMatch(/Base \d[\d.]* → \d[\d.]* \/s/)
+    expect(text).toMatch(/Total \d[\d.]* → \d[\d.]* \/s \+\d/)
+  })
+
+  it('shows a generator boost on that generator, all generators, then the total', () => {
+    // ×1.1 on the first generator, with copies owned to boost.
+    current = makeState({ 'g1-g2': 1 })
+    current.player.generators[mode.generators[0].id] = 4
+    openUpgradeDetail('g1-mf')
+    const text = previewEl().textContent.replace(/\s+/g, ' ')
+    expect(text).toMatch(
+      /Woodcutter \d[\d.]* → \d[\d.]* \/s .*Generators \d[\d.]* → \d[\d.]* \/s \+\d.*Total \d[\d.]* → \d[\d.]* \/s \+\d/,
+    )
+    expect(text).not.toMatch(/Base/)
+  })
+
+  it('tracks income while open', () => {
+    current = makeState({})
+    openUpgradeDetail(BASE_BOOST)
+    const before = previewEl().textContent
+    current.player.upgrades[BASE_BOOST] = 3
+    updateUpgradeDetail(current)
+    expect(previewEl().textContent).not.toBe(before)
+  })
+
+  it('hides for an upgrade that moves no production', () => {
+    current = makeState({})
+    openUpgradeDetail(A0)
+    expect(previewEl().hidden).toBe(true)
+    expect(previewEl().textContent).toBe('')
+  })
+
+  it('hides in the read-only tree reader', () => {
+    current = makeState({})
+    openUpgradeDetail(BASE_BOOST, { readOnly: true })
+    expect(previewEl().hidden).toBe(true)
   })
 })
