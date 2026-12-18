@@ -39,6 +39,13 @@ const TOTAL_SLOTS = 10
 interface RegisteredSlot {
   readonly panel: Panel
   readonly isUnlocked?: (state: Readonly<GameState>) => boolean
+  readonly hint?: TabHint
+}
+
+/** A tab's attention hint and the tooltip text it adds while showing. */
+interface TabHint {
+  readonly when: (state: Readonly<GameState>) => boolean
+  readonly title: string
 }
 
 const slots: (RegisteredSlot | null)[] = Array.from<RegisteredSlot | null>({
@@ -56,6 +63,11 @@ export interface PanelSlot {
    * true (e.g. an upgrade is purchased). Omit for always-available panels.
    */
   readonly isUnlocked?: (state: Readonly<GameState>) => boolean
+  /**
+   * Optional attention hint: while `when` holds, the tab is marked until the
+   * player first opens it this match. After that it never shows again.
+   */
+  readonly hint?: TabHint
 }
 
 /**
@@ -73,6 +85,9 @@ const prevLocked: boolean[] = Array.from<boolean>({ length: TOTAL_SLOTS }).fill(
  */
 const pendingSlots = new Set<number>()
 
+/** Slots with a hint the player hasn't opened yet this match, and whether each shows now. */
+const hintSlots = new Map<number, boolean>()
+
 /** Whether a registered slot is currently locked by its unlock gate. */
 function isSlotLocked(index: number, state: Readonly<GameState>): boolean {
   const slot = slots[index]
@@ -89,10 +104,23 @@ export function configurePanels(panelSlots: readonly PanelSlot[]): void {
   slots.fill(null)
   prevLocked.fill(false)
   pendingSlots.clear()
+  hintSlots.clear()
   activeIndex = 0
-  for (const { index, panel, isUnlocked } of panelSlots) {
-    slots[index] = isUnlocked ? { panel, isUnlocked } : { panel }
+  for (const { index, panel, isUnlocked, hint } of panelSlots) {
+    slots[index] = { panel, isUnlocked, hint }
+    if (hint && index !== activeIndex) hintSlots.set(index, false)
   }
+}
+
+/** Whether a slot's hint should show: unvisited, unlocked, and its condition holds. */
+function isHinted(index: number, state: Readonly<GameState>): boolean {
+  return hintSlots.has(index) && !prevLocked[index] && slots[index]?.hint?.when(state) === true
+}
+
+/** The tab's tooltip, which also names it for screen readers. */
+function tabTitle(slot: RegisteredSlot, locked: boolean, hinted: boolean): string {
+  if (locked) return `${slot.panel.label} — Locked`
+  return hinted && slot.hint ? `${slot.panel.label} — ${slot.hint.title}` : slot.panel.label
 }
 
 // ─── Rendering ───────────────────────────────────────────────────────
@@ -107,6 +135,7 @@ export function renderTabGrid(state: Readonly<GameState>): string {
   for (let i = 0; i < TOTAL_SLOTS; i++) {
     prevLocked[i] = !slots[i] || isSlotLocked(i, state)
     if (slots[i] && prevLocked[i]) pendingSlots.add(i)
+    if (hintSlots.has(i)) hintSlots.set(i, isHinted(i, state))
   }
   return `
     <div class="tab-grid" id="tab-grid" role="tablist" aria-label="Game panels">
@@ -114,11 +143,10 @@ export function renderTabGrid(state: Readonly<GameState>): string {
         .map((slot, i) => {
           const isActive = i === activeIndex
           const locked = prevLocked[i]
+          const hinted = hintSlots.get(i) === true
           const label = slot && !locked ? slot.panel.icon : '🔒'
-          const classes = `tab-btn${isActive ? ' active' : ''}${locked ? ' locked' : ''}`
-          const title = slot
-            ? `${slot.panel.label}${locked ? ' — Locked' : ''}`
-            : `Tab ${i + 1} — Locked`
+          const classes = `tab-btn${isActive ? ' active' : ''}${locked ? ' locked' : ''}${hinted ? ' hint' : ''}`
+          const title = slot ? tabTitle(slot, locked, hinted) : `Tab ${i + 1} — Locked`
           const tabindex = isActive ? '0' : '-1'
           const disabled = locked ? ' aria-disabled="true"' : ''
           return `<button class="${classes}" id="tab-${i}" role="tab" aria-selected="${isActive}" aria-controls="panel-container" tabindex="${tabindex}" data-tab="${i}" title="${title}"${disabled}>${label}</button>`
@@ -159,6 +187,23 @@ export function refreshTabLocks(state: Readonly<GameState>): void {
   }
 }
 
+/** Show or clear each unvisited tab's hint as its condition changes. */
+export function refreshTabHints(state: Readonly<GameState>): void {
+  for (const [i, shown] of hintSlots) {
+    const hinted = isHinted(i, state)
+    if (hinted !== shown) setHint(i, hinted)
+  }
+}
+
+function setHint(index: number, hinted: boolean): void {
+  hintSlots.set(index, hinted)
+  const slot = slots[index]
+  const btn = document.getElementById(`tab-${index}`)
+  if (!slot || !btn) return
+  btn.classList.toggle('hint', hinted)
+  btn.setAttribute('title', tabTitle(slot, false, hinted))
+}
+
 /** Render the panel container (empty div to be filled by the active panel). */
 export function renderPanelContainer(): string {
   return `<div class="panel-container" id="panel-container" role="tabpanel" aria-labelledby="tab-${activeIndex}"></div>`
@@ -192,6 +237,10 @@ export function updateActivePanel(state: Readonly<GameState>): void {
 function switchToTab(idx: number): void {
   if (idx === activeIndex) return
   activeIndex = idx
+  if (hintSlots.has(idx)) {
+    setHint(idx, false)
+    hintSlots.delete(idx)
+  }
 
   // Update ARIA + classes on all tabs, roving tabindex
   document.querySelectorAll<HTMLButtonElement>('.tab-btn').forEach((b) => {
