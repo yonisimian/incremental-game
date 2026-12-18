@@ -2607,10 +2607,20 @@ kbd {
   text-align: left;
 }
 
-/* Tall enough for the longest slide, so the nav doesn't jump while paging. */
+/* Every slide shares one grid cell, hidden ones kept in the layout, so the box
+   is as tall as the longest slide and the nav doesn't jump while paging. */
 .how-to-play-slides {
-  min-height: 15rem;
+  display: grid;
   touch-action: pan-y;
+}
+
+.how-to-play-slide {
+  grid-area: 1 / 1;
+}
+
+.how-to-play-slide[hidden] {
+  display: block;
+  visibility: hidden;
 }
 
 .how-to-play-slide h3 {

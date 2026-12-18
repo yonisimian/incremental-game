@@ -46,8 +46,8 @@ same order.
 | --- | ------------------ | ----------------------------------------------------------------- | ------------------------------- |
 | 1   | The race           | two players, one clock, highest score wins; the three goals       | the playing screen              |
 | 2   | Score vs resources | resources are spent, score never goes down; buying is always safe | resource counters and the score |
-| 3   | Upgrades           | the tree map, prerequisites, categories as islands                | a piece of the tree             |
-| 4   | Clicking           | bought, not given; Z switches resource                            | the click cards                 |
+| 3   | Clicking           | open from the start; Z switches resource                          | the click cards                 |
+| 4   | Upgrades           | the tree map, prerequisites, categories as islands                | a piece of the tree             |
 | 5   | Highlight          | focus a resource; the battery drains and recharges                | highlight and battery bar       |
 | 6   | Generators         | passive income, buying copies, rising cost                        | a generator row                 |
 | 7   | Attacks            | prepare, land, cool down; slots; the alert when you're hit        | an attack card and the alert    |

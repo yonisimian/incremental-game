@@ -106,21 +106,28 @@ export const SLIDES: readonly Slide[] = [
     },
   },
   {
+    id: 'clicking',
+    title: 'Clicking',
+    body: (ctx) => {
+      const unlock = ctx.modeDef.upgrades.find((u) => u.effects?.some(systemUnlock('click')))
+      const when =
+        !unlock || unlock.startOwned
+          ? 'You can from the very start.'
+          : `Clicking isn't free: buy ${unlockedBy(ctx, systemUnlock('click'))} first.`
+      return `
+      <p>Click a resource's card to earn it. ${when}</p>
+      <p><kbd>Space</kbd> clicks too, and <kbd>Z</kbd> switches which resource it clicks.</p>`
+    },
+  },
+  {
     id: 'upgrades',
     title: 'Upgrades',
     body: () => `
       <p>The ${tab(upgradeTreePanel.label)} tab holds the upgrade tree. Upgrades raise your
       income, unlock new ways to play, and open new tabs.</p>
-      <p>Lines lead from each upgrade to the ones it unlocks. Open one to read what it does.</p>
-      <p>Press <kbd>C</kbd> to buy everything you can afford, cheapest first.</p>`,
-  },
-  {
-    id: 'clicking',
-    title: 'Clicking',
-    body: (ctx) => `
-      <p>Clicking isn't free: buy ${unlockedBy(ctx, systemUnlock('click'))} first. Then click
-      a resource's card to earn it.</p>
-      <p><kbd>Space</kbd> clicks too, and <kbd>Z</kbd> switches which resource it clicks.</p>`,
+      <p>The tree is a map of islands. Tap one to fly there, and ⤢ to see them all, each
+      with a count of what you can buy on it.</p>
+      <p>Tap any upgrade to read what it does. <kbd>C</kbd> buys everything you can afford.</p>`,
   },
   {
     id: 'highlight',

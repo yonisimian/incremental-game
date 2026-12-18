@@ -25,23 +25,23 @@ real match.
 
 ## Lessons
 
-| #   | Lesson             | New in this lesson                                                 | Task (ends the lesson)                  | Bot                        |
-| --- | ------------------ | ------------------------------------------------------------------ | --------------------------------------- | -------------------------- |
-| 1   | Score and upgrades | the two resources, passive base income, score vs resources, buying | buy N upgrades                          | idle                       |
-| 2   | Clicking           | `sc-unlock`: click cards, Z to switch resource                     | reach a score of X                      | idle                       |
-| 3   | Highlight          | highlight unlock and `sh-unlock`: focus a resource, the battery    | reach X with the battery used once      | idle                       |
-| 4   | Generators         | `g1-g2`: the generators tab, buying copies                         | own N generators                        | slow economy, to race      |
-| 5   | Attacks            | `a-unlock`: preparing, landing and recovering from an attack       | land an attack                          | attacks the player once    |
-| 6   | Espionage          | `e-se-mr`: reading the opponent's state                            | buy an espionage upgrade, then outscore | normal economy, no attacks |
-| 7   | Pacts              | `ir-unlock`: passive and active pacts                              | activate a pact                         | normal economy             |
-| 8   | Final match        | nothing new: the full tree                                         | win a short timed match                 | the normal bot             |
+| #   | Lesson      | New in this lesson                                              | Task (ends the lesson)                  | Bot                        |
+| --- | ----------- | --------------------------------------------------------------- | --------------------------------------- | -------------------------- |
+| 1   | Clicking    | the two resources, score vs resources, click cards, Z to switch | reach a score of X                      | idle                       |
+| 2   | Upgrades    | passive base income, buying, the tree map                       | buy N upgrades                          | idle                       |
+| 3   | Highlight   | highlight unlock and `sh-unlock`: focus a resource, the battery | reach X with the battery used once      | idle                       |
+| 4   | Generators  | `g1-g2`: the generators tab, buying copies                      | own N generators                        | slow economy, to race      |
+| 5   | Attacks     | `a-unlock`: preparing, landing and recovering from an attack    | land an attack                          | attacks the player once    |
+| 6   | Espionage   | `e-se-mr`: reading the opponent's state                         | buy an espionage upgrade, then outscore | normal economy, no attacks |
+| 7   | Pacts       | `ir-unlock`: passive and active pacts                           | activate a pact                         | normal economy             |
+| 8   | Final match | nothing new: the full tree                                      | win a short timed match                 | the normal bot             |
 
 Lessons 1 to 7 should each take one to two minutes. Lesson N starts with the
 unlock upgrades of lessons 1 to N-1 already owned, so a returning player can
 start at any lesson.
 
-Clicking coming after upgrades matches the real game: in idler, clicking is
-bought (`sc-unlock`), not given.
+Clicking coming first matches the real game: in idler, clicking is open from
+the start (`sc-unlock` is `startOwned`).
 
 ## Design
 
@@ -112,13 +112,13 @@ A `LessonBot` implementing `BotStrategy` in
 
 ## Open decisions
 
-| Question                                    | Options                                         | Leaning                      |
-| ------------------------------------------- | ----------------------------------------------- | ---------------------------- |
-| How is a lesson's tree defined?             | Overlay on idler / one tree file per lesson     | Overlay                      |
-| Upgrades outside the lesson in the tree map | Hidden / shown locked                           | Shown locked, as a preview   |
-| Should 2 and 3 be one lesson?               | Separate / merged into "Clicking and highlight" | Separate; merge if too short |
-| Should 5 and 6 be one lesson?               | Separate / merged into "The opponent"           | Separate                     |
-| Should the tutorial be offered unprompted?  | On first launch / only from the lobby button    | On first launch, skippable   |
+| Question                                    | Options                                        | Leaning                      |
+| ------------------------------------------- | ---------------------------------------------- | ---------------------------- |
+| How is a lesson's tree defined?             | Overlay on idler / one tree file per lesson    | Overlay                      |
+| Upgrades outside the lesson in the tree map | Hidden / shown locked                          | Shown locked, as a preview   |
+| Should 1 and 2 be one lesson?               | Separate / merged into "Clicking and upgrades" | Separate; merge if too short |
+| Should 5 and 6 be one lesson?               | Separate / merged into "The opponent"          | Separate                     |
+| Should the tutorial be offered unprompted?  | On first launch / only from the lobby button   | On first launch, skippable   |
 
 ## Tests
 
