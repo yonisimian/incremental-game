@@ -2,6 +2,7 @@
  * Agent-customization lint.
  *
  * Keeps the `.github` customization files honest so they can't silently rot:
+ * - Relative Markdown links in the customization files resolve to real files.
  * - The "Customization map" table in copilot-instructions.md lists exactly the
  *   prompt/instruction files that exist on disk (no drift in either direction).
  * - Each instruction file's `applyTo` globs point at directories that exist.
@@ -34,9 +35,33 @@ function mdFiles(dir: string): string[] {
     .map((f) => join(dir, f))
 }
 
+const scanned = [MAP_FILE, ...mdFiles(PROMPTS_DIR), ...mdFiles(INSTRUCTIONS_DIR)]
 const skillNames = existsSync(SKILLS_DIR) ? readdirSync(SKILLS_DIR) : []
+for (const name of skillNames) {
+  const dir = join(SKILLS_DIR, name)
+  scanned.push(...mdFiles(dir), ...mdFiles(join(dir, 'references')))
+}
 
-// ─── 1. Customization map matches the files on disk ──────────────────────────
+// ─── 1. Relative Markdown links resolve to real files ────────────────────────
+
+const LINK_RE = /\[[^\]]*\]\(([^)]+)\)/g
+
+for (const file of scanned) {
+  const text = readFileSync(file, 'utf8')
+  let match: RegExpExecArray | null
+  while ((match = LINK_RE.exec(text)) !== null) {
+    const target = match[1].trim()
+    if (/^(https?:|mailto:|#)/.test(target)) continue // external / anchor-only
+    const pathPart = target.split('#')[0]
+    if (pathPart === '') continue
+    const resolved = resolve(dirname(file), pathPart)
+    if (!existsSync(resolved)) {
+      err(`Broken link in ${relative(ROOT, file)}: ${target}`)
+    }
+  }
+}
+
+// ─── 2. Customization map matches the files on disk ──────────────────────────
 
 const mapText = readFileSync(MAP_FILE, 'utf8')
 const REFERENCED_RE = /\.github\/(?:prompts|instructions)\/[\w.-]+\.md/g
@@ -53,7 +78,7 @@ for (const f of referenced) {
   if (!onDisk.has(f)) err(`Customization map references a missing file: ${f}`)
 }
 
-// ─── 2. applyTo globs point at directories that exist ────────────────────────
+// ─── 3. applyTo globs point at directories that exist ────────────────────────
 
 for (const file of mdFiles(INSTRUCTIONS_DIR)) {
   const line = readFileSync(file, 'utf8')
@@ -74,7 +99,7 @@ for (const file of mdFiles(INSTRUCTIONS_DIR)) {
   }
 }
 
-// ─── 3. Skills: name matches folder, listed in the map ──────────────────────
+// ─── 4. Skills: name matches folder, listed in the map ──────────────────────
 
 for (const name of skillNames) {
   const skillFile = join(SKILLS_DIR, name, 'SKILL.md')
