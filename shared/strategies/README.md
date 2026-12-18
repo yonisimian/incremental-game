@@ -17,7 +17,7 @@ stay clean.
 The dev panel auto-discovers every file under `<current-mode>/` and lists it in
 the strategy picker alongside session strategies. These files also double as the
 envelope fixtures for the balance checks in
-[../../docs/plans/05-balance-design.md](../../docs/plans/05-balance-design.md)
+[../../docs/plans/done/05-balance-design.md](../../docs/plans/done/05-balance-design.md)
 (Phase C / CI).
 
 No reference strategies are checked in yet — add them here as authoring
