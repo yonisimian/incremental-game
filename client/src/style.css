@@ -2574,6 +2574,162 @@ kbd {
   height: 100%;
 }
 
+.about-tree-btn + .about-tree-btn {
+  margin-top: 0.5rem;
+}
+
+/* ─── How to Play ──────────────────────────────────────────────────── */
+
+.how-to-play-btn {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.how-to-play-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+#how-to-play-overlay .modal {
+  max-width: 520px;
+}
+
+.how-to-play-body {
+  text-align: left;
+}
+
+/* Every slide shares one grid cell, hidden ones kept in the layout, so the box
+   is as tall as the longest slide and the nav doesn't jump while paging. */
+.how-to-play-slides {
+  display: grid;
+  touch-action: pan-y;
+}
+
+.how-to-play-slide {
+  grid-area: 1 / 1;
+}
+
+.how-to-play-slide[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+.how-to-play-slide h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.05rem;
+  color: var(--accent);
+}
+
+.how-to-play-slide p,
+.how-to-play-slide li {
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.how-to-play-slide p {
+  margin: 0 0 0.75rem;
+}
+
+.how-to-play-slide ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.how-to-play-slide li + li {
+  margin-top: 0.35rem;
+}
+
+.how-to-play-slide kbd {
+  font-size: 0.8rem;
+}
+
+.how-to-play-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.how-to-play-dots {
+  display: flex;
+  justify-content: center;
+}
+
+/* A 24px target around a 10px dot. */
+.how-to-play-dot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.how-to-play-dot::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: background 0.15s;
+}
+
+.how-to-play-dot:hover::before {
+  background: var(--text-dim);
+}
+
+.how-to-play-dot[aria-current='step']::before {
+  background: var(--accent);
+}
+
+.how-to-play-steps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.how-to-play-step {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.how-to-play-step:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.how-to-play-step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.how-to-play-count {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
 /* ─── Disconnected ─────────────────────────────────────────────────── */
 
 .disconnected-screen h1 {

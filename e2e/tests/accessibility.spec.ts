@@ -35,6 +35,15 @@ test('A11Y-01 major player screens have no serious or critical axe violations @c
   await expectNoSeriousViolations(first.page, 'settings')
   await first.page.getByRole('button', { name: 'Close' }).click()
 
+  await first.page.getByRole('button', { name: 'How to play', exact: true }).click()
+  await first.page.locator('#how-to-play-overlay').evaluate(async (overlay) => {
+    await Promise.all(
+      overlay.getAnimations({ subtree: true }).map((animation) => animation.finished),
+    )
+  })
+  await expectNoSeriousViolations(first.page, 'how to play')
+  await first.page.getByRole('button', { name: 'Close' }).click()
+
   await createRoom(first, { type: 'target-score', target: 100 })
   await expectNoSeriousViolations(first.page, 'room')
   await second.open()

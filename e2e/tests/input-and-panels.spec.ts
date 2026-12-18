@@ -161,16 +161,17 @@ test('INPUT-07 tree wheel/pan transform survives tab switches', async ({ players
 
   await viewport.hover()
   await actor.page.mouse.wheel(0, -100)
+  // Firefox can resolve wheel() before the page handles the event, so wait.
+  await expect(canvas).not.toHaveAttribute('style', initial!)
   const zoomed = await canvas.getAttribute('style')
-  expect(zoomed).not.toBe(initial)
   const box = await viewport.boundingBox()
   expect(box).not.toBeNull()
   await actor.page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2)
   await actor.page.mouse.down()
   await actor.page.mouse.move(box!.x + box!.width / 2 + 40, box!.y + box!.height / 2 + 20)
   await actor.page.mouse.up()
+  await expect(canvas).not.toHaveAttribute('style', zoomed!)
   const panned = await canvas.getAttribute('style')
-  expect(panned).not.toBe(zoomed)
 
   await openPanel(actor.page, 6)
   await openPanel(actor.page, 1)

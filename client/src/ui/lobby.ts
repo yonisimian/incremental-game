@@ -1,6 +1,7 @@
 import { quickMatch, createRoom, joinRoom, getState, setPlayerName } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
 import { openAbout } from './about-modal.js'
+import { openHowToPlay } from './how-to-play/index.js'
 import { openSettings } from './settings-modal.js'
 
 export function renderLobbyScreen(): void {
@@ -53,6 +54,7 @@ export function renderLobbyScreen(): void {
         />
         <button class="lobby-btn small" id="join-room-btn">Join</button>
       </div>
+      <button class="how-to-play-btn" id="how-to-play-btn"><span aria-hidden="true">📖</span> How to play</button>
     </div>
   `
 
@@ -62,6 +64,7 @@ export function renderLobbyScreen(): void {
 
   document.getElementById('about-btn')!.addEventListener('click', openAbout)
   document.getElementById('settings-btn')!.addEventListener('click', openSettings)
+  document.getElementById('how-to-play-btn')!.addEventListener('click', openHowToPlay)
 
   document.getElementById('quick-match-btn')!.addEventListener('click', (e) => {
     ;(e.currentTarget as HTMLButtonElement).disabled = true

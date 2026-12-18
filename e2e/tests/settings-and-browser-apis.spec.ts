@@ -89,3 +89,25 @@ test('PREF-05 about dialog opens from the lobby and closes', async ({ players })
   await player.page.getByRole('button', { name: 'Close' }).click()
   await expect(player.page.locator('#about-overlay')).toHaveCount(0)
 })
+
+test('PREF-06 how to play pages from the first slide to the last and closes', async ({
+  players,
+}) => {
+  const player = await players.create('HowToPlay')
+  await player.open()
+
+  await player.page.getByRole('button', { name: 'How to play', exact: true }).click()
+  const overlay = player.page.locator('#how-to-play-overlay')
+  await expect(player.page.getByRole('heading', { name: 'How to play' })).toBeVisible()
+  await expect(overlay.getByRole('heading', { name: 'The race' })).toBeVisible()
+
+  const next = overlay.getByRole('button', { name: 'Next', exact: true })
+  while (await next.isEnabled()) await next.click()
+  await expect(overlay.getByRole('heading', { name: 'Ready' })).toBeVisible()
+
+  await player.page.keyboard.press('ArrowLeft')
+  await expect(overlay.getByRole('heading', { name: 'Pacts' })).toBeVisible()
+
+  await player.page.getByRole('button', { name: 'Close' }).click()
+  await expect(overlay).toHaveCount(0)
+})
