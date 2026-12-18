@@ -73,8 +73,7 @@ owner decision, and new dependencies.
 
    ```bash
    pnpm --filter @game/shared build && pnpm --filter client build && pnpm --filter server build
-   pnpm test && pnpm typecheck && pnpm format:check && pnpm lint && pnpm lint:css \
-     && pnpm check:balance && pnpm lint:instructions
+   pnpm test && pnpm verify
    cd e2e && npx playwright test --project=chromium <specs covering the change>
    ```
 
