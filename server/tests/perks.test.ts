@@ -214,4 +214,31 @@ describe('perk pick', () => {
     vi.advanceTimersByTime(PERK_PICK_SEC * 1000 + COUNTDOWN_SEC * 1000)
     expect(roundStart(ws1)).toBeUndefined()
   })
+
+  it('reveals the opponent’s perks only to a viewer with the Dossier', () => {
+    const m = startMatch()
+    const [a, b, c] = offerOf(ws1).offer
+    m.handleMessage('p1', pickMsg([a, b]))
+    m.handleMessage('p2', pickMsg([b, c]))
+    vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
+
+    // e-se-mr opens Espionage; e-se-pk (the Dossier) grants `accessEnemyData: perks`.
+    m.grantResourcesForTest('p1', { r0: 10_000 })
+    m.handleMessage('p1', buyMsg('e-se-mr', 1))
+    vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+    expect(latestUpdate(ws1).opponent.perks).toBeUndefined()
+
+    m.handleMessage('p1', buyMsg('e-se-pk', 2))
+    vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+    expect(latestUpdate(ws1).opponent.perks).toEqual([b, c])
+    expect(latestUpdate(ws2).opponent.perks).toBeUndefined()
+  })
 })
+
+function buyMsg(upgradeId: string, seq: number): string {
+  return JSON.stringify({
+    type: 'ACTION_BATCH',
+    seq,
+    actions: [{ type: 'buy', timestamp: Date.now(), upgradeId }],
+  })
+}

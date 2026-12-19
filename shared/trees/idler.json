@@ -738,6 +738,12 @@
           "description": "See the enemy's 🪵 per second."
         },
         {
+          "id": "e-se-pk",
+          "name": "🕵 Dossier",
+          "icon": "🕵",
+          "description": "See which perks the enemy took."
+        },
+        {
           "id": "e-se-sr",
           "name": "🕵 Second Spy",
           "icon": "🕵",
@@ -2983,6 +2989,29 @@
             "y": 1872
           },
           "children": [
+            {
+              "id": "e-se-pk",
+              "cost": {
+                "r0": {
+                  "baseCost": 25
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "e-se-mr"
+              },
+              "effects": [
+                {
+                  "type": "accessEnemyData",
+                  "data": "perks"
+                }
+              ],
+              "offset": {
+                "x": -96,
+                "y": 96
+              }
+            },
             {
               "id": "e-se-sr",
               "cost": {

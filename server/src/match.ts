@@ -46,6 +46,7 @@ import {
   enemyDataKeysFor,
   ENEMY_DATA_CPS_KEY,
   ENEMY_DATA_PURCHASES_KEY,
+  ENEMY_DATA_PERKS_KEY,
   ENEMY_DATA_PURCHASE_KIND_KEY,
   ENEMY_DATA_PURCHASE_UPGRADE_KEY,
   ENEMY_DATA_PURCHASE_GENERATOR_KEY,
@@ -1238,6 +1239,10 @@ export class Match {
 
     if (hasEnemyDataAccess(viewer.state, mode, ENEMY_DATA_PURCHASES_KEY)) {
       this.projectPurchaseFeed(viewer, opponent, view)
+    }
+
+    if (hasEnemyDataAccess(viewer.state, mode, ENEMY_DATA_PERKS_KEY)) {
+      view.perks = [...(opponent.state.perks ?? [])]
     }
 
     this.projectIncomingAttacks(viewer, opponent, view)

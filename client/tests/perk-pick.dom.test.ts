@@ -7,7 +7,13 @@
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModeDefinition, PerkDefinition } from '@game/shared'
-import { getDefaultGoal, getModeDefinition, loadPerkDrafts, registerMode } from '@game/shared'
+import {
+  createInitialState,
+  getDefaultGoal,
+  getModeDefinition,
+  loadPerkDrafts,
+  registerMode,
+} from '@game/shared'
 import type { GameState, PerkPickState } from '../src/game.js'
 
 const togglePerk = vi.fn()
@@ -36,6 +42,7 @@ const PERKS: PerkDefinition[] = [
 
 let screens: typeof import('../src/ui/screens.js')
 let perks: typeof import('../src/ui/perks.js')
+let espionage: typeof import('../src/ui/panels/espionage-panel.js')
 
 beforeAll(async () => {
   const base = getModeDefinition('idler')
@@ -65,6 +72,7 @@ beforeAll(async () => {
   document.body.innerHTML = '<div id="app"></div>'
   screens = await import('../src/ui/screens.js')
   perks = await import('../src/ui/perks.js')
+  espionage = await import('../src/ui/panels/espionage-panel.js')
 })
 
 beforeEach(() => {
@@ -177,5 +185,44 @@ describe('room perk preset picker (DOM)', () => {
     screens.renderRoomScreen(roomState(false))
     expect(chips()).toHaveLength(0)
     expect(document.getElementById('perk-draft-value')!.textContent).toBe('Pick 2 of 3')
+  })
+})
+
+describe('enemy perks in the espionage panel (DOM)', () => {
+  function playing(owned: string[], opponentPerks?: string[]): GameState {
+    const player = createInitialState(getModeDefinition('idler'))
+    for (const id of owned) player.upgrades[id] = 1
+    return {
+      screen: 'playing',
+      mode: 'idler',
+      player,
+      opponent: { resources: {}, rates: {}, ...(opponentPerks ? { perks: opponentPerks } : {}) },
+      opponentPurchaseFeed: [],
+      incomingAttacks: [],
+      debuffs: [],
+    } as unknown as GameState
+  }
+
+  function render(state: GameState): string {
+    const container = document.createElement('div')
+    document.body.replaceChildren(container)
+    espionage.espionagePanel.render(container, state)
+    return container.textContent
+  }
+
+  it('names the opponent’s perks once the Dossier is owned', () => {
+    const text = render(playing(['e-se-mr', 'e-se-pk'], ['p-ale', 'p-click']))
+    expect(text).toContain('Enemy Perks')
+    expect(text).toContain('Name p-ale')
+    expect(text).toContain('Name p-click')
+    expect(text).not.toContain('Name p-rich')
+  })
+
+  it('says so when the opponent took none', () => {
+    expect(render(playing(['e-se-mr', 'e-se-pk'], []))).toContain('No perks.')
+  })
+
+  it('has no perk section without the Dossier', () => {
+    expect(render(playing(['e-se-mr']))).not.toContain('Enemy Perks')
   })
 })

@@ -250,6 +250,12 @@ export interface OpponentView {
   /** Opponent's peak clicks-per-second; present only if the viewer unlocked CPS intel. */
   peakCps?: number
   /**
+   * The perks the opponent took before the round (abstract ids, resolved to a
+   * name / icon client-side); present only if the viewer unlocked perk intel
+   * (`accessEnemyData: perks`). Empty when the opponent holds none.
+   */
+  perks?: string[]
+  /**
    * Opponent purchases observed since the *previous* update — a delta, not the
    * full log (oldest first). Present only if the viewer unlocked purchase intel
    * (`accessEnemyData: purchases`) and at least one new purchase occurred; each
