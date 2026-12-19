@@ -953,13 +953,21 @@ kbd {
   font-weight: 600;
 }
 
-/* Resource bar (header) */
+/* Resource bar (header). A sunken readout, unlike the raised click cards below it
+   with the same emoji, so players don't mistake it for a button. Black with alpha
+   darkens any mode theme's background. */
 
 .resource-bar {
   display: flex;
   align-items: flex-start;
   justify-content: center;
   gap: 1.5rem;
+  padding: 0.3rem 1.1rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 25%);
+  box-shadow: inset 0 1px 3px rgb(0 0 0 / 50%);
+  cursor: default;
+  user-select: none;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   font-size: 1.1rem;
@@ -974,6 +982,12 @@ kbd {
 
 .resource-amount {
   white-space: nowrap;
+}
+
+/* Smaller than the number, so the amount leads and the icon only labels it. */
+.resource-icon {
+  font-size: 0.8em;
+  opacity: 0.85;
 }
 
 .resource-rate {
