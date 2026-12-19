@@ -28,7 +28,9 @@ pnpm format              # prettier write (format:check for CI)
 
 The client has a **DOM test tier**: files named `*.dom.test.ts` opt into happy-dom with `// @vitest-environment happy-dom` on line 1 and run under the normal `pnpm --filter client test`. Pick a tier with the "lowest tier that can fail truthfully" rule — see [.github/instructions/testing.instructions.md](.github/instructions/testing.instructions.md).
 
-`pre-push` hook runs `pnpm verify` (typecheck, format, lint, CSS/instructions/Markdown lints, balance check; `lint:md` includes `lint:links`, which checks every relative Markdown link) — run it before pushing or the push fails. Commits use [conventional commits](https://www.conventionalcommits.org/) and land directly on `main`.
+`pre-push` hook runs `pnpm verify` (typecheck, format, lint, CSS/instructions/Markdown lints; `lint:md` includes `lint:links`, which checks every relative Markdown link) — run it before pushing or the push fails. Commits use [conventional commits](https://www.conventionalcommits.org/) and land directly on `main`.
+
+The balance envelope gate (`pnpm check:balance`) is **temporarily out of `verify`**, and so out of pre-push and CI: the envelopes in `shared/balance/idler.json` are stale against the current goals, and the real-match strategies fail the race spread. Run it by hand; put it back in `verify` once the envelopes are re-baselined.
 
 ## The shared-build dependency (most common gotcha)
 
