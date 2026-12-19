@@ -8,7 +8,7 @@
 - [Bank System](bank-system.md)
 - [Synergies](synergies.md)
 - [Milestones](milestones.md)
-- [Perks](perks.md)
+- [Perks](perks.md) · partly planned
 - [Ability Cards](ability-cards.md)
 - [Notifications](notifications.md) · partly done
 - [Defense system](defense-system.md)
