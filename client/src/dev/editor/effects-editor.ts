@@ -230,6 +230,11 @@ export function effectFieldOptions(
   if (isTimeEffectType(effectType) && fieldKey === 'clock') {
     return collectIds(tree)
   }
+  // `upgradeLimit` raises another node's level limit, so it picks from the same
+  // node ids `validateUpgradeLimits` checks the ref against.
+  if (effectType === 'upgradeLimit' && fieldKey === 'upgrade') {
+    return collectIds(tree)
+  }
   // `baseModifier` and the time clock's payout target the same production catalog
   // the boot-time validator enforces: each resource's global rate (`rK`) and
   // isolated base producer (`bK`), each generator, plus the `clickIncome` special.
@@ -656,7 +661,14 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
   },
   {
     label: 'Unlocks',
-    types: ['panelUnlock', 'systemUnlock', 'unlockAttack', 'unlockPact', 'accessEnemyData'],
+    types: [
+      'panelUnlock',
+      'systemUnlock',
+      'unlockAttack',
+      'unlockPact',
+      'accessEnemyData',
+      'upgradeLimit',
+    ],
   },
   {
     label: 'Offense',

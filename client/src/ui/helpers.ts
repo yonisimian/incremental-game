@@ -5,7 +5,6 @@ import {
   getResourceIcon,
   getUpgradeIcon,
   getUpgradeName,
-  isMaxed,
   isNeutralCostFactors,
   isPrerequisiteSatisfied,
   isUnlimited,
@@ -16,7 +15,7 @@ import {
   TIMER_CENTISECONDS_BELOW_SEC,
 } from '@game/shared'
 import type { GameState } from '../game.js'
-import { upgradeBlockReason } from '../game.js'
+import { upgradeBlockReason, upgradeLevelLimit } from '../game.js'
 import { formatNumber } from './format-number.js'
 import type { Countdown } from './format-number.js'
 
@@ -141,7 +140,7 @@ export function formatUpgradeCost(
 ): string {
   if (u.comingSoon) return COMING_SOON_LABEL
   const owned = state.player.upgrades[u.id] ?? 0
-  if (isMaxed(u, owned)) return 'Maxed'
+  if (owned >= upgradeLevelLimit(state, u)) return 'Maxed'
   const factors = upgradeCostFactors(state.player, u.id)
   const cost = getUpgradeNextCost(u, owned, factors)
   const countLabel = isUnlimited(u) && owned > 0 ? ` (×${owned})` : ''

@@ -132,6 +132,22 @@ export interface AttackSlotsOutput {
 }
 
 /**
+ * Raises another upgrade's level limit while the owning upgrade is held.
+ * Emitted by the `upgradeLimit` effect, which is state-independent, so the
+ * raises are read once per mode (`upgradeLimitRaises`) rather than per check.
+ * `upgradeLimit` sums `value × owned` over a target's raisers on top of its
+ * authored `purchaseLimit`. Carries no production weight, so the modifier
+ * pipeline ignores it.
+ */
+export interface UpgradeLimitOutput {
+  readonly kind: 'upgradeLimit'
+  /** Id of the upgrade whose limit is raised. */
+  readonly upgrade: string
+  /** Levels added, per owned level of the raiser. */
+  readonly value: number
+}
+
+/**
  * Grants an early warning of enemy active strikes while the owning upgrade is
  * held (or for the whole round when authored on the mode). Emitted by the
  * `attackAlert` effect.
@@ -510,6 +526,7 @@ export type EffectOutput =
   | AttackUnlockOutput
   | AttackSlotsOutput
   | AttackAlertOutput
+  | UpgradeLimitOutput
   | PactUnlockOutput
   | PactSlotsOutput
   | EnemyDataAccessOutput

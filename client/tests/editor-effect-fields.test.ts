@@ -7,7 +7,7 @@ import {
   resolveEffect,
 } from '@game/shared'
 import idlerTreeFile from '@game/shared/trees/idler.json'
-import { cloneTree } from '../src/dev/editor/model.js'
+import { cloneTree, collectIds } from '../src/dev/editor/model.js'
 import { describeParamIssue, effectFieldOptions } from '../src/dev/editor/effects-editor.js'
 import { defaultParamsForEffect, describeEffectSchema } from '../src/dev/editor/effect-schema.js'
 
@@ -23,6 +23,13 @@ describe('effectFieldOptions', () => {
     const tree = idler()
     tree.resources.push('r7')
     expect(effectFieldOptions(tree, 'stealResource', 'resource')).toContain('r7')
+  })
+
+  it('offers the tree’s upgrade ids for an upgradeLimit upgrade', () => {
+    const tree = idler()
+    const options = effectFieldOptions(tree, 'upgradeLimit', 'upgrade')
+    expect(options).toEqual(collectIds(tree))
+    expect(options?.length).toBeGreaterThan(0)
   })
 
   it('offers the tree’s attacks for an attackStat attack', () => {
@@ -198,7 +205,10 @@ describe('effect hosts', () => {
 
   it('offers every production effect on upgrades and the mode, and no offensive one', () => {
     const upgrade = typesFor('upgrade')
-    expect(upgrade).toEqual(typesFor('mode'))
+    // The one upgrade-only effect: raising a limit on the mode would just be a
+    // different authored `purchaseLimit`.
+    expect(upgrade.filter((t) => t !== 'upgradeLimit')).toEqual(typesFor('mode'))
+    expect(upgrade).toContain('upgradeLimit')
     expect(upgrade).toContain('baseModifier')
     expect(upgrade).toContain('panelUnlock')
     // An attack *stat* is granted by an upgrade, not carried by the attack.
