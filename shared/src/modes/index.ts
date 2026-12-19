@@ -86,6 +86,7 @@ const HOST_LABELS: Record<EffectHost, string> = {
   activeAttack: 'an active attack',
   passivePact: 'a passive pact',
   activePact: 'an active pact',
+  perk: 'a perk',
 }
 
 /**
@@ -158,6 +159,17 @@ function validateFlavor(id: string, def: ModeDefinition, f: ModeFlavor): void {
   for (const fp of f.pacts) {
     if (!def.pacts.some((p) => p.id === fp.id))
       throw new Error(`[${id}] ${where}: references unknown pact '${fp.id}'`)
+  }
+
+  // Perks: a flavor entry for each, none for an unknown one
+  const flavorPerks = f.perks ?? []
+  for (const p of def.perks ?? []) {
+    if (!flavorPerks.some((fp) => fp.id === p.id))
+      throw new Error(`[${id}] ${where}: missing flavor for perk '${p.id}'`)
+  }
+  for (const fp of flavorPerks) {
+    if (!(def.perks ?? []).some((p) => p.id === fp.id))
+      throw new Error(`[${id}] ${where}: references unknown perk '${fp.id}'`)
   }
 
   // Categories: a name for each, none for an unknown one
@@ -386,6 +398,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   const generatorHosts = [
     { where: 'mode', refs: def.effects },
     ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects })),
+    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects })),
   ]
   for (const { where, refs } of generatorHosts) {
     for (const ref of refs ?? []) {
@@ -682,6 +695,9 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
   for (const a of def.attacks) {
     for (const ref of a.effects ?? []) checkBaseModifier(`attack '${a.id}'`, ref)
+  }
+  for (const p of def.perks ?? []) {
+    for (const ref of p.effects ?? []) checkBaseModifier(`perk '${p.id}'`, ref)
   }
 
   // Time-clock effects (`timeScaledModifier` / `timeFactorBoost` /
@@ -1079,6 +1095,87 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   for (const pact of def.pacts) {
     for (const ref of pact.effects ?? []) prepareEffect(ref)
   }
+
+  validatePerks(id, def)
+}
+
+/**
+ * Perks: unique ids; each grants something at the start or holds an effect; a
+ * start grant names known resources, generators and upgrades, without taking an
+ * upgrade past its `purchaseLimit`; and every held effect is one a perk may
+ * carry. Also checks that each `upgradeCost` effect, wherever it is authored,
+ * names a known category.
+ */
+function validatePerks(id: string, def: ModeDefinition): void {
+  const resources = new Set(def.resources)
+  const generators = new Set(def.generators.map((g) => g.id))
+  const upgrades = new Map(def.upgrades.map((u) => [u.id, u]))
+  const seen = new Set<string>()
+  for (const perk of def.perks ?? []) {
+    const where = `[${id}] perk '${perk.id}'`
+    if (seen.has(perk.id)) throw new Error(`[${id}] duplicate perk id '${perk.id}'`)
+    seen.add(perk.id)
+    const { start, effects = [] } = perk
+    const grants = [
+      ...Object.keys(start?.resources ?? {}),
+      ...Object.keys(start?.generators ?? {}),
+      ...Object.keys(start?.upgrades ?? {}),
+    ]
+    if (grants.length === 0 && effects.length === 0)
+      throw new Error(`${where} grants nothing and holds no effect`)
+    for (const [key, amount] of Object.entries(start?.resources ?? {})) {
+      if (!resources.has(key)) throw new Error(`${where} grants unknown resource '${key}'`)
+      if (!(Number.isFinite(amount) && amount > 0))
+        throw new Error(`${where} grants ${amount} of '${key}' — it must be positive`)
+    }
+    const checkCount = (kind: string, key: string, count: number): void => {
+      if (!(Number.isInteger(count) && count > 0))
+        throw new Error(
+          `${where} grants ${count} of ${kind} '${key}' — it must be a positive whole number`,
+        )
+    }
+    for (const [key, count] of Object.entries(start?.generators ?? {})) {
+      if (!generators.has(key)) throw new Error(`${where} grants unknown generator '${key}'`)
+      checkCount('generator', key, count)
+    }
+    for (const [key, count] of Object.entries(start?.upgrades ?? {})) {
+      const upgrade = upgrades.get(key)
+      if (!upgrade) throw new Error(`${where} grants unknown upgrade '${key}'`)
+      checkCount('upgrade', key, count)
+      const level = (upgrade.startOwned ? 1 : 0) + count
+      if (level > upgrade.purchaseLimit)
+        throw new Error(
+          `${where} grants upgrade '${key}' up to level ${level}, past its limit of ${upgrade.purchaseLimit}`,
+        )
+    }
+    for (const ref of effects) {
+      if (isEffectAllowedOn(ref.type, 'perk')) {
+        prepareEffect(ref)
+        continue
+      }
+      throw new Error(
+        `${where} carries a '${ref.type}' effect, which only applies on ${effectHosts(ref.type)
+          .map((h) => HOST_LABELS[h])
+          .join(' / ')} — here it would silently do nothing`,
+      )
+    }
+  }
+
+  const categories = new Set((def.categories ?? []).map((c) => c.id))
+  const hosts = [
+    { where: 'the mode', refs: def.effects ?? [] },
+    ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects ?? [] })),
+    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+  ]
+  for (const { where, refs } of hosts) {
+    for (const ref of refs) {
+      if (ref.type !== 'upgradeCost') continue
+      if (typeof ref.category === 'string' && !categories.has(ref.category))
+        throw new Error(
+          `[${id}] ${where} upgradeCost effect names unknown category '${ref.category}'`,
+        )
+    }
+  }
 }
 
 // ─── Registry ────────────────────────────────────────────────────────
@@ -1238,9 +1335,12 @@ export function getAvailableUpgrades(
 
 // ─── Initial State ───────────────────────────────────────────────────
 
-/** Create a fresh player state for a given mode. */
-export function createInitialState(mode: ModeDefinition): PlayerState {
-  return {
+/** Create a fresh player state for a given mode, holding the given perks (see `PerkDefinition`). */
+export function createInitialState(
+  mode: ModeDefinition,
+  perks: readonly string[] = [],
+): PlayerState {
+  const state: PlayerState = {
     score: 0,
     resources: { ...mode.initialResources },
     upgrades: Object.fromEntries(mode.upgrades.map((u) => [u.id, u.startOwned ? 1 : 0])),
@@ -1248,6 +1348,22 @@ export function createInitialState(mode: ModeDefinition): PlayerState {
     pendingAttacks: [],
     meta: structuredClone(mode.initialMeta),
   }
+  if (perks.length === 0) return state
+  // Each perk's start grant, once, on top of the mode's starting state. From
+  // here on they are ordinary holdings: spent, sold and stolen like any other.
+  // Granted resources are not score, the same as the mode's own starting ones.
+  state.perks = [...perks]
+  for (const id of perks) {
+    const perk = mode.perks?.find((p) => p.id === id)
+    if (!perk) throw new Error(`unknown perk '${id}'`)
+    for (const [key, amount] of Object.entries(perk.start?.resources ?? {}))
+      state.resources[key] = (state.resources[key] ?? 0) + amount
+    for (const [key, count] of Object.entries(perk.start?.generators ?? {}))
+      state.generators[key] = (state.generators[key] ?? 0) + count
+    for (const [key, count] of Object.entries(perk.start?.upgrades ?? {}))
+      state.upgrades[key] = (state.upgrades[key] ?? 0) + count
+  }
+  return state
 }
 
 // ─── Purchase Helpers ─────────────────────────────────────────────────
@@ -2053,7 +2169,7 @@ export function applyPurchase(state: PlayerState, upgradeId: string, mode: ModeD
   // Deduct each currency in the cost map, at the price the player is actually
   // quoted (enemy cost inflation included — the same factors `purchaseBlockReason`
   // checked affordability against).
-  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, upgradeId))
+  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, mode, upgradeId))
   for (const [currency, amount] of Object.entries(cost)) {
     state.resources[currency] = (state.resources[currency] ?? 0) - amount
   }

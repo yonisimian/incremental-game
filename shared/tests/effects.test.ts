@@ -98,6 +98,7 @@ describe('effect registry', () => {
       'timeScaledModifier',
       'unlockAttack',
       'unlockPact',
+      'upgradeCost',
     ])
   })
 

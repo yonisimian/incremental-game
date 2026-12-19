@@ -1,5 +1,5 @@
 import type { ModeDefinition } from '../modes/types.js'
-import type { EffectRef, PlayerState } from '../types.js'
+import type { EffectRef, PerkDefinition, PlayerState } from '../types.js'
 import type { EffectDef, EffectHost, EffectOutput } from './types.js'
 
 const registry = new Map<string, EffectDef<unknown>>()
@@ -123,11 +123,24 @@ export function normalizeEffectOutputs(
   return 'stage' in out || 'kind' in out ? [out] : out
 }
 
+/** Perk id → definition, built once per mode (read on every held-effect walk). */
+const perkByIdCache = new WeakMap<ModeDefinition, ReadonlyMap<string, PerkDefinition>>()
+
+function perkById(mode: ModeDefinition): ReadonlyMap<string, PerkDefinition> {
+  let index = perkByIdCache.get(mode)
+  if (!index) {
+    index = new Map((mode.perks ?? []).map((p) => [p.id, p]))
+    perkByIdCache.set(mode, index)
+  }
+  return index
+}
+
 /**
  * Visit every source of effects a player holds, with the level it is held at:
- * the mode's own effects (at `owned = 1`), then each owned upgrade's (at its
- * owned count). The one walk every held-effect collector shares, so a new kind
- * of source is added here rather than to each of them.
+ * the mode's own effects (at `owned = 1`), each owned upgrade's (at its owned
+ * count), then each of the player's perks (at 1). The one walk every
+ * held-effect collector shares, so a new kind of source is added here rather
+ * than to each of them.
  */
 export function forEachHeldEffectSource(
   state: Readonly<PlayerState>,
@@ -138,6 +151,12 @@ export function forEachHeldEffectSource(
   for (const upgrade of mode.upgrades) {
     const owned = state.upgrades[upgrade.id] ?? 0
     if (owned > 0 && upgrade.effects) visit(upgrade.effects, owned)
+  }
+  if (!state.perks) return
+  const perks = perkById(mode)
+  for (const id of state.perks) {
+    const effects = perks.get(id)?.effects
+    if (effects) visit(effects, 1)
   }
 }
 

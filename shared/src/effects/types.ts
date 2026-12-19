@@ -17,6 +17,18 @@ import type { AttackStat, AttackStatOp } from './seed/attack-stat.js'
  * `baseCost` / `costScaling`. Both factors default to `1` (no change) when
  * omitted and compound with the owning upgrade's owned count.
  */
+/**
+ * Output of the `upgradeCost` effect: every upgrade in `category` costs
+ * `costFactor` times its price. Consumed by `upgradeCostFactors`.
+ */
+export interface UpgradeCostOutput {
+  readonly kind: 'upgradeCost'
+  /** The category whose upgrades get cheaper (matches `UpgradeDefinition.category`). */
+  readonly category: string
+  /** Multiplies the price at every level (e.g. `0.75` = 25% cheaper). */
+  readonly costFactor: number
+}
+
 export interface GeneratorCostOutput {
   readonly kind: 'generatorCost'
   /** Which generator this reduction applies to (matches `GeneratorDefinition.id`). */
@@ -504,6 +516,7 @@ export type EffectOutput =
   | Modifier
   | BaseModifierOutput
   | GeneratorCostOutput
+  | UpgradeCostOutput
   | PanelUnlockOutput
   | GeneratorUnlockOutput
   | SystemUnlockOutput
@@ -557,7 +570,19 @@ export type EffectOutput =
  *   `partnerAutoClick` (`collectPartnerAutoClicks`).
  */
 export type EffectHost =
-  'mode' | 'upgrade' | 'passiveAttack' | 'activeAttack' | 'passivePact' | 'activePact'
+  | 'mode'
+  | 'upgrade'
+  | 'passiveAttack'
+  | 'activeAttack'
+  | 'passivePact'
+  | 'activePact'
+  /**
+   * A perk, held all round at level 1. Opt-in: only effects whose collector
+   * walks `forEachHeldEffectSource` (static production and cost bonuses) list
+   * it, since an unlock, slot or time effect on a perk would be read by code
+   * that never looks at perks.
+   */
+  | 'perk'
 
 /**
  * A registered effect: a zod schema describing its params, plus how to turn

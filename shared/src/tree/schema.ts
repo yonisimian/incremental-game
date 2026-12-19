@@ -162,6 +162,13 @@ const PactFlavorSchema = z.strictObject({
   description: z.string(),
 })
 
+const PerkFlavorSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  icon: z.string(),
+  description: z.string(),
+})
+
 const ModeFlavorSchema = z.strictObject({
   /** Stable flavor key, unique within the mode (e.g. 'medieval', 'scifi'). */
   id: z.string(),
@@ -178,6 +185,8 @@ const ModeFlavorSchema = z.strictObject({
   pacts: z.array(PactFlavorSchema).default([]),
   /** Category display data, one entry per category. */
   categories: z.array(CategoryFlavorSchema),
+  /** Perk display data. Optional in the file (defaults to none). */
+  perks: z.array(PerkFlavorSchema).default([]),
 })
 
 // ─── Upgrade tree node (serializable authoring form) ─────────────────
@@ -237,6 +246,24 @@ const CategorySchema = z.strictObject({
   upgrades: z.array(UpgradeNodeSchema),
 })
 
+// ─── Perk ────────────────────────────────────────────────────────────
+
+/** Counts a perk grants at round start: positive whole numbers. */
+const GrantCountsSchema = z.record(z.string(), z.number().int().positive())
+
+/** A perk: what it grants once at round start, and the effects it holds all round. */
+const PerkSchema = z.strictObject({
+  id: z.string().min(1),
+  start: z
+    .strictObject({
+      resources: z.record(z.string(), z.number().positive()).optional(),
+      generators: GrantCountsSchema.optional(),
+      upgrades: GrantCountsSchema.optional(),
+    })
+    .optional(),
+  effects: z.array(EffectRefSchema).optional(),
+})
+
 // ─── Top-level tree file ─────────────────────────────────────────────
 
 /**
@@ -269,6 +296,8 @@ export const TreeFileSchema = z.strictObject({
   attacks: z.array(AttackSchema).default([]),
   /** Pacts available in this mode. Optional in the file (defaults to none). */
   pacts: z.array(PactSchema).default([]),
+  /** Perks a player may pick before the round. Optional in the file (defaults to none). */
+  perks: z.array(PerkSchema).default([]),
   goals: z.array(GoalSchema),
   /**
    * Cosmetic skins for this mode (at least one). Mechanics are keyed by stable

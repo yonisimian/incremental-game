@@ -37,6 +37,7 @@ export type {
   GeneratorFlavor,
   AttackFlavor,
   PactFlavor,
+  PerkFlavor,
   CategoryDefinition,
   CategoryFlavor,
 } from './modes/types.js'

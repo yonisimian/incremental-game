@@ -918,7 +918,7 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           const cost = getUpgradeNextCost(
             def,
             owned,
-            upgradeCostFactors(reconciled, action.upgradeId),
+            upgradeCostFactors(reconciled, modeDef, action.upgradeId),
           )
           for (const [currency, amount] of Object.entries(cost)) {
             reconciled.resources[currency] = (reconciled.resources[currency] ?? 0) - amount

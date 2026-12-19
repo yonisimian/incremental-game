@@ -105,7 +105,7 @@ export function purchaseBlockReason(
   // locked *and* broke is told they are locked, since that is the thing no
   // income of theirs can fix right now.
   if (isPurchaseLocked(state, 'upgrade', upgradeId)) return 'locked-by-attack'
-  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, upgradeId))
+  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, mode, upgradeId))
   if (!isCostAffordable(state.resources, cost)) return 'unaffordable'
   return null
 }

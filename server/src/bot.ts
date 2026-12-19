@@ -347,7 +347,7 @@ export class IdlerBot implements BotStrategy {
       // Priced with any enemy cost inflation folded in (`upgradeCostFactors`), the
       // same way the server will price it — otherwise the bot emits buys that
       // validation rejects, and its plan stalls on an unaffordable target.
-      const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, next.id))
+      const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, this.modeDef, next.id))
       if (isCostAffordable(wallet, cost)) {
         actions.push({ type: 'buy', upgradeId: next.id })
         for (const [currency, amount] of Object.entries(cost)) wallet[currency] -= amount
