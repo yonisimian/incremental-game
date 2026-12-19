@@ -105,12 +105,24 @@ export function pulseClickButton(anchorId?: string): void {
   const btn = resolveClickButton(anchorId)
   if (!btn) return
 
+  // The card's raised lip (from its CSS) stays under the glow, and the press
+  // sinks the card onto it, so the depth doesn't vanish while the pulse runs.
+  const depth = 'var(--click-card-depth, 0 0 0 transparent)'
+  const pressed = 'var(--click-card-depth-pressed, 0 0 0 transparent)'
   btn.animate(
     [
-      { transform: 'scale(1)', boxShadow: '0 0 0px var(--accent)' },
-      { transform: 'scale(0.88)', boxShadow: '0 0 0px var(--accent)', offset: 0.15 },
-      { transform: 'scale(1.08)', boxShadow: '0 0 24px var(--accent)', offset: 0.5 },
-      { transform: 'scale(1)', boxShadow: '0 0 0px var(--accent)' },
+      { transform: 'translateY(0) scale(1)', boxShadow: `${depth}, 0 0 0px var(--accent)` },
+      {
+        transform: 'translateY(3px) scale(0.88)',
+        boxShadow: `${pressed}, 0 0 0px var(--accent)`,
+        offset: 0.15,
+      },
+      {
+        transform: 'translateY(0) scale(1.08)',
+        boxShadow: `${depth}, 0 0 24px var(--accent)`,
+        offset: 0.5,
+      },
+      { transform: 'translateY(0) scale(1)', boxShadow: `${depth}, 0 0 0px var(--accent)` },
     ],
     { duration: 250, easing: 'ease-out' },
   )

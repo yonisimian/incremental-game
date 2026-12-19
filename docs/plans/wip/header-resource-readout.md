@@ -69,9 +69,26 @@ add the hint there instead of a one-off handler.
 No new fields, modules or coupling. `flashPurchase` still animates
 `#resource-bar`'s text color, and the tray doesn't change that.
 
+## Raised click cards
+
+The other side of the same contrast: the click cards should look more like
+buttons, so the sunken readout and the raised cards read as different things.
+
+- [style.css](../../../client/src/style.css) `.click-card`: a lit top edge, a
+  top-to-bottom gradient, a solid darker lip under the card (the accent mixed
+  with black) and a soft drop shadow. `:active` pushes the card down onto its
+  lip, replacing the old `scale(0.97)`.
+- [vfx/index.ts](../../../client/src/ui/vfx/index.ts) `pulseClickButton`
+  animates `box-shadow`, which would otherwise remove the lip for the length
+  of every click pulse. The depth lives in the CSS variables
+  `--click-card-depth` and `--click-card-depth-pressed`, and the keyframes put
+  them under the glow; the press frame also sinks the card. The variables fall
+  back to a transparent shadow for any other element the pulse might anchor
+  to.
+
 ## Tests
 
-CSS-only changes don't have a unit test that can fail truthfully. The existing
+Style changes don't have a unit test that can fail truthfully. The existing
 `vfx.dom.test.ts` purchase-flash test and the e2e suites cover `#resource-bar`
 and the counter ids. Check the result by eye with screenshots at phone and
 desktop sizes.
