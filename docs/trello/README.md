@@ -1,23 +1,40 @@
-# Trello: incremenTal
+# Board
 
-A snapshot of the [incremenTal Trello board](https://trello.com/b/UBRiqp57), exported on 2026-12-19. One file per list, in board order. Open cards come first, archived cards are at the end of each file, and checklists are task lists.
+Work we track in the repo: one folder per list, one file per card. It started as an import of the Trello board on 2026-12-19, without the archived cards.
 
-On 2026-12-19 every open card was checked against the code on `main`. A card the code fully covers moved to Archived with ✅ Done and its PR. A card that is partly done, or that a reader could think is done, has a **Status** line under its Trello link saying what exists and what is missing. Cards with no status line are ideas or questions with nothing built yet.
+## Lists
 
-| List                                            | Open | Archived |
-| ----------------------------------------------- | ---- | -------- |
-| [Alpha reviews](alpha-reviews.md)               | 2    | 0        |
-| [Monday](monday.md)                             | 8    | 22       |
-| [Lobby/Game screen](lobby-game-screen.md)       | 2    | 0        |
-| [Data Panel](data-panel.md)                     | 0    | 2        |
-| [Bugs](bugs.md)                                 | 10   | 7        |
-| [Editor](editor.md)                             | 9    | 6        |
-| [Attack & Pacts System](attack-pacts-system.md) | 9    | 2        |
-| [Highlight system](highlight-system.md)         | 4    | 0        |
-| [Generator System](generator-system.md)         | 5    | 3        |
-| [Click System](click-system.md)                 | 2    | 2        |
-| [Espionage](espionage.md)                       | 2    | 2        |
-| [Better Code](better-code.md)                   | 6    | 2        |
-| [Open Questions](open-questions.md)             | 4    | 0        |
-| [Ideas](ideas.md)                               | 21   | 0        |
-| [Quality of Life](quality-of-life.md)           | 6    | 0        |
+- [Alpha reviews](alpha-reviews/README.md)
+- [Monday](monday/README.md)
+- [Lobby/Game screen](lobby-game-screen/README.md)
+- [Bugs](bugs/README.md)
+- [Editor](editor/README.md)
+- [Attack & Pacts System](attack-pacts-system/README.md)
+- [Highlight system](highlight-system/README.md)
+- [Generator System](generator-system/README.md)
+- [Click System](click-system/README.md)
+- [Espionage](espionage/README.md)
+- [Better Code](better-code/README.md)
+- [Open Questions](open-questions/README.md)
+- [Ideas](ideas/README.md)
+- [Quality of Life](quality-of-life/README.md)
+
+## Cards
+
+Each card file starts with a small header:
+
+```yaml
+---
+trello: https://trello.com/c/… # only on cards imported from Trello
+status: open # or partial
+---
+```
+
+Then the title as a heading, and the description, checklists and notes in plain Markdown. On 2026-12-19 every card was checked against the code, and a card that is partly done, or could look done, has a dated **Status** line under its title.
+
+## Working with cards
+
+- **Add** a card: create `<list>/<card-name>.md` with the header, and add a line for it to that list's README.
+- **Move** a card: `git mv` it to the other list folder, and move its line between the two READMEs.
+- **Finish** a card: delete the file and its README line in the PR that does the work. The PR and git history are the record.
+- **Grow** a card into a design: when it needs a plan, write one in [docs/plans/future/](../plans/future/) and delete the card.
