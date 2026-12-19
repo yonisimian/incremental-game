@@ -21,15 +21,18 @@ import { createResourcesView } from './views/resources.js'
 import { createGeneratorsView } from './views/generators.js'
 import { createAttacksView } from './views/attacks.js'
 import { createPactsView } from './views/pacts.js'
+import { createPerksView } from './views/perks.js'
 import { createStartingEffectsView } from './views/starting-effects.js'
 
-type Section = 'resources' | 'generators' | 'attacks' | 'pacts' | 'starting-effects' | 'tree'
+type Section =
+  'resources' | 'generators' | 'attacks' | 'pacts' | 'perks' | 'starting-effects' | 'tree'
 
 const SECTIONS: readonly { id: Section; label: string }[] = [
   { id: 'resources', label: '💎 Resources' },
   { id: 'generators', label: '🏭 Generators' },
   { id: 'attacks', label: '💥 Attacks' },
   { id: 'pacts', label: '🤝 Pacts' },
+  { id: 'perks', label: '✨ Perks' },
   { id: 'starting-effects', label: '⚙️ Starting Effects' },
   { id: 'tree', label: '🌳 Upgrade Tree' },
 ]
@@ -39,6 +42,7 @@ const VIEW_FACTORIES: Record<Section, () => EditorView> = {
   generators: createGeneratorsView,
   attacks: createAttacksView,
   pacts: createPactsView,
+  perks: createPerksView,
   'starting-effects': createStartingEffectsView,
   tree: createTreeView,
 }

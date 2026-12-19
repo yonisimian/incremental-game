@@ -163,7 +163,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
   const upgradeMap: ReadonlyMap<string, UpgradeDefinition> = new Map(
     modeDef.upgrades.map((u) => [u.id, u]),
   )
-  const state = createInitialState(modeDef)
+  const state = createInitialState(modeDef, strategy.perks ?? [])
   const timing = options?.timing ?? 'asap'
 
   const timedGoal = modeDef.goals.find((g) => g.type === 'timed')

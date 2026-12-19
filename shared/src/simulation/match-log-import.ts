@@ -9,8 +9,8 @@ import type { QueueStrategy, SimAction } from './strategy.js'
 export type LogSeat = 0 | 1
 
 /**
- * The strategy that replays seat `seat` of `log`: every accepted action at the
- * round time it was applied (`at`), the recorded clicks, what the player's own
+ * The strategy that replays seat `seat` of `log`: the perks the player took,
+ * every accepted action at the round time it was applied (`at`), the recorded clicks, what the player's own
  * strikes found, and what the opponent did to them. Run it with the
  * `timestamps` timing to reproduce the round; `asap` plays the same build with
  * no hesitation.
@@ -24,6 +24,7 @@ export function matchLogToStrategy(log: MatchLog, seat: LogSeat, name?: string):
     mode: log.mode,
     actions: me.actions.map(toSimAction),
   }
+  if (me.perks && me.perks.length > 0) strategy.perks = [...me.perks]
   if (me.clicks.length > 0) strategy.clicks = me.clicks
   if (me.strikes.length > 0) strategy.outcomes = me.strikes
   if (them.strikes.length > 0 || me.inbound.length > 0)
