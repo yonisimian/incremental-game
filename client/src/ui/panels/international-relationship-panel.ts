@@ -28,6 +28,7 @@ import type {
 } from '@game/shared'
 import { formatDecimal, formatNumber } from '../format-number.js'
 import { countdownSpan } from '../counters.js'
+import { patchChildren } from '../patch-dom.js'
 import { pactDiscountTexts, pactWorthText } from '../pact-worth.js'
 import { pactLifecycle } from '../lifecycle.js'
 import { renderSlotCostBadge, renderSlotsBadge } from '../components.js'
@@ -295,6 +296,9 @@ export const internationalRelationshipPanel: Panel = {
     if (html === prevHtml) return
     prevHtml = html
     const content = document.getElementById('pact-content')
-    if (content) content.innerHTML = html
+    // Patched in place, never reassigned: an affordability, phase or cooldown
+    // change rebuilds the markup, and replacing the buttons would drop a click
+    // whose press and release straddle the swap.
+    if (content) patchChildren(content, html, 'data-pact')
   },
 }
