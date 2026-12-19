@@ -49,7 +49,7 @@ Steps 1–3 are built. Where the build differs from the plan below:
 - **Rates keep two significant figures below 1** (`0.03`), so a small gain
   never reads as `+0`.
 - **Generator cost cuts got their row early** (from phase 2): the price of the
-  next 10 copies, before and after (`🪓 Woodcutter, next 10  520 → 468 🍺 -10%`).
+  next 10 copies, before and after (`🪓 Next 10  520 → 468 🍺 -10%`).
   Ten copies, not one, because a curve-only cut leaves the next copy's price
   alone. Without the row, cost upgrades showed nothing next to production
   upgrades showing green figures.

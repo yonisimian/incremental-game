@@ -88,7 +88,9 @@ export function renderPurchasePreviewRows(preview: PurchasePreview, flavor: Mode
   for (const [id, cost] of Object.entries(preview.generatorCosts ?? {})) {
     const icon = escapeAttr(getResourceIcon(flavor, cost.currency))
     const value = `${formatNumber(cost.before)} → ${formatNumber(cost.after)} ${icon}`
-    const label = `${genLabel(id)}, next ${PREVIEW_COST_COPIES}`
+    const genIcon = escapeAttr(getGeneratorIcon(flavor, id))
+    const genName = escapeAttr(getGeneratorName(flavor, id))
+    const label = `${genIcon}<span class="sr-only"> ${genName}</span> Next ${PREVIEW_COST_COPIES}`
     rows.push(row(label, value, formatPercentChange(cost), cost.after <= cost.before))
   }
   return rows.join('')
