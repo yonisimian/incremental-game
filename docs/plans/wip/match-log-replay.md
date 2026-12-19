@@ -1,6 +1,6 @@
 # Match logs and timed replay
 
-## Status: In progress · feat/match-log-replay
+## Status: In progress · feat/match-log-replay · [#198](https://github.com/yonisimian/incremental-game/pull/198)
 
 Record every real match on the server, export it at round end, and replay either
 player's side in the simulator, on the clock they actually played and under the
