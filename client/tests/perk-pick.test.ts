@@ -176,6 +176,22 @@ describe('perk pick (client)', () => {
     expect(s.player.resources.r0).toBe(base.resources.r0 + 1000)
   })
 
+  it('keeps the perks through reconciliation with a server snapshot', async () => {
+    const shared = await import('@game/shared')
+    game.handleServerMessage(roundStart(['p-click']))
+    const player = shared.createInitialState(shared.getModeDefinition('idler'), ['p-click'])
+    game.handleServerMessage({
+      type: 'STATE_UPDATE',
+      tick: 1,
+      ackSeq: 0,
+      player,
+      opponent: { resources: {}, rates: {} },
+      timeLeft: 59,
+      paused: false,
+    })
+    expect(game.getState().player.perks).toEqual(['p-click'])
+  })
+
   it('lets a player resign during the pick', () => {
     game.handleServerMessage(offer())
     game.resignMatch()

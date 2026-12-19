@@ -1336,6 +1336,9 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
     // Predicted (the activation opens the window) and replayed, so it must be
     // copied for the replay to push onto its own list.
     ...(s.activePacts ? { activePacts: [...s.activePacts] } : {}),
+    // Fixed for the round, and every held effect reads them: without them a
+    // prediction would price and produce as if the player had no perks.
+    ...(s.perks ? { perks: [...s.perks] } : {}),
     meta: structuredClone(s.meta),
   }
 }
