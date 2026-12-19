@@ -3,27 +3,29 @@
 // A small overlay opened from the end screen's "!" button. Tells the player
 // how to reach us and lets them export the round's log to attach to a report.
 
-import { liveActionsToStrategy } from '@game/shared'
-import { getRecordedRound } from '../dev-recorder.js'
-import { saveStrategyToFile } from '../strategy-file.js'
+import type { MatchLog } from '@game/shared'
+import { saveMatchLogToFile } from '../strategy-file.js'
 import { openModal } from './modal.js'
 
 // Replace with the real invite before publishing.
 const DISCORD_URL = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
 
-export function openReportModal(): void {
+/**
+ * Open the report overlay. `log` is the round's match log from `ROUND_END`;
+ * absent (an older server, or a round left without a verdict), the export
+ * button is disabled.
+ */
+export function openReportModal(log: MatchLog | undefined): void {
   if (!openModal('report-overlay', 'Found a bug?', renderBody())) return
 
   const exportBtn = document.getElementById('report-export-btn') as HTMLButtonElement
-  if (!getRecordedRound()) {
+  if (!log) {
     exportBtn.disabled = true
-    exportBtn.title = 'Nothing was recorded this round.'
+    exportBtn.title = 'No log was recorded this round.'
+    return
   }
   exportBtn.addEventListener('click', () => {
-    const round = getRecordedRound()
-    if (!round) return
-    const strategy = liveActionsToStrategy(round.actions, round.mode, timestampName())
-    void saveStrategyToFile(strategy)
+    void saveMatchLogToFile(log, timestampName())
   })
 }
 

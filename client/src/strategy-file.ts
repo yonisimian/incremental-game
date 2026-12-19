@@ -1,8 +1,8 @@
 /**
- * Strategy file save — write a `QueueStrategy` to disk as canonical JSON. Lives
- * outside the dev bundle so the production game (the end-screen "export
- * recording" button) can reuse it without pulling in dev tooling. The dev Queue
- * tab's load path lives alongside in `dev/strategy-io.ts`.
+ * JSON file save — write a `QueueStrategy` (canonical JSON) or a match log to
+ * disk. Lives outside the dev bundle so the production game (the end-screen
+ * "export the round" button) can reuse it without pulling in dev tooling. The
+ * dev Queue tab's load path lives alongside in `dev/strategy-io.ts`.
  *
  * Prefers the File System Access API (`showSaveFilePicker`) for a native "Save
  * As" dialog with a real filename + location, and falls back to a plain download
@@ -15,7 +15,7 @@
  */
 
 import { serializeStrategy } from '@game/shared'
-import type { QueueStrategy } from '@game/shared'
+import type { MatchLog, QueueStrategy } from '@game/shared'
 
 // ─── Minimal File System Access API typings (not in the default DOM lib) ──
 
@@ -36,9 +36,7 @@ export type OpenPicker = (opts?: {
   types?: { description: string; accept: Record<string, string[]> }[]
 }) => Promise<FsFileHandle[]>
 
-export const JSON_TYPES = [
-  { description: 'Strategy JSON', accept: { 'application/json': ['.json'] } },
-]
+export const JSON_TYPES = [{ description: 'JSON', accept: { 'application/json': ['.json'] } }]
 
 /** Whether an error is the user cancelling a File System Access picker. */
 export function isAbort(err: unknown): boolean {
@@ -66,14 +64,22 @@ function slugify(name: string): string {
   )
 }
 
+/** Write a strategy to disk as canonical JSON, named after the strategy. */
+export function saveStrategyToFile(strategy: QueueStrategy): Promise<void> {
+  return saveJsonFile(serializeStrategy(strategy), `${slugify(strategy.name)}.json`)
+}
+
+/** Write a match log to disk as pretty-printed JSON, named `<stem>.json`. */
+export function saveMatchLogToFile(log: MatchLog, stem: string): Promise<void> {
+  return saveJsonFile(`${JSON.stringify(log, null, 2)}\n`, `${slugify(stem)}.json`)
+}
+
 /**
- * Write a strategy to disk as canonical JSON. Uses the native "Save As" picker
- * when available, else triggers a download. Resolves silently if the user
- * cancels the picker.
+ * Write `json` to disk as `filename`. Uses the native "Save As" picker when
+ * available, else triggers a download. Resolves silently if the user cancels
+ * the picker.
  */
-export async function saveStrategyToFile(strategy: QueueStrategy): Promise<void> {
-  const json = serializeStrategy(strategy)
-  const filename = `${slugify(strategy.name)}.json`
+async function saveJsonFile(json: string, filename: string): Promise<void> {
   const picker = isEmbeddedWebview()
     ? undefined
     : (window as { showSaveFilePicker?: SavePicker }).showSaveFilePicker

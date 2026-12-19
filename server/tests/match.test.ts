@@ -6,7 +6,9 @@ import {
   COUNTDOWN_SEC,
   ROUND_DURATION_SEC,
   TICK_INTERVAL_MS,
+  attackSteals,
   collectModifiers,
+  createInitialState,
   computePassiveRates,
   getAttackPrepareCost,
   NEUTRAL_ATTACK_PARAMS,
@@ -14,6 +16,7 @@ import {
   getUpgradeNextCost,
   NEUTRAL_COST_FACTORS,
   registerMode,
+  resourceStealAmount,
   validateModeDefinition,
 } from '@game/shared'
 import { Match } from '../src/match.js'
@@ -2960,6 +2963,148 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws1).player.activePacts).toEqual(window)
       })
+    })
+  })
+
+  // ── Match log ────────────────────────────────────────────────────
+
+  describe('match log', () => {
+    const mode = getModeDefinition('idler')
+    const attackPanel = mode.upgrades.find((u) =>
+      u.effects?.some(
+        (e) => e.type === 'panelUnlock' && (e as { panel?: string }).panel === 'attack',
+      ),
+    )!
+    const a0Unlock = mode.upgrades.find((u) =>
+      u.effects?.some(
+        (e) => e.type === 'unlockAttack' && (e as { attack?: string }).attack === 'a0',
+      ),
+    )!
+
+    function quitMsg() {
+      return JSON.stringify({ type: 'QUIT' })
+    }
+
+    function activateMsg(attackId: string, seq: number) {
+      return JSON.stringify({
+        type: 'ACTION_BATCH',
+        seq,
+        actions: [{ type: 'activate_attack', timestamp: Date.now(), attackId }],
+      })
+    }
+
+    function logOf(ws: WebSocket) {
+      const [end] = sentOfType(ws, 'ROUND_END')
+      expect(end.log).toBeDefined()
+      return end.log!
+    }
+
+    it('ships the same log to both players, logging only what the server accepted', () => {
+      const m = enterPlaying()
+      m.handleMessage('p1', clickMsg(1))
+      m.handleMessage('p1', clickMsg(2))
+      // The trophy is far out of reach: rejected, so it never reaches the log.
+      m.handleMessage('p1', buyMsg(TROPHY.id, 3))
+      m.handleMessage('p1', buyMsg('sh-unlock', 4))
+      vi.advanceTimersByTime(1000)
+      m.handleMessage('p1', clickMsg(5))
+      m.handleMessage('p2', quitMsg())
+
+      const log = logOf(ws1)
+      expect(logOf(ws2)).toEqual(log)
+      expect(log).toMatchObject({
+        version: 1,
+        mode: 'idler',
+        result: { reason: 'quit', winner: 0 },
+      })
+
+      const p1 = log.players[0]
+      expect(p1.actions).toEqual([{ t: 0, kind: 'buy', upgradeId: 'sh-unlock' }])
+      // The two clicks of the first instant share one bucket; the third lands a second later.
+      const [end] = sentOfType(ws1, 'ROUND_END')
+      expect(p1.clicks).toEqual([
+        { t: 0, resource: 'r0', count: 2 },
+        { t: 1, resource: 'r0', count: 1 },
+      ])
+      expect(end.stats.totalClicks).toBe(3)
+      // Sampled from the first instant to the last, ending on the decided score.
+      expect(p1.samples[0].t).toBe(0)
+      expect(p1.samples.at(-1)).toMatchObject({ t: 1, score: log.result.scores[0] })
+    })
+
+    it('logs a strike with the power and holdings a replay needs to re-size it', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+      m.handleMessage('p1', buyMsg(attackPanel.id, 1))
+      m.handleMessage('p1', buyMsg(a0Unlock.id, 2))
+      m.grantResourcesForTest('p1', { r0: 2000 })
+      m.grantResourcesForTest('p2', { r0: 1000 })
+      m.handleMessage('p1', activateMsg('a0', 3))
+      vi.advanceTimersByTime(mode.attacks.find((a) => a.id === 'a0')!.prepareTimeSec! * 1000)
+      m.handleMessage('p1', quitMsg())
+
+      const log = logOf(ws1)
+      expect(log.players[0].actions.at(-1)).toMatchObject({
+        kind: 'activate_attack',
+        attackId: 'a0',
+      })
+      const [strike] = log.players[0].strikes
+      expect(strike).toMatchObject({ attack: 'a0', power: 1 })
+      const [steal] = attackSteals(
+        mode.attacks.find((a) => a.id === 'a0')!,
+        createInitialState(mode),
+        mode,
+      )
+      expect(steal.kind).toBe('resourceSteal')
+      if (steal.kind !== 'resourceSteal') return
+      const held = strike.held.resources[steal.resource]
+      expect(held).toBeGreaterThan(1000)
+      // What moved is exactly what the logged power and holdings size it to.
+      expect(strike.results).toEqual([
+        {
+          kind: 'resource',
+          resource: steal.resource,
+          amount: resourceStealAmount(steal, held, strike.power),
+        },
+      ])
+      // The victim's side of the log carries no strikes of its own.
+      expect(log.players[1].strikes).toEqual([])
+    })
+
+    it('logs a debuff reaching a player when it starts, and nothing while it holds', () => {
+      const base = getModeDefinition('idler')
+      const patched = withFixtureAttack({
+        kind: 'passive',
+        effects: [
+          {
+            type: 'enemyProductionModifier',
+            stage: 'multiplicative',
+            field: 'r0',
+            value: 0.5,
+          },
+        ],
+      })
+      validateModeDefinition('idler', patched)
+      registerMode('idler', patched)
+      try {
+        const m = enterPlaying()
+        vi.advanceTimersByTime(TICK_INTERVAL_MS * 2)
+        m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+        m.handleMessage('p1', buyMsg('a-unlock', 1))
+        m.handleMessage('p1', buyMsg(FIXTURE_UNLOCK, 2))
+        vi.advanceTimersByTime(TICK_INTERVAL_MS * 8)
+        m.handleMessage('p1', quitMsg())
+
+        const inbound = logOf(ws1).players[1].inbound
+        // One change, the tick after p1 armed it; every later tick matched it.
+        expect(inbound).toHaveLength(1)
+        expect(inbound[0].t).toBeCloseTo((TICK_INTERVAL_MS * 2) / 1000, 9)
+        expect(inbound[0].debuffs).toEqual([{ stage: 'multiplicative', field: 'r0', value: 0.5 }])
+        // The attacker is never debuffed by its own attack.
+        expect(logOf(ws1).players[0].inbound).toEqual([])
+      } finally {
+        registerMode('idler', base)
+      }
     })
   })
 })

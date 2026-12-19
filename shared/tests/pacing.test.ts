@@ -24,6 +24,7 @@ function scoreResult(name: string, samples: readonly [number, number][]): SimRes
     events: [],
     notReached: [],
     goalReached: true,
+    wastedClicks: 0,
   }
 }
 
@@ -38,6 +39,7 @@ function raceResult(name: string, finishSec: number | null): SimResult {
     events: [],
     notReached: [],
     goalReached: finishSec !== null,
+    wastedClicks: 0,
   }
 }
 

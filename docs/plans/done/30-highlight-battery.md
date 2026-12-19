@@ -364,7 +364,7 @@ string), so **without this the battery cannot be tuned at all**. It lands early
 `set_highlight` takes `string | null` end to end: schema + validation
 ([strategy.ts:171-173](../../../shared/src/simulation/strategy.ts#L171-L173)), label
 ([simulate.ts:158](../../../shared/src/simulation/simulate.ts#L158)), live-export
-round-trip ([live-export.ts:97](../../../shared/src/simulation/live-export.ts#L97)),
+round-trip (`live-export.ts:97`, since removed),
 and the dev panel's queue model.
 
 Also owed: [balance/validate.ts](../../../shared/src/balance/validate.ts)'s

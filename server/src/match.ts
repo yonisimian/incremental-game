@@ -49,10 +49,16 @@ import {
   ATTACKS_SUFFERED_META_KEY,
   collectAttackAlert,
   incomingAttacksWithin,
+  attackSteals,
+  collectAttackParams,
+  readGameSec,
 } from '@game/shared'
 import type {
   ClientMessage,
   GameMode,
+  LoggedAction,
+  LoggedStrike,
+  MatchLog,
   Goal,
   MatchWinner,
   Modifier,
@@ -76,6 +82,8 @@ import {
   isValidAttackActivation,
 } from './validation.js'
 import type { BotStrategy } from './bot.js'
+import { MatchRecorder } from './match-recorder.js'
+import type { Seat } from './match-recorder.js'
 import { elapsedGameSeconds, realTimeDelay } from './runtime-config.js'
 
 // ─── Types ───────────────────────────────────────────────────────────
@@ -152,6 +160,9 @@ interface LoggedPurchase extends PurchaseEvent {
 
 type MatchPhase = 'countdown' | 'playing' | 'ended'
 
+/** `Omit` over each member of a union, so the discriminant survives. */
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
+
 /**
  * Target length the purchase log is trimmed back to. The trim drops only events
  * that have already been forwarded to the (sole) opponent viewer, so a burst
@@ -217,6 +228,8 @@ export class Match {
    * rematch identifies seats by these, since a reconnect changes player ids.
    */
   private readonly seatTokens: [string, string] = [randomUUID(), randomUUID()]
+  /** The round as it happens, shipped to both players in `ROUND_END.log`. */
+  private readonly recorder: MatchRecorder
 
   constructor(
     p1: { id: string; ws: WebSocket; name?: string },
@@ -235,6 +248,7 @@ export class Match {
     this.upgradeMap = new Map(this.availableUpgrades.map((u) => [u.id, u]))
     this.bot = bot ?? null
     this.players = [this.initPlayer(p1), this.initPlayer(p2)]
+    this.recorder = new MatchRecorder(mode, this.id, this.goal, [false, this.bot !== null])
   }
 
   /** Register a callback invoked when the match ends. */
@@ -343,6 +357,7 @@ export class Match {
     const quitterIdx = this.players[0].id === playerId ? 0 : 1
     const quitter = this.players[quitterIdx]
     const opponent = this.players[1 - quitterIdx]
+    const log = this.finishLog('quit', quitterIdx === 0 ? 1 : 0)
 
     this.send(quitter, {
       type: 'ROUND_END',
@@ -352,6 +367,7 @@ export class Match {
       finalScores: this.finalScoresFor(quitter.state.score, opponent.state.score),
       durationSec,
       stats: quitter.stats,
+      log,
     })
 
     this.send(opponent, {
@@ -362,6 +378,7 @@ export class Match {
       finalScores: this.finalScoresFor(opponent.state.score, quitter.state.score),
       durationSec,
       stats: opponent.stats,
+      log,
     })
 
     this.onEndCallback?.()
@@ -424,7 +441,12 @@ export class Match {
 
       // Resolve what the pacts in force are worth *before* either player's
       // income moves, off both players' pact-free rates (see `syncPactBonuses`).
+      // Sample first: everything that happened at the round time the last tick
+      // reached — this tick's strikes, then the actions that arrived after it —
+      // is in, and nothing of this tick yet.
+      this.recordSamples()
       this.syncPactBonuses()
+      this.recordInbound()
       for (let i = 0; i < this.players.length; i++) {
         this.applyPassiveIncome(this.players[i], this.players[1 - i])
       }
@@ -472,6 +494,54 @@ export class Match {
     if (p1Hit || p2Hit) {
       this.endRound('complete')
     }
+  }
+
+  // ─── Private: match log ────────────────────────────────────────────
+
+  /**
+   * Log what reaches each player from outside — the opponent's debuffs, cost
+   * inflation and purchase locks, and the pacts in force — as this tick's
+   * income is about to price it. Called after `syncPactBonuses`, before either
+   * player's income moves, so a replay applying these before its own next
+   * income tick prices that tick exactly as the server did.
+   */
+  private recordInbound(): void {
+    this.syncCostFactors()
+    for (let i = 0; i < this.players.length; i++) {
+      const player = this.players[i]
+      const opponent = this.players[1 - i]
+      const state = player.state
+      this.recorder.inbound(i as Seat, readGameSec(state), {
+        debuffs: collectEnemyDebuffs(opponent.state, this.modeDef),
+        pactBonuses: player.pactBonuses.map((b) => ({ pact: b.pact, modifiers: [...b.modifiers] })),
+        incomingCostFactors: state.incomingCostFactors ?? [],
+        incomingPurchaseLocks: state.incomingPurchaseLocks ?? [],
+        pactCostFactors: state.pactCostFactors ?? [],
+        autoClicksPerSec: player.incomingAutoClicksPerSec,
+      })
+    }
+  }
+
+  /** Sample both players' score and resources (once per round second). */
+  private recordSamples(): void {
+    for (let i = 0; i < this.players.length; i++) {
+      const state = this.players[i].state
+      this.recorder.sample(i as Seat, readGameSec(state), state)
+    }
+  }
+
+  /**
+   * The finished match log, for both players' `ROUND_END`. Its length is the
+   * round clock's, not the wall-clock `durationSec` the end screen shows: a
+   * replay runs exactly the income ticks the round did.
+   */
+  private finishLog(reason: RoundEndReason, winner: 0 | 1 | 'draw'): MatchLog {
+    const [p1, p2] = this.players
+    return this.recorder.finish(
+      { winner, reason, scores: [p1.state.score, p2.state.score] },
+      [p1.state, p2.state],
+      readGameSec(p1.state),
+    )
   }
 
   // ─── Private: action processing ────────────────────────────────────
@@ -528,20 +598,21 @@ export class Match {
       } else if (action.type === 'set_highlight' && action.highlight !== undefined) {
         // `null` is a real selection (release the highlight); only `undefined`
         // means the action carries none.
-        applyHighlightSelection(player.state, this.modeDef, action.highlight)
+        this.applyHighlight(player, action.highlight)
       } else if (action.type === 'buy_generator' && action.generatorId) {
         if (!isValidGeneratorPurchase(player.state, action.generatorId, this.modeDef)) continue
-        applyGeneratorPurchase(player.state, action.generatorId, this.modeDef)
-        this.recordPurchase(player, 'generator', action.generatorId)
+        this.applyGeneratorPurchase(player, action.generatorId)
       } else if (action.type === 'sell_generator' && action.generatorId) {
         if (!isValidGeneratorSell(player.state, action.generatorId, this.modeDef)) continue
         applyGeneratorSell(player.state, action.generatorId, this.modeDef)
+        this.logAction(player, { kind: 'sell_generator', generatorId: action.generatorId })
       } else if (action.type === 'activate_attack' && action.attackId) {
         if (!isValidAttackActivation(player.state, action.attackId, this.modeDef)) continue
-        applyAttackActivation(player.state, action.attackId, this.modeDef)
+        this.applyAttackActivation(player, action.attackId)
       } else if (action.type === 'activate_pact' && action.pactId) {
         if (!isValidPactActivation(player.state, action.pactId, this.modeDef)) continue
         applyPactActivation(player.state, action.pactId, this.modeDef)
+        this.logAction(player, { kind: 'activate_pact', pactId: action.pactId })
         // So the clicks after it in this batch are paid at the window's rate, not the last tick's.
         this.syncPactBonuses()
       }
@@ -587,15 +658,14 @@ export class Match {
         if (this.checkBuyUpgradeWin(action.upgradeId, botPlayer)) break
       } else if (action.type === 'buy_generator') {
         if (!isValidGeneratorPurchase(botPlayer.state, action.generatorId, this.modeDef)) continue
-        applyGeneratorPurchase(botPlayer.state, action.generatorId, this.modeDef)
-        this.recordPurchase(botPlayer, 'generator', action.generatorId)
+        this.applyGeneratorPurchase(botPlayer, action.generatorId)
       } else if (action.type === 'activate_attack') {
         // The same gate a human's activation passes — the bot gets no shortcut.
         if (!isValidAttackActivation(botPlayer.state, action.attackId, this.modeDef)) continue
-        applyAttackActivation(botPlayer.state, action.attackId, this.modeDef)
+        this.applyAttackActivation(botPlayer, action.attackId)
       } else {
         // set_highlight — same validator as processActions, by construction now.
-        applyHighlightSelection(botPlayer.state, this.modeDef, action.highlight)
+        this.applyHighlight(botPlayer, action.highlight)
       }
     }
   }
@@ -774,7 +844,24 @@ export class Match {
       for (const pending of due) {
         const def = this.modeDef.attacks.find((a) => a.id === pending.attack)
         if (!def) continue
+        // For the log: what a replay needs to re-size this strike's steals
+        // under another balance — the attacker's power, and what the victim
+        // holds of each target before the strike takes it.
+        const { power } = collectAttackParams(attacker.state, this.modeDef, def.id)
+        const held: LoggedStrike['held'] = { resources: {}, generators: {} }
+        for (const steal of attackSteals(def, attacker.state, this.modeDef)) {
+          if (steal.kind === 'resourceSteal')
+            held.resources[steal.resource] = victim.state.resources[steal.resource] ?? 0
+          else held.generators[steal.generator] = victim.state.generators[steal.generator] ?? 0
+        }
         const moved = resolveAttackStrike(attacker.state, victim.state, def, this.modeDef)
+        this.recorder.strike(i as Seat, {
+          t: gameSec,
+          attack: pending.attack,
+          power,
+          held,
+          results: moved.map((r) => ({ ...r })),
+        })
         // Every landed active strike counts toward the `meta` prerequisites that
         // unlock defensive nodes, even one that moved nothing — being attacked
         // is what the gate asks about. A passive attack never passes through here.
@@ -867,12 +954,41 @@ export class Match {
     creditResource(player.state, res, income, this.modeDef.scoreResource)
     player.lastClickResource = res
     player.stats.totalClicks++
+    this.recorder.click(this.seatOf(player), readGameSec(player.state), res)
   }
 
   private applyPurchase(player: MatchPlayer, upgradeId: string): void {
     applyPurchase(player.state, upgradeId, this.modeDef)
     player.stats.upgradesPurchased.push(upgradeId)
     this.recordPurchase(player, 'upgrade', upgradeId)
+    this.logAction(player, { kind: 'buy', upgradeId })
+  }
+
+  private applyGeneratorPurchase(player: MatchPlayer, generatorId: string): void {
+    applyGeneratorPurchase(player.state, generatorId, this.modeDef)
+    this.recordPurchase(player, 'generator', generatorId)
+    this.logAction(player, { kind: 'buy_generator', generatorId })
+  }
+
+  private applyAttackActivation(player: MatchPlayer, attackId: string): void {
+    applyAttackActivation(player.state, attackId, this.modeDef)
+    this.logAction(player, { kind: 'activate_attack', attackId })
+  }
+
+  /** Apply a highlight selection, logging it only when the game took it. */
+  private applyHighlight(player: MatchPlayer, highlight: string | null): void {
+    if (applyHighlightSelection(player.state, this.modeDef, highlight)) {
+      this.logAction(player, { kind: 'set_highlight', highlight })
+    }
+  }
+
+  /** Log an accepted action at `player`'s current round time. */
+  private logAction(player: MatchPlayer, action: DistributiveOmit<LoggedAction, 't'>): void {
+    this.recorder.action(this.seatOf(player), { ...action, t: readGameSec(player.state) })
+  }
+
+  private seatOf(player: MatchPlayer): Seat {
+    return this.players[0] === player ? 0 : 1
   }
 
   /**
@@ -1154,17 +1270,21 @@ export class Match {
     delete p2.state.activePacts
     let winnerForP1: MatchWinner
     let winnerForP2: MatchWinner
+    let winnerSeat: 0 | 1 | 'draw'
     if (winnerPlayerIdx !== undefined) {
       // Explicit winner override (e.g., buy-upgrade trophy purchase).
       winnerForP1 = winnerPlayerIdx === 0 ? 'player' : 'opponent'
       winnerForP2 = winnerPlayerIdx === 1 ? 'player' : 'opponent'
+      winnerSeat = winnerPlayerIdx
     } else {
       // Score-based derivation (timed, target-score, buy-upgrade safety-cap).
       const tie = p1.state.score === p2.state.score
       const p1Wins = p1.state.score > p2.state.score
       winnerForP1 = tie ? 'draw' : p1Wins ? 'player' : 'opponent'
       winnerForP2 = tie ? 'draw' : p1Wins ? 'opponent' : 'player'
+      winnerSeat = tie ? 'draw' : p1Wins ? 0 : 1
     }
+    const log = this.finishLog(reason, winnerSeat)
 
     this.send(p1, {
       type: 'ROUND_END',
@@ -1174,6 +1294,7 @@ export class Match {
       finalScores: this.finalScoresFor(p1.state.score, p2.state.score),
       durationSec,
       stats: p1.stats,
+      log,
     })
 
     this.send(p2, {
@@ -1184,6 +1305,7 @@ export class Match {
       finalScores: this.finalScoresFor(p2.state.score, p1.state.score),
       durationSec,
       stats: p2.stats,
+      log,
     })
 
     this.onEndCallback?.()
@@ -1198,6 +1320,7 @@ export class Match {
     const winnerIdx = this.players[0].id === playerId ? 1 : 0
     const winner = this.players[winnerIdx]
     const loser = this.players[1 - winnerIdx]
+    const log = this.finishLog('forfeit', winnerIdx)
 
     this.send(winner, {
       type: 'ROUND_END',
@@ -1207,6 +1330,7 @@ export class Match {
       finalScores: this.finalScoresFor(winner.state.score, loser.state.score),
       durationSec,
       stats: winner.stats,
+      log,
     })
 
     this.onEndCallback?.()

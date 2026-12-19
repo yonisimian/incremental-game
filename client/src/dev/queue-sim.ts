@@ -1,41 +1,55 @@
 /**
- * Queue Simulation tab — author a strategy as an ordered action queue (no
- * timestamps), run it through the shared `simulate()` engine, and chart the
- * result with action markers + a run report.
+ * Queue Simulation tab — author a strategy as an ordered action queue, run it
+ * through the shared `simulate()` engine, and chart the result with action
+ * markers + a run report.
  *
  * Strategies save/load to JSON files; reference strategies under
- * `shared/strategies/<mode>/` are bundled and listed alongside session ones. The
- * envelope overlay is not wired here yet.
+ * `shared/strategies/<mode>/` are bundled and listed alongside session ones. A
+ * match log (the end screen's export, or the Live tab's) imports as one replay
+ * per seat: run with the Timestamps timing it reproduces the round, and the
+ * real score is charted beside it.
  */
 
 import {
   MAX_CPS,
   ROUND_DURATION_SEC,
+  compareReplay,
   getModeFlavor,
+  matchLogToStrategy,
   simulate,
   validateStrategyForMode,
 } from '@game/shared'
 import type {
   GameMode,
+  MatchLog,
   ModeDefinition,
+  PlayerLog,
   QueueStrategy,
   SimAction,
   SimGoal,
   SimResult,
+  SimTiming,
 } from '@game/shared'
 
 import { renderChart } from './chart.js'
 import type { ChartBand, ChartMarker, ChartPoint, ChartSeries } from './chart.js'
 import { renderEnvelopeSection, envelopeBand } from './queue-envelope.js'
-import { loadBundledStrategies, loadStrategyFromFile, saveStrategyToFile } from './strategy-io.js'
+import {
+  loadBundledStrategies,
+  loadMatchLogFromFile,
+  loadStrategyFromFile,
+  saveStrategyToFile,
+} from './strategy-io.js'
 import {
   actionSummary,
+  attackOptions,
   cloneStrategy,
   enumerationToQueue,
   generatorOptions,
   makeEmptyStrategy,
   modeDefOf,
   moveAction,
+  pactOptions,
   resourceOptions,
   upgradeOptions,
 } from './queue-model.js'
@@ -44,17 +58,29 @@ import { generateStrategies } from './strategies.js'
 
 // ─── Cross-tab import bridge ─────────────────────────────────────────
 //
-// The Live tab exports a recorded playthrough as a strategy and hands it here.
-// The Queue tab mounts lazily, so an import that arrives before the first mount
-// is buffered and drained on mount; later imports go straight to the live sink.
+// The Live tab hands a finished round's match log here. The Queue tab mounts
+// lazily, so an import that arrives before the first mount is buffered and
+// drained on mount; later imports go straight to the live sink.
 
-let queueImportSink: ((strategy: QueueStrategy) => void) | null = null
-const pendingImports: QueueStrategy[] = []
+let queueImportSink: ((log: MatchLog) => void) | null = null
+const pendingImports: MatchLog[] = []
 
-/** Add a strategy to the Queue tab's session list (from another dev-panel tab). */
-export function importStrategyToQueue(strategy: QueueStrategy): void {
-  if (queueImportSink) queueImportSink(strategy)
-  else pendingImports.push(strategy)
+/** Add a match log's replays to the Queue tab's session list (from another dev-panel tab). */
+export function importMatchLogToQueue(log: MatchLog): void {
+  if (queueImportSink) queueImportSink(log)
+  else pendingImports.push(log)
+}
+
+/** A replay's real score per second, from its match log. */
+type RealSamples = PlayerLog['samples']
+
+/** The Timing control: one of the engine's timings, or both side by side. */
+type TimingChoice = SimTiming | 'both'
+
+/** One simulated run, with the real round's samples when it replays one. */
+interface Run {
+  result: SimResult
+  real?: RealSamples
 }
 
 const ACTION_KINDS: { value: SimAction['kind']; label: string }[] = [
@@ -64,6 +90,8 @@ const ACTION_KINDS: { value: SimAction['kind']; label: string }[] = [
   { value: 'set_highlight', label: 'Set highlight' },
   { value: 'set_click_rate', label: 'Set click rate' },
   { value: 'wait', label: 'Wait' },
+  { value: 'activate_attack', label: 'Activate attack' },
+  { value: 'activate_pact', label: 'Activate pact' },
 ]
 
 /** Mount the Queue tab into `pane` for mode `modeId` (the dev panel's selected tree). */
@@ -79,6 +107,8 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
     : [makeEmptyStrategy('Strategy 1', modeId)]
   let selected = 0
   const runChecked = new Set<number>(strategies.map((_, i) => i))
+  /** The real round behind each imported replay, for the chart and the report. */
+  const realSamples = new WeakMap<QueueStrategy, RealSamples>()
   let editingRow: number | null = null
   // Titles of charts the user has collapsed — persisted across re-runs.
   const collapsedCharts = new Set<string>()
@@ -100,6 +130,7 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
   const goalSelect = pane.querySelector<HTMLSelectElement>('#q-goal')!
   const goalTimeInput = pane.querySelector<HTMLInputElement>('#q-goal-time')!
   const goalScoreInput = pane.querySelector<HTMLInputElement>('#q-goal-score')!
+  const timingSelect = pane.querySelector<HTMLSelectElement>('#q-timing')!
 
   // Seed the goal inputs from the mode's own authored goals, so changing a
   // mode's default duration / target score (in its tree JSON) is the single
@@ -337,6 +368,12 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
           set('#q-wait-amount', String(action.until.amount))
         }
         break
+      case 'activate_attack':
+        set('#q-attack', action.attackId)
+        break
+      case 'activate_pact':
+        set('#q-pact', action.pactId)
+        break
     }
   }
 
@@ -386,6 +423,16 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
         if (!resource) return fail('Select a resource.')
         if (!(amount > 0)) return fail('Amount must be positive.')
         return { kind, until: { kind: 'resource_at_least', resource, amount } }
+      }
+      case 'activate_attack': {
+        const attackId = val('#q-attack')
+        if (!attackId) return fail('This mode has no active attack.')
+        return { kind, attackId }
+      }
+      case 'activate_pact': {
+        const pactId = val('#q-pact')
+        if (!pactId) return fail('This mode has no active pact.')
+        return { kind, pactId }
       }
     }
   }
@@ -503,20 +550,53 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
     setStatus(`Seeded ${generated.length} strategy(ies) from enumeration.`)
   })
 
+  pane.querySelector<HTMLButtonElement>('#q-import-log')!.addEventListener('click', () => {
+    setStatus('')
+    loadMatchLogFromFile().then(
+      (log) => {
+        if (log) acceptImport(log)
+      },
+      (err: unknown) => {
+        setStatus(`Import failed: ${errText(err)}`, true)
+      },
+    )
+  })
+
   pane.querySelector<HTMLButtonElement>('#q-run')!.addEventListener('click', () => {
     const toRun = strategies.filter((_, i) => runChecked.has(i))
     if (toRun.length === 0) return
-    runStrategies(toRun, modeId, buildGoal(), chartsEl, reportEl, envelopeEl, collapsedCharts)
+    runStrategies(
+      toRun.map((strategy) => ({ strategy, real: realSamples.get(strategy) })),
+      modeId,
+      buildGoal(),
+      timingSelect.value as TimingChoice,
+      { chartsEl, reportEl, envelopeEl, collapsed: collapsedCharts },
+    )
   })
 
-  // Accept strategies handed over from other tabs (e.g. Live export): append,
-  // select, and check it for the next run. Drain anything buffered before mount.
-  const acceptImport = (strategy: QueueStrategy): void => {
-    strategies.push(strategy)
+  // Accept a match log (from the import button, or handed over by the Live
+  // tab): append one replay per seat, check them for the next run, and set the
+  // run up to reproduce the round — timed to its length, on its timestamps.
+  // Drain anything buffered before mount.
+  const acceptImport = (log: MatchLog): void => {
+    if (log.mode !== modeId) {
+      setStatus(`Match log is for mode "${log.mode}"; this panel runs "${modeId}".`, true)
+      return
+    }
+    for (const seat of [0, 1] as const) {
+      const strategy = matchLogToStrategy(log, seat)
+      strategies.push(strategy)
+      realSamples.set(strategy, log.players[seat].samples)
+      runChecked.add(strategies.length - 1)
+    }
     selected = strategies.length - 1
-    runChecked.add(selected)
     editingRow = null
+    goalSelect.value = 'timed'
+    goalTimeInput.value = String(log.durationSec)
+    syncGoalFields()
+    timingSelect.value = 'timestamps'
     renderAll()
+    setStatus(`Imported match ${log.matchId.slice(0, 8)}: one replay per player.`)
   }
   pendingImports.splice(0).forEach(acceptImport)
   queueImportSink = acceptImport
@@ -527,18 +607,22 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
 // ─── Run + render ────────────────────────────────────────────────────
 
 function runStrategies(
-  toRun: QueueStrategy[],
+  toRun: { strategy: QueueStrategy; real?: RealSamples }[],
   modeId: GameMode,
   goal: SimGoal,
-  chartsEl: HTMLDivElement,
-  reportEl: HTMLDivElement,
-  envelopeEl: HTMLDivElement,
-  collapsed: Set<string>,
+  timing: TimingChoice,
+  out: {
+    chartsEl: HTMLDivElement
+    reportEl: HTMLDivElement
+    envelopeEl: HTMLDivElement
+    collapsed: Set<string>
+  },
 ): void {
-  const results: SimResult[] = []
+  const runs: Run[] = []
   const problems: { name: string; issues: string[] }[] = []
   const mode = modeDefOf(modeId)
-  for (const s of toRun) {
+  const timings: SimTiming[] = timing === 'both' ? ['asap', 'timestamps'] : [timing]
+  for (const { strategy: s, real } of toRun) {
     // A strategy imported from another tab (e.g. a Live recording) can be for
     // a different tree than the one selected.
     if (s.mode !== modeId) {
@@ -550,12 +634,37 @@ function runStrategies(
       problems.push({ name: s.name, issues })
       continue
     }
-    results.push(simulate(s, { modeDef: mode, goal }))
+    for (const t of timings) {
+      const result = simulate(s, { modeDef: mode, goal, timing: t })
+      if (timing === 'both') result.name = `${s.name} · ${t === 'asap' ? 'asap' : 'timed'}`
+      runs.push({ result, real })
+    }
   }
+  const results = runs.map((r) => r.result)
+  // Each replayed round once, however many timings ran it.
+  const reals = toRun.flatMap(({ strategy, real }) =>
+    real ? [{ label: `${strategy.name} · real`, samples: real }] : [],
+  )
 
-  renderCharts(results, mode, chartsEl, collapsed, envelopeBand(modeId, goal))
-  renderReport(results, goal, problems, reportEl)
-  renderEnvelopeSection(modeId, results, goal, envelopeEl)
+  renderCharts(results, mode, out.chartsEl, out.collapsed, envelopeBand(modeId, goal), reals)
+  renderReport(runs, goal, problems, out.reportEl)
+  renderEnvelopeSection(modeId, results, goal, out.envelopeEl)
+}
+
+/**
+ * A real round's score as a series on `xData`: the latest sample at or before
+ * each x, ending at the last sample (later x stay a gap).
+ */
+function realSeries(samples: RealSamples, xData: number[]): number[] {
+  const end = samples.at(-1)?.t ?? 0
+  const data: number[] = []
+  let i = 0
+  for (const x of xData) {
+    if (x > end + 1e-9) break
+    while (i + 1 < samples.length && samples[i + 1].t <= x + 1e-9) i++
+    data.push(samples[i]?.score ?? 0)
+  }
+  return data
 }
 
 function markersFor(result: SimResult): ChartMarker[] {
@@ -607,7 +716,8 @@ function renderCharts(
   mode: ModeDefinition,
   container: HTMLDivElement,
   collapsed: Set<string>,
-  scoreBand?: ChartBand,
+  scoreBand: ChartBand | undefined,
+  reals: { label: string; samples: RealSamples }[],
 ): void {
   container.innerHTML = ''
   if (results.length === 0) return
@@ -681,11 +791,14 @@ function renderCharts(
 
   addCard(
     'Score',
-    results.map((r) => ({
-      label: r.name,
-      data: r.snapshots.map((s) => s.score),
-      markers: markersFor(r),
-    })),
+    [
+      ...results.map((r) => ({
+        label: r.name,
+        data: r.snapshots.map((s) => s.score),
+        markers: markersFor(r),
+      })),
+      ...reals.map((r) => ({ label: r.label, data: realSeries(r.samples, xData) })),
+    ],
     scoreBand,
   )
 
@@ -724,11 +837,13 @@ function renderCharts(
 }
 
 function renderReport(
-  results: SimResult[],
+  runs: Run[],
   goal: SimGoal,
   problems: { name: string; issues: string[] }[],
   container: HTMLDivElement,
 ): void {
+  const results = runs.map((r) => r.result)
+  const realOf = new Map(runs.map((r) => [r.result, r.real]))
   let html = ''
 
   if (problems.length > 0) {
@@ -752,7 +867,7 @@ function renderReport(
     html += `
       <table class="q-report-table">
         <thead>
-          <tr><th>Strategy</th><th>Score</th><th>% Best</th><th>Time (s)</th><th>Actions fired</th><th>Not reached</th></tr>
+          <tr><th>Strategy</th><th>Score</th><th>% Best</th><th>Time (s)</th><th>Actions fired</th><th>Late</th><th>vs real</th><th>Not reached</th></tr>
         </thead>
         <tbody>`
     for (const r of sorted) {
@@ -763,15 +878,19 @@ function renderReport(
           ? '—'
           : r.notReached.map((n) => `#${n.index + 1} ${n.action.kind} (${n.reason})`).join(', ')
       // Count distinct queue rows that fired, not per-unit events (a `count: N`
-      // buy emits N events but is one authored action).
-      const actionsFired = new Set(r.events.map((e) => e.index)).size
+      // buy emits N events but is one authored action). Strikes, hits and the
+      // race's own buy belong to no row.
+      const actionsFired = new Set(r.events.filter((e) => e.index >= 0).map((e) => e.index)).size
+      const real = realOf.get(r)
       html += `
         <tr>
           <td>${escapeHtml(r.name)}</td>
           <td>${r.finalScore.toFixed(1)}</td>
           <td>${pct}%</td>
           <td>${escapeHtml(time)}</td>
-          <td>${actionsFired}</td>
+          <td>${actionsFired}${r.wastedClicks > 0 ? ` (${r.wastedClicks} clicks wasted)` : ''}</td>
+          <td class="q-notreached">${escapeHtml(lateSummary(r))}</td>
+          <td>${real ? escapeHtml(realSummary(r, real)) : '—'}</td>
           <td class="q-notreached">${escapeHtml(notReached)}</td>
         </tr>`
     }
@@ -779,6 +898,30 @@ function renderReport(
   }
 
   container.innerHTML = html || '<p class="q-hint">Select strategies and press Run.</p>'
+}
+
+/**
+ * How late a timestamped run fired its actions past their recorded times: how
+ * many were late, and the worst few. The replay's main signal.
+ */
+function lateSummary(result: SimResult): string {
+  const late = result.events
+    .filter((e) => e.lateSec !== undefined)
+    .sort((a, b) => (b.lateSec ?? 0) - (a.lateSec ?? 0))
+  if (late.length === 0) return '—'
+  const worst = late
+    .slice(0, 3)
+    .map((e) => `#${e.index + 1} ${e.label} +${e.lateSec}s`)
+    .join(', ')
+  return `${late.length} late: ${worst}`
+}
+
+/** The real round's final score, and how far the replay strayed from it. */
+function realSummary(result: SimResult, real: RealSamples): string {
+  const gap = compareReplay(result, real)
+  const final = real.at(-1)?.score ?? 0
+  const pct = (x: number): string => `${(x * 100).toFixed(1)}%`
+  return `${final.toFixed(1)} (end ${pct(gap.finalGap)}, worst ${pct(gap.maxGap)} @ ${gap.maxGapAtSec}s)`
 }
 
 // ─── Static markup ───────────────────────────────────────────────────
@@ -826,6 +969,10 @@ function paramsHtml(kind: SimAction['kind'], mode: ModeDefinition): string {
           <label>Resource <select id="q-wait-res">${optionsHtml(resourceOptions(mode))}</select></label>
           <label>Amount <input id="q-wait-amount" type="number" min="0" step="1" value="100" /></label>
         </span>`
+    case 'activate_attack':
+      return `<label>Attack <select id="q-attack">${optionsHtml(attackOptions(mode))}</select></label>`
+    case 'activate_pact':
+      return `<label>Pact <select id="q-pact">${optionsHtml(pactOptions(mode))}</select></label>`
   }
 }
 
@@ -838,6 +985,7 @@ function layout(): string {
       <button id="q-save">💾 Save</button>
       <button id="q-load">📂 Load</button>
       <button id="q-seed" title="Append every enumerated strategy for this mode as a starting point">＋ Seed from enumeration</button>
+      <button id="q-import-log" title="Import a match log (the end screen's export) as one replay per player">📼 Import match log</button>
       <label class="q-goal-label">Goal
         <select id="q-goal">
           <option value="race_to_buy" selected>Race to buy</option>
@@ -852,6 +1000,13 @@ function layout(): string {
         <input id="q-goal-score" type="number" min="1" step="1" />
       </label>
       <span class="q-goal-hint hidden" id="q-goal-race-hint">Ends when the goal upgrade can be bought.</span>
+      <label class="q-goal-label" title="Timestamps holds each recorded action until its time; as soon as possible ignores the times">Timing
+        <select id="q-timing">
+          <option value="asap" selected>As soon as possible</option>
+          <option value="timestamps">Timestamps</option>
+          <option value="both">Both</option>
+        </select>
+      </label>
       <button id="q-run">▶ Run</button>
       <span id="q-io-status" class="q-io-status"></span>
     </section>

@@ -32,8 +32,37 @@ export function resourceOptions(mode: ModeDefinition): Option[] {
   return mode.resources.map((key) => ({ value: key, label: names.get(key) ?? key }))
 }
 
-/** Human-readable label for one action, split into columns for the table. */
+/** Activatable (active) attack dropdown options. */
+export function attackOptions(mode: ModeDefinition): Option[] {
+  const names = new Map(getModeFlavor(mode).attacks.map((a) => [a.id, a.name]))
+  return mode.attacks
+    .filter((a) => a.kind === 'active')
+    .map((a) => ({ value: a.id, label: names.get(a.id) ?? a.id }))
+}
+
+/** Activatable (active) pact dropdown options. */
+export function pactOptions(mode: ModeDefinition): Option[] {
+  const names = new Map(getModeFlavor(mode).pacts.map((p) => [p.id, p.name]))
+  return mode.pacts
+    .filter((p) => p.kind === 'active')
+    .map((p) => ({ value: p.id, label: names.get(p.id) ?? p.id }))
+}
+
+/**
+ * Human-readable label for one action, split into columns for the table. A
+ * recorded action's time (`at`) is appended to its params.
+ */
 export function actionSummary(
+  action: SimAction,
+  mode: ModeDefinition,
+): { kind: string; target: string; params: string } {
+  const summary = actionSummaryUntimed(action, mode)
+  if (action.at === undefined) return summary
+  const when = `@ ${action.at}s`
+  return { ...summary, params: summary.params ? `${summary.params} ${when}` : when }
+}
+
+function actionSummaryUntimed(
   action: SimAction,
   mode: ModeDefinition,
 ): { kind: string; target: string; params: string } {
@@ -73,6 +102,21 @@ export function actionSummary(
         target: action.until.kind === 'seconds' ? 'time' : resName(action.until.resource),
         params:
           action.until.kind === 'seconds' ? `${action.until.seconds}s` : `≥ ${action.until.amount}`,
+      }
+    case 'activate_attack':
+      return {
+        kind: 'attack',
+        target:
+          getModeFlavor(mode).attacks.find((a) => a.id === action.attackId)?.name ??
+          action.attackId,
+        params: '',
+      }
+    case 'activate_pact':
+      return {
+        kind: 'pact',
+        target:
+          getModeFlavor(mode).pacts.find((p) => p.id === action.pactId)?.name ?? action.pactId,
+        params: '',
       }
   }
 }
