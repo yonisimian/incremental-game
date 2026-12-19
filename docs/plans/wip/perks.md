@@ -40,8 +40,8 @@ The first seven perks:
   - Starting with Sawmills is useless while the Generators panel is locked, so that perk also grants the node that unlocks it (`g1-g2`).
   - "Start with highlight" grants `sh-unlock` itself. The tree then shows it as bought and its children become reachable, instead of leaving a node to buy that would do nothing.
   - So no perk needs an unlock effect, and perks don't touch the unlock-gate index.
-- **Perks get their own effect host, `'perk'`.** Each effect states where it may be placed. Production and cost effects allow `'perk'`; unlock, attack, pact and steal effects don't. Boot rejects the rest, so a perk can't carry an effect whose collector ignores perks.
-- **One iterator for every held effect.** Several places each scan mode effects and then owned upgrades: `forEachHeldEffectOutput`, `collectRawModifiers`, slots and the time bonus. They switch to one `forEachHeldEffectSource(state, mode, visit)` that walks the mode, owned upgrades and the player's perks. This removes the copies rather than adding a third loop to each.
+- **Perks get their own effect host, `'perk'`.** Each effect states where it may be placed. The static production and cost effects allow `'perk'` (`baseModifier`, `highlightMultiplier`, `generatorCost`, `upgradeCost` and the battery stats); unlock, attack, pact and steal effects don't, and neither do dynamic effects, whose live worth the data panel reports per upgrade only. Boot rejects the rest, so a perk can't carry an effect whose collector ignores perks.
+- **One iterator for every held effect.** `forEachHeldEffectOutput` and `collectRawModifiers` each scanned mode effects and then owned upgrades. They now share one `forEachHeldEffectSource(state, mode, visit)` that walks the mode, owned upgrades and the player's perks, rather than each gaining a third loop. Slots and the time bonus keep their own scans: they read effects a perk can't carry.
 - **The chosen perks live on the player state** as `perks?: readonly string[]`. They're in every `STATE_UPDATE` snapshot, so client prediction, the server and the simulator all read the same list.
 - **The pick config is a per-mode sidecar file:** `shared/perk-drafts/<mode>.json`, next to how [shared/balance/](../../../shared/balance/) works. The tree says _what_ perks exist; the sidecar says _how a match picks them_, which is a match setting. It holds named presets, and the lobby shows them like the goal picker:
 
@@ -79,7 +79,7 @@ The first seven perks:
   - A granted generator still counts against a generator's `limit` once generator limits ([#211](https://github.com/yonisimian/incremental-game/pull/211)) merge.
   - A granted upgrade can't exceed its `purchaseLimit`.
 - `forEachHeldEffectSource` replaces the scattered scans (see Decisions), with each perk counted as owned once.
-- New effect `upgradeCost { category, costFactor }` (hosts: mode, upgrade, perk). `upgradeCostFactors(state, mode, def)` folds it in and compounds it with the owned count, as `generatorCost` does. The new `mode` and `def` parameters change its 9 call sites.
+- New effect `upgradeCost { category, costFactor }` (hosts: mode, upgrade, perk). `upgradeCostFactors(state, mode, upgradeId)` folds it in and compounds it with the owned count, as `generatorCost` does; it finds the upgrade's category from a cached index, so its call sites only gain `mode`.
 - Boot validation:
   - perk ids are unique;
   - `start` names known resources, generators and upgrades, with positive integer counts;
@@ -94,7 +94,7 @@ The first seven perks:
 ### 4. Server
 
 - `Match` gains a `'drafting'` phase before `'countdown'`.
-  - `start()` sends each player `PERK_OFFER { offer, pick, deadlineSec }`.
+  - `start()` sends each player `PERK_OFFER { offer, pick, deadlineSec }`, with the seat token, so a player can resign during the pick.
   - It accepts one `PERK_PICK { perks }` per player, which must be `pick` distinct ids from their own offer; anything else is ignored.
   - It tells each side when the other is ready (`PERK_READY`).
   - When both have picked (or at the deadline), it builds both initial states with their perks and sends `ROUND_START`.
@@ -111,7 +111,8 @@ The first seven perks:
   - It shows the deadline and whether the opponent is ready, never what they picked.
 - The room lobby gets a perk preset picker next to the goal picker.
 - During the round, your perks show as a small row of icons with tooltips. The espionage panel shows the opponent's once the intel is unlocked.
-- `GameState` keeps the offer and the picks; `network.ts` sends `PERK_PICK`.
+- `GameState` keeps the offer and the picks (`perkPick`, absent outside the pick); `network.ts` sends `PERK_PICK`.
+- The e2e room journeys choose "No perks", so every player starts from the same state; waiting for the round takes the first perks offered when a match has a pick.
 
 ### 6. Simulator and editor
 
