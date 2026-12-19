@@ -1,6 +1,6 @@
 # Generator limits
 
-## Status: WIP · `feat/generator-limits`
+## Status: WIP · `feat/generator-limits` · [#211](https://github.com/yonisimian/incremental-game/pull/211)
 
 Grown from the board card "generator limits" in Generator System ([Trello](https://trello.com/c/9uJwFuja)), which this plan replaces: "limit how many generators of each type you can buy. There will be upgrades that increase this limit. If you get to the limit, stealing a generator won't steal."
 
