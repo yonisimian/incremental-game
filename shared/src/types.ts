@@ -125,6 +125,12 @@ export interface GeneratorDefinition {
     readonly resource: string
     readonly rate: number
   }
+  /**
+   * The most copies a player may hold, before `generatorLimit` raises (see
+   * `generatorLimit` in `generators.ts`). A positive integer; absent means
+   * unlimited. Buying and the attacker's side of a steal both stop at it.
+   */
+  readonly limit?: number
 }
 
 /** Whether an attack is triggered (`active`) or always-on (`passive`). */

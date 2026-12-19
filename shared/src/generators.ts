@@ -1,9 +1,9 @@
 import type { CostEntry, GeneratorDefinition, PlayerState } from './types.js'
 import type { ModeDefinition } from './modes/types.js'
-import type { EffectOutput, GeneratorCostOutput } from './effects/index.js'
+import type { EffectOutput, GeneratorCostOutput, GeneratorLimitParams } from './effects/index.js'
 // Importing from the effects barrel ensures seed effects (incl. `generatorCost`)
 // are registered whenever cost factors are collected.
-import { forEachHeldEffectOutput } from './effects/index.js'
+import { forEachHeldEffectOutput, prepareEffect } from './effects/index.js'
 import type { CostFactors } from './cost.js'
 import {
   applyCostFactors,
@@ -228,26 +228,29 @@ export function applyGeneratorSell(
   state.generators[def.id] = owned - 1
 }
 
-/** How many copies can the player afford right now? */
+/**
+ * How many copies can the player afford right now, up to `room` (the copies
+ * they may still hold, {@link generatorRoom}; unlimited by default).
+ */
 export function getMaxAffordableGeneratorCount(
   state: Readonly<PlayerState>,
   def: GeneratorDefinition,
+  room = Infinity,
 ): number {
   const budget = state.resources[generatorCostCurrency(def)] ?? 0
-  if (budget <= 0) return 0
+  if (budget <= 0 || room <= 0) return 0
 
   const owned = state.generators[def.id] ?? 0
   if (isFlatCost(generatorCostEntry(def))) {
     // Divide by the floored per-unit cost so the fast path matches
     // `getGeneratorCost` (cost reductions can make `base` fractional).
     const unitCost = getGeneratorCost(def, owned)
-    return unitCost <= 0 ? 0 : Math.floor(budget / unitCost)
+    return unitCost <= 0 ? 0 : Math.min(room, Math.floor(budget / unitCost))
   }
 
   let affordable = 0
   let remaining = budget
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  while (true) {
+  while (affordable < room) {
     const cost = getGeneratorCost(def, owned + affordable)
     // Guard against a non-increasing curve (e.g. a degenerate `scaleFactor < 1`)
     // whose floored cost hits 0: a free copy would loop forever. Stop counting,
@@ -284,6 +287,83 @@ export function isGeneratorUnlocked(
   const gate = generatorGate(mode, gen.id)
   if (!gate) return true // nothing gates this generator → always available
   return isGranted(state, gate)
+}
+
+// ─── Limits ──────────────────────────────────────────────────────────
+
+/** The `generatorLimit` effect type, which raises a generator's cap. */
+const GENERATOR_LIMIT_EFFECT = 'generatorLimit'
+
+/** One raise of a generator's cap: `value` copies per owned level of `raiser`. */
+interface GeneratorLimitRaise {
+  readonly raiser: string
+  readonly value: number
+}
+
+const raisesByMode = new WeakMap<
+  ModeDefinition,
+  ReadonlyMap<string, readonly GeneratorLimitRaise[]>
+>()
+
+/**
+ * Every `generatorLimit` raise in `mode`, keyed by the generator it raises.
+ *
+ * The effect reads no player state, so the table is built once per mode and
+ * cached: a cap check is then a sum over that generator's own raisers rather
+ * than a scan of the whole tree, and the generators panel asks for every card
+ * on every update.
+ */
+function generatorLimitRaises(
+  mode: ModeDefinition,
+): ReadonlyMap<string, readonly GeneratorLimitRaise[]> {
+  const cached = raisesByMode.get(mode)
+  if (cached) return cached
+  const raises = new Map<string, GeneratorLimitRaise[]>()
+  for (const u of mode.upgrades) {
+    for (const ref of u.effects ?? []) {
+      if (ref.type !== GENERATOR_LIMIT_EFFECT) continue
+      const { generator, value } = prepareEffect(ref).params as GeneratorLimitParams
+      let list = raises.get(generator)
+      if (!list) {
+        list = []
+        raises.set(generator, list)
+      }
+      list.push({ raiser: u.id, value })
+    }
+  }
+  raisesByMode.set(mode, raises)
+  return raises
+}
+
+/**
+ * The most copies of `def` the player may hold now: its authored `limit` plus
+ * `value × owned` for every `generatorLimit` raise they hold. `Infinity` when
+ * the generator has no `limit`.
+ */
+export function generatorLimit(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+  def: GeneratorDefinition,
+): number {
+  if (def.limit === undefined) return Infinity
+  let limit = def.limit
+  for (const { raiser, value } of generatorLimitRaises(mode).get(def.id) ?? []) {
+    limit += value * (state.upgrades[raiser] ?? 0)
+  }
+  return limit
+}
+
+/**
+ * How many more copies of `def` the player may hold: {@link generatorLimit}
+ * minus what they own, never below 0. Buying, Buy max and the attacker's side
+ * of a steal all stop here; losing copies is never limited.
+ */
+export function generatorRoom(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+  def: GeneratorDefinition,
+): number {
+  return Math.max(0, generatorLimit(state, mode, def) - (state.generators[def.id] ?? 0))
 }
 
 /** Deduct cost and increment owned count for a generator. */

@@ -126,6 +126,7 @@ function previewCard(
     bulkCost: 0,
     sellRefund: 0,
     canSell: false,
+    ...(def.limit !== undefined ? { limit: def.limit } : {}),
   })
 }
 
@@ -232,6 +233,27 @@ function buildRow(
     { step: '0.1', onDone: renderPreview },
   )
 
+  // Blank = unlimited: a limit has no meaningful zero, so clearing the field
+  // removes it rather than reading as 0 the way `numberInput` does.
+  const limit = labeledInput('number', row.limit?.toString() ?? '', 'ed-input ed-input-num')
+  limit.min = '1'
+  limit.step = '1'
+  limit.placeholder = '∞'
+  limit.addEventListener('change', () => {
+    const raw = limit.value.trim()
+    const n = Number(raw)
+    if (raw === '') {
+      setGeneratorField(tree, row.id, { limit: null })
+    } else if (Number.isInteger(n) && n > 0) {
+      setGeneratorField(tree, row.id, { limit: n })
+    } else {
+      limit.value = row.limit?.toString() ?? ''
+      return
+    }
+    ctx.markDirty()
+    renderPreview()
+  })
+
   const fields = el('div', 'ed-gen-card-fields')
   fields.append(
     labeled('Icon', iconInput),
@@ -242,6 +264,7 @@ function buildRow(
     labeled('Cost currency', currency),
     labeled('Produces', prodResource),
     labeled('Rate /s', rate),
+    labeled('Limit', limit),
   )
   card.append(fields)
   return card

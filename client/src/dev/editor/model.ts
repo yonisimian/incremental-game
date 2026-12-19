@@ -643,6 +643,8 @@ export interface GeneratorRow {
   readonly costCurrency: string
   readonly productionResource: string
   readonly productionRate: number
+  /** The most copies a player may hold; absent = unlimited. */
+  readonly limit?: number
 }
 
 /** A mutable effect ref (the file's loose `{ type, …params }` shape). */
@@ -984,6 +986,7 @@ export function listGenerators(tree: TreeFile): GeneratorRow[] {
       costCurrency: currency,
       productionResource: g.production.resource,
       productionRate: g.production.rate,
+      ...(g.limit !== undefined ? { limit: g.limit } : {}),
     }
   })
 }
@@ -1007,9 +1010,17 @@ export function addGenerator(tree: TreeFile): string {
   return id
 }
 
+/** Effects whose `generator` param names a generator by id. */
+const GENERATOR_PARAM_EFFECTS: ReadonlySet<string> = new Set([
+  'generatorCost',
+  'generatorUnlock',
+  'generatorLimit',
+  'stealGenerator',
+])
+
 /**
- * Human-readable references that block deleting generator `id`: `generatorCost` /
- * `generatorUnlock` / `stealGenerator` effects naming it, `relativeModifier` /
+ * Human-readable references that block deleting generator `id`: the
+ * {@link GENERATOR_PARAM_EFFECTS} naming it, `relativeModifier` /
  * `baseModifier` / `timeScaledModifier` fields targeting its output, and the
  * `generator:<id>` keys of a cost effect's `target` or a pact mirror's `source`
  * — across every effect location.
@@ -1017,12 +1028,7 @@ export function addGenerator(tree: TreeFile): string {
 export function generatorReferences(tree: TreeFile, id: string): string[] {
   const refs: string[] = []
   for (const ref of allEffectRefs(tree)) {
-    if (
-      (ref.type === 'generatorCost' ||
-        ref.type === 'generatorUnlock' ||
-        ref.type === 'stealGenerator') &&
-      ref.generator === id
-    ) {
+    if (GENERATOR_PARAM_EFFECTS.has(ref.type) && ref.generator === id) {
       refs.push(`a ${ref.type} effect`)
     } else if (ref.type === 'relativeModifier' && ref.field === id) {
       refs.push('a relativeModifier field')
@@ -1038,7 +1044,7 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
 
 /**
  * Rename generator `oldId → newId`, rewriting every reference (the `generator`
- * param of `generatorCost`/`generatorUnlock`/`stealGenerator`,
+ * param of every {@link GENERATOR_PARAM_EFFECTS} effect,
  * `relativeModifier`/`baseModifier`/`timeScaledModifier`
  * field targets, across every effect location, and every flavor's generator
  * entry). Fails (no mutation) when the new id is blank, in use, or the old id is
@@ -1055,12 +1061,7 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
     for (const fg of f.generators) if (fg.id === oldId) fg.id = newId
   }
   for (const ref of allEffectRefs(tree)) {
-    if (
-      (ref.type === 'generatorCost' ||
-        ref.type === 'generatorUnlock' ||
-        ref.type === 'stealGenerator') &&
-      ref.generator === oldId
-    ) {
+    if (GENERATOR_PARAM_EFFECTS.has(ref.type) && ref.generator === oldId) {
       ref.generator = newId
     } else if (ref.type === 'relativeModifier' && ref.field === oldId) {
       ref.field = newId
@@ -1100,6 +1101,8 @@ export function setGeneratorField(
     costCurrency: string
     productionResource: string
     productionRate: number
+    /** `null` clears the limit (unlimited). */
+    limit: number | null
   }>,
 ): void {
   const gen = tree.generators.find((g) => g.id === id)
@@ -1122,6 +1125,8 @@ export function setGeneratorField(
   }
   if (patch.productionResource !== undefined) gen.production.resource = patch.productionResource
   if (patch.productionRate !== undefined) gen.production.rate = patch.productionRate
+  if (patch.limit === null) delete gen.limit
+  else if (patch.limit !== undefined) gen.limit = patch.limit
 }
 
 /** Upsert the primary flavor's display data for generator `id`. No-op if absent. */

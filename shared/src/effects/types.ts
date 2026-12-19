@@ -132,6 +132,22 @@ export interface AttackSlotsOutput {
 }
 
 /**
+ * Raises a generator's cap while the owning upgrade is held. Emitted by the
+ * `generatorLimit` effect, which is state-independent, so the raises are read
+ * once per mode (`generatorLimitRaises`) rather than per check.
+ * `generatorLimit` sums `value × owned` over a generator's raisers on top of its
+ * authored `limit`. Carries no production weight, so the modifier pipeline
+ * ignores it.
+ */
+export interface GeneratorLimitOutput {
+  readonly kind: 'generatorLimit'
+  /** Id of the generator whose cap is raised. */
+  readonly generator: string
+  /** Copies added, per owned level of the raiser. */
+  readonly value: number
+}
+
+/**
  * Grants an early warning of enemy active strikes while the owning upgrade is
  * held (or for the whole round when authored on the mode). Emitted by the
  * `attackAlert` effect.
@@ -510,6 +526,7 @@ export type EffectOutput =
   | AttackUnlockOutput
   | AttackSlotsOutput
   | AttackAlertOutput
+  | GeneratorLimitOutput
   | PactUnlockOutput
   | PactSlotsOutput
   | EnemyDataAccessOutput

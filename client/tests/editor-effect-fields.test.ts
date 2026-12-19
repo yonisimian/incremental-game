@@ -96,6 +96,13 @@ describe('effectFieldOptions', () => {
     expect(pairs('mirrorCostModifier')).toEqual(lock)
   })
 
+  it('offers only the limited generators for a generatorLimit generator', () => {
+    const tree = idler()
+    expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([])
+    tree.generators[1].limit = 4
+    expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([tree.generators[1].id])
+  })
+
   it('leaves an unmapped effect/field pair as free text', () => {
     expect(effectFieldOptions(idler(), 'stealResource', 'fraction')).toBeUndefined()
     expect(effectFieldOptions(idler(), 'highlightMultiplier', 'multiplier')).toBeUndefined()
@@ -198,7 +205,10 @@ describe('effect hosts', () => {
 
   it('offers every production effect on upgrades and the mode, and no offensive one', () => {
     const upgrade = typesFor('upgrade')
-    expect(upgrade).toEqual(typesFor('mode'))
+    // Upgrade-only: raising a limit on the mode would just be a different
+    // authored `limit`.
+    expect(upgrade.filter((t) => t !== 'generatorLimit')).toEqual(typesFor('mode'))
+    expect(upgrade).toContain('generatorLimit')
     expect(upgrade).toContain('baseModifier')
     expect(upgrade).toContain('panelUnlock')
     // An attack *stat* is granted by an upgrade, not carried by the attack.
