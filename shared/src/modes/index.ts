@@ -2091,15 +2091,3 @@ export function grantUpgradeLevel(
   state.upgrades[upgradeId] = (state.upgrades[upgradeId] ?? 0) + 1
   if (before) anchorGeneratorCurves(state, mode, before)
 }
-
-/**
- * Normalize upgrade counts in a loaded `PlayerState` to respect `purchaseLimit`.
- * Useful for migration when loading older save files.
- */
-export function normalizeUpgrades(state: PlayerState, mode: ModeDefinition): void {
-  for (const u of mode.upgrades) {
-    if (isUnlimited(u)) continue
-    const cur = state.upgrades[u.id] ?? 0
-    if (cur > u.purchaseLimit) state.upgrades[u.id] = u.purchaseLimit
-  }
-}

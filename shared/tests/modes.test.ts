@@ -22,7 +22,6 @@ import {
   highlightDebuffFactor,
   HIGHLIGHT_FACTOR_TARGET,
   applyPurchase,
-  normalizeUpgrades,
   isPanelUnlocked,
   isClickUnlocked,
   isHighlightActive,
@@ -790,22 +789,6 @@ describe('applyPurchase', () => {
     // Fourth purchase should be blocked
     applyPurchase(state, 'uF1', testMode)
     expect(state.upgrades.uF1).toBe(3)
-  })
-
-  it('normalizes loaded state upgrades down to purchaseLimit', () => {
-    const def = getModeDefinition('idler')
-    const state = makeState(def)
-    const fin: UpgradeDefinition = {
-      id: 'uF2',
-      cost: { r0: { baseCost: 5 } },
-      purchaseLimit: 2,
-      effects: [{ type: 'baseModifier', stage: 'additive', field: 'r0', value: 1 }],
-    }
-    const testMode = { ...def, upgrades: [...def.upgrades, fin] } as ModeDefinition
-
-    state.upgrades.uF2 = 10
-    normalizeUpgrades(state, testMode)
-    expect(state.upgrades.uF2).toBe(2)
   })
 
   it('does nothing for unknown upgrade ID', () => {
