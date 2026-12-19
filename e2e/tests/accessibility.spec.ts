@@ -4,6 +4,7 @@ import { test, expect } from './fixtures/test.js'
 import {
   createRoom,
   openPanel,
+  pickPerks,
   resign,
   showUpgrade,
   startRoom,
@@ -79,7 +80,7 @@ test('A11Y-01 major player screens have no serious or critical axe violations @c
   await expectNoSeriousViolations(first.page, 'end')
 })
 
-test('A11Y-02 waiting, countdown, and load-error states pass axe @chromium-only', async ({
+test('A11Y-02 waiting, perk pick, countdown, and load-error states pass axe @chromium-only', async ({
   players,
   gameServer,
 }) => {
@@ -92,10 +93,13 @@ test('A11Y-02 waiting, countdown, and load-error states pass axe @chromium-only'
   const first = await players.create('A11y-Count-A')
   const second = await players.create('A11y-Count-B')
   await Promise.all([first.open(), second.open()])
-  const room = await createRoom(first, { type: 'timed', durationSec: 10 })
+  const room = await createRoom(first, { type: 'timed', durationSec: 10 }, 'classic')
   await second.page.locator('#room-code-input').fill(room)
   await second.page.locator('#join-room-btn').click()
   await startRoom(first)
+  await expect(second.page.locator('.perks-screen')).toBeVisible()
+  await expectNoSeriousViolations(second.page, 'perk pick')
+  await Promise.all([pickPerks(first.page), pickPerks(second.page)])
   await expect(second.page.locator('.countdown-screen')).toBeVisible()
   await expectNoSeriousViolations(second.page, 'countdown')
 

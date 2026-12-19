@@ -3,6 +3,7 @@ import {
   configureGoal,
   createRoom,
   joinRoom,
+  pickPerks,
   resign,
   startBotMatch,
   startRoom,
@@ -177,4 +178,56 @@ test('BOT-02 bot request preserves exact room settings', async ({ players }) => 
 
   await expect(player.page.locator('#player-bar-score')).toContainText('/ 500')
   await expect(player.page.locator('#pause-btn')).toBeVisible()
+})
+
+test('PERK-01 a room pick offers both the same perks and starts each with their own', async ({
+  players,
+}) => {
+  const creator = await players.create('Perk-A')
+  const joiner = await players.create('Perk-B')
+  await Promise.all([creator.open(), joiner.open()])
+  const code = await createRoom(creator, { type: 'timed', durationSec: 30 }, 'classic')
+  await joinRoom(joiner, code)
+  await expect(joiner.page.locator('#perk-draft-value')).toHaveText('Pick 1 of 3')
+  await startRoom(creator)
+
+  await expect(creator.page.locator('.perks-screen')).toBeVisible()
+  await expect(joiner.page.locator('.perks-screen')).toBeVisible()
+  const offerOf = async (player: typeof creator) =>
+    player.page
+      .locator('#perk-cards .perk-card')
+      .evaluateAll((cards) => cards.map((card) => (card as HTMLElement).dataset.perk))
+  const offer = await offerOf(creator)
+  expect(offer).toHaveLength(3)
+  expect(await offerOf(joiner)).toEqual(offer)
+
+  // Confirm waits for a selection; the opponent learns only that you're ready.
+  await expect(creator.page.locator('#perk-confirm-btn')).toBeDisabled()
+  await creator.page.locator(`[data-perk="${offer[0]}"]`).click()
+  await creator.page.locator('#perk-confirm-btn').click()
+  await expect(creator.page.locator('#perk-status')).toHaveText('Waiting for your opponent…')
+  await expect(joiner.page.locator('#perk-status')).toHaveText('Your opponent is ready')
+  await joiner.page.locator(`[data-perk="${offer[1]}"]`).click()
+  await joiner.page.locator('#perk-confirm-btn').click()
+
+  await Promise.all([waitForPlaying(creator), waitForPlaying(joiner)])
+  await expect(creator.page.locator(`#perk-row [data-perk="${offer[0]}"]`)).toBeVisible()
+  await expect(creator.page.locator(`#perk-row [data-perk="${offer[1]}"]`)).toHaveCount(0)
+  await expect(joiner.page.locator(`#perk-row [data-perk="${offer[1]}"]`)).toBeVisible()
+})
+
+test('PERK-02 a quick match against the bot waits on the human pick', async ({ players }) => {
+  const player = await players.create('Perk-Bot')
+  const wire = new WireObserver(player.page)
+  await player.open()
+  await player.page.getByRole('button', { name: /Quick Match/u }).click()
+  await player.page.locator('#bot-btn').click()
+
+  await expect(player.page.locator('.perks-screen')).toBeVisible()
+  // The bot answers its offer at once.
+  await expect(player.page.locator('#perk-status')).toHaveText('Your opponent is ready')
+  expect(wire.received('ROUND_START')).toHaveLength(0)
+  await pickPerks(player.page)
+  await waitForPlaying(player)
+  expect((wire.received('ROUND_START').at(-1) as { perks?: string[] }).perks).toHaveLength(1)
 })
