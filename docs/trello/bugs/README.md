@@ -3,7 +3,6 @@
 [All lists](../README.md)
 
 - [Click effect](click-effect.md)
-- [Sometimes buy generator don`t work](sometimes-buy-generator-don-t-work.md)
 - [Edit numeric validation with a string](edit-numeric-validation-with-a-string.md)
 - [Tal game slow](tal-game-slow.md)
 - [In the attack prepare cost there is no interpolation](in-the-attack-prepare-cost-there-is-no-interpolation.md)

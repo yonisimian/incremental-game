@@ -9,6 +9,7 @@ import {
 import { formatNumber, formatRateFigure } from '../format-number.js'
 import { costChangeMarker, purchaseLockCountdown } from '../helpers.js'
 import { countdownSpan } from '../counters.js'
+import { patchChildren } from '../patch-dom.js'
 import {
   type GeneratorDefinition,
   type ModeFlavor,
@@ -372,7 +373,11 @@ export const generatorsPanel: Panel = {
     const view = renderPanel(state)
     if (view.key !== prevHtml) {
       prevHtml = view.key
-      list.innerHTML = view.html()
+      // Patched in place, never reassigned: the key changes whenever a price,
+      // count or Buy max total moves, which is many times a second while
+      // resources climb, and replacing the buttons would drop a click whose
+      // press and release straddle the swap.
+      patchChildren(list, view.html(), 'data-generator')
     } else {
       paintRates(list, view.live)
     }

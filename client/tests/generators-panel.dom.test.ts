@@ -4,9 +4,10 @@
 // (every bonus included, not the authored rate) and what one more copy would
 // add. DOM tier because the figures are painted in place, and keeping the
 // buttons the same nodes across a rate change is what stops a moving rate from
-// swallowing a tap.
+// swallowing a tap. A price, count or Buy max change rebuilds the cards, and
+// that rebuild must keep the buttons too, or a Buy pressed during it is lost.
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   COUNTDOWN_SEC,
   ROUND_DURATION_SEC,
@@ -15,7 +16,14 @@ import {
   type PlayerState,
 } from '@game/shared'
 import type { GameState } from '../src/game.js'
-import { generatorsPanel } from '../src/ui/panels/generators-panel.js'
+
+const { doBuyGenerator } = vi.hoisted(() => ({ doBuyGenerator: vi.fn() }))
+vi.mock('../src/game.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/game.js')>()),
+  doBuyGenerator,
+}))
+
+const { generatorsPanel } = await import('../src/ui/panels/generators-panel.js')
 
 const mode = getModeDefinition('idler')
 const G0 = mode.generators[0]
@@ -78,6 +86,7 @@ const gainOf = (el: HTMLElement, attr: string) =>
 const amount = (text: string | null) => Number(/^\+([\d.]+) /.exec(text ?? '')![1])
 
 afterEach(() => {
+  doBuyGenerator.mockClear()
   document.body.innerHTML = ''
 })
 
@@ -131,5 +140,60 @@ describe('generators panel — live rates', () => {
 
     expect(rateText(el)).not.toBe(before)
     expect(el.querySelector(`[data-generator="${G0.id}"] button`)).toBe(button)
+  })
+})
+
+describe('generators panel — rebuilding the cards', () => {
+  const RICH = { r0: 1e6, r1: 1e6 }
+  const buttonOf = (el: HTMLElement, generator: string, action: string) =>
+    el.querySelector<HTMLButtonElement>(
+      `[data-generator="${generator}"] [data-action="${action}"]`,
+    )!
+  /** The upgrade whose `generatorUnlock` effect unlocks `generator`, if any. */
+  const unlockOf = (generator: string) =>
+    mode.upgrades.find((u) =>
+      u.effects?.some((e) => e.type === 'generatorUnlock' && e.generator === generator),
+    )?.id
+
+  it('keeps the buttons when the price and Buy max total move', () => {
+    const el = render(makeState({}))
+    const buy = buttonOf(el, G0.id, 'buy')
+    const buyMax = buttonOf(el, G0.id, 'buy-max')
+    expect(buy.disabled).toBe(true)
+
+    generatorsPanel.update!(makeState({ resources: RICH }))
+
+    expect(buttonOf(el, G0.id, 'buy')).toBe(buy)
+    expect(buttonOf(el, G0.id, 'buy-max')).toBe(buyMax)
+    expect(buy.disabled).toBe(false)
+    expect(buyMax.disabled).toBe(false)
+  })
+
+  it('buys from a button rendered before the rebuild', () => {
+    const el = render(makeState({ resources: { r0: 0, r1: 35 } }))
+    generatorsPanel.bind?.(makeState({}))
+    const pressed = buttonOf(el, G0.id, 'buy')
+
+    generatorsPanel.update!(makeState({ resources: RICH }))
+    pressed.click()
+
+    expect(doBuyGenerator).toHaveBeenCalledWith(G0.id)
+  })
+
+  it('adds a newly unlocked card without replacing the others', () => {
+    const el = render(makeState({ resources: RICH }))
+    const buy = buttonOf(el, G0.id, 'buy')
+    // A generator the starting state doesn't show yet, and the upgrade that unlocks it.
+    const later = mode.generators.find(
+      (g) => !el.querySelector(`[data-generator="${g.id}"]`) && unlockOf(g.id),
+    )!
+    const card = () => el.querySelector(`[data-generator="${later.id}"]`)
+
+    generatorsPanel.update!(
+      makeState({ resources: RICH, upgrades: { [G0_UNLOCK]: 1, [unlockOf(later.id)!]: 1 } }),
+    )
+
+    expect(buttonOf(el, G0.id, 'buy')).toBe(buy)
+    expect(card()).not.toBeNull()
   })
 })
