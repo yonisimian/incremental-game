@@ -1,0 +1,213 @@
+// The perk pick before the round: one offer for both players, a deadline that
+// picks at random for whoever hasn't, the bot's instant pick, and the starting
+// state each player gets. Runs on the idler mode patched with four perks and
+// two presets (this file's registry is its own, so nothing leaks into others).
+
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import type WebSocket from 'ws'
+import type { ModeDefinition, PerkDefinition } from '@game/shared'
+import {
+  BROADCAST_INTERVAL_MS,
+  COUNTDOWN_SEC,
+  PERK_PICK_SEC,
+  getModeDefinition,
+  loadPerkDrafts,
+  registerMode,
+  validateModeDefinition,
+} from '@game/shared'
+import { Match } from '../src/match.js'
+import { createMockWs, latestUpdate, sentOfType } from './_helpers.js'
+
+const PERKS: PerkDefinition[] = [
+  { id: 'p-rich', start: { resources: { r0: 1000 } } },
+  { id: 'p-ale', start: { resources: { r1: 500 } } },
+  {
+    id: 'p-click',
+    effects: [{ type: 'baseModifier', stage: 'multiplicative', field: 'clickIncome', value: 2 }],
+  },
+  {
+    id: 'p-base',
+    effects: [{ type: 'baseModifier', stage: 'multiplicative', field: 'b0', value: 2 }],
+  },
+]
+const PERK_IDS = PERKS.map((p) => p.id)
+
+beforeAll(() => {
+  const base = getModeDefinition('idler')
+  const patched: ModeDefinition = {
+    ...base,
+    perks: PERKS,
+    flavors: base.flavors.map((f) => ({
+      ...f,
+      perks: PERKS.map((p) => ({ id: p.id, name: p.id, icon: '✨', description: '' })),
+    })),
+  }
+  validateModeDefinition('idler', patched)
+  registerMode('idler', patched)
+  loadPerkDrafts('idler', {
+    version: 1,
+    mode: 'idler',
+    drafts: [
+      { id: 'none', label: 'No perks', offered: 0, pick: 0 },
+      { id: 'two-of-three', label: 'Pick 2 of 3', offered: 3, pick: 2, default: true },
+      { id: 'all', label: 'Pick 1 of all', offered: 4, pick: 1 },
+    ],
+  })
+})
+
+const TIMED = { type: 'timed', label: 'Timed', durationSec: 30 } as const
+
+describe('perk pick', () => {
+  let ws1: WebSocket
+  let ws2: WebSocket
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    ws1 = createMockWs()
+    ws2 = createMockWs()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function startMatch(perkDraft?: string): Match {
+    const m = new Match(
+      { id: 'p1', ws: ws1, name: 'One' },
+      { id: 'p2', ws: ws2, name: 'Two' },
+      'idler',
+      TIMED,
+      undefined,
+      perkDraft,
+    )
+    m.start()
+    return m
+  }
+
+  const pickMsg = (perks: unknown) => JSON.stringify({ type: 'PERK_PICK', perks })
+  const offerOf = (ws: WebSocket) => sentOfType(ws, 'PERK_OFFER')[0]
+  const roundStart = (ws: WebSocket) => sentOfType(ws, 'ROUND_START')[0]
+
+  it('offers both players the same perks under the default preset, and waits', () => {
+    startMatch()
+    const offer = offerOf(ws1)
+    expect(offer).toMatchObject({ mode: 'idler', pick: 2, opponentName: 'Two', vsBot: false })
+    expect(offer.deadlineSec).toBe(PERK_PICK_SEC)
+    expect(offer.offer).toHaveLength(3)
+    for (const id of offer.offer) expect(PERK_IDS).toContain(id)
+    expect(offerOf(ws2).offer).toEqual(offer.offer)
+    expect(roundStart(ws1)).toBeUndefined()
+  })
+
+  it('starts the countdown once both have picked, each with their own perks', () => {
+    const m = startMatch()
+    const [a, b, c] = offerOf(ws1).offer
+    m.handleMessage('p1', pickMsg([a, b]))
+    expect(sentOfType(ws2, 'PERK_READY')).toHaveLength(1)
+    expect(sentOfType(ws1, 'PERK_READY')).toHaveLength(0)
+    expect(roundStart(ws1)).toBeUndefined()
+
+    m.handleMessage('p2', pickMsg([c, a]))
+    expect(roundStart(ws1).perks).toEqual([a, b])
+    expect(roundStart(ws2).perks).toEqual([c, a])
+
+    vi.advanceTimersByTime(COUNTDOWN_SEC * 1000 + BROADCAST_INTERVAL_MS)
+    expect(latestUpdate(ws1).player.perks).toEqual([a, b])
+    expect(latestUpdate(ws2).player.perks).toEqual([c, a])
+  })
+
+  it('never tells a player what the opponent picked', () => {
+    const m = startMatch()
+    const [a, b, c] = offerOf(ws1).offer
+    m.handleMessage('p1', pickMsg([a, b]))
+    m.handleMessage('p2', pickMsg([b, c]))
+    vi.advanceTimersByTime(COUNTDOWN_SEC * 1000 + BROADCAST_INTERVAL_MS)
+    const raw = (ws1.send as ReturnType<typeof vi.fn>).mock.calls.map(([m]: string[]) => m)
+    expect(sentOfType(ws2, 'PERK_READY')).toEqual([{ type: 'PERK_READY' }])
+    expect(raw.some((m) => m.includes(c) && !m.includes(a))).toBe(false)
+    expect(JSON.stringify(latestUpdate(ws1).opponent)).not.toContain(c)
+  })
+
+  it('ignores a pick outside the offer, of the wrong size, or with repeats', () => {
+    const m = startMatch()
+    const offer = offerOf(ws1).offer
+    const outside = PERK_IDS.find((id) => !offer.includes(id))!
+    m.handleMessage('p1', pickMsg([offer[0], outside]))
+    m.handleMessage('p1', pickMsg([offer[0]]))
+    m.handleMessage('p1', pickMsg([offer[0], offer[0]]))
+    m.handleMessage('p1', pickMsg('nope'))
+    expect(sentOfType(ws2, 'PERK_READY')).toHaveLength(0)
+  })
+
+  it('keeps only the first valid pick', () => {
+    const m = startMatch()
+    const [a, b, c] = offerOf(ws1).offer
+    m.handleMessage('p1', pickMsg([a, b]))
+    m.handleMessage('p1', pickMsg([b, c]))
+    m.handleMessage('p2', pickMsg([a, b]))
+    expect(roundStart(ws1).perks).toEqual([a, b])
+  })
+
+  it('picks at random for whoever has not chosen by the deadline', () => {
+    const m = startMatch()
+    const offer = offerOf(ws1).offer
+    m.handleMessage('p1', pickMsg([offer[0], offer[1]]))
+    vi.advanceTimersByTime(PERK_PICK_SEC * 1000 - 1)
+    expect(roundStart(ws2)).toBeUndefined()
+    vi.advanceTimersByTime(1)
+    const picked = roundStart(ws2).perks
+    expect(picked).toHaveLength(2)
+    for (const id of picked) expect(offer).toContain(id)
+  })
+
+  it('starts each player with their perks’ grants', () => {
+    const m = startMatch('all')
+    m.handleMessage('p1', pickMsg(['p-rich']))
+    m.handleMessage('p2', pickMsg(['p-ale']))
+    vi.advanceTimersByTime(COUNTDOWN_SEC * 1000 + BROADCAST_INTERVAL_MS)
+    const { r0, r1 } = getModeDefinition('idler').initialResources
+    const p1 = latestUpdate(ws1).player.resources
+    const p2 = latestUpdate(ws2).player.resources
+    // Income since the start only adds, so the grant shows as a floor.
+    expect(p1.r0).toBeGreaterThanOrEqual(r0 + 1000)
+    expect(p2.r0).toBeLessThan(r0 + 1000)
+    expect(p2.r1).toBeGreaterThanOrEqual(r1 + 500)
+    expect(p1.r1).toBeLessThan(r1 + 500)
+  })
+
+  it('skips the pick under "No perks"', () => {
+    startMatch('none')
+    expect(offerOf(ws1)).toBeUndefined()
+    expect(roundStart(ws1).perks).toEqual([])
+  })
+
+  it('lets the bot pick at once, so the round starts on the human’s pick', () => {
+    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', TIMED, {
+      decide: () => [],
+    })
+    m.start()
+    expect(sentOfType(ws1, 'PERK_READY')).toHaveLength(1)
+    const [a, b] = offerOf(ws1).offer
+    m.handleMessage('p1', pickMsg([a, b]))
+    expect(roundStart(ws1).perks).toEqual([a, b])
+  })
+
+  it('records both players’ perks in the match log', () => {
+    const m = startMatch()
+    const [a, b, c] = offerOf(ws1).offer
+    m.handleMessage('p1', pickMsg([a, b]))
+    m.handleMessage('p2', pickMsg([b, c]))
+    m.handleMessage('p1', JSON.stringify({ type: 'QUIT' }))
+    const log = sentOfType(ws1, 'ROUND_END')[0].log!
+    expect(log.players[0].perks).toEqual([a, b])
+    expect(log.players[1].perks).toEqual([b, c])
+  })
+
+  it('ends the match if a player quits during the pick, with no round started', () => {
+    const m = startMatch()
+    m.handleMessage('p1', JSON.stringify({ type: 'QUIT' }))
+    expect(sentOfType(ws2, 'ROUND_END')[0]).toMatchObject({ winner: 'player', reason: 'quit' })
+    vi.advanceTimersByTime(PERK_PICK_SEC * 1000 + COUNTDOWN_SEC * 1000)
+    expect(roundStart(ws1)).toBeUndefined()
+  })
+})

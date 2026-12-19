@@ -4,6 +4,8 @@ import {
   MAX_ROOMS,
   ROOM_TTL_MS,
   getDefaultGoal,
+  getDefaultPerkDraft,
+  getPerkDrafts,
   DEFAULT_MODE,
   isAvailableGoalChoice,
   isAvailableMode,
@@ -25,6 +27,8 @@ export interface Room {
   players: QueuedPlayer[]
   mode: GameMode
   goal: GoalChoice
+  /** The perk pick preset id, one of the mode's (`getPerkDrafts`). */
+  perkDraft: string
   createdAt: number
   ttlTimer: ReturnType<typeof setTimeout> | null
   /** Callback invoked when the TTL timer fires. Set at creation time. */
@@ -133,6 +137,7 @@ export function createRoom(player: QueuedPlayer, onExpire: (room: Room) => void)
     players: [player],
     mode: DEFAULT_MODE,
     goal: getDefaultGoal(DEFAULT_MODE),
+    perkDraft: getDefaultPerkDraft(DEFAULT_MODE).id,
     onExpire,
   })
   console.info(`[room] created ${room.code} by ${player.id}`)
@@ -144,6 +149,7 @@ export interface RoomSnapshot {
   code: string
   mode: GameMode
   goal: GoalChoice
+  perkDraft: string
 }
 
 /**
@@ -170,6 +176,7 @@ export function reopenRoom(
     players: [creator, joiner],
     mode: snapshot.mode,
     goal: snapshot.goal,
+    perkDraft: snapshot.perkDraft,
     onExpire,
   })
   console.info(`[room] reopened ${room.code} for a rematch`)
@@ -226,12 +233,13 @@ type UpdateResult = { ok: true; settings: RoomSettings } | { ok: false }
 
 /**
  * Update room settings. Only the creator may call this.
- * Validates mode/goal. If mode changes and the current goal pick isn't
- * available in the new mode, resets goal to the new mode's default.
+ * Validates mode/goal/perk preset. If mode changes and the current goal pick
+ * or perk preset isn't available in the new mode, resets it to the new mode's
+ * default.
  */
 export function updateRoomSettings(
   playerId: string,
-  update: { mode?: GameMode; goal?: GoalChoice },
+  update: { mode?: GameMode; goal?: GoalChoice; perkDraft?: unknown },
 ): UpdateResult {
   const code = playerRooms.get(playerId)
   if (!code) return { ok: false }
@@ -247,6 +255,9 @@ export function updateRoomSettings(
     if (!isAvailableGoalChoice(room.mode, room.goal)) {
       room.goal = getDefaultGoal(room.mode)
     }
+    if (!getPerkDrafts(room.mode).some((d) => d.id === room.perkDraft)) {
+      room.perkDraft = getDefaultPerkDraft(room.mode).id
+    }
   }
 
   // Validate goal — unknown types (and `random` with nothing to roll) are
@@ -256,7 +267,18 @@ export function updateRoomSettings(
     if (goal) room.goal = goal
   }
 
-  return { ok: true, settings: { mode: room.mode, goal: room.goal } }
+  // An unknown preset id is ignored, like an unknown goal.
+  const { perkDraft } = update
+  if (typeof perkDraft === 'string' && getPerkDrafts(room.mode).some((d) => d.id === perkDraft)) {
+    room.perkDraft = perkDraft
+  }
+
+  return { ok: true, settings: roomSettings(room) }
+}
+
+/** What clients are told a room's settings are. */
+export function roomSettings(room: Room): RoomSettings {
+  return { mode: room.mode, goal: room.goal, perkDraft: room.perkDraft }
 }
 
 type LeaveRoomResult =

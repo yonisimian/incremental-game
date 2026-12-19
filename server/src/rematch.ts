@@ -18,6 +18,8 @@ export interface FinishedMatch {
   mode: GameMode
   /** What a rematch plays: a room's pick (so `random` rolls again), else the goal just played. */
   goal: GoalChoice
+  /** The perk pick preset id a rematch plays. */
+  perkDraft: string
   /** The room it was started from; `null` for quick and bot matches. */
   roomCode: string | null
   /** Both seat tokens in seat order: seat 0 is a room's host, even after a reconnect. */

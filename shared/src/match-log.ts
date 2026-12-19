@@ -124,6 +124,8 @@ const PlayerLogSchema = z.strictObject({
   strikes: z.array(LoggedStrikeSchema),
   inbound: z.array(InboundChangeSchema),
   samples: z.array(SampleSchema),
+  /** The perks this player picked before the round. Absent = none. */
+  perks: z.array(z.string()).optional(),
 })
 
 /**

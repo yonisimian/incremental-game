@@ -63,6 +63,7 @@ function makeRoundStart(overrides: Partial<RoundStartMessage> = {}): RoundStartM
     opponentName: '',
     vsBot: false,
     serverTime: Date.now(),
+    perks: [],
     ...overrides,
   }
 }
@@ -1088,7 +1089,7 @@ describe('game.ts', () => {
   // ── startRoomMatch ───────────────────────────────────────────────
 
   describe('startRoomMatch', () => {
-    const settings = { mode: 'idler' as const, goal: defaultTimedGoal }
+    const settings = { mode: 'idler' as const, goal: defaultTimedGoal, perkDraft: 'none' }
 
     it('asks the server to start once the room is full', async () => {
       const { sendRoomStart } = await import('../src/network.js')

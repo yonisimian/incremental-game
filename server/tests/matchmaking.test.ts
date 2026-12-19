@@ -97,7 +97,12 @@ describe('rooms', () => {
   })
 
   describe('reopenRoom', () => {
-    const snapshot = { code: 'ABCDEF', mode: 'idler' as const, goal: RANDOM_GOAL }
+    const snapshot = {
+      code: 'ABCDEF',
+      mode: 'idler' as const,
+      goal: RANDOM_GOAL,
+      perkDraft: 'none',
+    }
 
     it('seats both players back in a room with the old code, host seat and settings', () => {
       const res = reopenRoom(player('p1'), player('p2'), snapshot, noop)
@@ -270,6 +275,29 @@ describe('rooms', () => {
     if (!res.ok) return
     expect(res.settings.mode).toBe('idler-copy')
     expect(getRoomByPlayerId('p1')!.mode).toBe('idler-copy')
+  })
+
+  it('starts a room on the mode’s default perk preset, and lets the creator change it', async () => {
+    const { getModeDefinition, loadPerkDrafts, registerMode } = await import('@game/shared')
+    registerMode('perky', getModeDefinition('idler'))
+    loadPerkDrafts('perky', {
+      version: 1,
+      mode: 'perky',
+      drafts: [
+        { id: 'plain', label: 'Plain', offered: 0, pick: 0, default: true },
+        { id: 'quiet', label: 'Quiet', offered: 0, pick: 0 },
+      ],
+    })
+    createRoom(player('p1'), noop)
+    const switched = updateRoomSettings('p1', { mode: 'perky' })
+    // The old mode's preset isn't one of this mode's: back to its default.
+    expect(switched.ok && switched.settings.perkDraft).toBe('plain')
+    const picked = updateRoomSettings('p1', { perkDraft: 'quiet' })
+    expect(picked.ok && picked.settings.perkDraft).toBe('quiet')
+    // An unknown preset is ignored.
+    const bogus = updateRoomSettings('p1', { perkDraft: 'nope' })
+    expect(bogus.ok && bogus.settings.perkDraft).toBe('quiet')
+    expect(getRoomByPlayerId('p1')!.perkDraft).toBe('quiet')
   })
 
   it('rejects settings update from non-creator', () => {

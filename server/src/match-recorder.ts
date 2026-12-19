@@ -59,6 +59,11 @@ export class MatchRecorder {
     this.lastInbound = [new Map(nothing), new Map(nothing)]
   }
 
+  /** The perks a player starts the round with; none leaves the field out. */
+  perks(seat: Seat, perks: readonly string[]): void {
+    if (perks.length > 0) this.players[seat].perks = [...perks]
+  }
+
   /** An action the server accepted and applied. */
   action(seat: Seat, action: LoggedAction): void {
     this.players[seat].actions.push(action)

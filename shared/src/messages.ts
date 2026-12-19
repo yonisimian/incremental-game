@@ -49,6 +49,18 @@ export interface RoomUpdateMessage {
   type: 'ROOM_UPDATE'
   mode?: GameMode
   goal?: GoalChoice
+  /** A perk pick preset id of the room's mode (see `getPerkDrafts`). */
+  perkDraft?: string
+}
+
+/**
+ * Sent by a client during the perk pick (after `PERK_OFFER`): the perks it
+ * keeps. Exactly `pick` distinct perks from the offer, else ignored; only the
+ * first valid pick counts.
+ */
+export interface PerkPickMessage {
+  type: 'PERK_PICK'
+  perks: string[]
 }
 
 /** Sent by the room creator to start the match once the second player is in. */
@@ -107,6 +119,7 @@ export type ClientMessage =
   | UnpauseMessage
   | BotRequestMessage
   | RematchMessage
+  | PerkPickMessage
 
 // ─── Server → Client ────────────────────────────────────────────────
 
@@ -335,6 +348,33 @@ export interface RoundStartMessage {
   vsBot: boolean
   /** Server timestamp (ms) for clock synchronization. */
   serverTime: number
+  /** This player's perks for the round (the opponent's are never sent here). */
+  perks: string[]
+}
+
+/**
+ * Sent to both players when a match is made under a preset that offers perks,
+ * before `ROUND_START`: one offer for both, how many to keep, and how long they
+ * have. A player who hasn't picked by then gets random perks from the offer.
+ */
+export interface PerkOfferMessage {
+  type: 'PERK_OFFER'
+  matchId: string
+  mode: GameMode
+  /** Opponent's display name (may be empty). */
+  opponentName: string
+  vsBot: boolean
+  /** Perk ids offered to both players. */
+  offer: string[]
+  /** How many of them to keep. */
+  pick: number
+  /** Seconds to pick in. */
+  deadlineSec: number
+}
+
+/** Sent when the opponent has confirmed their perks — never which ones. */
+export interface PerkReadyMessage {
+  type: 'PERK_READY'
 }
 
 /** Why the round ended. */
@@ -383,6 +423,8 @@ export interface RoundEndMessage {
 export interface RoomSettings {
   mode: GameMode
   goal: GoalChoice
+  /** The perk pick preset id (see `getPerkDrafts`). */
+  perkDraft: string
 }
 
 /**
@@ -459,6 +501,8 @@ export interface ServerStatusMessage {
 export type ServerMessage =
   | StateUpdateMessage
   | RoundStartMessage
+  | PerkOfferMessage
+  | PerkReadyMessage
   | RoundEndMessage
   | RoomCreatedMessage
   | RoomJoinedMessage

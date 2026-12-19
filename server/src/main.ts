@@ -32,6 +32,7 @@ import {
   removeFromAll,
   getRoomCount,
   getRoomByPlayerId,
+  roomSettings,
 } from './matchmaking.js'
 import type { Room, RoomSnapshot } from './matchmaking.js'
 import { Match } from './match.js'
@@ -43,7 +44,7 @@ import {
 } from './rematch.js'
 import type { FinishedMatch, RematchEntry } from './rematch.js'
 import { createBot } from './bot.js'
-import { loadTreeFiles } from './trees.js'
+import { loadPerkDraftFiles, loadTreeFiles } from './trees.js'
 import { GAME_TIME_SCALE, realTimeDelay } from './runtime-config.js'
 
 const PORT = Number(process.env.PORT) || 10000
@@ -56,8 +57,11 @@ const HOST = process.env.HOST
 // folder is a mode (see `trees.ts`): the server validates + registers each one
 // and caches the raw bytes to serve verbatim. Clients fetch the mode list from
 // `/trees.json` and each tree from `/trees/:mode.json`, so both ends agree on
-// the exact trees (multiplayer integrity).
+// the exact trees (multiplayer integrity). Each mode's perk pick presets
+// (`perk-drafts/<mode>.json`) load and serve the same way, at
+// `/perk-drafts/:mode.json`.
 const rawTrees = loadTreeFiles()
+const rawPerkDrafts = loadPerkDraftFiles(rawTrees.keys())
 const modeList = JSON.stringify([...rawTrees.keys()])
 
 // ─── HTTP Server (health check + tree files) ────────────────────────
@@ -73,9 +77,10 @@ const httpServer = createServer((req, res) => {
     res.end(modeList)
     return
   }
-  const treeMatch = /^\/trees\/([a-z0-9-]+)\.json$/u.exec(req.url ?? '/')
+  // Each mode's tree, and its perk pick presets beside it.
+  const treeMatch = /^\/(trees|perk-drafts)\/([a-z0-9-]+)\.json$/u.exec(req.url ?? '/')
   if (treeMatch) {
-    const raw = rawTrees.get(treeMatch[1])
+    const raw = (treeMatch[1] === 'trees' ? rawTrees : rawPerkDrafts).get(treeMatch[2])
     if (raw === undefined) {
       res.writeHead(404, { 'Access-Control-Allow-Origin': '*' })
       res.end('not found')
@@ -146,7 +151,7 @@ function reopenRoomForRematch(
     return
   }
   const { room } = result
-  const settings = { mode: room.mode, goal: room.goal }
+  const settings = roomSettings(room)
   const players = room.players.map((p) => p.name)
   send(creator.ws, { type: 'ROOM_CREATED', code: room.code, settings, players })
   send(joiner.ws, { type: 'ROOM_JOINED', code: room.code, settings, players })
@@ -240,8 +245,8 @@ wss.on('connection', (ws: WebSocket) => {
       // A room match goes back to its room for the host to start again; a
       // quick match replays its settings straight away.
       if (finished.roomCode !== null) {
-        const { roomCode: code, mode, goal } = finished
-        reopenRoomForRematch(pair, { code, mode, goal })
+        const { roomCode: code, mode, goal, perkDraft } = finished
+        reopenRoomForRematch(pair, { code, mode, goal, perkDraft })
         return
       }
       startMatch(
@@ -250,6 +255,8 @@ wss.on('connection', (ws: WebSocket) => {
           { id: pair[1].id, ws: pair[1].ws, name: pair[1].name },
           finished.mode,
           resolveGoal(finished.mode, finished.goal),
+          undefined,
+          finished.perkDraft,
         ),
       )
       return
@@ -270,7 +277,7 @@ wss.on('connection', (ws: WebSocket) => {
       send(ws, {
         type: 'ROOM_CREATED',
         code: result.room.code,
-        settings: { mode: result.room.mode, goal: result.room.goal },
+        settings: roomSettings(result.room),
         players: result.room.players.map((p) => p.name),
       })
       return
@@ -296,7 +303,7 @@ wss.on('connection', (ws: WebSocket) => {
       send(ws, {
         type: 'ROOM_JOINED',
         code: result.room.code,
-        settings: { mode: result.room.mode, goal: result.room.goal },
+        settings: roomSettings(result.room),
         players: result.room.players.map((p) => p.name),
       })
       broadcast(
@@ -320,6 +327,8 @@ wss.on('connection', (ws: WebSocket) => {
           { id: joiner.id, ws: joiner.ws!, name: joiner.name },
           room.mode,
           resolveGoal(room.mode, room.goal),
+          undefined,
+          room.perkDraft,
         ),
         room,
       )
@@ -331,6 +340,7 @@ wss.on('connection', (ws: WebSocket) => {
       const result = updateRoomSettings(data.id, {
         mode: isAvailableMode(msg.mode) ? msg.mode : undefined,
         goal: msg.goal,
+        perkDraft: msg.perkDraft,
       })
       if (!result.ok) return
 
@@ -354,18 +364,18 @@ wss.on('connection', (ws: WebSocket) => {
       const pending = getPendingRematch(data.id)
       if (pending) {
         removeFromRematchQueue(data.id)
-        const { mode, goal } = pending.finished
-        startBotMatch({ id: data.id, ws, name: pending.entry.name }, mode, goal)
+        const { mode, goal, perkDraft } = pending.finished
+        startBotMatch({ id: data.id, ws, name: pending.entry.name }, mode, goal, perkDraft)
         return
       }
 
       // Try room (only if creator and alone)
       const room = getRoomByPlayerId(data.id)
       if (room?.creatorId === data.id && room.players.length === 1) {
-        const { mode, goal } = room
+        const { mode, goal, perkDraft } = room
         const name = room.players[0].name
         leaveRoom(data.id) // destroys the now-empty room
-        startBotMatch({ id: data.id, ws, name }, mode, goal)
+        startBotMatch({ id: data.id, ws, name }, mode, goal, perkDraft)
       }
     }
   })
@@ -414,12 +424,13 @@ function startBotMatch(
   human: { id: string; ws: WebSocket; name: string },
   mode: GameMode,
   goal: GoalChoice,
+  perkDraft?: string,
 ): void {
   const modeDef = getModeDefinition(mode)
   const played = resolveGoal(mode, goal)
   const bot = createBot(mode, modeDef, getAvailableUpgrades(modeDef, played))
   const botPlayer = { id: `bot-${randomUUID()}`, ws: null, name: 'Bot' }
-  startMatch(new Match(human, botPlayer, mode, played, bot))
+  startMatch(new Match(human, botPlayer, mode, played, bot, perkDraft))
 }
 
 /**
@@ -431,6 +442,7 @@ function startMatch(match: Match, fromRoom?: Pick<Room, 'code' | 'goal'>): void 
   const finished: FinishedMatch = {
     mode: match.mode,
     goal: fromRoom?.goal ?? match.goal,
+    perkDraft: match.perkDraft.id,
     roomCode: fromRoom?.code ?? null,
     seatTokens: match.getSeatTokens(),
   }

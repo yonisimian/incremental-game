@@ -10,6 +10,7 @@ const SEATS = ['seat-host', 'seat-guest'] as const
 const ROOM_MATCH: FinishedMatch = {
   mode: 'idler',
   goal: RANDOM_GOAL,
+  perkDraft: 'none',
   roomCode: 'ABCDEF',
   seatTokens: SEATS,
 }
@@ -66,6 +67,7 @@ describe('rematch', () => {
     const quick: FinishedMatch = {
       mode: 'idler',
       goal: getDefaultGoal('idler'),
+      perkDraft: 'none',
       roomCode: null,
       seatTokens: SEATS,
     }

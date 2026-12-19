@@ -3,6 +3,11 @@ import WebSocket from 'ws'
 import {
   BROADCAST_INTERVAL_MS,
   COUNTDOWN_SEC,
+  PERK_PICK_SEC,
+  drawPerkOffer,
+  isValidPerkPick,
+  randomPerkPick,
+  resolvePerkDraft,
   TICK_INTERVAL_MS,
   MAX_RESOURCE,
   getAvailableUpgrades,
@@ -55,6 +60,7 @@ import {
 } from '@game/shared'
 import type {
   ClientMessage,
+  PerkDraft,
   GameMode,
   LoggedAction,
   LoggedStrike,
@@ -158,7 +164,11 @@ interface LoggedPurchase extends PurchaseEvent {
   seq: number
 }
 
-type MatchPhase = 'countdown' | 'playing' | 'ended'
+/**
+ * `drafting`: players pick perks (only under a preset that offers any);
+ * `countdown`: the 3-2-1 after `ROUND_START`; then the round; then over.
+ */
+type MatchPhase = 'drafting' | 'countdown' | 'playing' | 'ended'
 
 /** `Omit` over each member of a union, so the discriminant survives. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -205,6 +215,14 @@ export class Match {
   private readonly upgradeMap: ReadonlyMap<string, UpgradeDefinition>
   private readonly players: [MatchPlayer, MatchPlayer]
   private readonly bot: BotStrategy | null
+  /** How this match picks perks (see `perk-drafts.ts`). */
+  readonly perkDraft: PerkDraft
+  /** The perks offered to both players; empty when the preset offers none. */
+  private perkOffer: string[] = []
+  /** Each seat's confirmed perks, `null` until it picks. */
+  private readonly perkPicks: [string[] | null, string[] | null] = [null, null]
+  /** Fires at the pick deadline, picking at random for whoever hasn't. */
+  private perkTimer: ReturnType<typeof setTimeout> | null = null
   private phase: MatchPhase = 'countdown'
   private tick = 0
   private timeLeftSec: number
@@ -237,9 +255,11 @@ export class Match {
     mode: GameMode,
     goal?: Goal,
     bot?: BotStrategy,
+    perkDraft?: string,
   ) {
     this.id = randomUUID()
     this.mode = mode
+    this.perkDraft = resolvePerkDraft(mode, perkDraft)
     this.goal = goal ?? getDefaultGoal(mode)
     this.modeDef = getModeDefinition(mode)
     this.initialSec = this.goal.type === 'timed' ? this.goal.durationSec : this.goal.safetyCapSec
@@ -284,8 +304,73 @@ export class Match {
     }
   }
 
-  /** Send ROUND_START to both, then begin the game loop after countdown. */
+  /**
+   * Start the match: the perk pick first when the preset offers perks (one
+   * offer for both; the bot picks at once), else straight to the countdown.
+   */
   start(): void {
+    if (this.perkDraft.offered === 0) {
+      this.beginCountdown()
+      return
+    }
+    this.phase = 'drafting'
+    this.perkOffer = drawPerkOffer(this.modeDef, this.perkDraft)
+    for (let i = 0; i < this.players.length; i++) {
+      this.send(this.players[i], {
+        type: 'PERK_OFFER',
+        matchId: this.id,
+        mode: this.mode,
+        opponentName: this.players[1 - i].name,
+        vsBot: this.bot !== null,
+        offer: this.perkOffer,
+        pick: this.perkDraft.pick,
+        deadlineSec: PERK_PICK_SEC,
+      })
+    }
+    this.perkTimer = setTimeout(
+      () => {
+        this.finishDrafting()
+      },
+      realTimeDelay(PERK_PICK_SEC * 1000),
+    )
+    if (this.bot) this.acceptPerkPick(1, randomPerkPick(this.perkOffer, this.perkDraft.pick))
+  }
+
+  /** A player's `PERK_PICK`: kept if it is their first valid one. */
+  private handlePerkPick(player: MatchPlayer, perks: unknown): void {
+    if (this.phase !== 'drafting' || !Array.isArray(perks)) return
+    if (!isValidPerkPick(this.perkOffer, this.perkDraft.pick, perks)) return
+    this.acceptPerkPick(this.players[0] === player ? 0 : 1, perks)
+  }
+
+  /** Record a seat's pick, tell the other seat (never what), and start once both are in. */
+  private acceptPerkPick(seat: 0 | 1, perks: string[]): void {
+    if (this.perkPicks[seat] !== null) return
+    this.perkPicks[seat] = perks
+    this.send(this.players[1 - seat], { type: 'PERK_READY' })
+    if (this.perkPicks[0] !== null && this.perkPicks[1] !== null) this.finishDrafting()
+  }
+
+  /**
+   * End the pick: random perks for a seat that didn't choose, each player's
+   * starting state built with theirs, then the countdown.
+   */
+  private finishDrafting(): void {
+    if (this.phase !== 'drafting') return
+    if (this.perkTimer) clearTimeout(this.perkTimer)
+    this.perkTimer = null
+    for (const seat of [0, 1] as const) {
+      const perks = this.perkPicks[seat] ?? randomPerkPick(this.perkOffer, this.perkDraft.pick)
+      this.perkPicks[seat] = perks
+      this.players[seat].state = createInitialState(this.modeDef, perks)
+      this.recorder.perks(seat, perks)
+    }
+    this.phase = 'countdown'
+    this.beginCountdown()
+  }
+
+  /** Send ROUND_START to both, then begin the game loop after countdown. */
+  private beginCountdown(): void {
     const config = { mode: this.mode, goal: this.goal }
 
     for (let i = 0; i < this.players.length; i++) {
@@ -299,6 +384,7 @@ export class Match {
         opponentName: opponent.name,
         vsBot: this.bot !== null,
         serverTime: Date.now(),
+        perks: this.perkPicks[i] ?? [],
       })
     }
 
@@ -323,6 +409,11 @@ export class Match {
 
     if (msg.type === 'QUIT') {
       this.handleQuit(playerId)
+      return
+    }
+
+    if (msg.type === 'PERK_PICK') {
+      this.handlePerkPick(player, msg.perks)
       return
     }
 
@@ -1355,6 +1446,8 @@ export class Match {
   }
 
   private clearTimers(): void {
+    if (this.perkTimer) clearTimeout(this.perkTimer)
+    this.perkTimer = null
     if (this.tickTimer) clearInterval(this.tickTimer)
     if (this.broadcastTimer) clearInterval(this.broadcastTimer)
     this.tickTimer = null
