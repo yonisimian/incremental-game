@@ -82,3 +82,4 @@ Vanilla DOM, no framework. [client/src/game.ts](client/src/game.ts) = local stat
 
 - `COUNTDOWN_SEC` in [shared/src/game-config.ts](shared/src/game-config.ts) is temporarily `0` for dev; restore to `3` before publishing.
 - ESLint enforces `eqeqeq`, `prefer-template`, `no-floating-promises`, and `no-console` (warn; `warn`/`error`/`info` allowed) in non-test code. Test and script files relax these.
+- Markdown: don't hard-wrap prose. Write each paragraph or list item as one line, so it reads the same in plain text, rendered views and diffs. When editing a hard-wrapped paragraph, join it into one line.
