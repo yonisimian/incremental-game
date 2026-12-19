@@ -98,6 +98,7 @@ export {
   listEffectTypes,
   normalizeEffectOutputs,
   forEachHeldEffectOutput,
+  forEachHeldEffectSource,
   DEFAULT_EFFECT_HOSTS,
   effectHosts,
   isDynamicEffect,

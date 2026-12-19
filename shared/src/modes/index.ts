@@ -44,6 +44,7 @@ import {
   applyEffect,
   effectHosts,
   forEachHeldEffectOutput,
+  forEachHeldEffectSource,
   isDynamicEffect,
   isEffectAllowedOn,
   isPartnerDirectedEffect,
@@ -1499,20 +1500,12 @@ function collectRawModifiers(
     }
   }
 
-  // Mode-level effects — state-derived modifiers applied to every player.
-  for (const ref of mode.effects ?? []) {
-    routeEffect(applyEffect(ref, state, mode))
-  }
-
-  // Upgrade-level effects — per-upgrade bonuses (owned upgrades only). `owned`
-  // drives `baseModifier` compounding; state-derived effects ignore it.
-  for (const upgrade of mode.upgrades) {
-    const owned = state.upgrades[upgrade.id] ?? 0
-    if (owned <= 0) continue
-    for (const ref of upgrade.effects ?? []) {
-      routeEffect(applyEffect(ref, state, mode), owned)
-    }
-  }
+  // Every held source: the mode's own effects at level 1, then each owned
+  // upgrade's at its owned count, which drives `baseModifier` compounding
+  // (state-derived effects ignore it).
+  forEachHeldEffectSource(state, mode, (refs, owned) => {
+    for (const ref of refs) routeEffect(applyEffect(ref, state, mode), owned)
+  })
 
   // The highlight battery multiplies the highlighted resource on top of whatever
   // `highlightMultiplier` effects already gave it. Applied here rather than as a

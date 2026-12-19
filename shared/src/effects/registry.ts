@@ -124,9 +124,27 @@ export function normalizeEffectOutputs(
 }
 
 /**
- * Visit every output of the `type` effects a player holds: the mode's own effects
- * (at `owned = 1`), then each owned upgrade's (at its owned count). Refs of any
- * other type are skipped without running them.
+ * Visit every source of effects a player holds, with the level it is held at:
+ * the mode's own effects (at `owned = 1`), then each owned upgrade's (at its
+ * owned count). The one walk every held-effect collector shares, so a new kind
+ * of source is added here rather than to each of them.
+ */
+export function forEachHeldEffectSource(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+  visit: (refs: readonly EffectRef[], owned: number) => void,
+): void {
+  if (mode.effects) visit(mode.effects, 1)
+  for (const upgrade of mode.upgrades) {
+    const owned = state.upgrades[upgrade.id] ?? 0
+    if (owned > 0 && upgrade.effects) visit(upgrade.effects, owned)
+  }
+}
+
+/**
+ * Visit every output of the `type` effects a player holds (see
+ * {@link forEachHeldEffectSource}). Refs of any other type are skipped without
+ * running them.
  */
 export function forEachHeldEffectOutput(
   state: Readonly<PlayerState>,
@@ -134,15 +152,10 @@ export function forEachHeldEffectOutput(
   type: string,
   visit: (out: EffectOutput, owned: number) => void,
 ): void {
-  const scan = (refs: readonly EffectRef[] | undefined, owned: number): void => {
-    for (const ref of refs ?? []) {
+  forEachHeldEffectSource(state, mode, (refs, owned) => {
+    for (const ref of refs) {
       if (ref.type !== type) continue
       for (const out of normalizeEffectOutputs(applyEffect(ref, state, mode))) visit(out, owned)
     }
-  }
-  scan(mode.effects, 1)
-  for (const upgrade of mode.upgrades) {
-    const owned = state.upgrades[upgrade.id] ?? 0
-    if (owned > 0) scan(upgrade.effects, owned)
-  }
+  })
 }
