@@ -11,7 +11,8 @@ Steps 1–3 are built. Where the build differs from the plan below:
   - A **resource-wide** boost (global multiplier, highlight) shows Total only.
     Its share of base is noise.
   - A **generator** boost (or a generator buy) shows a row for each generator
-    whose own output moves, then all generators together, then Total.
+    whose own output moves, then all generators together, then Total. The
+    all-generators row is dropped when it would repeat a lone generator's row.
   - Detection compares the raw layers: the base-producer layer
     (`base.add · base.mult`) and each generator's own output. The figures
     shown are the delivered ones from `computeRateBreakdown`. That way a
@@ -22,7 +23,10 @@ Steps 1–3 are built. Where the build differs from the plan below:
   - Buy 1 shows what one copy adds (`+0.5 🪵/s`).
   - Buy max shows what all of its copies add together.
   - A button that can't buy (locked, attack-locked, or Buy max with fewer than
-    two affordable) shows no gain.
+    two affordable) shows no gain, but keeps the blank line so the cards below
+    don't shift when a lock lands.
+  - A disabled button dims only its label, so the gain stays readable on a
+    generator the player is saving for.
 - **The cards use a batch helper.** `generatorGains` takes a list of
   (generator, count) queries and runs the "before" pipeline once for all of
   them. A test checks it against `previewPurchase`. The panel updates on every
@@ -38,8 +42,16 @@ Steps 1–3 are built. Where the build differs from the plan below:
 - **A previewed upgrade is dated like a real buy** (`recordPurchaseTime`). A
   time clock then previews as worth 0 right now, which is true but says
   little. The phase 2 rows can cover clocks too.
-- **The percentage** shows on the aggregate rows (Generators, Total, Per
-  click), not on Base or a single generator.
+- **The percentage** shows on Total and Per click only, the figures that
+  compare across upgrades. Every other row shows its plain delta (`+3`). Both
+  are green when the change helps and red when it hurts.
+- **Rates keep two significant figures below 1** (`0.03`), so a small gain
+  never reads as `+0`.
+- **Generator cost cuts got their row early** (from phase 2): the price of the
+  next 10 copies, before and after (`🪓 Woodcutter ×10 🍺520 → 🍺468 -10%`).
+  Ten copies, not one, because a curve-only cut leaves the next copy's price
+  alone. Without the row, cost upgrades showed nothing next to production
+  upgrades showing green figures.
 
 ---
 
@@ -200,12 +212,13 @@ Some upgrades move a number that isn't income. The what-if pattern extends to
 them by adding more `StatChange` fields, read from collectors that already
 exist:
 
-| Upgrade kind             | Row                   | Source                        |
-| ------------------------ | --------------------- | ----------------------------- |
-| Highlight multiplier     | `Highlight ×2 → ×2.5` | `getHighlightMultiplier`      |
-| Generator cost reduction | `🏭 Mill 200 → 170`   | `collectGeneratorCostFactors` |
-| Battery (charge/drain)   | `Battery 10s → 14s`   | `collectBatteryParams`        |
-| Attack/pact slots        | `Attack slots 1 → 2`  | slot grants                   |
+| Upgrade kind           | Row                   | Source                   |
+| ---------------------- | --------------------- | ------------------------ |
+| Highlight multiplier   | `Highlight ×2 → ×2.5` | `getHighlightMultiplier` |
+| Battery (charge/drain) | `Battery 10s → 14s`   | `collectBatteryParams`   |
+| Attack/pact slots      | `Attack slots 1 → 2`  | slot grants              |
+
+Generator cost reductions were in this table; they shipped with phase 1.
 
 Highlight matters most. If the player isn't highlighting the affected
 resource right now, a highlight upgrade shows no income change, even though

@@ -171,16 +171,26 @@ describe('upgrade detail — purchase preview', () => {
     expect(text).toMatch(/Total \d[\d.]* → \d[\d.]* \/s \+\d/)
   })
 
-  it('shows a generator boost on that generator, all generators, then the total', () => {
+  it('shows a generator boost on that generator, then the total', () => {
     // ×1.1 on the first generator, with copies owned to boost.
     current = makeState({ 'g1-g2': 1 })
     current.player.generators[mode.generators[0].id] = 4
     openUpgradeDetail('g1-mf')
     const text = previewEl().textContent.replace(/\s+/g, ' ')
     expect(text).toMatch(
-      /Woodcutter \d[\d.]* → \d[\d.]* \/s .*Generators \d[\d.]* → \d[\d.]* \/s \+\d.*Total \d[\d.]* → \d[\d.]* \/s \+\d/,
+      /Woodcutter \d[\d.]* → \d[\d.]* \/s \+\d[\d.]* .*Total \d[\d.]* → \d[\d.]* \/s \+\d[\d.]*%/,
     )
-    expect(text).not.toMatch(/Base/)
+    // The only producing generator: an all-generators row would repeat it.
+    expect(text).not.toMatch(/Generators|Base/)
+  })
+
+  it('prices a generator cost cut over the next copies', () => {
+    current = makeState({ 'g1-g2': 1, 'g1-af': 1 })
+    openUpgradeDetail('g1-dp')
+    expect(previewEl().hidden).toBe(false)
+    expect(previewEl().textContent.replace(/\s+/g, ' ')).toMatch(
+      /Woodcutter ×10 \d+ → \d+ \S+ -\d[\d.]*%/,
+    )
   })
 
   it('tracks income while open', () => {

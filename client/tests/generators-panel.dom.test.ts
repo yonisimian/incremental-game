@@ -114,6 +114,9 @@ describe('generators panel — live rates', () => {
     const el = render(state)
     expect(gainOf(el, 'data-gain-for')).toBeNull()
     expect(gainOf(el, 'data-gain-max-for')).toBeNull()
+    // The blank line stays, so the lock doesn't shift the cards below.
+    const lines = el.querySelectorAll(`[data-generator="${G0.id}"] .generator-gain`)
+    expect([...lines].map((s) => s.textContent)).toEqual(['', ''])
   })
 
   it('repaints a moved rate without rebuilding the buttons', () => {

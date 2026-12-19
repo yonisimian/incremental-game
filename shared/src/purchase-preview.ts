@@ -14,6 +14,7 @@
  */
 
 import { recordPurchaseTime } from './game-clock.js'
+import { generatorCostCurrency, getGeneratorBulkCost, resolveGeneratorDef } from './generators.js'
 import { computeClickIncome, computeIncome, computePassiveRates } from './modifiers/pipeline.js'
 import type { Modifier } from './modifiers/types.js'
 import {
@@ -53,12 +54,29 @@ export interface ResourceChange {
   readonly generators?: StatChange
 }
 
-/** What a purchase would change. Empty when it changes no production at all. */
+/** A generator's price change, in the currency it's paid in. */
+export interface GeneratorCostChange extends StatChange {
+  readonly currency: string
+}
+
+/**
+ * How many copies ahead a generator cost change is priced over. A curve-only
+ * reduction leaves the next copy's price alone (see `anchorGeneratorCurves`),
+ * so a single copy would show nothing for it.
+ */
+export const PREVIEW_COST_COPIES = 10
+
+/** What a purchase would change. Empty when it changes nothing it can price. */
 export interface PurchasePreview {
   /** Per resource, in mode order; only resources whose production moved. */
   readonly resources: Readonly<Record<string, ResourceChange>>
   /** Per-click income, when clicks are enabled and it moved. */
   readonly click?: StatChange
+  /**
+   * The price of the next {@link PREVIEW_COST_COPIES} copies, per generator
+   * whose price moved, in mode order.
+   */
+  readonly generatorCosts?: Readonly<Record<string, GeneratorCostChange>>
 }
 
 /**
@@ -77,7 +95,11 @@ function changed(before: number, after: number): boolean {
 
 /** Whether a preview has anything to show. */
 export function isEmptyPreview(preview: PurchasePreview): boolean {
-  return preview.click === undefined && Object.keys(preview.resources).length === 0
+  return (
+    preview.click === undefined &&
+    preview.generatorCosts === undefined &&
+    Object.keys(preview.resources).length === 0
+  )
 }
 
 /** A copy of `state` with the purchase granted (cost not deducted). */
@@ -185,12 +207,37 @@ export function previewPurchase(
     if (change) resources[r] = change
   }
 
-  if (!mode.clicksEnabled) return { resources }
+  const generatorCosts = costChanges(state, after, mode)
+  const preview = { resources, ...(generatorCosts ? { generatorCosts } : {}) }
+  if (!mode.clicksEnabled) return preview
   const clickBefore = computeClickIncome([...collectModifiers(state, mode), ...external(state)])
   const clickAfter = computeClickIncome([...collectModifiers(after, mode), ...external(after)])
   return changed(clickBefore, clickAfter)
-    ? { resources, click: { before: clickBefore, after: clickAfter } }
-    : { resources }
+    ? { ...preview, click: { before: clickBefore, after: clickAfter } }
+    : preview
+}
+
+/**
+ * Each generator whose next copies' price moves, or `undefined` when none does.
+ * Both sides price from the current owned count, so a generator buy (which only
+ * moves along the curve) shows no change.
+ */
+function costChanges(
+  before: Readonly<PlayerState>,
+  after: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): Record<string, GeneratorCostChange> | undefined {
+  const result: Record<string, GeneratorCostChange> = {}
+  for (const gen of mode.generators) {
+    const owned = before.generators[gen.id] ?? 0
+    const price = (s: Readonly<PlayerState>): number =>
+      getGeneratorBulkCost(resolveGeneratorDef(gen, s, mode, 'buy'), owned, PREVIEW_COST_COPIES)
+    const x = price(before)
+    const y = price(after)
+    if (changed(x, y))
+      result[gen.id] = { currency: generatorCostCurrency(gen), before: x, after: y }
+  }
+  return Object.keys(result).length > 0 ? result : undefined
 }
 
 /** Copies of one generator to price the gain of (see {@link generatorGains}). */

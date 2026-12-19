@@ -1,4 +1,5 @@
 import {
+  PREVIEW_COST_COPIES,
   getGeneratorIcon,
   getGeneratorName,
   getResourceIcon,
@@ -8,15 +9,15 @@ import {
   type StatChange,
 } from '@game/shared'
 import { escapeAttr } from './helpers.js'
-import { formatDecimal } from './format-number.js'
+import { formatDecimal, formatNumber, formatRateFigure } from './format-number.js'
 
 // ─── Purchase preview rows ───────────────────────────────────────────
 //
 // Display for `previewPurchase`: one row per stat a purchase moves, in the
 // player's own current numbers ("🪵 Base  10 → 15 /s"). Labels match the data
 // panel (Base, Generators, Total, Per click), top-down from where the bonus
-// lands to the bottom line. The percentage sits on the aggregate rows
-// (Generators, Total, Per click), the figures worth comparing across upgrades.
+// lands to the bottom line. The percentage sits on Total and Per click, the
+// figures that compare across upgrades; other rows show the plain delta.
 
 /**
  * A relative change as a signed percentage (`+12%`, `+0.5%`), or `''` when there
@@ -29,14 +30,25 @@ export function formatPercentChange({ before, after }: StatChange): string {
   return `${sign}${formatDecimal(Math.abs(pct), Math.abs(pct) < 10 ? 1 : 0)}%`
 }
 
-function row(label: string, change: StatChange, unit: string, withPercent: boolean): string {
-  const pct = withPercent ? formatPercentChange(change) : ''
+/** A row; `helps` colors the change note, since a lower price is a gain too. */
+function row(label: string, value: string, note: string, helps: boolean): string {
   return `
     <div class="purchase-preview-row">
       <span class="purchase-preview-label">${label}</span>
-      <span class="purchase-preview-value">${formatDecimal(change.before, 1)} → ${formatDecimal(change.after, 1)}${unit}</span>
-      <span class="purchase-preview-pct">${pct}</span>
+      <span class="purchase-preview-value">${value}</span>
+      <span class="purchase-preview-change${helps ? '' : ' worse'}">${note}</span>
     </div>`
+}
+
+function rateValue({ before, after }: StatChange, unit: string): string {
+  return `${formatRateFigure(before)} → ${formatRateFigure(after)}${unit}`
+}
+
+function rateRow(label: string, change: StatChange, unit: string, withPercent: boolean): string {
+  const delta = change.after - change.before
+  const plain = `${delta < 0 ? '-' : '+'}${formatRateFigure(Math.abs(delta))}`
+  const note = (withPercent && formatPercentChange(change)) || plain
+  return row(label, rateValue(change, unit), note, delta >= 0)
 }
 
 /**
@@ -46,20 +58,31 @@ function row(label: string, change: StatChange, unit: string, withPercent: boole
  */
 export function renderPurchasePreviewRows(preview: PurchasePreview, flavor: ModeFlavor): string {
   const rows: string[] = []
+  const genLabel = (id: string): string =>
+    `${escapeAttr(getGeneratorIcon(flavor, id))} ${escapeAttr(getGeneratorName(flavor, id))}`
   for (const [r, change] of Object.entries(preview.resources)) {
     const icon = escapeAttr(getResourceIcon(flavor, r))
     const name = escapeAttr(getResourceName(flavor, r))
     const title = `${icon}<span class="sr-only"> ${name}</span>`
-    if (change.base) rows.push(row(`${title} Base`, change.base, ' /s', false))
-    for (const [id, gen] of Object.entries(change.byGenerator ?? {})) {
-      const label = `${escapeAttr(getGeneratorIcon(flavor, id))} ${escapeAttr(getGeneratorName(flavor, id))}`
-      rows.push(row(label, gen, ' /s', false))
+    if (change.base) rows.push(rateRow(`${title} Base`, change.base, ' /s', false))
+    const byGenerator = Object.entries(change.byGenerator ?? {})
+    for (const [id, gen] of byGenerator) rows.push(rateRow(genLabel(id), gen, ' /s', false))
+    // With one generator moving the sum, the Generators row would repeat it.
+    const repeats =
+      byGenerator.length === 1 &&
+      change.generators !== undefined &&
+      rateValue(byGenerator[0][1], '') === rateValue(change.generators, '')
+    if (change.generators && !repeats) {
+      rows.push(rateRow(`${title} Generators`, change.generators, ' /s', false))
     }
-    if (change.generators) {
-      rows.push(row(`${title} Generators`, change.generators, ' /s', true))
-    }
-    rows.push(row(`${title} Total`, change.total, ' /s', true))
+    rows.push(rateRow(`${title} Total`, change.total, ' /s', true))
   }
-  if (preview.click) rows.push(row('👆 Per click', preview.click, '', true))
+  if (preview.click) rows.push(rateRow('👆 Per click', preview.click, '', true))
+  for (const [id, cost] of Object.entries(preview.generatorCosts ?? {})) {
+    const icon = escapeAttr(getResourceIcon(flavor, cost.currency))
+    const value = `${formatNumber(cost.before)} → ${formatNumber(cost.after)} ${icon}`
+    const label = `${genLabel(id)} ×${PREVIEW_COST_COPIES}`
+    rows.push(row(label, value, formatPercentChange(cost), cost.after <= cost.before))
+  }
   return rows.join('')
 }

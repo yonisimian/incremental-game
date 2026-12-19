@@ -6,7 +6,7 @@ import {
   doSellGenerator,
   externalModifiers,
 } from '../../game.js'
-import { formatDecimal, formatNumber } from '../format-number.js'
+import { formatNumber, formatRateFigure } from '../format-number.js'
 import { costChangeMarker, purchaseLockCountdown } from '../helpers.js'
 import { countdownSpan } from '../counters.js'
 import {
@@ -116,9 +116,12 @@ export function renderGeneratorCardView(
     gainMax: '',
   }
   // A gain only where the button can buy: a locked button's label is its reason.
+  // The blank span keeps the line, so a lock doesn't shift the cards below.
   const buyOpen = !locked && !attackLock
-  const gain = (attr: string, text: string): string =>
-    `<span class="generator-gain" ${attr}="${def.id}">${text}</span>`
+  const gain = (attr: string, text: string, open: boolean): string =>
+    open
+      ? `<span class="generator-gain" ${attr}="${def.id}">${text}</span>`
+      : '<span class="generator-gain"></span>'
   const costIcon = getResourceIcon(flavor, generatorCostCurrency(def))
   const inert = !affordable && !canSell // Dim when we can't buy and can't sell the card.
   // The unlock lock wins over the attack lock: the former is the permanent
@@ -143,16 +146,16 @@ export function renderGeneratorCardView(
       <div class="generator-actions">
         <button class="generator-buy-btn" data-action="buy" ${!affordable ? 'disabled' : ''}>
           <span>${buyLabel}</span>
-          ${buyOpen ? gain('data-gain-for', live.gain) : ''}
+          ${gain('data-gain-for', live.gain, buyOpen)}
         </button>
         <button class="generator-buy-btn buy-max" data-action="buy-max" ${maxAffordable <= 1 ? 'disabled' : ''}>
           <span>${buyMaxLabel}</span>
-          ${buyOpen && maxAffordable > 1 ? gain('data-gain-max-for', live.gainMax) : ''}
+          ${gain('data-gain-max-for', live.gainMax, buyOpen && maxAffordable > 1)}
         </button>
       </div>
       <div class="generator-actions">
         <button class="generator-buy-btn generator-sell-btn" data-action="sell" ${!canSell ? 'disabled' : ''}>
-          Sell 1 — +${costIcon}${formatNumber(sellRefund)}
+          <span>Sell 1 — +${costIcon}${formatNumber(sellRefund)}</span>
         </button>
       </div>
     </article>
@@ -161,7 +164,7 @@ export function renderGeneratorCardView(
 
 /** A generator's rate line: `+38 🪵/s`. */
 function formatGeneratorRate(rate: number, icon: string): string {
-  return `+${formatDecimal(rate, 1)} ${icon}/s`
+  return `+${formatRateFigure(rate)} ${icon}/s`
 }
 
 /** One shown card: its generator and its numbers, minus the live figures. */

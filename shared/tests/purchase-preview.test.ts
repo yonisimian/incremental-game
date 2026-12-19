@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { generatorGains, isEmptyPreview, previewPurchase } from '../src/purchase-preview.js'
+import {
+  PREVIEW_COST_COPIES,
+  generatorGains,
+  isEmptyPreview,
+  previewPurchase,
+} from '../src/purchase-preview.js'
 import type { ModeDefinition } from '../src/modes/types.js'
 import type {
   EffectRef,
@@ -278,6 +283,44 @@ describe('previewPurchase', () => {
     previewPurchase(state, mode, { kind: 'upgrade', id: 'u0' })
     previewPurchase(state, mode, { kind: 'generator', id: 'g0' })
     expect(state).toEqual(snapshot)
+  })
+})
+
+describe('previewPurchase — generator costs', () => {
+  const gens = [makeGen('g0', 'r0', 1), makeGen('g1', 'r0', 2)]
+  const tenCopies = (owned: number) =>
+    Array.from({ length: PREVIEW_COST_COPIES }, (_, i) =>
+      Math.floor(10 * 1.5 ** (owned + i)),
+    ).reduce((a, b) => a + b, 0)
+
+  it('prices a cost cut over the next copies of that generator only', () => {
+    const u0 = makeUpgrade('u0', [{ type: 'generatorCost', generator: 'g0', costFactor: 0.5 }])
+    const mode = makeMode({ generators: gens, upgrades: [u0] })
+    const p = previewPurchase(makeState({ generators: { g0: 2 } }), mode, {
+      kind: 'upgrade',
+      id: 'u0',
+    })
+    expect(p.resources).toEqual({})
+    expect(Object.keys(p.generatorCosts!)).toEqual(['g0'])
+    expect(p.generatorCosts!.g0.currency).toBe('r0')
+    expect(p.generatorCosts!.g0.before).toBe(tenCopies(2))
+    expect(p.generatorCosts!.g0.after).toBeLessThan(p.generatorCosts!.g0.before)
+  })
+
+  it('prices a curve-only cut, which leaves the next copy alone', () => {
+    const u0 = makeUpgrade('u0', [{ type: 'generatorCost', generator: 'g0', scalingFactor: 0.5 }])
+    const mode = makeMode({ generators: gens, upgrades: [u0] })
+    const p = previewPurchase(makeState({ generators: { g0: 3 } }), mode, {
+      kind: 'upgrade',
+      id: 'u0',
+    })
+    expect(p.generatorCosts!.g0.after).toBeLessThan(p.generatorCosts!.g0.before)
+  })
+
+  it('shows no cost change for a generator buy', () => {
+    const mode = makeMode({ generators: gens })
+    const p = previewPurchase(makeState(), mode, { kind: 'generator', id: 'g0' })
+    expect(p.generatorCosts).toBeUndefined()
   })
 })
 

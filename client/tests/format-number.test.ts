@@ -4,6 +4,7 @@ import {
   formatMultiplier,
   formatNumber,
   formatNumberAs,
+  formatRateFigure,
   setNotation,
   setDecimalSeparator,
   migrateSettings,
@@ -203,6 +204,19 @@ describe('formatDecimal', () => {
   it('defers to the configured notation at 1000 and above', () => {
     setNotation('name')
     expect(formatDecimal(1500, 1)).toBe('1.5K')
+  })
+})
+
+describe('formatRateFigure', () => {
+  it('keeps one decimal from 1 up', () => {
+    expect(formatRateFigure(38.44)).toBe('38.4')
+    expect(formatRateFigure(5)).toBe('5')
+  })
+
+  it('keeps two significant figures below 1, so a small rate never reads as 0', () => {
+    expect(formatRateFigure(0.5)).toBe('0.5')
+    expect(formatRateFigure(0.034)).toBe('0.034')
+    expect(formatRateFigure(0.0012)).toBe('0.0012')
   })
 })
 

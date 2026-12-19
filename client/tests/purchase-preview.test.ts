@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { formatPercentChange } from '../src/ui/purchase-preview.js'
+import { getModeDefinition, getModeFlavor } from '@game/shared'
+import { formatPercentChange, renderPurchasePreviewRows } from '../src/ui/purchase-preview.js'
+
+const flavor = getModeFlavor(getModeDefinition('idler'))
+const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 describe('formatPercentChange', () => {
   it('shows whole percentages from 10% up', () => {
@@ -17,5 +21,53 @@ describe('formatPercentChange', () => {
 
   it('says nothing when starting from zero', () => {
     expect(formatPercentChange({ before: 0, after: 5 })).toBe('')
+  })
+})
+
+describe('renderPurchasePreviewRows', () => {
+  const g0 = { before: 1.5, after: 4.5 }
+
+  it('drops the Generators row when it would repeat the one generator', () => {
+    const html = renderPurchasePreviewRows(
+      {
+        resources: {
+          r0: { byGenerator: { g0 }, generators: g0, total: { before: 2.5, after: 5.5 } },
+        },
+      },
+      flavor,
+    )
+    expect(text(html)).not.toContain('Generators')
+    expect(text(html)).toContain('+3 ')
+    expect(text(html)).toContain('+120%')
+  })
+
+  it('keeps the Generators row when several generators move', () => {
+    const html = renderPurchasePreviewRows(
+      {
+        resources: {
+          r0: {
+            byGenerator: { g0, g1: { before: 1, after: 2 } },
+            generators: { before: 2.5, after: 6.5 },
+            total: { before: 3.5, after: 7.5 },
+          },
+        },
+      },
+      flavor,
+    )
+    expect(text(html)).toContain('Generators')
+  })
+
+  it('marks a drop in income as worse, and a drop in price as better', () => {
+    const drop = renderPurchasePreviewRows(
+      { resources: { r0: { total: { before: 10, after: 5 } } } },
+      flavor,
+    )
+    expect(drop).toContain('purchase-preview-change worse')
+    const cheaper = renderPurchasePreviewRows(
+      { resources: {}, generatorCosts: { g0: { currency: 'r1', before: 100, after: 90 } } },
+      flavor,
+    )
+    expect(cheaper).not.toContain('worse')
+    expect(text(cheaper)).toContain('-10%')
   })
 })

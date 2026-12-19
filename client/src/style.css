@@ -1654,12 +1654,17 @@ kbd {
 
 .purchase-preview-value {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.purchase-preview-pct {
+.purchase-preview-change {
   color: var(--success);
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+.purchase-preview-change.worse {
+  color: var(--danger);
 }
 
 .upgrade-detail-preview {
@@ -2254,7 +2259,7 @@ kbd {
     opacity 0.15s;
 }
 
-.generator-card.too-expensive {
+.generator-card.too-expensive .generator-summary {
   opacity: 0.5;
 }
 
@@ -2327,6 +2332,10 @@ kbd {
 
 .generator-buy-btn:disabled {
   cursor: default;
+}
+
+/* Dim the label only: the gain under it is worth reading while saving up. */
+.generator-buy-btn:disabled > :not(.generator-gain) {
   opacity: 0.4;
 }
 
@@ -2334,16 +2343,14 @@ kbd {
   background: var(--accent-dim, var(--surface));
 }
 
-/* What the button's copies would add, under its price ("+0.5 🪵/s"). */
+/* What the button's copies would add, under its price ("+0.5 🪵/s"). The line
+   is kept when blank, so a lock clearing it doesn't shift the cards below. */
 .generator-gain {
   display: block;
+  min-height: 1lh;
   font-size: 0.7rem;
   font-weight: 500;
   color: var(--success);
-}
-
-.generator-gain:empty {
-  display: none;
 }
 
 /* Selling is a secondary/undo action — muted by default, danger tint on hover
