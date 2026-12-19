@@ -76,7 +76,7 @@ function renderResourceBar(state: Readonly<GameState>): string {
         .map((r) => {
           const cls = `resource-item${r.className ? ` ${r.className}` : ''}`
           return `<span class="${cls}">
-            <span class="resource-amount">${r.icon} <span id="header-${r.key}"${counterAttr('own', r.key)}>${formatNumber(state.player.resources[r.key])}</span></span>
+            <span class="resource-amount"><span class="resource-icon">${r.icon}</span> <span id="header-${r.key}"${counterAttr('own', r.key)}>${formatNumber(state.player.resources[r.key])}</span></span>
             <span class="resource-rate" id="rate-${r.key}">${formatRate(rates[r.key] ?? 0)}</span>
           </span>`
         })
