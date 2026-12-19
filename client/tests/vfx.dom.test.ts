@@ -68,6 +68,47 @@ describe('vfx (DOM)', () => {
       spawnClickPopup(5)
       expect(getLayer().querySelector('.vfx-popup')).toBeNull()
     })
+
+    describe('flying into a header counter', () => {
+      /** Mount `.resource-amount > #header-r0`, the popup's landing target. */
+      function mountHeaderAmount(): HTMLElement {
+        const amount = document.createElement('span')
+        amount.className = 'resource-amount'
+        const counter = document.createElement('span')
+        counter.id = 'header-r0'
+        amount.appendChild(counter)
+        document.body.appendChild(amount)
+        return amount
+      }
+
+      it('bumps the counter when the popup lands, then removes the popup', () => {
+        mountClickCard()
+        const bump = vi.spyOn(mountHeaderAmount(), 'animate')
+
+        spawnClickPopup(5, undefined, 'header-r0')
+        expect(getLayer().querySelector('.vfx-popup')?.textContent).toBe('+5')
+        expect(bump).not.toHaveBeenCalled()
+
+        vi.advanceTimersByTime(1000)
+        expect(getLayer().querySelector('.vfx-popup')).toBeNull()
+        expect(bump).toHaveBeenCalledTimes(1)
+      })
+
+      it('caps popups in flight and frees the slots once they land', () => {
+        mountClickCard()
+        const bump = vi.spyOn(mountHeaderAmount(), 'animate')
+
+        for (let i = 0; i < 20; i++) spawnClickPopup(1, undefined, 'header-r0')
+        vi.advanceTimersByTime(1000)
+        const landed = bump.mock.calls.length
+        expect(landed).toBeGreaterThan(0)
+        expect(landed).toBeLessThan(20)
+
+        spawnClickPopup(1, undefined, 'header-r0')
+        vi.advanceTimersByTime(1000)
+        expect(bump).toHaveBeenCalledTimes(landed + 1)
+      })
+    })
   })
 
   describe('click ripple', () => {
