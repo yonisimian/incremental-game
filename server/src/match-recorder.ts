@@ -103,18 +103,19 @@ export class MatchRecorder {
     if (changed) this.players[seat].inbound.push(change)
   }
 
-  /** Sample `seat`'s score and resources once per whole round second. */
+  /** Sample `seat`'s score once per whole round second. */
   sample(seat: Seat, t: number, state: Readonly<PlayerState>): void {
     const sec = Math.floor(t)
     if (sec <= this.lastSampleSec[seat]) return
     this.lastSampleSec[seat] = sec
-    this.pushSample(seat, t, state)
+    // Only a reference to compare a replay against; full float precision is wasted bytes.
+    this.players[seat].samples.push({ t, score: Number(state.score.toPrecision(6)) })
   }
 
   /**
    * The finished log, `finalSec` long on the round clock. Ends each player's
-   * samples with their final state, so the last point is the score the round
-   * was decided on.
+   * samples with their final state, unrounded, so the last point is exactly
+   * the score the round was decided on.
    */
   finish(
     result: MatchLog['result'],
@@ -126,7 +127,7 @@ export class MatchRecorder {
       // land after the tick that sampled it.
       const samples = this.players[seat].samples
       if (samples.at(-1)?.t === finalSec) samples.pop()
-      this.pushSample(seat, finalSec, finalStates[seat])
+      samples.push({ t: finalSec, score: finalStates[seat].score })
     }
     return {
       version: 1,
@@ -137,10 +138,6 @@ export class MatchRecorder {
       result,
       players: this.players,
     }
-  }
-
-  private pushSample(seat: Seat, t: number, state: Readonly<PlayerState>): void {
-    this.players[seat].samples.push({ t, score: state.score, resources: { ...state.resources } })
   }
 }
 

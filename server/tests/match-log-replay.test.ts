@@ -90,10 +90,10 @@ describe('match log replay', () => {
         timing: 'timestamps',
         goal: { kind: 'timed', durationSec: log.durationSec },
       })
-      // Exact, not close: the replay runs the server's own rules in the server's
-      // order, so any gap at all means the two have drifted apart.
+      // Exact up to the samples' 6-digit rounding: the replay runs the server's
+      // own rules in the server's order, so any larger gap means the two drifted.
       const gap = compareReplay(result, log.players[seat].samples)
-      expect(gap.maxGap, `seat ${seat}`).toBeLessThan(1e-9)
+      expect(gap.maxGap, `seat ${seat}`).toBeLessThan(1e-5)
       expect(result.notReached, `seat ${seat}`).toEqual([])
     }
   })
