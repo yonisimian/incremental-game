@@ -1,6 +1,7 @@
-import type { GameMode, Goal, GoalChoice } from '@game/shared'
+import type { GameMode, Goal, GoalChoice, RoomSettings } from '@game/shared'
 import {
   getModeDefinition,
+  getPerkDrafts,
   getModeFlavor,
   getAvailableModes,
   isAvailableMode,
@@ -106,23 +107,26 @@ export function updateCountdown(state: Readonly<GameState>): void {
 // opponent joining) must not blow away an in-progress edit and steal focus.
 let lastSettingsSig: string | null = null
 
-/** Identifies everything the settings block renders from (role + mode + goal). */
-function settingsSignature(isCreator: boolean, mode: GameMode, goal: GoalChoice): string {
+/** Identifies everything the settings block renders from (role + mode + goal + perks). */
+function settingsSignature(isCreator: boolean, settings: RoomSettings): string {
+  const { mode, goal, perkDraft } = settings
   const tunable =
     goal.type === 'target-score' ? goal.target : goal.type === 'timed' ? goal.durationSec : ''
-  return `${isCreator ? 'c' : 'j'}|${mode}|${goal.type}|${tunable}`
+  return `${isCreator ? 'c' : 'j'}|${mode}|${goal.type}|${tunable}|${perkDraft}`
+}
+
+function renderSettings(isCreator: boolean, settings: RoomSettings): string {
+  return isCreator ? renderCreatorSettings(settings) : renderJoinerSettings(settings)
 }
 
 export function renderRoomScreen(state: Readonly<GameState>): void {
   const { roomCode, roomSettings, roomPlayers, isRoomCreator } = state
   if (!roomCode || !roomSettings) return
 
-  lastSettingsSig = settingsSignature(isRoomCreator, roomSettings.mode, roomSettings.goal)
+  lastSettingsSig = settingsSignature(isRoomCreator, roomSettings)
   const shareUrl = `${location.origin}${location.pathname}?room=${roomCode}`
   const playerSlots = renderPlayerSlots(roomPlayers, isRoomCreator)
-  const settingsHtml = isRoomCreator
-    ? renderCreatorSettings(roomSettings.mode, roomSettings.goal)
-    : renderJoinerSettings(roomSettings.mode, roomSettings.goal)
+  const settingsHtml = renderSettings(isRoomCreator, roomSettings)
   const actionsSig = roomActionsSignature(isRoomCreator, roomPlayers.length)
 
   app.innerHTML = `
@@ -178,17 +182,10 @@ export function updateRoomScreen(state: Readonly<GameState>): void {
   // focus) when an unrelated update — like an opponent joining — arrives.
   const settingsEl = document.getElementById('room-settings')
   if (settingsEl && state.roomSettings) {
-    const sig = settingsSignature(
-      state.isRoomCreator,
-      state.roomSettings.mode,
-      state.roomSettings.goal,
-    )
+    const sig = settingsSignature(state.isRoomCreator, state.roomSettings)
     if (sig !== lastSettingsSig) {
       lastSettingsSig = sig
-      const newSettingsHtml = state.isRoomCreator
-        ? renderCreatorSettings(state.roomSettings.mode, state.roomSettings.goal)
-        : renderJoinerSettings(state.roomSettings.mode, state.roomSettings.goal)
-      settingsEl.outerHTML = newSettingsHtml
+      settingsEl.outerHTML = renderSettings(state.isRoomCreator, state.roomSettings)
       if (state.isRoomCreator) {
         wireCreatorSettings(state.roomSettings.mode)
       }
@@ -256,7 +253,7 @@ function renderPlayerSlot(filled: boolean, label: string, tags: string[]): strin
   return `<div class="player-slot ${filled ? 'filled' : 'empty'}"><span class="player-slot-name">${label}</span>${tagsHtml}</div>`
 }
 
-function renderCreatorSettings(mode: GameMode, goal: GoalChoice): string {
+function renderCreatorSettings({ mode, goal, perkDraft }: RoomSettings): string {
   const modeDef = getModeDefinition(mode)
   const modes = getAvailableModes()
   // Hide the mode picker entirely when there's only one mode to choose from.
@@ -291,7 +288,7 @@ function renderCreatorSettings(mode: GameMode, goal: GoalChoice): string {
         <span class="setting-label">Goal</span>
         <div class="goal-chips" id="goal-chips">${goalChips}</div>
       </div>
-      ${renderGoalTuningRow(goal)}
+      ${renderGoalTuningRow(goal)}${renderPerkDraftRow(mode, perkDraft)}
     </div>
   `
 }
@@ -338,8 +335,36 @@ function renderGoalTuningRow(goal: GoalChoice): string {
   return ''
 }
 
-function renderJoinerSettings(mode: GameMode, goal: GoalChoice): string {
+/**
+ * The perk preset chips (creator only). A mode with a single preset (e.g. no
+ * perks at all) has nothing to choose, so it renders no row.
+ */
+function renderPerkDraftRow(mode: GameMode, perkDraft: string): string {
+  const drafts = getPerkDrafts(mode)
+  if (drafts.length < 2) return ''
+  const chips = drafts
+    .map((d) => {
+      const selected = d.id === perkDraft ? ' selected' : ''
+      return `<button class="perk-draft-chip${selected}" data-perk-draft="${escapeAttr(d.id)}">${escapeAttr(d.label)}</button>`
+    })
+    .join('')
+  return `
+      <div class="setting-row">
+        <span class="setting-label">Perks</span>
+        <div class="perk-draft-chips" id="perk-draft-chips">${chips}</div>
+      </div>`
+}
+
+/** The chosen perk preset's label, or '' when the mode offers no choice. */
+function perkDraftLabel(mode: GameMode, perkDraft: string): string {
+  const drafts = getPerkDrafts(mode)
+  if (drafts.length < 2) return ''
+  return drafts.find((d) => d.id === perkDraft)?.label ?? perkDraft
+}
+
+function renderJoinerSettings({ mode, goal, perkDraft }: RoomSettings): string {
   const modeDef = getModeDefinition(mode)
+  const perksLabel = perkDraftLabel(mode, perkDraft)
   const goalLabel = findGoalChoice(mode, goal.type)?.label ?? goal.type
   const detail = goalDetail(goal)
   return `
@@ -351,7 +376,15 @@ function renderJoinerSettings(mode: GameMode, goal: GoalChoice): string {
       <div class="setting-row">
         <span class="setting-label">Goal</span>
         <span class="setting-value">${escapeAttr(goalLabel)}${detail ? ` · ${escapeAttr(detail)}` : ''}</span>
-      </div>
+      </div>${
+        perksLabel
+          ? `
+      <div class="setting-row">
+        <span class="setting-label">Perks</span>
+        <span class="setting-value" id="perk-draft-value">${escapeAttr(perksLabel)}</span>
+      </div>`
+          : ''
+      }
     </div>
   `
 }
@@ -383,6 +416,16 @@ function wireCreatorSettings(currentMode: GameMode): void {
       if (goal) updateRoomSettings({ goal })
     })
   })
+
+  // Perk preset chips
+  document
+    .querySelectorAll<HTMLButtonElement>('#perk-draft-chips .perk-draft-chip')
+    .forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const perkDraft = chip.dataset.perkDraft
+        if (perkDraft) updateRoomSettings({ perkDraft })
+      })
+    })
 
   // Goal tuning inputs (target score / duration). Commit on change/blur so the
   // value is sent once the creator finishes editing rather than per keystroke.

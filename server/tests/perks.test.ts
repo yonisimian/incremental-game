@@ -110,6 +110,10 @@ describe('perk pick', () => {
     m.handleMessage('p2', pickMsg([c, a]))
     expect(roundStart(ws1).perks).toEqual([a, b])
     expect(roundStart(ws2).perks).toEqual([c, a])
+    // The offer already carries the seat, so a resign during the pick names it.
+    expect(offerOf(ws1).seatToken).toBe(roundStart(ws1).seatToken)
+    expect(offerOf(ws2).seatToken).toBe(roundStart(ws2).seatToken)
+    expect(offerOf(ws1).seatToken).not.toBe(offerOf(ws2).seatToken)
 
     vi.advanceTimersByTime(COUNTDOWN_SEC * 1000 + BROADCAST_INTERVAL_MS)
     expect(latestUpdate(ws1).player.perks).toEqual([a, b])

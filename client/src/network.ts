@@ -8,12 +8,13 @@ import type {
   RoomCreateMessage,
   RoomJoinMessage,
   RoomStartMessage,
+  PerkPickMessage,
   RoomUpdateMessage,
   UnpauseMessage,
   PlayerAction,
   ServerMessage,
 } from '@game/shared'
-import { loadTree } from '@game/shared'
+import { loadPerkDrafts, loadTree } from '@game/shared'
 
 // ─── Types ───────────────────────────────────────────────────────────
 
@@ -109,6 +110,13 @@ export async function connect(): Promise<void> {
       modes.forEach((mode, i) => {
         loadTree(mode, trees[i])
       })
+      // Each mode's perk pick presets, checked against its (now loaded) tree.
+      const drafts = await Promise.all(
+        modes.map((mode) => fetchJson(`${httpUrl}perk-drafts/${mode}.json`)),
+      )
+      modes.forEach((mode, i) => {
+        loadPerkDrafts(mode, drafts[i])
+      })
       treeLoaded = true
     } catch {
       // A bad/unreachable tree is fatal for play — surface a retryable error
@@ -158,10 +166,22 @@ export function sendRoomJoin(code: string, name: string): boolean {
 }
 
 /** Send a room settings update (creator only). */
-export function sendRoomUpdate(update: { mode?: GameMode; goal?: GoalChoice }): void {
+export function sendRoomUpdate(update: {
+  mode?: GameMode
+  goal?: GoalChoice
+  perkDraft?: string
+}): void {
   if (ws?.readyState !== WebSocket.OPEN) return
   const msg: RoomUpdateMessage = { type: 'ROOM_UPDATE', ...update }
   ws.send(JSON.stringify(msg))
+}
+
+/** Send the perks kept during the pick. Returns false when not connected. */
+export function sendPerkPick(perks: readonly string[]): boolean {
+  if (ws?.readyState !== WebSocket.OPEN) return false
+  const msg: PerkPickMessage = { type: 'PERK_PICK', perks: [...perks] }
+  ws.send(JSON.stringify(msg))
+  return true
 }
 
 /** Ask the server to start the room's match (creator only, once the room is full). */

@@ -13,6 +13,7 @@ import {
   renderRoomScreen,
   updateRoomScreen,
 } from './screens.js'
+import { renderPerksScreen, updatePerksScreen } from './perks.js'
 import { renderPlayingScreen, updatePlaying } from './playing.js'
 import { renderEndScreen } from './end.js'
 import { initHotkeys } from './hotkeys.js'
@@ -66,6 +67,9 @@ export function render(state: Readonly<GameState>): void {
       case 'waiting':
         renderWaitingScreen()
         break
+      case 'perks':
+        renderPerksScreen(state)
+        break
       case 'countdown':
         renderCountdownScreen(state)
         break
@@ -86,6 +90,9 @@ export function render(state: Readonly<GameState>): void {
         break
       case 'room':
         updateRoomScreen(state)
+        break
+      case 'perks':
+        updatePerksScreen(state)
         break
       case 'countdown':
         updateCountdown(state)
@@ -126,6 +133,7 @@ export function handleConnectionChange(state: ConnectionState): void {
     const gs = getState()
     if (
       gs.screen === 'playing' ||
+      gs.screen === 'perks' ||
       gs.screen === 'countdown' ||
       gs.screen === 'waiting' ||
       gs.screen === 'room'

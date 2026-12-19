@@ -360,6 +360,8 @@ export interface RoundStartMessage {
 export interface PerkOfferMessage {
   type: 'PERK_OFFER'
   matchId: string
+  /** This player's seat token, as `ROUND_START` sends it (a quit during the pick can still rematch). */
+  seatToken: string
   mode: GameMode
   /** Opponent's display name (may be empty). */
   opponentName: string

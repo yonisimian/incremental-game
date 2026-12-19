@@ -319,6 +319,7 @@ export class Match {
       this.send(this.players[i], {
         type: 'PERK_OFFER',
         matchId: this.id,
+        seatToken: this.seatTokens[i],
         mode: this.mode,
         opponentName: this.players[1 - i].name,
         vsBot: this.bot !== null,
