@@ -57,6 +57,14 @@ describe('renderPurchasePreviewRows', () => {
     expect(text(html)).toContain('Generators')
   })
 
+  it('gives a delta that adds up with the figures shown', () => {
+    const row = (base: { before: number; after: number }) =>
+      text(renderPurchasePreviewRows({ resources: { r0: { base, total: base } } }, flavor))
+    expect(row({ before: 1.5, after: 1.66 })).toContain('1.5 → 1.7 /s +0.2 ')
+    // Figures that read the same still show the move.
+    expect(row({ before: 100, after: 100.04 })).toContain('100 → 100 /s +0.04 ')
+  })
+
   it('marks a drop in income as worse, and a drop in price as better', () => {
     const drop = renderPurchasePreviewRows(
       { resources: { r0: { total: { before: 10, after: 5 } } } },

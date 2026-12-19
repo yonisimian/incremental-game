@@ -9,7 +9,7 @@ import {
   type StatChange,
 } from '@game/shared'
 import { escapeAttr } from './helpers.js'
-import { formatDecimal, formatNumber, formatRateFigure } from './format-number.js'
+import { formatDecimal, formatNumber, formatRateFigure, rateDecimals } from './format-number.js'
 
 // ─── Purchase preview rows ───────────────────────────────────────────
 //
@@ -44,9 +44,16 @@ function rateValue({ before, after }: StatChange, unit: string): string {
   return `${formatRateFigure(before)} → ${formatRateFigure(after)}${unit}`
 }
 
+/** `value` as its figure reads, so a delta adds up with the figures beside it. */
+function shown(value: number): number {
+  return Number(value.toFixed(rateDecimals(value)))
+}
+
 function rateRow(label: string, change: StatChange, unit: string, withPercent: boolean): string {
   const delta = change.after - change.before
-  const plain = `${delta < 0 ? '-' : '+'}${formatRateFigure(Math.abs(delta))}`
+  // Figures that read the same still moved: fall back to the exact delta.
+  const shownDelta = shown(change.after) - shown(change.before) || delta
+  const plain = `${shownDelta < 0 ? '-' : '+'}${formatRateFigure(Math.abs(shownDelta))}`
   const note = (withPercent && formatPercentChange(change)) || plain
   return row(label, rateValue(change, unit), note, delta >= 0)
 }
@@ -81,7 +88,7 @@ export function renderPurchasePreviewRows(preview: PurchasePreview, flavor: Mode
   for (const [id, cost] of Object.entries(preview.generatorCosts ?? {})) {
     const icon = escapeAttr(getResourceIcon(flavor, cost.currency))
     const value = `${formatNumber(cost.before)} → ${formatNumber(cost.after)} ${icon}`
-    const label = `${genLabel(id)} ×${PREVIEW_COST_COPIES}`
+    const label = `${genLabel(id)}, next ${PREVIEW_COST_COPIES}`
     rows.push(row(label, value, formatPercentChange(cost), cost.after <= cost.before))
   }
   return rows.join('')

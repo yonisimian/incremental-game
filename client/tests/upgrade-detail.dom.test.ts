@@ -189,7 +189,7 @@ describe('upgrade detail — purchase preview', () => {
     openUpgradeDetail('g1-dp')
     expect(previewEl().hidden).toBe(false)
     expect(previewEl().textContent.replace(/\s+/g, ' ')).toMatch(
-      /Woodcutter ×10 \d+ → \d+ \S+ -\d[\d.]*%/,
+      /Woodcutter, next 10 \d+ → \d+ \S+ -\d[\d.]*%/,
     )
   })
 

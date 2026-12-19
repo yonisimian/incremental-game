@@ -197,9 +197,13 @@ export function formatMultiplier(value: number): string {
  * a small nonzero rate never reads as `0`.
  */
 export function formatRateFigure(value: number): string {
+  return formatDecimal(value, rateDecimals(value))
+}
+
+/** The decimals {@link formatRateFigure} shows `value` at. */
+export function rateDecimals(value: number): number {
   const abs = Math.abs(value)
-  const decimals = abs > 0 && abs < 1 ? Math.min(4, 1 - Math.floor(Math.log10(abs))) : 1
-  return formatDecimal(value, decimals)
+  return abs > 0 && abs < 1 ? Math.min(4, 1 - Math.floor(Math.log10(abs))) : 1
 }
 
 /** A label counting down to game-clock time `untilSec`; `{}` in `template` marks the seconds. */
