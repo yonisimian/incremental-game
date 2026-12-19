@@ -503,7 +503,8 @@ export class Match {
    * inflation and purchase locks, and the pacts in force — as this tick's
    * income is about to price it. Called after `syncPactBonuses`, before either
    * player's income moves, so a replay applying these before its own next
-   * income tick prices that tick exactly as the server did.
+   * income tick prices that tick exactly as the server did. Not read-only: it
+   * re-stamps the cost factors (`syncCostFactors`) so it logs current ones.
    */
   private recordInbound(): void {
     this.syncCostFactors()
@@ -855,13 +856,7 @@ export class Match {
           else held.generators[steal.generator] = victim.state.generators[steal.generator] ?? 0
         }
         const moved = resolveAttackStrike(attacker.state, victim.state, def, this.modeDef)
-        this.recorder.strike(i as Seat, {
-          t: gameSec,
-          attack: pending.attack,
-          power,
-          held,
-          results: moved.map((r) => ({ ...r })),
-        })
+        this.recorder.strike(i as Seat, { t: gameSec, attack: pending.attack, power, held })
         // Every landed active strike counts toward the `meta` prerequisites that
         // unlock defensive nodes, even one that moved nothing — being attacked
         // is what the gate asks about. A passive attack never passes through here.

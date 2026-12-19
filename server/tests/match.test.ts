@@ -3040,7 +3040,9 @@ describe('Match', () => {
       m.grantResourcesForTest('p1', { r0: 2000 })
       m.grantResourcesForTest('p2', { r0: 1000 })
       m.handleMessage('p1', activateMsg('a0', 3))
-      vi.advanceTimersByTime(mode.attacks.find((a) => a.id === 'a0')!.prepareTimeSec! * 1000)
+      vi.advanceTimersByTime(
+        mode.attacks.find((a) => a.id === 'a0')!.prepareTimeSec! * 1000 + BROADCAST_INTERVAL_MS,
+      )
       m.handleMessage('p1', quitMsg())
 
       const log = logOf(ws1)
@@ -3060,13 +3062,13 @@ describe('Match', () => {
       const held = strike.held.resources[steal.resource]
       expect(held).toBeGreaterThan(1000)
       // What moved is exactly what the logged power and holdings size it to.
-      expect(strike.results).toEqual([
-        {
-          kind: 'resource',
-          resource: steal.resource,
-          amount: resourceStealAmount(steal, held, strike.power),
-        },
-      ])
+      const [outgoing] = sentOfType(ws1, 'STATE_UPDATE')
+        .flatMap((u) => u.attackEvents ?? [])
+        .filter((e) => e.direction === 'outgoing' && e.kind === 'resource')
+      expect(outgoing).toMatchObject({
+        resource: steal.resource,
+        amount: resourceStealAmount(steal, held, strike.power),
+      })
       // The victim's side of the log carries no strikes of its own.
       expect(log.players[1].strikes).toEqual([])
     })

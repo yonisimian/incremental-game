@@ -100,7 +100,14 @@ const httpServer = createServer((req, res) => {
 
 // ─── WebSocket Server ────────────────────────────────────────────────
 
-const wss = new WebSocketServer({ server: httpServer, path: '/ws' })
+// Compress only large messages: in practice the end-of-round match log.
+// The payload cap bounds what a small compressed client message can inflate to.
+const wss = new WebSocketServer({
+  server: httpServer,
+  path: '/ws',
+  perMessageDeflate: { threshold: 16 * 1024 },
+  maxPayload: 64 * 1024,
+})
 
 /** Per-connection metadata. */
 interface PlayerData {
@@ -361,6 +368,12 @@ wss.on('connection', (ws: WebSocket) => {
         startBotMatch({ id: data.id, ws, name }, mode, goal)
       }
     }
+  })
+
+  // A protocol error (e.g. a message over `maxPayload`): ws closes the socket and
+  // 'close' cleans up, but an unhandled 'error' would crash the process.
+  ws.on('error', (err) => {
+    console.warn(`[ws error] ${data.id}: ${err.message}`)
   })
 
   // Handle disconnect

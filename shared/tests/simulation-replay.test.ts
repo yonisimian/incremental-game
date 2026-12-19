@@ -99,7 +99,7 @@ function fireTime(result: SimResult, label: string): number | undefined {
 
 /** A strike entry: `power` and holdings, nothing moved (the replay re-sizes it). */
 function strike(t: number, power: number, held: number) {
-  return { t, attack: RAID, power, held: { resources: { r0: held }, generators: {} }, results: [] }
+  return { t, attack: RAID, power, held: { resources: { r0: held }, generators: {} } }
 }
 
 // ─── Timing ──────────────────────────────────────────────────────────
@@ -316,9 +316,9 @@ describe('compareReplay', () => {
     const result = run(strat([]))
     // The replay earns 2/s: 20 at 10s, 40 at 20s.
     const gap = compareReplay(result, [
-      { t: 0, score: 0, resources: {} },
-      { t: 10, score: 25, resources: {} },
-      { t: 20, score: 40, resources: {} },
+      { t: 0, score: 0 },
+      { t: 10, score: 25 },
+      { t: 20, score: 40 },
     ])
     expect(gap.maxGap).toBeCloseTo(5 / 25, 9)
     expect(gap.maxGapAtSec).toBe(10)

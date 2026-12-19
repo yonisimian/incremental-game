@@ -21,18 +21,11 @@ export const ClickBucketSchema = z.strictObject({
   count: z.number().int().positive(),
 })
 
-const StrikeResultSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('resource'), resource: z.string(), amount: z.number() }),
-  z.strictObject({ kind: z.literal('generator'), generator: z.string(), count: z.number() }),
-  z.strictObject({ kind: z.literal('debuff'), durationSec: z.number() }),
-])
-
 /**
  * One strike as the server resolved it. `power` and `held` are what a replay
  * needs to re-size the steals under a different balance (see
  * `resourceStealAmount`): `power` is the attacker's, `held` is what the victim
- * held of each steal target just before the strike. `results` is what actually
- * moved — empty for a strike that moved nothing.
+ * held of each steal target just before the strike.
  */
 export const LoggedStrikeSchema = z.strictObject({
   t: z.number().min(0),
@@ -42,7 +35,6 @@ export const LoggedStrikeSchema = z.strictObject({
     resources: z.record(z.string(), z.number()),
     generators: z.record(z.string(), z.number()),
   }),
-  results: z.array(StrikeResultSchema),
 })
 
 const ModifierSchema = z.strictObject({
@@ -118,11 +110,10 @@ const LoggedActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ t: z.number().min(0), kind: z.literal('activate_pact'), pactId: z.string() }),
 ])
 
-/** Score and resources at a whole round second. */
+/** Score at a whole round second, rounded to 6 significant digits (the round's last sample is exact). */
 const SampleSchema = z.strictObject({
   t: z.number().min(0),
   score: z.number(),
-  resources: z.record(z.string(), z.number()),
 })
 
 const PlayerLogSchema = z.strictObject({
