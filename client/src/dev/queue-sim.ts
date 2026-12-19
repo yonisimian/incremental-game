@@ -30,12 +30,14 @@ import { renderEnvelopeSection, envelopeBand } from './queue-envelope.js'
 import { loadBundledStrategies, loadStrategyFromFile, saveStrategyToFile } from './strategy-io.js'
 import {
   actionSummary,
+  attackOptions,
   cloneStrategy,
   enumerationToQueue,
   generatorOptions,
   makeEmptyStrategy,
   modeDefOf,
   moveAction,
+  pactOptions,
   resourceOptions,
   upgradeOptions,
 } from './queue-model.js'
@@ -64,6 +66,8 @@ const ACTION_KINDS: { value: SimAction['kind']; label: string }[] = [
   { value: 'set_highlight', label: 'Set highlight' },
   { value: 'set_click_rate', label: 'Set click rate' },
   { value: 'wait', label: 'Wait' },
+  { value: 'activate_attack', label: 'Activate attack' },
+  { value: 'activate_pact', label: 'Activate pact' },
 ]
 
 /** Mount the Queue tab into `pane` for mode `modeId` (the dev panel's selected tree). */
@@ -337,6 +341,12 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
           set('#q-wait-amount', String(action.until.amount))
         }
         break
+      case 'activate_attack':
+        set('#q-attack', action.attackId)
+        break
+      case 'activate_pact':
+        set('#q-pact', action.pactId)
+        break
     }
   }
 
@@ -386,6 +396,16 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
         if (!resource) return fail('Select a resource.')
         if (!(amount > 0)) return fail('Amount must be positive.')
         return { kind, until: { kind: 'resource_at_least', resource, amount } }
+      }
+      case 'activate_attack': {
+        const attackId = val('#q-attack')
+        if (!attackId) return fail('This mode has no active attack.')
+        return { kind, attackId }
+      }
+      case 'activate_pact': {
+        const pactId = val('#q-pact')
+        if (!pactId) return fail('This mode has no active pact.')
+        return { kind, pactId }
       }
     }
   }
@@ -826,6 +846,10 @@ function paramsHtml(kind: SimAction['kind'], mode: ModeDefinition): string {
           <label>Resource <select id="q-wait-res">${optionsHtml(resourceOptions(mode))}</select></label>
           <label>Amount <input id="q-wait-amount" type="number" min="0" step="1" value="100" /></label>
         </span>`
+    case 'activate_attack':
+      return `<label>Attack <select id="q-attack">${optionsHtml(attackOptions(mode))}</select></label>`
+    case 'activate_pact':
+      return `<label>Pact <select id="q-pact">${optionsHtml(pactOptions(mode))}</select></label>`
   }
 }
 

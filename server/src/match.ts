@@ -357,7 +357,7 @@ export class Match {
     const quitterIdx = this.players[0].id === playerId ? 0 : 1
     const quitter = this.players[quitterIdx]
     const opponent = this.players[1 - quitterIdx]
-    const log = this.finishLog('quit', quitterIdx === 0 ? 1 : 0, durationSec)
+    const log = this.finishLog('quit', quitterIdx === 0 ? 1 : 0)
 
     this.send(quitter, {
       type: 'ROUND_END',
@@ -423,7 +423,6 @@ export class Match {
     // never drift away from the authoritative round-end check, and so a system
     // wall-clock step can't make it jump.
     this.endAtMs = performance.now() + realTimeDelay(this.timeLeftSec * 1000)
-    this.recordSamples()
 
     // Tick: compute passive income, run bot, update timer, and end the round when
     // its time expires. Deriving the round end from the same `endAtMs` anchor that
@@ -442,6 +441,10 @@ export class Match {
 
       // Resolve what the pacts in force are worth *before* either player's
       // income moves, off both players' pact-free rates (see `syncPactBonuses`).
+      // Sample first: everything that happened at the round time the last tick
+      // reached — this tick's strikes, then the actions that arrived after it —
+      // is in, and nothing of this tick yet.
+      this.recordSamples()
       this.syncPactBonuses()
       this.recordInbound()
       for (let i = 0; i < this.players.length; i++) {
@@ -452,7 +455,6 @@ export class Match {
       // income advances `meta.gameSec` (so a strike due this tick fires) and before
       // the win check (so a stolen resource is reflected in the same tick).
       this.resolveDueAttacks()
-      this.recordSamples()
 
       // Bot decision (always player index 1)
       if (this.bot) {
@@ -528,11 +530,14 @@ export class Match {
     }
   }
 
-  /** The finished match log, for both players' `ROUND_END`. */
-  private finishLog(reason: RoundEndReason, winner: 0 | 1 | 'draw', durationSec: number): MatchLog {
+  /**
+   * The finished match log, for both players' `ROUND_END`. Its length is the
+   * round clock's, not the wall-clock `durationSec` the end screen shows: a
+   * replay runs exactly the income ticks the round did.
+   */
+  private finishLog(reason: RoundEndReason, winner: 0 | 1 | 'draw'): MatchLog {
     const [p1, p2] = this.players
     return this.recorder.finish(
-      durationSec,
       { winner, reason, scores: [p1.state.score, p2.state.score] },
       [p1.state, p2.state],
       readGameSec(p1.state),
@@ -1279,7 +1284,7 @@ export class Match {
       winnerForP2 = tie ? 'draw' : p1Wins ? 'opponent' : 'player'
       winnerSeat = tie ? 'draw' : p1Wins ? 0 : 1
     }
-    const log = this.finishLog(reason, winnerSeat, durationSec)
+    const log = this.finishLog(reason, winnerSeat)
 
     this.send(p1, {
       type: 'ROUND_END',
@@ -1315,7 +1320,7 @@ export class Match {
     const winnerIdx = this.players[0].id === playerId ? 1 : 0
     const winner = this.players[winnerIdx]
     const loser = this.players[1 - winnerIdx]
-    const log = this.finishLog('forfeit', winnerIdx, durationSec)
+    const log = this.finishLog('forfeit', winnerIdx)
 
     this.send(winner, {
       type: 'ROUND_END',

@@ -112,11 +112,11 @@ export class MatchRecorder {
   }
 
   /**
-   * The finished log. Ends each player's samples with their final state, so
-   * the last point is the score the round was decided on.
+   * The finished log, `finalSec` long on the round clock. Ends each player's
+   * samples with their final state, so the last point is the score the round
+   * was decided on.
    */
   finish(
-    durationSec: number,
     result: MatchLog['result'],
     finalStates: readonly [Readonly<PlayerState>, Readonly<PlayerState>],
     finalSec: number,
@@ -133,7 +133,7 @@ export class MatchRecorder {
       mode: this.mode,
       matchId: this.matchId,
       goal: this.goal,
-      durationSec,
+      durationSec: finalSec,
       result,
       players: this.players,
     }

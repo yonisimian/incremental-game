@@ -148,7 +148,11 @@ export const MatchLogSchema = z.strictObject({
   mode: z.string(),
   matchId: z.string(),
   goal: GoalSchema,
-  /** How long the round ran, in round seconds. */
+  /**
+   * How long the round ran on the round clock (`meta.gameSec` at the end) —
+   * the length a replay runs. Can be a tick short of the wall-clock duration
+   * the end screen shows: the tick that ends the round pays no income.
+   */
   durationSec: z.number().min(0),
   result: z.strictObject({
     /** Seat index of the winner, or `draw`. */
