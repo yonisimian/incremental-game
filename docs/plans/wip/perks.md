@@ -59,8 +59,9 @@ The first seven perks:
 
   Boot validates each preset against the tree: `0 ≤ pick ≤ offered ≤` the number of perks in the tree, `pick = 0` only together with `offered = 0`, unique ids, and exactly one `default`. A mode without a sidecar plays with no perks.
 
-- **The offer is drawn at random from the tree's perks.** `offered = 0` skips the pick screen entirely, which is how "No perks" works.
-- **A deadline, then an automatic pick.** A player who hasn't confirmed when time runs out gets random perks from their offer, so an idle player can't hold the round. A disconnect during the pick ends the match the same way a disconnect in the countdown does.
+- **One offer for both players,** drawn at random from the tree's perks, so neither gets a luckier draw. Both may take the same perk. `offered = 0` skips the pick screen entirely, which is how "No perks" works.
+- **A 20-second deadline, then an automatic pick.** A player who hasn't confirmed when time runs out gets random perks from their offer, so an idle player can't hold the round. A disconnect during the pick ends the match the same way a disconnect in the countdown does.
+- **The opponent's perks are hidden; espionage reveals them.** A new intel key, `perks`, for the existing `accessEnemyData` effect. The server sends the opponent's perks only to a player holding it, like every other intel key, and a new Espionage node grants it.
 - **Quick match uses the mode's default preset.** The bot picks at random, instantly. A rematch keeps the preset; a room rematch lets the host change it again.
 
 ## Approach
@@ -97,7 +98,7 @@ The first seven perks:
   - It accepts one `PERK_PICK { perks }` per player, which must be `pick` distinct ids from their own offer; anything else is ignored.
   - It tells each side when the other is ready (`PERK_READY`).
   - When both have picked (or at the deadline), it builds both initial states with their perks and sends `ROUND_START`.
-- `ROUND_START` carries each player's perks so the round screen can show them.
+- `ROUND_START` carries the player's own perks. The opponent's perks go in the opponent view of `STATE_UPDATE`, only while the player holds the `perks` intel.
 - Rooms: `RoomSettings.perkDraft` (a preset id). `ROOM_UPDATE` can change it, and a rematch keeps it.
 - Quick match and the bot: the default preset. The bot answers its own offer at once.
 - Match log: each player's perks, so a replay starts from the same state.
@@ -107,9 +108,9 @@ The first seven perks:
 - A new screen, `'perks'`, between matching and `'countdown'`.
   - It shows the offered cards (icon, name, description).
   - The player selects up to `pick` of them and confirms.
-  - It shows the deadline and whether the opponent is ready.
+  - It shows the deadline and whether the opponent is ready, never what they picked.
 - The room lobby gets a perk preset picker next to the goal picker.
-- During the round, the chosen perks show as a small row of icons with tooltips.
+- During the round, your perks show as a small row of icons with tooltips. The espionage panel shows the opponent's once the intel is unlocked.
 - `GameState` keeps the offer and the picks; `network.ts` sends `PERK_PICK`.
 
 ### 6. Simulator and editor
@@ -149,6 +150,7 @@ The seven perks in [idler.json](../../../shared/trees/idler.json), with values t
   - the `none` preset skips the pick phase;
   - the bot picks at once;
   - the log records the perks;
+  - the opponent's perks reach a player only with the `perks` intel;
   - a room preset change reaches the match, and a rematch keeps it.
 - **Client DOM:**
   - the pick screen lets you select at most `pick` cards, confirm sends `PERK_PICK`, and the opponent-ready state shows;
@@ -164,15 +166,7 @@ The seven perks in [idler.json](../../../shared/trees/idler.json), with values t
 5. Server drafting phase, messages, rooms, bot and log.
 6. Client pick screen, lobby picker and in-round perk row.
 7. Simulator and editor.
-8. The seven perks in `idler.json` and the idler pick-config file; `pnpm verify` and the test suites.
+8. The `perks` intel key and its Espionage node.
+9. The seven perks in `idler.json` and the idler pick-config file; `pnpm verify` and the test suites.
 
-This is large. It could ship as two PRs: steps 1–4 (perks work in the engine and simulator, with nothing to pick them yet) and steps 5–8.
-
-## Open questions
-
-1. **Same offer or separate offers?** Both players could be offered the same perks (fairer: neither gets a luckier draw), or each could get their own draw (more variety). I'd give both the same offer.
-2. **Does the opponent see your perks?** Revealed to both at `ROUND_START`, or hidden (and later a target for espionage)? I'd reveal them. Knowing the opponent started with Workshop is part of reading the race.
-3. **Pick deadline length.** I'd start with 20 seconds.
-4. **Can both players take the same perk?** With a shared offer, yes by default. Fine for now?
-5. **Content values.** The numbers in the table are starting guesses; tune them after a few simulated runs. Or do you already have values in mind?
-6. **One PR or two?** See Implementation order.
+One PR.
