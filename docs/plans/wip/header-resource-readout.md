@@ -54,6 +54,12 @@ Recommended: 1 now, then 2 if mis-taps continue. Option 2 overlaps with
 [contextual hints](../future/contextual-hints.md); if that engine lands first,
 add the hint there instead of a one-off handler.
 
+Shipped alongside option 1, in
+[#202](https://github.com/yonisimian/incremental-game/pull/202): each click's
+`+N` popup flies from the card into the matching header counter, which bumps
+on landing. It shows that the cards make resources and the header holds them.
+Try it with players before reaching for option 2.
+
 ## Option 1: implementation
 
 - [playing.ts](../../../client/src/ui/playing.ts): wrap each resource's emoji
@@ -95,5 +101,5 @@ desktop sizes.
 
 ## Open questions
 
-- Is option 1 enough, or does option 2 also need to ship? Ask players after
-  this lands.
+- Is option 1 enough, with the #202 popup flight, or does option 2 also need
+  to ship? Ask players after this lands.

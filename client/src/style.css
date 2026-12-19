@@ -888,7 +888,7 @@ kbd {
   border-color: var(--text);
   box-shadow:
     var(--click-card-depth),
-    0 0 16px rgb(99 102 241 / 45%);
+    0 0 16px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .click-card:active {
