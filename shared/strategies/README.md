@@ -10,4 +10,4 @@ Each file matches the `QueueStrategy` schema in [../src/simulation/strategy.ts](
 
 The dev panel auto-discovers every file under `<current-mode>/` and lists it in the strategy picker alongside session strategies. These files also double as the envelope fixtures for the balance checks in [../../docs/plans/done/05-balance-design.md](../../docs/plans/done/05-balance-design.md) (Phase C / CI).
 
-No reference strategies are checked in yet — add them here as authoring stabilizes (or seed a starting point with the `generateStrategies` button once Phase 5 lands).
+`match-<MM-DD-HH-MM>-p<seat>.json` files are real games: one side of a server match log each, converted with `matchLogToStrategy`. They carry the recorded `at` times, clicks, strike outcomes and incoming attacks, so they replay the round exactly under the `timestamps` timing; the balance gate runs them `asap`.
