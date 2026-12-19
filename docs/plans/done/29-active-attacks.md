@@ -681,7 +681,7 @@ What is blind, concretely:
   cost, no contribution. A future "is Steal Wood worth 1000 wood?" question has no
   tooling answer today.
 - **Live export** silently drops recorded activations
-  ([live-export.ts](../../../shared/src/simulation/live-export.ts) maps only the
+  (`live-export.ts` (since removed) maps only the
   action types it knows), so a real round that used attacks re-runs as a _different
   round_ in the simulator, with no warning. If plan
   [26](./26-sell-generators.md)'s live-export work lands first, consider adding a

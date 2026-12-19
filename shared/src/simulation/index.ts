@@ -18,7 +18,6 @@ export type {
   ActivateAttackAction,
   ActivatePactAction,
 } from './strategy.js'
-export { liveActionsToStrategy } from './live-export.js'
 export { matchLogToStrategy, compareReplay } from './match-log-import.js'
 export type { LogSeat, ReplayGap } from './match-log-import.js'
 export { applySimAction } from './apply.js'

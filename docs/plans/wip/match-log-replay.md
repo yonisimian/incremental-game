@@ -18,7 +18,7 @@ Today the simulator can't do that:
   or gifts the simulated player.
 - **Lossy export.** The client's recorder ([dev-recorder.ts](../../../client/src/dev-recorder.ts))
   keeps only the player's own queued actions, including ones the server rejected.
-  [live-export.ts](../../../shared/src/simulation/live-export.ts) drops their
+  `liveActionsToStrategy` (`live-export.ts`, removed by this plan) drops their
   timestamps, averages clicks into rate phases and ignores `activate_attack` and
   `activate_pact`. Strike outcomes and debuffs are never recorded.
 
@@ -108,15 +108,15 @@ interface LoggedStrike {
   attack: string
   /** The attacker's `power` (`collectAttackParams`) at strike time. */
   power: number
-  results: LoggedStrikeResult[] // one strike can steal and open a debuff window
+  /** What the victim held of each steal target just before the strike. */
+  held: { resources: Record<string, number>; generators: Record<string, number> }
+  results: LoggedStrikeResult[] // empty when nothing moved; one strike can steal and open a debuff window
 }
 
 type LoggedStrikeResult =
-  /** `held`: what the victim held just before the strike. */
-  | { kind: 'resource'; resource: string; amount: number; held: number }
-  | { kind: 'generator'; generator: string; count: number; held: number }
+  | { kind: 'resource'; resource: string; amount: number }
+  | { kind: 'generator'; generator: string; count: number }
   | { kind: 'debuff'; durationSec: number }
-  | { kind: 'none' }
 
 /** The full value from `t` on; absent fields are unchanged. */
 interface InboundChange {
@@ -132,15 +132,22 @@ interface InboundChange {
 
 Where it hooks in, in `match.ts`:
 
-| Fact            | Hook                                                                                                                                                                                                                                            |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| actions, clicks | `processActions` / `processBotActions`, after validation passes                                                                                                                                                                                 |
-| strikes         | `resolveDueAttacks`, beside the existing `attackEvents.push`. `power` is read with `collectAttackParams` just before the strike resolves; `resolveAttackStrike` already reads `held`, and its steal results gain a `held` field to carry it out |
-| inbound         | after `syncCostFactors` and `syncPactBonuses` in the tick; record only when a value differs from the last one                                                                                                                                   |
-| samples         | the tick, when `meta.gameSec` crosses a whole second                                                                                                                                                                                            |
+| Fact            | Hook                                                                                                                                                                                                       |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| actions, clicks | `processActions` / `processBotActions`, after validation passes                                                                                                                                            |
+| strikes         | `resolveDueAttacks`, beside the existing `attackEvents.push`. `power` is read with `collectAttackParams` and `held` with `attackSteals` (the victim's steal targets), both just before the strike resolves |
+| inbound         | after `syncCostFactors` and `syncPactBonuses` in the tick; record only when a value differs from the last one                                                                                              |
+| samples         | the start of the tick (before income), when `meta.gameSec` is on a new whole second; plus a final sample at round end                                                                                      |
 
 Times are game seconds (`meta.gameSec`), never wall-clock. Countdown, pauses and
-the ~500 ms action batching don't distort them.
+the ~500 ms action batching don't distort them. `durationSec` is the round
+clock's final time too, which can be a tick short of the wall-clock length: the
+tick that ends the round pays no income.
+
+**Samples at tick start.** A batch that arrives at the same round time as a
+tick boundary is applied after that tick's income, so a sample taken at tick
+end would miss it while the sim (which applies actions within its tick) counts
+it. Sampling at the start of the tick lines the two up exactly.
 
 **Clicks per tick, not per second.** The server applies clicks between ticks, so
 keying them by the tick they landed on replays exactly what the server did, with
@@ -162,9 +169,8 @@ player's replay (§2–§3).
 
 ### Deletions
 
-- `liveActionsToStrategy` and its click-phase detection
-  ([live-export.ts](../../../shared/src/simulation/live-export.ts)) are replaced by
-  `matchLogToStrategy`. `live-export.test.ts` moves with it.
+- `liveActionsToStrategy` and its click-phase detection (`live-export.ts`) are
+  replaced by `matchLogToStrategy`. `live-export.test.ts` goes with it.
 - `DevRecorder`'s action buffer (`getRecordedRound`) goes. Its live-chart
   broadcast stays; the Live tab's "export to Queue" uses the round-end log.
 
@@ -251,8 +257,8 @@ steal from two of them:
 | Incoming steal | sim's mode definition | **logged** (opponent's) | sim's own stockpile     |
 | Outgoing steal | sim's mode definition | sim's own attack params | **logged** (opponent's) |
 
-The arithmetic moves out of `resolveAttackStrike` into a pure helper
-(`stealAmount(out, held, power)` and its generator twin) that both the server
+The arithmetic moves out of `resolveAttackStrike` into pure helpers
+(`resourceStealAmount(out, held, power)` and `generatorStealCount`) that both the server
 and the sim call, so they can't drift. With the balance unchanged and a
 faithful replay, the recomputed steal equals the logged `amount` / `count`.
 Those stay in the log as a reference and for the fidelity check.
@@ -331,26 +337,27 @@ and the report should say so before the agent reads anything into it.
 
 ## 5. Files
 
-| File                                                            | Change                                                                                |
-| --------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| `shared/src/match-log.ts` (new)                                 | `MatchLog` types, zod schema, `matchLogToStrategy(log, playerIndex)`                  |
-| [strategy.ts](../../../shared/src/simulation/strategy.ts)       | `at`, `clicks`, `outcomes`, `incoming`, two new action kinds; canonical serialization |
-| [simulate.ts](../../../shared/src/simulation/simulate.ts)       | `timing` option, click timeline, outcomes, inbound script, `lateSec`, `wastedClicks`  |
-| [apply.ts](../../../shared/src/simulation/apply.ts)             | `activate_attack` / `activate_pact`                                                   |
-| [attacks.ts](../../../shared/src/attacks.ts)                    | steal arithmetic extracted into `stealAmount` / `stealCount`                          |
-| [live-export.ts](../../../shared/src/simulation/live-export.ts) | deleted                                                                               |
-| [messages.ts](../../../shared/src/messages.ts)                  | `ROUND_END.log?`                                                                      |
-| `server/src/match-recorder.ts` (new)                            | `MatchRecorder`                                                                       |
-| [match.ts](../../../server/src/match.ts)                        | recorder hooks (§1), log in `ROUND_END`                                               |
-| [dev-recorder.ts](../../../client/src/dev-recorder.ts)          | action buffer removed                                                                 |
-| [report-modal.ts](../../../client/src/ui/report-modal.ts)       | export downloads the match log                                                        |
-| [client/src/dev/](../../../client/src/dev/)                     | import log, timing choice, lateness list, fidelity overlay                            |
+| File                                                      | Change                                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `shared/src/match-log.ts` (new)                           | `MatchLog` types, zod schema, `parseMatchLog`                                         |
+| `shared/src/simulation/match-log-import.ts` (new)         | `matchLogToStrategy(log, seat)`, `compareReplay` (the fidelity gap)                   |
+| [strategy.ts](../../../shared/src/simulation/strategy.ts) | `at`, `clicks`, `outcomes`, `incoming`, two new action kinds; canonical serialization |
+| [simulate.ts](../../../shared/src/simulation/simulate.ts) | `timing` option, click timeline, outcomes, inbound script, `lateSec`, `wastedClicks`  |
+| [apply.ts](../../../shared/src/simulation/apply.ts)       | `activate_attack` / `activate_pact`                                                   |
+| [attacks.ts](../../../shared/src/attacks.ts)              | steal arithmetic extracted into `resourceStealAmount` / `generatorStealCount`         |
+| `shared/src/simulation/live-export.ts`                    | deleted                                                                               |
+| [messages.ts](../../../shared/src/messages.ts)            | `ROUND_END.log?`                                                                      |
+| `server/src/match-recorder.ts` (new)                      | `MatchRecorder`                                                                       |
+| [match.ts](../../../server/src/match.ts)                  | recorder hooks (§1), log in `ROUND_END`                                               |
+| [dev-recorder.ts](../../../client/src/dev-recorder.ts)    | action buffer removed                                                                 |
+| [report-modal.ts](../../../client/src/ui/report-modal.ts) | export downloads the match log                                                        |
+| [client/src/dev/](../../../client/src/dev/)               | import log, timing choice, lateness list, fidelity overlay                            |
 
 ---
 
 ## 6. Tests
 
-- **shared, `simulation.test.ts`:**
+- **shared, `simulation-replay.test.ts`:**
   - `at` holds an affordable action until its time, and `lateSec` reports a late one.
   - `asap` ignores `at`; an action with no `at` behaves the same in both modes.
   - The click timeline credits on its ticks in both modes, and drops and counts
@@ -364,14 +371,14 @@ and the report should say so before the agent reads anything into it.
     sim's own `power`.
   - An embargo window blocks a buy until it closes.
   - A highlight debuff follows the sim's highlight.
-- **shared, `match-log.test.ts`:** schema round-trip; `matchLogToStrategy` picks the right
+- **shared, `simulation-replay.test.ts` (log import):** schema round-trip; `matchLogToStrategy` picks the right
   side, maps the opponent's strikes to `incoming`, and pairs nth activation with
   nth strike.
 - **server, `match.test.ts` (fake timers):** a scripted match (a client sending clicks, buys and an
   attack; the bot on the other side) ends with a `ROUND_END.log` that contains
   only accepted actions, the strike with its amount, `power` and `held`, and an `inbound` change
   when the bot's attack opens a window.
-- **The fidelity test (the one that matters):** that same scripted match's log,
+- **The fidelity test (the one that matters), server `match-log-replay.test.ts`:** that same scripted match's log,
   replayed in `timestamps` mode for both players, lands within tolerance of the
   real final scores. It fails whenever the server and the sim drift apart.
 

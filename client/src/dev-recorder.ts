@@ -1,11 +1,10 @@
 /**
- * DevRecorder — records each round's actions and (optionally) streams live data.
+ * DevRecorder — streams live round data to the dev panel.
  *
- * Every game buffers its own round (actions + mode) so the end screen can export
- * it as a strategy file, regardless of any dev flag. Additionally, when the dev
- * broadcast is enabled, it posts a snapshot to a BroadcastChannel on every state
- * update so the dev panel (in a separate tab) can render live charts of real
- * gameplay data.
+ * When the dev broadcast is enabled, it posts a snapshot to a BroadcastChannel
+ * on every state update so the dev panel (in a separate tab) can render live
+ * charts of real gameplay data, and hands over the server's match log at round
+ * end for replay. (The round's record itself is the server's: `ROUND_END.log`.)
  *
  * Broadcast activation: the game page loads with `?dev` in the URL, or
  * `localStorage.setItem('dev-recorder', '1')`.
@@ -15,7 +14,7 @@
  * native browser API.
  */
 
-import type { GameMode, PlayerAction, PlayerState } from '@game/shared'
+import type { GameMode, MatchLog, PlayerState } from '@game/shared'
 import { collectModifiers, computePassiveRates, getModeDefinition } from '@game/shared'
 
 // ─── Channel name (shared with dev panel listener) ───────────────────
@@ -55,19 +54,11 @@ export interface LiveTick {
 export interface LiveRoundEnd {
   kind: 'round-end'
   finalScore: number
+  /** The server's record of the round, for Live → Queue replay. Absent without a verdict. */
+  log?: MatchLog
 }
 
-/**
- * A player action as it happened, broadcast so the dev panel can reconstruct
- * the round as an authorable strategy (Live → Queue export).
- * @public
- */
-export interface LiveAction {
-  kind: 'action'
-  action: PlayerAction
-}
-
-export type DevMessage = LiveRoundStart | LiveTick | LiveRoundEnd | LiveAction
+export type DevMessage = LiveRoundStart | LiveTick | LiveRoundEnd
 
 // ─── Recorder state ─────────────────────────────────────────────────
 
@@ -75,33 +66,6 @@ let channel: BroadcastChannel | null = null
 let enabled = false
 let currentMode: GameMode | null = null
 let currentRoundDurationSec = 0
-
-// ─── Always-on recording buffer ──────────────────────────────────────
-//
-// Independent of the broadcast `enabled` gate: every game records its own round
-// so the end screen can export it as a strategy, whether or not `?dev` is set.
-// Only actions + mode are needed (not per-tick snapshots), so this stays cheap.
-let recordedActions: PlayerAction[] = []
-let recordedMode: GameMode | null = null
-let recordedRoundDurationSec = 0
-let recording = false
-
-/** The most recent (or in-progress) round's recording, for export. */
-export interface RecordedRound {
-  actions: readonly PlayerAction[]
-  mode: GameMode
-  roundDurationSec: number
-}
-
-/** The recorded round, or `null` if nothing playable was captured. */
-export function getRecordedRound(): RecordedRound | null {
-  if (!recordedMode || recordedActions.length === 0) return null
-  return {
-    actions: recordedActions,
-    mode: recordedMode,
-    roundDurationSec: recordedRoundDurationSec,
-  }
-}
 
 // ─── Public API ──────────────────────────────────────────────────────
 
@@ -124,12 +88,6 @@ export function initDevRecorder(): void {
 
 /** Call when a new round starts. */
 export function recorderRoundStart(mode: GameMode, roundDurationSec: number): void {
-  // Always start a fresh recording so the end screen can export this round.
-  recordedActions = []
-  recordedMode = mode
-  recordedRoundDurationSec = roundDurationSec
-  recording = true
-
   if (!enabled) return
   currentMode = mode
   currentRoundDurationSec = roundDurationSec
@@ -163,22 +121,13 @@ export function recorderTick(player: Readonly<PlayerState>, timeLeft: number): v
   channel!.postMessage({ kind: 'tick', snapshot } satisfies LiveTick)
 }
 
-/** Call when the round ends. */
-export function recorderRoundEnd(finalScore: number): void {
-  // Stop buffering but keep the recording intact for the end-screen export.
-  recording = false
+/** Call when the round ends, with the server's match log when it sent one. */
+export function recorderRoundEnd(finalScore: number, log?: MatchLog): void {
   if (!enabled) return
-  channel!.postMessage({ kind: 'round-end', finalScore } satisfies LiveRoundEnd)
+  channel!.postMessage({
+    kind: 'round-end',
+    finalScore,
+    ...(log && { log }),
+  } satisfies LiveRoundEnd)
   currentMode = null
-}
-
-/**
- * Call for every player action issued locally (buy / generator / highlight /
- * click). Buffered for the end-screen export and, when recording to the dev
- * panel, broadcast in order so it can rebuild the round as a strategy.
- */
-export function recorderAction(action: PlayerAction): void {
-  if (recording) recordedActions.push(action)
-  if (!enabled || !currentMode) return
-  channel!.postMessage({ kind: 'action', action } satisfies LiveAction)
 }

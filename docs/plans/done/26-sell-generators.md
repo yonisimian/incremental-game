@@ -344,7 +344,7 @@ non-interactive). Mirror the new button's styling in
 
 In scope for this plan. Without it the headless strategy simulator, the balance
 envelope gate, and the dev Queue-Sim tab all pretend selling doesn't exist — and
-[`liveActionsToStrategy`](../../../shared/src/simulation/live-export.ts) **silently
+`liveActionsToStrategy` (`live-export.ts`, since removed) **silently
 drops** action types it doesn't know, so exporting a round in which the player
 sold anything would produce a strategy that keeps the generators and skips the
 refunds. That's a mystery divergence waiting to happen.
@@ -433,7 +433,7 @@ event consumer:
   **leave `cumulativePurchases` / `purchasePoints` counting buys only** — that
   line is a monotonic purchase count and must not go down.
 
-### [live-export.ts](../../../shared/src/simulation/live-export.ts)
+### `live-export.ts` (since removed)
 
 `liveActionsToStrategy` gains the mapping that closes the drop-on-the-floor gap:
 
@@ -541,7 +541,7 @@ that string to decide whether to wait.
 - [metrics.test.ts](../../../shared/tests/metrics.test.ts): a sell event does **not**
   mark a mechanic as used in `analyzeCoverage`.
 
-### Live export — [shared/tests/live-export.test.ts](../../../shared/tests/live-export.test.ts)
+### Live export — `shared/tests/live-export.test.ts` (since removed)
 
 A recorded action list containing `sell_generator` exports a strategy that
 contains the sell, in wall-clock order relative to the buys around it — the
