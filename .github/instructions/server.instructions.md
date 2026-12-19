@@ -6,12 +6,7 @@ applyTo: 'server/src/**'
 
 # `server/` conventions
 
-The server is the single source of truth: it owns all game state, the round timer, and
-the win decision. Full detail: the **Networking** section of
-[CLAUDE.md](../../CLAUDE.md) (the authoritative source). Reinforce at edit time:
+The server is the single source of truth: it owns all game state, the round timer, and the win decision. Full detail: the **Networking** section of [CLAUDE.md](../../CLAUDE.md) (the authoritative source). Reinforce at edit time:
 
-- **Validate every client action** — never trust client-reported score, resources, or
-  timing.
-- **Wire types live in [shared/src/messages.ts](../../shared/src/messages.ts)** — change
-  the type there, not ad hoc per side. Rebuild shared after editing it or you'll run
-  against stale logic.
+- **Validate every client action** — never trust client-reported score, resources, or timing.
+- **Wire types live in [shared/src/messages.ts](../../shared/src/messages.ts)** — change the type there, not ad hoc per side. Rebuild shared after editing it or you'll run against stale logic.

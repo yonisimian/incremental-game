@@ -27,8 +27,7 @@ The harness builds `@game/shared`, the client in Vite's `e2e` mode, and the serv
 - Prove authoritative actions through another browser or a server-owned transition.
 - Each worker owns an isolated server, so the suite runs workers in parallel.
 - Unexpected page errors, console errors, and failed requests fail teardown.
-- Ordinary suites use production timing. Extended tests set server-only
-  `GAME_TIME_SCALE=20`, preserving game-time durations while shortening wall-clock waits.
+- Ordinary suites use production timing. Extended tests set server-only `GAME_TIME_SCALE=20`, preserving game-time durations while shortening wall-clock waits.
 - `GAME_TIME_SCALE` accepts only integers from 1 through 20; production defaults to 1.
 - Extended tests remain required in CI.
 
