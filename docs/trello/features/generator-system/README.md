@@ -1,6 +1,6 @@
 # Generator System
 
-[All lists](../README.md)
+[All lists](../../README.md)
 
 - [Generator prerequisites](generator-prerequisites.md)
 - [Sell data](sell-data.md)

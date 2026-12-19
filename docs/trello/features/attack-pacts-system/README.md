@@ -1,6 +1,6 @@
 # Attack & Pacts System
 
-[All lists](../README.md)
+[All lists](../../README.md)
 
 - [Active attacks](active-attacks.md)
 - [Conditional Pacts](conditional-pacts.md)
