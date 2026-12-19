@@ -6,6 +6,8 @@ Exported from the Trello board. [Back to the index](README.md).
 
 [Trello card](https://trello.com/c/3RgpWd7z)
 
+**Status (2026-12-19):** Not done. The Bank node (`sb-unlock`) and the clicking nodes `sc-clicking` and `sc-production` are still coming-soon nodes with no effects.
+
 Fill effects for the upgrades with no effect like bank, timed, clicking behaviour
 
 ### Checklist
@@ -17,11 +19,15 @@ Fill effects for the upgrades with no effect like bank, timed, clicking behaviou
 
 [Trello card](https://trello.com/c/YxOsZqzS)
 
+**Status (2026-12-19):** Partly done. #163 rewrote the upgrade names and descriptions for alpha. Nothing checks that a description still matches its effects.
+
 Update the upgrade descriptions
 
 ## simulator vs support
 
 [Trello card](https://trello.com/c/bzomcKe3)
+
+**Status (2026-12-19):** Partly done. The simulator can activate attacks and pacts, and since #198 it replays the strikes received in a recorded match. Two strategies playing against each other is not supported.
 
 Need to add support in the simulation for: being attacked attack and play to strategies against each other
 
@@ -29,25 +35,35 @@ Need to add support in the simulation for: being attacked attack and play to str
 
 [Trello card](https://trello.com/c/r22NZ6TH)
 
+**Status (2026-12-19):** Partly done. The server records every match (#198), and the end screen's "Found a bug?" modal lets the player save it to a file. Nothing reaches us automatically, and the Discord link there is still a placeholder.
+
 I want a report systems so when our friends will paly the game when they finish we will get the report or something
 
 ## Pipeline v2 add categories
 
 [Trello card](https://trello.com/c/krBK2tfP)
 
+**Status (2026-12-19):** Unclear what was meant. Upgrade categories exist (#178), but the modifier pipeline still has only its additive and multiplicative stages.
+
 ## Accessability
 
 [Trello card](https://trello.com/c/lseyiXvv)
 
+**Status (2026-12-19):** Partly done, with no dedicated pass. There are ARIA labels and roles, a live region for toasts, reduced-motion support (#154) and an axe e2e test. There are no colour-blind or font-size options, and Tab focus is blocked in a match.
+
 ## meta upgrade
 
 [Trello card](https://trello.com/c/CbnSf2c6)
+
+**Status (2026-12-19):** Not done. `purchaseLimit` is fixed per upgrade.
 
 upgrade to increase the limit of one or some other upgrades level. so I can by more of these upgrdes
 
 ## Fixed place for highlight and clicks
 
 [Trello card](https://trello.com/c/IwFiWpWF)
+
+**Status (2026-12-19):** Not done. The highlight cards are still inserted above the click cards when highlighting unlocks.
 
 Now clicks on top and when I buy highLight he is on top, want to make the fixed position
 

@@ -2,10 +2,14 @@
 
 Exported from the Trello board. [Back to the index](README.md).
 
-## attack support
+No open cards.
 
-[Trello card](https://trello.com/c/opPP9gS7)
+## Archived
 
-## pact support
+### attack support
 
-[Trello card](https://trello.com/c/TSIYoiXG)
+✅ Done (#183) · [Trello card](https://trello.com/c/opPP9gS7)
+
+### pact support
+
+✅ Done (#183) · [Trello card](https://trello.com/c/TSIYoiXG)

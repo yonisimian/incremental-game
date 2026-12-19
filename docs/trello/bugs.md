@@ -6,15 +6,21 @@ Exported from the Trello board. [Back to the index](README.md).
 
 [Trello card](https://trello.com/c/OGW1nIX7)
 
+**Status (2026-12-19):** Unclear. Space clicks from any panel and earns income by design, while the click VFX only show on the Play panel. #159 removed the combo counter and the shockwave, which may have been what Yonni saw.
+
 Yonni said that the click effect working even not in the click panel, Tal could not reproduce it. Tal _could_ reproduce it don't lie to me ni🅱️🅱️a.
 
 ## Sometimes buy generator don`t work
 
 [Trello card](https://trello.com/c/203gjz4w)
 
+**Status (2026-12-19):** Not fixed. Likely cause: the generators panel replaces its list's HTML whenever a cost, count or affordability changes, so a click whose press and release land on different button elements is lost. #172 fixed the same pattern for tree nodes.
+
 ## Edit numeric validation with a string
 
 [Trello card](https://trello.com/c/hVaUcvMj)
+
+**Status (2026-12-19):** Still happens. The editor's number inputs turn non-numeric text into 0, and 0 is a valid prepare time. Only the slot-cost fields reject a blank, and effect params show "value is required".
 
 example: for prepare time in attacks I can write “hhh“ and it will let me copy the json without error nut the value will be 0
 
@@ -60,9 +66,13 @@ Checks 1 and 2 are the fastest and will most likely settle it. Send me what you 
 
 [Trello card](https://trello.com/c/wpAMgkqz)
 
+**Status (2026-12-19):** Not fixed. #160 interpolates the counters and countdowns, but the held/needed shortfall on an unaffordable attack still updates only on snapshots.
+
 ## Mutual pacts does not double when bought by two players
 
 [Trello card](https://trello.com/c/1kprtg6T)
+
+**Status (2026-12-19):** Still undecided. A pact both players signed counts once, and nothing stops the second player buying it, so their purchase adds nothing.
 
 I dont know if it a bug but need to decide.
 
@@ -71,6 +81,8 @@ If we not double the affect then maybe we deny the second player to purchase thi
 ## Claude
 
 [Trello card](https://trello.com/c/75AovOMG)
+
+**Status (2026-12-19):** Not fixed. The client still takes pact bonuses only from the server snapshot.
 
 **The problem.** The client predicts optimistically so clicks feel instant. When you press Drum Accord, the client immediately deducts 300 Wood, opens the window, and shows "Active for 15s". That part is predicted correctly, using the same shared `applyPactActivation` the server runs.
 
@@ -96,13 +108,19 @@ Concretely that means a small shared helper, something like "flat bonuses of the
 
 [Trello card](https://trello.com/c/q5zKIdkp)
 
+**Status (2026-12-19):** Not fixed. A disconnect forfeits the match at once (the grace period is a TODO in `server/src/match.ts`), and a new socket gets a new identity.
+
 ## after lobby disconnect the code does not work
 
 [Trello card](https://trello.com/c/KFBos1Gi)
 
+**Status (2026-12-19):** Not fixed. When the socket closes, the server removes the player from the room and destroys it if empty, but the client reconnects still showing the old room screen and code.
+
 ## the round timer sometimes glitches for half a second
 
 [Trello card](https://trello.com/c/tcPLTUFr)
+
+**Status (2026-12-19):** Not fixed. Likely cause: the round timer re-anchors on every snapshot with no forward-only clamp (the game clock has one), so a late snapshot stalls it and the next one makes it jump.
 
 ## Archived
 

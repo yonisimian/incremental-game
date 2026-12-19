@@ -6,15 +6,21 @@ Exported from the Trello board. [Back to the index](README.md).
 
 [Trello card](https://trello.com/c/zyjt6cuA)
 
+**Status (2026-12-19):** Not done.
+
 ## Branches in the tree
 
 [Trello card](https://trello.com/c/enNEQ0wZ)
+
+**Status (2026-12-19):** Partly done. Nodes sit at an offset from their layout parent, so dragging a node moves its subtree, and categories split the tree into islands (#178). Adding a node does not push the other branches aside.
 
 I want to group in the upgrade tree the branches into distinct dynamic branches so if I add one upgrade to right it moves automatically
 
 ## Conditional Modifier
 
 [Trello card](https://trello.com/c/h5h28Wnz)
+
+**Status (2026-12-19):** Not done.
 
 Some examples:
 
@@ -35,6 +41,8 @@ NEW: Maybe don`t add this as effect but as new thing called condition, and the e
 
 [Trello card](https://trello.com/c/CLSJytLk)
 
+**Status (2026-12-19):** Not done. `relativeModifier` still applies its factor per unit, with no step size.
+
 Now it doing the one for one factor
 
 For example if I want an upgrade that for every 10 generators I will get 10 percent boosts, it cant, it will do for every generator give 1 percent boost.
@@ -44,6 +52,8 @@ And Update UI in the editor to be more user friendly.
 ## Configure cost scaling 2
 
 [Trello card](https://trello.com/c/kKWflvM9)
+
+**Status (2026-12-19):** Not done. Cost scaling is still linear or exponential only.
 
 Most of it was done, (cost scaling for each resource, 2 formulas linear and exponential, and editor validation)
 
@@ -55,6 +65,8 @@ and for more scaling formulas ^ or log.
 
 [Trello card](https://trello.com/c/ya4bbHCd)
 
+**Status (2026-12-19):** Not done. Effect params take a single id. The only multi-target option is the `allResources` and `allGenerators` targets (#142).
+
 now some attacks/effects gave to choose one upgrades/generator/attack.
 
 I want to add an option to select multiply
@@ -62,6 +74,8 @@ I want to add an option to select multiply
 ## Allow bad upgrades
 
 [Trello card](https://trello.com/c/iyDnF45h)
+
+**Status (2026-12-19):** Not done. Validation still rejects harmful values, such as an attack stat moved the wrong way or a `baseModifier` below 1.
 
 For now we in every upgrade, validate that it cant hurt you. But later we can have one upgrade that will for examples Increase prepare time but increase the power very much Decrease generator power but make it a lot cheaper
 
@@ -73,11 +87,15 @@ so I am thinking on allowing it but writing in the editor or changing the color 
 
 [Trello card](https://trello.com/c/BQO0ji0b)
 
+**Status (2026-12-19):** Unchanged. `attackStat` still has the `add`, `mult` and `offset` ops from #137.
+
 Now there is offset for some stats which works as additive And the the + factor, is multiplicative of the base factor which is strange to me
 
 ## Error Handling
 
 [Trello card](https://trello.com/c/KuWUThei)
+
+**Status (2026-12-19):** Partly done. (1) #162 shows effect-param errors under each field, and #169 marks bad slot costs; other fields and the header summary are not done. (2) Copy, Export and Import run the boot validator, but only when clicked. (3) Not done: no live validation, red tab or link to the field.
 
 1. Do the error handling format of slots in attacks and pacts in other parts. In the slots if there is an eror it will write under the field itself and not in the header when you copy or export, lets do it for others fields as well. And in the header just will write that there is errors.
 2. Editor doesn't run the boot validator, so a cross-entity rule like "can never be held" only surfaces at server start. Pre-existing design and out of this PR's scope, but the natural next step for the editor.

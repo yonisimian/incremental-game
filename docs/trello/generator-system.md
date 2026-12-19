@@ -6,6 +6,8 @@ Exported from the Trello board. [Back to the index](README.md).
 
 [Trello card](https://trello.com/c/BvxD98cg)
 
+**Status (2026-12-19):** Not done. Prerequisites can require upgrades or `attacksSuffered`, not generators.
+
 maybe add the option to have a prerequisite for upgrades to have some generators of some tier?
 
 Or to not have generator of some tier and then block the ability to buy it.
@@ -14,11 +16,15 @@ Or to not have generator of some tier and then block the ability to buy it.
 
 [Trello card](https://trello.com/c/RjaPaMq8)
 
+**Status (2026-12-19):** Not done. Sells appear only in the match log.
+
 Save data about sold generator (quantity, sum of refunds, etc) For upgrades if we want
 
 ## Sell upgrades
 
 [Trello card](https://trello.com/c/Lvg9ADqV)
+
+**Status (2026-12-19):** Not done. The refund is a fixed 50%.
 
 Maybe upgrades the give more percentage to the refund
 
@@ -26,11 +32,15 @@ Maybe upgrades the give more percentage to the refund
 
 [Trello card](https://trello.com/c/9uJwFuja)
 
+**Status (2026-12-19):** Not done.
+
 limit how many generator of each type you can buy. There will be upgrade that increase this limit. If you get to the limit stealing generator wont steal…
 
 ## generator of generators
 
 [Trello card](https://trello.com/c/NhEaWRiQ)
+
+**Status (2026-12-19):** Not done.
 
 like antimatter dimension, there will be extra generator that creates first gen generator
 

@@ -6,6 +6,8 @@ Exported from the Trello board. [Back to the index](README.md).
 
 [Trello card](https://trello.com/c/psbr4E9U)
 
+**Status (2026-12-19):** The attack-result duration is not a setting; toast durations are fixed per type.
+
 Settings for player, like:
 
 - how many seconds the attack result will be shown.
@@ -41,6 +43,8 @@ Settings for player, like:
 ## Bank System
 
 [Trello card](https://trello.com/c/9PDLgY2y)
+
+**Status (2026-12-19):** Planned in [bank.md](../plans/future/bank.md), not built.
 
 The existed upgrades of bank or disable or rename to interest.
 
@@ -93,6 +97,8 @@ Another idea: creating classes for cards to symbolize similarities, for example:
 
 [Trello card](https://trello.com/c/vocwW5li)
 
+**Status (2026-12-19):** Partly done. Attack results for both sides and the incoming-attack alert with a countdown exist (#141, #154), plus pact toasts. Cooldown-finished, bad-connection and e308 toasts don't.
+
 Toast notifications:
 
 - For attacks result for both sides
@@ -130,6 +136,8 @@ The add the ability ti switch with money/free the choice upgrades.
 ## Auto Clicker
 
 [Trello card](https://trello.com/c/QLYIIN5x)
+
+**Status (2026-12-19):** Not built for yourself. Drum Accord gives auto-clicks to the partner only.
 
 Need to see if want it.
 

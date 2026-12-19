@@ -6,6 +6,8 @@ Exported from the Trello board. [Back to the index](README.md).
 
 [Trello card](https://trello.com/c/kGfk4Per)
 
+**Status (2026-12-19):** Average CPS is in the Data panel. Clicks per resource (only click income per resource is tracked) and a last-minute average are not done.
+
 Save for each player data about his clicks:
 
 ### Data
@@ -13,12 +15,14 @@ Save for each player data about his clicks:
 - [x] PeakCps
 - [x] Total Clicks
 - [ ] Total clicks per resource
-- [ ] Average Cps through the match
+- [x] Average Cps through the match
 - [ ] Average Cos through last minute or some other time?
 
 ## Clicker: CPS Encourager Mechanism
 
 [Trello card](https://trello.com/c/rDI4pwBn)
+
+**Status (2026-12-19):** Not done. The only CPS reward is the peak-CPS click bonus (#68).
 
 Let’s encourage players to click fast by rewarding players with high cps. Here’s Copilot’s take on this idea:
 
