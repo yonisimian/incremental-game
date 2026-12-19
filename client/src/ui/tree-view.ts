@@ -145,8 +145,8 @@ function renderShell({
   bounds,
 }: UpgradeTreeRender): string {
   const overview = islandsSvg
-    ? `<button class="tree-overview-btn" type="button" title="Whole map"
-               aria-label="Show the whole map">⤢</button>`
+    ? `<button class="tree-overview-btn" type="button" title="Whole map (Backspace)"
+               aria-label="Show the whole map" aria-keyshortcuts="Backspace">⤢</button>`
     : ''
   const minimap = islandsSvg ? renderMinimap(islandsSvg, islandDots, bounds) : ''
   const islandMenu = islandsSvg ? `<div class="tree-island-menu">${menu}</div>` : ''

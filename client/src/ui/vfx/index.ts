@@ -3,7 +3,7 @@
  * No canvas, no libraries; just DOM elements + WAAPI.
  */
 
-import { hasDom, getLayer } from './shared.js'
+import { hasDom, getLayer, prefersReducedMotion } from './shared.js'
 import { formatNumber } from '../format-number.js'
 
 // Re-export shared utilities used by external consumers
@@ -26,11 +26,16 @@ function resolveClickButton(anchorId?: string): HTMLElement | null {
 
 // ─── Click Popup (+1, +2, etc.) ──────────────────────────────────────
 
+/** Past this many popups in flight, new ones drift instead, so fast clicking stays readable. */
+const MAX_FLYING_POPUPS = 8
+let flyingPopups = 0
+
 /**
- * Spawn a floating "+N" text that drifts up and fades out from the click button.
- * Uses randomized horizontal offset for visual variety.
+ * Spawn a floating "+N" text from the click button. With a `targetId` it flies
+ * into that element (the header counter) and bumps it on landing, showing where
+ * the click's income goes; otherwise it drifts up and fades out.
  */
-export function spawnClickPopup(income: number, anchorId?: string): void {
+export function spawnClickPopup(income: number, anchorId?: string, targetId?: string): void {
   if (!hasDom()) return
   const btn = resolveClickButton(anchorId)
   if (!btn) return
@@ -50,6 +55,12 @@ export function spawnClickPopup(income: number, anchorId?: string): void {
 
   getLayer().appendChild(el)
 
+  const target = targetId ? document.getElementById(targetId) : null
+  if (target && flyingPopups < MAX_FLYING_POPUPS && !prefersReducedMotion()) {
+    flyPopupTo(el, target)
+    return
+  }
+
   el.animate(
     [
       { transform: 'translateY(0) scale(1.2)', opacity: 1 },
@@ -59,6 +70,32 @@ export function spawnClickPopup(income: number, anchorId?: string): void {
     { duration: 800, easing: 'ease-out', fill: 'forwards' },
   ).onfinish = () => {
     el.remove()
+  }
+}
+
+function flyPopupTo(el: HTMLElement, target: HTMLElement): void {
+  const from = el.getBoundingClientRect()
+  const to = target.getBoundingClientRect()
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2)
+  const dy = to.top + to.height / 2 - (from.top + from.height / 2)
+
+  flyingPopups++
+  el.animate(
+    [
+      { transform: 'translate(0, 0) scale(1.2)', opacity: 1, easing: 'ease-out' },
+      { transform: 'translate(0, -24px) scale(1.4)', opacity: 1, offset: 0.25, easing: 'ease-in' },
+      { transform: `translate(${dx}px, ${dy}px) scale(0.5)`, opacity: 0.5 },
+    ],
+    { duration: 550, fill: 'forwards' },
+  ).onfinish = () => {
+    flyingPopups--
+    el.remove()
+    // The counter span is inline, so scale its block-level wrapper instead.
+    const bumped = target.closest<HTMLElement>('.resource-amount') ?? target
+    bumped.animate([{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], {
+      duration: 200,
+      easing: 'ease-out',
+    })
   }
 }
 
@@ -105,12 +142,24 @@ export function pulseClickButton(anchorId?: string): void {
   const btn = resolveClickButton(anchorId)
   if (!btn) return
 
+  // The card's raised lip (from its CSS) stays under the glow, and the press
+  // sinks the card onto it, so the depth doesn't vanish while the pulse runs.
+  const depth = 'var(--click-card-depth, 0 0 0 transparent)'
+  const pressed = 'var(--click-card-depth-pressed, 0 0 0 transparent)'
   btn.animate(
     [
-      { transform: 'scale(1)', boxShadow: '0 0 0px var(--accent)' },
-      { transform: 'scale(0.88)', boxShadow: '0 0 0px var(--accent)', offset: 0.15 },
-      { transform: 'scale(1.08)', boxShadow: '0 0 24px var(--accent)', offset: 0.5 },
-      { transform: 'scale(1)', boxShadow: '0 0 0px var(--accent)' },
+      { transform: 'translateY(0) scale(1)', boxShadow: `${depth}, 0 0 0px var(--accent)` },
+      {
+        transform: 'translateY(3px) scale(0.88)',
+        boxShadow: `${pressed}, 0 0 0px var(--accent)`,
+        offset: 0.15,
+      },
+      {
+        transform: 'translateY(0) scale(1.08)',
+        boxShadow: `${depth}, 0 0 24px var(--accent)`,
+        offset: 0.5,
+      },
+      { transform: 'translateY(0) scale(1)', boxShadow: `${depth}, 0 0 0px var(--accent)` },
     ],
     { duration: 250, easing: 'ease-out' },
   )

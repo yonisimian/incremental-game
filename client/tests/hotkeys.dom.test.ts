@@ -28,6 +28,7 @@ vi.mock('../src/ui/panels.js', async (importOriginal) => ({
 const { initHotkeys } = await import('../src/ui/hotkeys.js')
 const { SETTINGS_PANEL_INDEX } = await import('../src/ui/mode-ui.js')
 const { resetDom } = await import('./dom-harness.js')
+const { openModal } = await import('../src/ui/modal.js')
 
 initHotkeys()
 
@@ -82,5 +83,67 @@ describe('Escape hotkey', () => {
     document.body.appendChild(input)
     press('Escape', input)
     expect(switchToPanel).not.toHaveBeenCalled()
+  })
+})
+
+describe('Backspace hotkey', () => {
+  /** A map's ⤢ button inside `parent`, counting its clicks. */
+  function mountMap(parent: HTMLElement, zoomedIn = true): { clicks: () => number } {
+    parent.insertAdjacentHTML(
+      'beforeend',
+      `<div class="tree-viewport${zoomedIn ? ' zoomed-in' : ''}">
+        <button class="tree-overview-btn"></button>
+      </div>`,
+    )
+    const btn = parent.querySelector<HTMLElement>('.tree-overview-btn')!
+    let count = 0
+    btn.addEventListener('click', () => count++)
+    return { clicks: () => count }
+  }
+
+  function panelContainer(): HTMLElement {
+    const el = document.createElement('div')
+    el.id = 'panel-container'
+    document.body.appendChild(el)
+    return el
+  }
+
+  it('backs the in-game map out to the whole of it', () => {
+    const map = mountMap(panelContainer())
+    press('Backspace')
+    expect(map.clicks()).toBe(1)
+  })
+
+  it('does nothing on the whole map already', () => {
+    const map = mountMap(panelContainer(), false)
+    press('Backspace')
+    expect(map.clicks()).toBe(0)
+  })
+
+  it('backs out the tree reader over the game, not the map behind it', () => {
+    const behind = mountMap(panelContainer())
+    const overlay = openModal('backspace-reader', 'Upgrade tree', '<div class="stage"></div>')!
+    const reader = mountMap(overlay.querySelector<HTMLElement>('.stage')!)
+    press('Backspace')
+    expect(reader.clicks()).toBe(1)
+    expect(behind.clicks()).toBe(0)
+    overlay.querySelector<HTMLElement>('.modal-close')!.click()
+  })
+
+  it('leaves the map behind another dialog alone', () => {
+    const behind = mountMap(panelContainer())
+    const overlay = openModal('backspace-other', 'Settings', '<p>no map</p>')!
+    press('Backspace')
+    expect(behind.clicks()).toBe(0)
+    overlay.querySelector<HTMLElement>('.modal-close')!.click()
+  })
+
+  it('leaves Backspace in a text input alone', () => {
+    const map = mountMap(panelContainer())
+    const input = document.createElement('input')
+    input.type = 'text'
+    document.body.appendChild(input)
+    press('Backspace', input)
+    expect(map.clicks()).toBe(0)
   })
 })

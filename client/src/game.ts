@@ -522,7 +522,7 @@ export function doClick(target?: string): void {
 
   // Visual effects (anchored to the clicked button)
   const anchorId = `click-btn-${resource}`
-  spawnClickPopup(income, anchorId)
+  spawnClickPopup(income, anchorId, `header-${resource}`)
   spawnClickRipple(anchorId)
   pulseClickButton(anchorId)
 
