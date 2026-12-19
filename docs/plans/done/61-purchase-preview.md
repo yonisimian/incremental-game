@@ -1,6 +1,6 @@
 # Purchase preview
 
-## Status: In progress · feat/purchase-preview · [#197](https://github.com/yonisimian/incremental-game/pull/197)
+## Status: Done (steps 1–3; phase 2 rows not started) · 2026-12-19 · `feat/purchase-preview` · [#197](https://github.com/yonisimian/incremental-game/pull/197)
 
 Steps 1–3 are built. Where the build differs from the plan below:
 

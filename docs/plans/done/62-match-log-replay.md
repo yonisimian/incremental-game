@@ -1,6 +1,6 @@
 # Match logs and timed replay
 
-## Status: In progress · feat/match-log-replay · [#198](https://github.com/yonisimian/incremental-game/pull/198)
+## Status: Done · 2026-12-19 · `feat/match-log-replay` · [#198](https://github.com/yonisimian/incremental-game/pull/198)
 
 Record every real match on the server, export it at round end, and replay either player's side in the simulator, on the clock they actually played and under the attacks and pacts they actually met. The goal is a balance loop: play many games, then hand the logs and the replays to an AI agent and ask "what does this balance change do to the games we actually played?"
 
