@@ -55,6 +55,7 @@ function result(name: string, events: SimEvent[]): SimResult {
     events,
     notReached: [],
     goalReached: true,
+    wastedClicks: 0,
   }
 }
 
@@ -295,6 +296,7 @@ function dominanceFixture(spec: {
     events,
     notReached: [],
     goalReached: true,
+    wastedClicks: 0,
   }
 
   const resim = (s: QueueStrategy, m: ModeDefinition): SimResult => {
@@ -443,6 +445,7 @@ function pacingResult(name: string, events: SimEvent[], snapshots: TickSnapshot[
     events,
     notReached: [],
     goalReached: true,
+    wastedClicks: 0,
   }
 }
 

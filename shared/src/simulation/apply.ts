@@ -1,7 +1,8 @@
 // @game/shared — pure single-step action applier for the strategy simulator.
 //
 // `applySimAction` applies ONE game action (a single upgrade level, a single
-// generator unit, a single generator sale, or a highlight switch) to a player
+// generator unit, a single generator sale, a highlight switch, or an attack or
+// pact activation) to a player
 // state, reusing the same
 // validators and mutators the server uses so the two can't drift. It does NOT
 // expand `count` (the engine does that, one blocking unit at a time) and does
@@ -16,6 +17,7 @@
 //                prerequisite unmet / locked / unknown) — give up and report;
 //                more time won't help.
 
+import { applyAttackActivation, attackBlockReason } from '../attacks.js'
 import { applyGeneratorPurchase, applyGeneratorSell } from '../generators.js'
 import { applyHighlightSelection, applyPurchase } from '../modes/index.js'
 import type { ModeDefinition } from '../modes/types.js'
@@ -24,8 +26,11 @@ import {
   generatorSellBlockReason,
   purchaseBlockReason,
 } from '../purchase-validation.js'
+import { applyPactActivation, pactBlockReason } from '../pacts.js'
 import type { PlayerState, UpgradeDefinition } from '../types.js'
 import type {
+  ActivateAttackAction,
+  ActivatePactAction,
   BuyAction,
   BuyGeneratorAction,
   SellGeneratorAction,
@@ -33,7 +38,13 @@ import type {
 } from './strategy.js'
 
 /** A game action that mutates player state (excludes the engine-only kinds). */
-export type GameAction = BuyAction | BuyGeneratorAction | SellGeneratorAction | SetHighlightAction
+export type GameAction =
+  | BuyAction
+  | BuyGeneratorAction
+  | SellGeneratorAction
+  | SetHighlightAction
+  | ActivateAttackAction
+  | ActivatePactAction
 
 export type SimApplyResult =
   | { status: 'applied' }
@@ -41,17 +52,19 @@ export type SimApplyResult =
   | { status: 'permanent'; reason: string }
 
 /**
- * The block reasons more game time can lift: `unaffordable` (income) and
- * `locked-by-attack` (the enemy's window closes). The simulator has no opponent
- * and never stamps a lock today, so the second cannot arise here yet — but a
- * lock is transient by nature, and classifying it as permanent would make the
- * first attack-aware strategy give up on a buy it merely had to wait for.
+ * The block reasons more game time can lift: `unaffordable` (income),
+ * `locked-by-attack` (the enemy's embargo window closes, replayed from a match
+ * log), and an attack or pact still preparing, open or cooling down.
  */
-type TransientBlockReason = 'unaffordable' | 'locked-by-attack'
+type TransientBlockReason =
+  'unaffordable' | 'locked-by-attack' | 'already-preparing' | 'already-active' | 'cooling-down'
 
 const TRANSIENT_REASONS: ReadonlySet<string> = new Set<TransientBlockReason>([
   'unaffordable',
   'locked-by-attack',
+  'already-preparing',
+  'already-active',
+  'cooling-down',
 ])
 
 /** Transient blocks wait; every other reason is permanent. */
@@ -104,6 +117,22 @@ export function applySimAction(
         return { status: 'applied' }
       }
       return classify(reason) // both sell reasons are permanent — never 'transient'
+    }
+    case 'activate_attack': {
+      const reason = attackBlockReason(state, action.attackId, mode)
+      if (reason === null) {
+        applyAttackActivation(state, action.attackId, mode)
+        return { status: 'applied' }
+      }
+      return classify(reason)
+    }
+    case 'activate_pact': {
+      const reason = pactBlockReason(state, action.pactId, mode)
+      if (reason === null) {
+        applyPactActivation(state, action.pactId, mode)
+        return { status: 'applied' }
+      }
+      return classify(reason)
     }
   }
 }

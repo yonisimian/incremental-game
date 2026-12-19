@@ -12,8 +12,8 @@
  * build time via `import.meta.glob` and listed alongside session strategies.
  */
 
-import { parseStrategy } from '@game/shared'
-import type { GameMode, QueueStrategy } from '@game/shared'
+import { parseMatchLog, parseStrategy } from '@game/shared'
+import type { GameMode, MatchLog, QueueStrategy } from '@game/shared'
 
 import { isAbort, isEmbeddedWebview, JSON_TYPES, saveStrategyToFile } from '../strategy-file.js'
 import type { OpenPicker } from '../strategy-file.js'
@@ -29,12 +29,27 @@ export { saveStrategyToFile }
  * the caller surfaces the message. Does NOT check mode compatibility.
  */
 export async function loadStrategyFromFile(): Promise<QueueStrategy | null> {
+  const raw = await pickJson()
+  return raw === null ? null : parseStrategy(raw)
+}
+
+/**
+ * Prompt for a match log (the end screen's export) and validate it. Returns
+ * `null` if the user cancels; throws on malformed content, like
+ * {@link loadStrategyFromFile}.
+ */
+export async function loadMatchLogFromFile(): Promise<MatchLog | null> {
+  const raw = await pickJson()
+  return raw === null ? null : parseMatchLog(raw)
+}
+
+async function pickJson(): Promise<unknown> {
   const text = await pickFileText()
   if (text === null) return null
   if (text.trim() === '') {
     throw new Error('File is empty — the export may have been interrupted; try exporting again.')
   }
-  return parseStrategy(JSON.parse(text))
+  return JSON.parse(text) as unknown
 }
 
 async function pickFileText(): Promise<string | null> {

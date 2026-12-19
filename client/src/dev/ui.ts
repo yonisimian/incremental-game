@@ -8,7 +8,6 @@ import {
   getModeDefinition,
   getModeFlavor,
   isAvailableMode,
-  liveActionsToStrategy,
 } from '@game/shared'
 import type { GameMode } from '@game/shared'
 import { updateChart } from './chart.js'
@@ -16,8 +15,8 @@ import { startLiveListener, stopLiveListener, getLiveState, liveStateToSimResult
 import type { LiveState } from './live.js'
 import { initEditor } from './editor/index.js'
 import { initEnvelopes } from './envelopes.js'
-import { initQueueSim, importStrategyToQueue } from './queue-sim.js'
-import { saveStrategyToFile } from './strategy-io.js'
+import { initQueueSim, importMatchLogToQueue } from './queue-sim.js'
+import { saveMatchLogToFile } from '../strategy-file.js'
 
 type Tab = 'balance' | 'editor'
 type BalanceSubtab = 'queue' | 'live' | 'envelopes'
@@ -69,21 +68,21 @@ export function initDevPanel(root: HTMLElement): void {
   const liveExportBtn = root.querySelector<HTMLButtonElement>('#live-export-btn')!
   const liveExportStatus = root.querySelector<HTMLSpanElement>('#live-export-status')!
 
-  // Export the recorded playthrough as a strategy: save it to a file and hand a
-  // copy to the Queue tab so it can be compared against other strategies.
+  // Export the finished round's match log: save it to a file and hand it to the
+  // Queue tab, which adds one replay per player.
   liveExportBtn.addEventListener('click', () => {
-    const state = getLiveState()
-    if (!state.mode || state.actions.length === 0) {
-      liveExportStatus.textContent = 'Nothing recorded yet.'
+    const { log } = getLiveState()
+    if (!log) {
+      liveExportStatus.textContent = 'No match log yet — it arrives when the round ends.'
       return
     }
-    const name = `Live ${state.mode} ${new Date().toLocaleTimeString()}`
-    const strategy = liveActionsToStrategy(state.actions, state.mode, name)
-    importStrategyToQueue(strategy)
-    saveStrategyToFile(strategy).catch((err: unknown) => {
-      liveExportStatus.textContent = `Save failed: ${err instanceof Error ? err.message : String(err)}`
-    })
-    liveExportStatus.textContent = `Exported "${name}" (${strategy.actions.length} actions) → Queue tab.`
+    importMatchLogToQueue(log)
+    saveMatchLogToFile(log, `match ${log.mode} ${new Date().toLocaleTimeString()}`).catch(
+      (err: unknown) => {
+        liveExportStatus.textContent = `Save failed: ${err instanceof Error ? err.message : String(err)}`
+      },
+    )
+    liveExportStatus.textContent = `Exported match ${log.matchId.slice(0, 8)} → Queue tab (one replay per player).`
   })
 
   // ── Tab switching ──
@@ -111,13 +110,13 @@ export function initDevPanel(root: HTMLElement): void {
       startLiveListener((state) => {
         renderLiveStatus(liveStatus, state)
         renderLiveCharts(state, liveScoreChart, liveIncomeChart, liveResourceCharts)
-        liveExportBtn.disabled = state.actions.length === 0
+        liveExportBtn.disabled = state.log === null
       })
       // Render existing state (if any) now that the pane is visible
       const current = getLiveState()
       renderLiveStatus(liveStatus, current)
       renderLiveCharts(current, liveScoreChart, liveIncomeChart, liveResourceCharts)
-      liveExportBtn.disabled = current.actions.length === 0
+      liveExportBtn.disabled = current.log === null
     } else {
       stopLiveListener()
     }
@@ -214,7 +213,7 @@ function buildLayout(): string {
             Waiting for game… Open the game with <code>?dev</code> in the URL.
           </div>
           <div class="live-export">
-            <button id="live-export-btn" disabled>⤓ Export as strategy</button>
+            <button id="live-export-btn" disabled>⤓ Export match log</button>
             <span id="live-export-status" class="live-export-status"></span>
           </div>
         </section>

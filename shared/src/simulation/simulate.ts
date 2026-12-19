@@ -4,15 +4,41 @@
 // action list with a single cursor, embodying one primitive: "advance simulated
 // time until the current action's condition holds, then apply it and move on."
 //   - instant actions (set_highlight, set_click_rate) apply with no time passing
-//   - buy / buy_generator block until affordable (count = N back-to-back units)
+//   - buy / buy_generator / activate_* block until they can fire (count = N
+//     back-to-back units)
 //   - wait blocks on an explicit predicate
+//   - under the `timestamps` timing, an action with an `at` also blocks until
+//     the round clock reaches it
+// A replayed match adds what isn't a decision: recorded clicks (on the clock
+// in both timings), the outcomes of the player's own strikes, and the
+// opponent's strikes and effects (see `QueueStrategy.incoming`).
 // The round timer is the hard stop; whatever's left in the queue is reported as
 // not-reached.
 
 import { MAX_CPS, TICK_INTERVAL_MS, MAX_RESOURCE } from '../game-config.js'
-import { collectModifiers, createInitialState, getModeDefinition } from '../modes/index.js'
+import {
+  attackSteals,
+  dueAttacks,
+  generatorStealCount,
+  resolveAttackStrike,
+  resourceStealAmount,
+  sweepDebuffWindows,
+} from '../attacks.js'
+import { sweepCooldowns } from '../cooldowns.js'
+import { readGameSec } from '../game-clock.js'
+import type { LoggedStrike } from '../match-log.js'
+import {
+  collectModifiers,
+  createInitialState,
+  getModeDefinition,
+  resolveEnemyDebuffs,
+} from '../modes/index.js'
+import { pactModifiers, sweepPactWindows } from '../pacts.js'
+import type { PactBonus } from '../pacts.js'
+import { ATTACKS_SUFFERED_META_KEY } from '../prerequisites.js'
 import { isClickUnlocked } from '../unlock-gates.js'
 import type { ModeDefinition } from '../modes/types.js'
+import type { Modifier } from '../modifiers/types.js'
 import {
   applyPassiveTick,
   computeClickIncome,
@@ -39,10 +65,20 @@ export interface TickSnapshot {
 export interface SimEvent {
   /** Derived fire-time — an output of the run, not authored. */
   timeSec: number
-  /** Index into the strategy's action list. */
+  /** Index into the strategy's action list; `-1` for what no action fired. */
   index: number
-  kind: SimAction['kind']
+  /**
+   * The action kind, or what happened without one: `strike` — one of the
+   * player's own strikes landed; `hit` — an opponent's strike landed on them.
+   */
+  kind: SimAction['kind'] | 'strike' | 'hit'
   label: string
+  /**
+   * Under the `timestamps` timing: how long after its `at` the action fired,
+   * when it fired late. The replay's main signal — "this change delayed u7 by
+   * 11.8 s".
+   */
+  lateSec?: number
 }
 
 export interface NotReached {
@@ -50,8 +86,10 @@ export interface NotReached {
   action: SimAction
   /**
    * Why it never (fully) fired: a permanent block ('maxed' | 'prerequisite' |
-   * 'choice-group' | 'locked' | 'unknown'), 'unaffordable'/'waiting' when the
-   * round ended mid-block, or 'round-ended' for actions the cursor never reached.
+   * 'choice-group' | 'locked' | 'unknown'), the last transient block
+   * ('unaffordable', 'cooling-down', …), 'waiting' or 'scheduled' (its `at`
+   * never came) when the round ended mid-block, or 'round-ended' for actions the
+   * cursor never reached.
    */
   reason: string
   /** For a partially-applied count buy: how many units/levels did fire. */
@@ -67,6 +105,8 @@ export interface SimResult {
   notReached: NotReached[]
   /** Whether the goal was met (timed: always; score: target hit; race: goal upgrade bought). */
   goalReached: boolean
+  /** Recorded clicks dropped because clicking wasn't unlocked yet at their time. */
+  wastedClicks: number
 }
 
 /**
@@ -85,6 +125,14 @@ export type SimGoal =
   | { kind: 'race_to_buy'; upgradeId?: string; safetyCapSec?: number }
 
 /**
+ * When an action may fire:
+ * - `asap` — as soon as it can, in order; `at` is ignored.
+ * - `timestamps` — as soon as it can, but never before its `at`. Replays a
+ *   recorded match on the clock it was played on.
+ */
+export type SimTiming = 'asap' | 'timestamps'
+
+/**
  * Fallback cap for open-ended goals (`score`, `race_to_buy`) that never resolve.
  * Generous (20 min) so a legitimate race to an expensive goal upgrade isn't cut
  * short — the sim still breaks the instant the goal is met.
@@ -98,7 +146,15 @@ export interface SimulateOptions {
   roundDurationSec?: number
   /** Termination condition. Defaults to a timed goal of `roundDurationSec`. */
   goal?: SimGoal
+  /** When actions may fire. Defaults to `asap`. */
+  timing?: SimTiming
 }
+
+/**
+ * Slack for comparing round times. Recorded times are multiples of the tick, so
+ * this only absorbs float noise in an `at` that came from elsewhere.
+ */
+const TIME_EPSILON = 1e-9
 
 // ─── Engine ──────────────────────────────────────────────────────────
 
@@ -108,6 +164,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     modeDef.upgrades.map((u) => [u.id, u]),
   )
   const state = createInitialState(modeDef)
+  const timing = options?.timing ?? 'asap'
 
   const timedGoal = modeDef.goals.find((g) => g.type === 'timed')
   const defaultDurationSec =
@@ -141,8 +198,51 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
   let activeCursor = -1 // which cursor `remainingCount`/`waitStartSec` describe
   let remainingCount = 0 // units left for the current buy/buy_generator action
   let waitStartSec: number | null = null // when the current `seconds` wait began
+  let lastBlock: string | null = null // the current action's last transient block
   let clickCps = 0 // background clicking policy (set_click_rate)
   let clickResource: string | undefined
+  /** Where gifted clicks land: the last resource clicked, as on the server. */
+  let lastClickResource: string | undefined
+
+  // ── Recorded match (all empty for a hand-written strategy) ──
+  const clicks = strategy.clicks ?? []
+  let clickIdx = 0
+  let wastedClicks = 0
+  /** Recorded clicks within the last second, for `meta.peakCps`. */
+  const recentClicks: { t: number; count: number }[] = []
+  let recentClickCount = 0
+
+  const incomingStrikes = strategy.incoming?.strikes ?? []
+  let incomingIdx = 0
+  const inbound = strategy.incoming?.inbound ?? []
+  let inboundIdx = 0
+  let debuffs: readonly Modifier[] = []
+  let pactBonuses: readonly PactBonus[] = []
+  let autoClicksPerSec = 0
+
+  /** Logged outcomes of the player's own strikes, per attack, in landing order. */
+  const outcomes = new Map<string, LoggedStrike[]>()
+  for (const strike of strategy.outcomes ?? []) {
+    const list = outcomes.get(strike.attack) ?? []
+    list.push(strike)
+    outcomes.set(strike.attack, list)
+  }
+  const landed = new Map<string, number>()
+
+  /**
+   * Everything that prices this player's income: their own modifiers, then the
+   * opponent's debuffs and the pact bonuses in force, resolved against this
+   * state — the order `Match.incomeModifiersFor` builds on the server.
+   */
+  const incomeModifiers = (): Modifier[] => {
+    const own = collectModifiers(state, modeDef)
+    if (debuffs.length === 0 && pactBonuses.length === 0) return own
+    return [
+      ...own,
+      ...resolveEnemyDebuffs(debuffs, state, modeDef),
+      ...resolveEnemyDebuffs(pactModifiers(pactBonuses), state, modeDef),
+    ]
+  }
 
   const label = (action: SimAction): string => {
     switch (action.kind) {
@@ -158,11 +258,20 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
         return `click:${action.cps}`
       case 'wait':
         return 'wait'
+      case 'activate_attack':
+        return `attack:${action.attackId}`
+      case 'activate_pact':
+        return `pact:${action.pactId}`
     }
   }
 
   const record = (timeSec: number, action: SimAction): void => {
-    events.push({ timeSec, index: cursor, kind: action.kind, label: label(action) })
+    const event: SimEvent = { timeSec, index: cursor, kind: action.kind, label: label(action) }
+    if (timing === 'timestamps' && action.at !== undefined) {
+      const late = timeSec - action.at
+      if (late > TIME_EPSILON) event.lateSec = Math.round(late * 1000) / 1000
+    }
+    events.push(event)
   }
 
   const isWaitSatisfied = (cond: WaitCondition, timeSec: number): boolean => {
@@ -171,11 +280,18 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     return (state.resources[cond.resource] ?? 0) >= cond.amount
   }
 
+  /** Whether `action` must still wait for its `at` under the current timing. */
+  const isScheduledLater = (action: SimAction, timeSec: number): boolean =>
+    timing === 'timestamps' && action.at !== undefined && timeSec + TIME_EPSILON < action.at
+
   // Walk the cursor as far as possible at the given time: drain instant actions,
   // buy every affordable unit, and stop at the first action that must block.
   const processCursor = (timeSec: number): void => {
     while (cursor < strategy.actions.length) {
       const action = strategy.actions[cursor]
+      // Not its time yet: block before the action starts, so a `wait`'s seconds
+      // count from when it was allowed to begin.
+      if (isScheduledLater(action, timeSec)) return
 
       // Lazily initialize per-action state the first time we sit on this cursor.
       if (cursor !== activeCursor) {
@@ -183,6 +299,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
         remainingCount =
           action.kind === 'buy' || action.kind === 'buy_generator' ? (action.count ?? 1) : 0
         waitStartSec = action.kind === 'wait' && action.until.kind === 'seconds' ? timeSec : null
+        lastBlock = null
       }
 
       switch (action.kind) {
@@ -216,6 +333,18 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
             continue
           }
           return // predicate not met yet — block
+        case 'activate_attack':
+        case 'activate_pact': {
+          const result = applySimAction(state, action, modeDef, upgradeMap)
+          if (result.status === 'transient') {
+            lastBlock = result.reason
+            return
+          }
+          if (result.status === 'applied') record(timeSec, action)
+          else notReached.push({ index: cursor, action, reason: result.reason })
+          cursor++
+          continue
+        }
         case 'buy':
         case 'buy_generator': {
           while (remainingCount > 0) {
@@ -225,7 +354,10 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
               remainingCount--
               continue
             }
-            if (result.status === 'transient') return // unaffordable — block
+            if (result.status === 'transient') {
+              lastBlock = result.reason
+              return // unaffordable — block
+            }
             // Permanent block: give up on the rest of this action's count.
             notReached.push({
               index: cursor,
@@ -242,9 +374,135 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     }
   }
 
+  // ── The recorded match, replayed at time `timeSec` ──
+
+  /**
+   * Land the player's own strikes that are due. The opponent isn't simulated,
+   * so each strike lands on a stand-in holding what the real victim held at the
+   * real strike (its logged outcome) — sized by *this* run's attack power, and
+   * resolved by the server's own `resolveAttackStrike`, which also opens the
+   * debuff window and starts the cooldown on this player.
+   */
+  const landOwnStrikes = (timeSec: number): void => {
+    const due = dueAttacks(state, readGameSec(state))
+    if (due.length === 0) return
+    for (const pending of due) {
+      const def = modeDef.attacks.find((a) => a.id === pending.attack)
+      if (!def) continue
+      const n = landed.get(def.id) ?? 0
+      landed.set(def.id, n + 1)
+      const logged = outcomes.get(def.id)?.[n]
+      const victim = createInitialState(modeDef)
+      victim.resources = { ...logged?.held.resources }
+      victim.generators = { ...logged?.held.generators }
+      resolveAttackStrike(state, victim, def, modeDef)
+      events.push({ timeSec, index: -1, kind: 'strike', label: `strike:${def.id}` })
+    }
+    state.pendingAttacks = state.pendingAttacks.filter((p) => !due.includes(p))
+  }
+
+  /**
+   * Land the opponent's recorded strikes. Each steal is re-sized from the
+   * attack as authored in *this* mode definition, the attacker's logged power,
+   * and what this player holds now — so a balance change to a steal, or to how
+   * much this player holds when hit, reaches the result.
+   */
+  const landIncomingStrikes = (timeSec: number): void => {
+    while (
+      incomingIdx < incomingStrikes.length &&
+      incomingStrikes[incomingIdx].t <= timeSec + TIME_EPSILON
+    ) {
+      const strike = incomingStrikes[incomingIdx++]
+      state.meta[ATTACKS_SUFFERED_META_KEY] =
+        ((state.meta[ATTACKS_SUFFERED_META_KEY] as number | undefined) ?? 0) + 1
+      const def = modeDef.attacks.find((a) => a.id === strike.attack)
+      // A steal effect doesn't read its holder's state, so evaluating the
+      // attack's effects against this player yields the attacker's steals.
+      for (const steal of def ? attackSteals(def, state, modeDef) : []) {
+        if (steal.kind === 'resourceSteal') {
+          const held = state.resources[steal.resource] ?? 0
+          state.resources[steal.resource] = held - resourceStealAmount(steal, held, strike.power)
+        } else {
+          const owned = state.generators[steal.generator] ?? 0
+          state.generators[steal.generator] =
+            owned - generatorStealCount(steal, owned, strike.power)
+        }
+      }
+      events.push({ timeSec, index: -1, kind: 'hit', label: `hit:${strike.attack}` })
+    }
+  }
+
+  /** Bring what reaches this player from outside up to `timeSec`. */
+  const applyInbound = (timeSec: number): void => {
+    while (inboundIdx < inbound.length && inbound[inboundIdx].t <= timeSec + TIME_EPSILON) {
+      const change = inbound[inboundIdx++]
+      if (change.debuffs) debuffs = change.debuffs
+      if (change.pactBonuses) pactBonuses = change.pactBonuses
+      if (change.autoClicksPerSec !== undefined) autoClicksPerSec = change.autoClicksPerSec
+      // Stamped on the state, where every price check reads them — as the
+      // server's `syncCostFactors` does. Absent rather than empty, likewise.
+      const { incomingCostFactors, incomingPurchaseLocks, pactCostFactors } = change
+      if (incomingCostFactors) {
+        if (incomingCostFactors.length > 0) state.incomingCostFactors = incomingCostFactors
+        else delete state.incomingCostFactors
+      }
+      if (incomingPurchaseLocks) {
+        if (incomingPurchaseLocks.length > 0) state.incomingPurchaseLocks = incomingPurchaseLocks
+        else delete state.incomingPurchaseLocks
+      }
+      if (pactCostFactors) {
+        if (pactCostFactors.length > 0) state.pactCostFactors = pactCostFactors
+        else delete state.pactCostFactors
+      }
+    }
+  }
+
+  /** Credit the recorded clicks up to `timeSec`, each at this tick's click income. */
+  const creditRecordedClicks = (timeSec: number): void => {
+    while (clickIdx < clicks.length && clicks[clickIdx].t <= timeSec + TIME_EPSILON) {
+      const bucket = clicks[clickIdx++]
+      if (!isClickUnlocked(state, modeDef)) {
+        wastedClicks += bucket.count
+        continue
+      }
+      // Peak CPS: the most clicks in any one-second window, as the server
+      // tracks it (an approximation — it measures real time between clicks).
+      recentClicks.push({ t: bucket.t, count: bucket.count })
+      recentClickCount += bucket.count
+      while (recentClicks[0].t <= bucket.t - 1) recentClickCount -= recentClicks.shift()!.count
+      const prevPeak = (state.meta.peakCps as number | undefined) ?? 0
+      state.meta.peakCps = Math.max(prevPeak, recentClickCount)
+
+      const res = modeDef.resources.includes(bucket.resource)
+        ? bucket.resource
+        : modeDef.scoreResource
+      const income = computeClickIncome(incomeModifiers())
+      creditResource(state, res, income * bucket.count, modeDef.scoreResource)
+      lastClickResource = res
+    }
+  }
+
+  /**
+   * Everything that happens at round time `timeSec` after income: strikes land
+   * (as the server resolves them after its income tick), then the inbound
+   * changes logged for this instant come into force, then this instant's clicks
+   * and actions — the order a server batch arriving now would meet.
+   */
+  const atTime = (timeSec: number): void => {
+    const gameSec = readGameSec(state)
+    sweepDebuffWindows(state, gameSec)
+    sweepCooldowns(state, gameSec)
+    sweepPactWindows(state, gameSec)
+    landOwnStrikes(timeSec)
+    landIncomingStrikes(timeSec)
+    applyInbound(timeSec)
+    creditRecordedClicks(timeSec)
+    processCursor(timeSec)
+  }
+
   // Apply everything doable at t=0 (leading highlight/click-rate, waits already
   // satisfied, buys affordable from the starting resources) before any income.
-  processCursor(0)
+  atTime(0)
 
   for (let tick = 0; tick < totalTicks; tick++) {
     const timeSec = (tick + 1) * tickSec
@@ -252,8 +510,15 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     // 1) passive + generator income. The battery advances first: its charge
     // feeds the modifiers collected next (see `advanceHighlightBattery`).
     advanceHighlightBattery(state, modeDef, tickSec)
-    const modifiers = collectModifiers(state, modeDef)
+    const modifiers = incomeModifiers()
     applyPassiveTick(state, modeDef.resources, modeDef.scoreResource, modifiers, tickSec)
+
+    // 1b) clicks gifted by the opponent's pacts, priced with the same modifiers
+    // and landing where the player last clicked (`Match.applyAutoClicks`).
+    if (autoClicksPerSec > 0 && isClickUnlocked(state, modeDef)) {
+      const gift = computeClickIncome(modifiers) * autoClicksPerSec * tickSec
+      creditResource(state, lastClickResource ?? modeDef.scoreResource, gift, modeDef.scoreResource)
+    }
 
     // 2) background clicking at the current policy rate
     if (clickCps > 0 && isClickUnlocked(state, modeDef)) {
@@ -262,18 +527,19 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       // `relativeModifier` sourced from `meta:peakCps` sees it (matches server).
       const prevPeak = (state.meta.peakCps as number | undefined) ?? 0
       state.meta.peakCps = Math.max(prevPeak, cps)
-      const clickIncome = computeClickIncome(collectModifiers(state, modeDef))
+      const clickIncome = computeClickIncome(incomeModifiers())
       const gain = clickIncome * cps * tickSec
       const res =
         clickResource && modeDef.resources.includes(clickResource)
           ? clickResource
           : modeDef.scoreResource
       creditResource(state, res, gain, modeDef.scoreResource)
+      lastClickResource = res
     }
 
-    // 3) advance the queue
+    // 3) strikes, inbound effects, recorded clicks, then the queue
     const eventsBefore = events.length
-    processCursor(timeSec)
+    atTime(timeSec)
 
     // 3b) race-to-buy: independently attempt the goal purchase (not queue-driven).
     if (raceBuy && applySimAction(state, raceBuy, modeDef, upgradeMap).status === 'applied') {
@@ -284,7 +550,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     const tickEvents = events.slice(eventsBefore).map((e) => e.label)
 
     // 4) snapshot
-    const rates = computePassiveRates(collectModifiers(state, modeDef), modeDef.resources)
+    const rates = computePassiveRates(incomeModifiers(), modeDef.resources)
     snapshots.push({
       tick,
       timeSec,
@@ -314,10 +580,11 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
   // actions simply weren't needed.
   if (!stoppedEarly && cursor < strategy.actions.length) {
     const current = strategy.actions[cursor]
+    const endSec = snapshots.at(-1)?.timeSec ?? 0
     notReached.push({
       index: cursor,
       action: current,
-      reason: blockReasonAtRoundEnd(current),
+      reason: blockReasonAtRoundEnd(current, endSec),
       ...(current.kind === 'buy' || current.kind === 'buy_generator'
         ? { boughtSoFar: (current.count ?? 1) - remainingCount }
         : {}),
@@ -345,12 +612,15 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     events,
     notReached,
     goalReached,
+    wastedClicks,
   }
 
-  function blockReasonAtRoundEnd(action: SimAction): string {
+  function blockReasonAtRoundEnd(action: SimAction, endSec: number): string {
+    if (isScheduledLater(action, endSec)) return 'scheduled'
     if (action.kind === 'wait') return 'waiting'
-    // buy/buy_generator were blocked (transient) or instants (unreachable);
-    // 'unaffordable' is the expected reason for a blocked purchase at timeout.
+    // A blocked purchase or activation reports what held it last; a purchase
+    // that never got a reason was waiting on income.
+    if (lastBlock !== null && activeCursor === cursor) return lastBlock
     if (action.kind === 'buy' || action.kind === 'buy_generator') return 'unaffordable'
     return 'round-ended'
   }

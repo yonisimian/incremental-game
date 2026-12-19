@@ -120,7 +120,9 @@ test('DEV-05 real BroadcastChannel streams a live game into the dev tab', async 
   await expect(dev.page.locator('#live-status')).toContainText(/ended|final/iu)
 })
 
-test('DEV-06 live recording exports to Queue and valid strategy JSON', async ({ players }) => {
+test('DEV-06 a finished live round exports its match log to a file and the Queue', async ({
+  players,
+}) => {
   const dev = await players.create('DevExport')
   const game = await players.createInContext(dev, 'ExportGame')
   await dev.page.addInitScript(() => {
@@ -133,6 +135,9 @@ test('DEV-06 live recording exports to Queue and valid strategy JSON', async ({ 
   await game.page.locator('#name-input').fill('ExportGame')
   await startBotMatch(game, { type: 'timed', durationSec: 35 })
   await buyUpgrade(game.page, 'a-unlock')
+  // The log is the server's, so it arrives with the round's end.
+  await expect(dev.page.locator('#live-export-btn')).toBeDisabled()
+  await resign(game.page)
   await expect(dev.page.locator('#live-export-btn')).toBeEnabled()
 
   const downloadEvent = dev.page.waitForEvent('download')
@@ -140,15 +145,28 @@ test('DEV-06 live recording exports to Queue and valid strategy JSON', async ({ 
   const download = await downloadEvent
   expect(download.suggestedFilename()).toMatch(/\.json$/u)
   const path = await download.path()
-  if (!path) throw new Error('Downloaded strategy has no local path')
-  const json = await readFile(path, 'utf8')
-  const strategy = JSON.parse(json) as { version?: number; mode?: string; actions?: unknown[] }
-  expect(strategy.version).toBe(1)
-  expect(strategy.mode).toBe('idler')
-  expect(strategy.actions?.length).toBeGreaterThan(0)
+  if (!path) throw new Error('Downloaded match log has no local path')
+  const log = JSON.parse(await readFile(path, 'utf8')) as {
+    version?: number
+    mode?: string
+    players?: { bot: boolean; actions: { kind: string; upgradeId?: string }[] }[]
+  }
+  expect(log.version).toBe(1)
+  expect(log.mode).toBe('idler')
+  expect(log.players?.map((p) => p.bot)).toEqual([false, true])
+  expect(log.players?.[0].actions).toContainEqual(
+    expect.objectContaining({ kind: 'buy', upgradeId: 'a-unlock' }),
+  )
 
   await switchDevTab(dev.page, 'queue')
-  await expect(dev.page.locator('#q-list')).toContainText('Live idler')
+  await expect(dev.page.locator('#q-list')).toContainText(' P1')
+  await expect(dev.page.locator('#q-list')).toContainText(' bot')
+  // Replayed on their timestamps, both seats land on the real round's score.
+  await expect(dev.page.locator('#q-timing')).toHaveValue('timestamps')
+  await dev.page.locator('#q-run').click()
+  const replays = dev.page.locator('#q-report tr').filter({ hasText: /[0-9a-f]{8} (P1|bot)/u })
+  await expect(replays).toHaveCount(2)
+  for (const row of await replays.all()) await expect(row).toContainText('end 0.0%')
 })
 
 test('DEV-07 valid and malformed editor files surface success and errors', async ({ players }) => {

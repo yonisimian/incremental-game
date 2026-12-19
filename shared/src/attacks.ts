@@ -16,7 +16,13 @@ import { isAttackUnlocked, unlockedAttacks } from './modes/index.js'
 import { applyEffect, forEachHeldEffectOutput, normalizeEffectOutputs } from './effects/registry.js'
 import { ATTACK_STATS } from './effects/seed/attack-stat.js'
 import type { AttackStat } from './effects/seed/attack-stat.js'
-import type { AttackAlertOutput, AttackStatOutput, EffectOutput } from './effects/types.js'
+import type {
+  AttackAlertOutput,
+  AttackStatOutput,
+  EffectOutput,
+  GeneratorStealOutput,
+  ResourceStealOutput,
+} from './effects/types.js'
 import { makeSlotBudget } from './slots.js'
 import type { ModeDefinition } from './modes/types.js'
 import type {
@@ -489,6 +495,58 @@ export function isDebuffOutput(out: EffectOutput): boolean {
 }
 
 /**
+ * How much of a resource one steal takes from a victim holding `held` of it,
+ * at the attacker's `power`: a share of `held` (saturating at
+ * {@link MAX_STEAL_FRACTION}) or a flat amount, capped at `held` either way.
+ * Pure, so a replay can size a steal from a logged `power` or a logged `held`
+ * with the same arithmetic the server strikes with.
+ */
+export function resourceStealAmount(out: ResourceStealOutput, held: number, power: number): number {
+  const requested =
+    'amount' in out ? out.amount * power : held * Math.min(MAX_STEAL_FRACTION, out.fraction * power)
+  return Math.min(held, Math.max(0, requested))
+}
+
+/**
+ * How many copies of a generator one steal takes from a victim owning `owned`,
+ * at the attacker's `power` — {@link resourceStealAmount}'s generator twin.
+ * Floored to a whole copy: half of three sawmills is one, and half of one is
+ * none. A `power`-scaled flat count floors for the same reason.
+ */
+export function generatorStealCount(
+  out: GeneratorStealOutput,
+  owned: number,
+  power: number,
+): number {
+  const requested =
+    'count' in out
+      ? Math.floor(out.count * power)
+      : Math.floor(owned * Math.min(MAX_STEAL_FRACTION, out.fraction * power))
+  return Math.min(owned, Math.max(0, requested))
+}
+
+/**
+ * The steals an attack's strike would make, as effect outputs evaluated
+ * against `attacker`. What the victim holds of each target is all a strike
+ * needs beyond these and the attacker's `power` — which is what lets a match
+ * log record a strike in full.
+ */
+export function attackSteals(
+  def: AttackDefinition,
+  attacker: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): (ResourceStealOutput | GeneratorStealOutput)[] {
+  const steals: (ResourceStealOutput | GeneratorStealOutput)[] = []
+  for (const ref of def.effects ?? []) {
+    for (const out of normalizeEffectOutputs(applyEffect(ref, attacker, mode))) {
+      if (!('kind' in out)) continue
+      if (out.kind === 'resourceSteal' || out.kind === 'generatorSteal') steals.push(out)
+    }
+  }
+  return steals
+}
+
+/**
  * Resolve an active attack's strike: move whatever its steal effects name from
  * `victim` to `attacker`, and open a debuff window if it carries any debuff
  * effect. Mutates both states in place and returns what happened (for event
@@ -546,25 +604,14 @@ export function resolveAttackStrike(
         opensWindow = true
       } else if (out.kind === 'resourceSteal') {
         const held = victim.resources[out.resource] ?? 0
-        const requested =
-          'amount' in out
-            ? out.amount * power
-            : held * Math.min(MAX_STEAL_FRACTION, out.fraction * power)
-        const amount = Math.min(held, Math.max(0, requested))
+        const amount = resourceStealAmount(out, held, power)
         if (amount <= 0) continue
         victim.resources[out.resource] = held - amount
         creditResource(attacker, out.resource, amount, '')
         results.push({ kind: 'resource', resource: out.resource, amount })
       } else if (out.kind === 'generatorSteal') {
         const owned = victim.generators[out.generator] ?? 0
-        // Floor a share to a whole copy: half of three sawmills is one, and half
-        // of one is none (which drops out below rather than moving a fraction).
-        // A `power`-scaled flat count floors for the same reason.
-        const requested =
-          'count' in out
-            ? Math.floor(out.count * power)
-            : Math.floor(owned * Math.min(MAX_STEAL_FRACTION, out.fraction * power))
-        const count = Math.min(owned, Math.max(0, requested))
+        const count = generatorStealCount(out, owned, power)
         if (count <= 0) continue
         victim.generators[out.generator] = owned - count
         attacker.generators[out.generator] = (attacker.generators[out.generator] ?? 0) + count

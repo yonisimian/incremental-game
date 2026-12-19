@@ -24,6 +24,7 @@ function result(name: string, snapshots: TickSnapshot[]): SimResult {
     events: [],
     notReached: [],
     goalReached: true,
+    wastedClicks: 0,
   }
 }
 

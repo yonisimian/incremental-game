@@ -1,4 +1,5 @@
 import type { Modifier } from './modifiers/types.js'
+import type { MatchLog } from './match-log.js'
 import type { PactBonus } from './pacts.js'
 import type {
   ActivePact,
@@ -367,6 +368,13 @@ export interface RoundEndMessage {
     peakCps: number
     upgradesPurchased: string[]
   }
+  /**
+   * The whole round as the server recorded it — both players' accepted
+   * actions, clicks, strikes and what reached them — for export and replay in
+   * the strategy simulator. Both players get the full log, opponent's side
+   * included: the round is over. Optional on the wire for an older server.
+   */
+  log?: MatchLog
 }
 
 // ─── Room Messages (Server → Client) ────────────────────────────────

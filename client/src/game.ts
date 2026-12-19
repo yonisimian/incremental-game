@@ -996,7 +996,7 @@ function handleRoundEnd(msg: RoundEndMessage): void {
   if (msg.finalScores.opponent !== undefined) state.opponent.score = msg.finalScores.opponent
   pendingBatches.length = 0
   stopCountdown()
-  recorderRoundEnd(msg.finalScores.player)
+  recorderRoundEnd(msg.finalScores.player, msg.log)
   notify()
 }
 

@@ -27,6 +27,7 @@ function fullRun(name: string, score: number): SimResult {
     events: [],
     notReached: [],
     goalReached: true,
+    wastedClicks: 0,
   }
 }
 
@@ -45,6 +46,7 @@ function pacingRun(
     events: [],
     notReached: [],
     goalReached,
+    wastedClicks: 0,
   }
 }
 
@@ -62,6 +64,7 @@ describe('envelopeSectionHtml', () => {
       events: [],
       notReached: [],
       goalReached: true,
+      wastedClicks: 0,
     }
     const html = envelopeSectionHtml('idler', [short], TIMED)
     expect(html).toContain('Run ≥ 35s')

@@ -88,6 +88,6 @@ export function renderEndScreen(state: Readonly<GameState>): void {
     resetForMatch()
   })
   document.getElementById('report-btn')!.addEventListener('click', () => {
-    openReportModal()
+    openReportModal(end.log)
   })
 }
