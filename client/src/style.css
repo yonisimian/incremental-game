@@ -870,11 +870,7 @@ kbd {
   align-items: center;
   gap: 0.25rem;
   padding: 0.75rem 0.5rem;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--surface) 82%, white),
-    var(--surface)
-  );
+  background: var(--surface);
   border: 2px solid var(--accent);
   border-radius: 8px;
   cursor: pointer;

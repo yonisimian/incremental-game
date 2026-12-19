@@ -75,8 +75,8 @@ The other side of the same contrast: the click cards should look more like
 buttons, so the sunken readout and the raised cards read as different things.
 
 - [style.css](../../../client/src/style.css) `.click-card`: a lit top edge, a
-  top-to-bottom gradient, a solid darker lip under the card (the accent mixed
-  with black) and a soft drop shadow. `:active` pushes the card down onto its
+  solid darker lip under the card (the accent mixed with black) and a soft
+  drop shadow. `:active` pushes the card down onto its
   lip, replacing the old `scale(0.97)`.
 - [vfx/index.ts](../../../client/src/ui/vfx/index.ts) `pulseClickButton`
   animates `box-shadow`, which would otherwise remove the lip for the length
