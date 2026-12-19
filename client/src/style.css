@@ -633,6 +633,53 @@ body {
   height: calc(100dvh - 4rem);
 }
 
+/* Desktop: the play screen grows out of the phone column to fill the window,
+   leaving an equal gutter each side so the toast stack still fits beside it
+   (see Notification toasts: 1.5rem gap + 18rem stack + #app's 1rem padding,
+   plus room to spare). The upgrade-tree map takes the whole panel area; the
+   card lists wrap into centered rows of phone-width cards, and the Data
+   panel's sections flow into columns. */
+@media (min-width: 1080px) {
+  #app:has(> .playing-screen) {
+    max-width: min(1600px, max(420px, calc(100vw - 2 * 21rem)));
+  }
+
+  .panel-container > * {
+    max-width: 72rem;
+  }
+
+  .panel-container > .tree-viewport {
+    flex: 1;
+    max-width: none;
+    height: auto;
+    min-height: 0;
+  }
+
+  /* Scoped under .panel-container to outrank the base rules further down. */
+  .panel-container > :is(.generator-list, .espionage-list, .attack-content, .pact-content) {
+    flex-flow: row wrap;
+    justify-content: center;
+    align-items: flex-start;
+  }
+
+  .panel-container > :is(.generator-list, .espionage-list, .attack-content, .pact-content) > * {
+    flex: 1 1 20rem;
+    max-width: 28rem;
+  }
+
+  .panel-container > .data-panel {
+    display: block;
+    width: 100%;
+    columns: 20rem;
+    column-gap: 0.6rem;
+  }
+
+  .panel-container > .data-panel > * {
+    break-inside: avoid;
+    margin-bottom: 0.6rem;
+  }
+}
+
 .playing-top {
   display: flex;
   flex-direction: column;
@@ -2037,7 +2084,7 @@ kbd {
   min-width: 0;
 }
 
-/* Wide screens: move the stack into the empty gutter right of the 420px column,
+/* Wide screens: move the stack into the empty gutter right of the play screen,
    level with the header (the timer and score players keep glancing at). Nothing
    clickable sits under it there, so it takes the pointer (hover pauses, click
    dismisses). Anchored to .playing-screen rather than `position: fixed`,
