@@ -14,8 +14,14 @@ Only run this after I have **explicitly** approved shipping ("push", "ship it",
 
 1. Confirm the working tree is committed (`git status`) and the commits use
    conventional prefixes (`feat:`, `fix:`, `chore:`, `test:`, `refactor:`, `docs:`).
-2. Run the gate the `pre-push` hook enforces, so the push can't bounce: `pnpm verify`.
-3. Push the branch (use `--force-with-lease`, never `--force`, if I asked to force).
+2. Sweep `docs/plans/wip/`: for each plan whose `## Status:` line links a PR, check
+   that PR (`gh api "repos/{owner}/{repo}/pulls/<n>" --jq .merged_at`). If it has merged,
+   move the plan to `done/` as the plan rules say
+   ([plan.prompt.md](plan.prompt.md)), in its own `docs(plans):` commit. A plan for
+   the PR being shipped stays in `wip/`, but make sure its status line links the
+   PR, so a later sweep can find it.
+3. Run the gate the `pre-push` hook enforces, so the push can't bounce: `pnpm verify`.
+4. Push the branch (use `--force-with-lease`, never `--force`, if I asked to force).
 
 ## PR create / edit — use the REST API, not `gh pr edit`/`gh pr create`
 
