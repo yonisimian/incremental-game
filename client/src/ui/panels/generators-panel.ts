@@ -1,7 +1,12 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
-import { doBuyGenerator, doBuyGeneratorMax, doSellGenerator } from '../../game.js'
-import { formatNumber } from '../format-number.js'
+import {
+  doBuyGenerator,
+  doBuyGeneratorMax,
+  doSellGenerator,
+  externalModifiers,
+} from '../../game.js'
+import { formatNumber, formatRateFigure } from '../format-number.js'
 import { costChangeMarker, purchaseLockCountdown } from '../helpers.js'
 import { countdownSpan } from '../counters.js'
 import {
@@ -22,6 +27,9 @@ import {
   getGeneratorName,
   getGeneratorIcon,
   readGameSec,
+  computeRateBreakdown,
+  generatorGains,
+  type ModeDefinition,
 } from '@game/shared'
 
 // ─── Helpers ─────────────────────────────────────────────────────────
@@ -62,6 +70,27 @@ export interface GeneratorCardNums {
    * Absent when no lock is in force.
    */
   readonly attackLockLabel?: string
+  /**
+   * The card's live figures (see {@link LiveRate}). Absent = the authored rate ×
+   * owned and no gains, which is what the dev editor's preview (no live
+   * economy) shows.
+   */
+  readonly live?: LiveRate
+}
+
+/**
+ * A card's live figures, as display text: what its copies deliver now, and
+ * what each buy button's copies would add (`+0.5 🪵/s`). The panel leaves them
+ * out of the markup it diffs and paints them in place instead (`paintRates`),
+ * so a rate that moves every tick never rebuilds the buttons under the
+ * player's finger.
+ */
+interface LiveRate {
+  readonly rate: string
+  /** What Buy 1 adds. */
+  readonly gain: string
+  /** What Buy max adds, for all the copies it buys. */
+  readonly gainMax: string
 }
 
 /**
@@ -80,9 +109,19 @@ export function renderGeneratorCardView(
   const locked = nums.locked === true
   const attackLock = nums.attackLockLabel
   const marker = nums.costMarker ? ` ${nums.costMarker}` : ''
-  const totalRate = def.production.rate * owned
-  const rateStr = totalRate % 1 === 0 ? String(totalRate) : totalRate.toFixed(1)
   const prodIcon = getResourceIcon(flavor, def.production.resource)
+  const live = nums.live ?? {
+    rate: formatGeneratorRate(def.production.rate * owned, prodIcon),
+    gain: '',
+    gainMax: '',
+  }
+  // A gain only where the button can buy: a locked button's label is its reason.
+  // The blank span keeps the line, so a lock doesn't shift the cards below.
+  const buyOpen = !locked && !attackLock
+  const gain = (attr: string, text: string, open: boolean): string =>
+    open
+      ? `<span class="generator-gain" ${attr}="${def.id}">${text}</span>`
+      : '<span class="generator-gain"></span>'
   const costIcon = getResourceIcon(flavor, generatorCostCurrency(def))
   const inert = !affordable && !canSell // Dim when we can't buy and can't sell the card.
   // The unlock lock wins over the attack lock: the former is the permanent
@@ -100,44 +139,105 @@ export function renderGeneratorCardView(
         <span class="generator-icon">${getGeneratorIcon(flavor, def.id)}</span>
         <span class="generator-info">
           <span class="generator-name">${getGeneratorName(flavor, def.id)}</span>
-          <span class="generator-rate">+${rateStr} ${prodIcon}/s</span>
+          <span class="generator-rate" data-rate-for="${def.id}">${live.rate}</span>
         </span>
         <span class="generator-count">×${owned}</span>
       </div>
       <div class="generator-actions">
         <button class="generator-buy-btn" data-action="buy" ${!affordable ? 'disabled' : ''}>
-          ${buyLabel}
+          <span>${buyLabel}</span>
+          ${gain('data-gain-for', live.gain, buyOpen)}
         </button>
         <button class="generator-buy-btn buy-max" data-action="buy-max" ${maxAffordable <= 1 ? 'disabled' : ''}>
-          ${buyMaxLabel}
+          <span>${buyMaxLabel}</span>
+          ${gain('data-gain-max-for', live.gainMax, buyOpen && maxAffordable > 1)}
         </button>
       </div>
       <div class="generator-actions">
         <button class="generator-buy-btn generator-sell-btn" data-action="sell" ${!canSell ? 'disabled' : ''}>
-          Sell 1 — +${costIcon}${formatNumber(sellRefund)}
+          <span>Sell 1 — +${costIcon}${formatNumber(sellRefund)}</span>
         </button>
       </div>
     </article>
   `
 }
 
-function renderAllGenerators(state: Readonly<GameState>): string {
-  if (!state.mode) return ''
-  const modeDef = getModeDefinition(state.mode)
-  if (modeDef.generators.length === 0) {
-    return `
-      <div class="panel-placeholder">
-        <span class="placeholder-icon">🏭</span>
-        <p>No generators in this mode</p>
-      </div>
-    `
+/** A generator's rate line: `+38 🪵/s`. */
+function formatGeneratorRate(rate: number, icon: string): string {
+  return `+${formatRateFigure(rate)} ${icon}/s`
+}
+
+/** One shown card: its generator and its numbers, minus the live figures. */
+interface CardEntry {
+  readonly def: GeneratorDefinition
+  readonly nums: GeneratorCardNums
+}
+
+/**
+ * Every card's live figures: what its copies deliver now (after every bonus,
+ * highlight and debuff — the data panel's per-generator figure), and what
+ * Buy 1 and Buy max would add, synergies included.
+ */
+function liveRates(
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+  entries: readonly CardEntry[],
+): Record<string, LiveRate> {
+  const flavor = getModeFlavor(modeDef)
+  const external = (p: Readonly<GameState['player']>) => externalModifiers(p, modeDef)
+  const breakdown = computeRateBreakdown(state.player, modeDef, external(state.player))
+  const queries = entries.flatMap(({ def, nums }) => [
+    { id: def.id, count: 1 },
+    { id: def.id, count: nums.maxAffordable > 1 ? nums.maxAffordable : 0 },
+  ])
+  const gains = generatorGains(state.player, modeDef, queries, external)
+  const result: Record<string, LiveRate> = {}
+  entries.forEach(({ def }, i) => {
+    const icon = getResourceIcon(flavor, def.production.resource)
+    // `byGenerator` lists only generators that produce something.
+    const rate = (breakdown[def.production.resource].byGenerator[def.id] as number | undefined) ?? 0
+    const gain = (n: number): string => (n > 0 ? formatGeneratorRate(n, icon) : '')
+    result[def.id] = {
+      rate: formatGeneratorRate(rate, icon),
+      gain: gain(gains[2 * i]),
+      gainMax: gain(gains[2 * i + 1]),
+    }
+  })
+  return result
+}
+
+/** Write the live figures into the cards in place, touching only text that changed. */
+function paintRates(list: HTMLElement, live: Readonly<Record<string, LiveRate>>): void {
+  for (const [id, { rate, gain, gainMax }] of Object.entries(live)) {
+    setTextIn(list, `[data-rate-for="${id}"]`, rate)
+    setTextIn(list, `[data-gain-for="${id}"]`, gain)
+    setTextIn(list, `[data-gain-max-for="${id}"]`, gainMax)
   }
+}
+
+function setTextIn(root: HTMLElement, selector: string, text: string): void {
+  const el = root.querySelector(selector)
+  if (el && el.textContent !== text) el.textContent = text
+}
+
+/** The figures the diffed markup carries: blank, since `paintRates` owns them. */
+const BLANK_LIVE: LiveRate = { rate: '', gain: '', gainMax: '' }
+
+const NO_GENERATORS = `
+  <div class="panel-placeholder">
+    <span class="placeholder-icon">🏭</span>
+    <p>No generators in this mode</p>
+  </div>
+`
+
+/** The shown cards' numbers, in mode order. */
+function cardEntries(state: Readonly<GameState>, modeDef: ModeDefinition): CardEntry[] {
   // A generator shows once it's unlocked *or* once copies are held: an attack
   // can hand over copies of a generator this player never unlocked, and those
   // produce (`collectModifiers` reads owned counts, not gates), so hiding the
   // card would hide live income. Buying more still needs the unlock — hence the
   // per-card `unlocked` gate on the buy buttons below.
-  const cards = modeDef.generators
+  return modeDef.generators
     .filter(
       (def) =>
         isGeneratorUnlocked(state.player, def, modeDef) ||
@@ -174,7 +274,7 @@ function renderAllGenerators(state: Readonly<GameState>): string {
         nextCost,
         getGeneratorCost(resolveGeneratorDef(def, state.player, modeDef, 'sell'), owned),
       )
-      return renderGeneratorCardView(def, getModeFlavor(modeDef), {
+      const nums: GeneratorCardNums = {
         owned,
         nextCost,
         affordable,
@@ -185,10 +285,47 @@ function renderAllGenerators(state: Readonly<GameState>): string {
         costMarker,
         locked: !unlocked,
         ...(lock ? { attackLockLabel: countdownSpan(lock, readGameSec(state.player)) } : {}),
-      })
+      }
+      return { def, nums }
     })
+}
+
+/**
+ * The cards' markup. With `live` absent the figures are blank: that is the
+ * markup `update` diffs, so only a structural change (a price, a count, a lock)
+ * rebuilds the cards.
+ */
+function renderCards(
+  flavor: ModeFlavor,
+  entries: readonly CardEntry[],
+  live?: Readonly<Record<string, LiveRate>>,
+): string {
+  return entries
+    .map(({ def, nums }) =>
+      renderGeneratorCardView(def, flavor, { ...nums, live: live?.[def.id] ?? BLANK_LIVE }),
+    )
     .join('')
-  return cards
+}
+
+/** The panel's markup now: the diff key, and the full markup with live figures. */
+function renderPanel(state: Readonly<GameState>): {
+  key: string
+  html: () => string
+  live: Record<string, LiveRate>
+} {
+  if (!state.mode) return { key: '', html: () => '', live: {} }
+  const modeDef = getModeDefinition(state.mode)
+  if (modeDef.generators.length === 0) {
+    return { key: NO_GENERATORS, html: () => NO_GENERATORS, live: {} }
+  }
+  const flavor = getModeFlavor(modeDef)
+  const entries = cardEntries(state, modeDef)
+  const live = liveRates(state, modeDef, entries)
+  return {
+    key: renderCards(flavor, entries),
+    html: () => renderCards(flavor, entries, live),
+    live,
+  }
 }
 
 // ─── Generators Panel ────────────────────────────────────────────────
@@ -199,10 +336,9 @@ export const generatorsPanel: Panel = {
   icon: '🏭',
 
   render(container, state) {
-    prevHtml = ''
-    const html = renderAllGenerators(state)
-    prevHtml = html
-    container.innerHTML = `<div class="generator-list" id="generator-list">${html}</div>`
+    const view = renderPanel(state)
+    prevHtml = view.key
+    container.innerHTML = `<div class="generator-list" id="generator-list">${view.html()}</div>`
   },
 
   bind() {
@@ -231,10 +367,14 @@ export const generatorsPanel: Panel = {
   },
 
   update(state) {
-    const html = renderAllGenerators(state)
-    if (html === prevHtml) return
-    prevHtml = html
     const list = document.getElementById('generator-list')
-    if (list) list.innerHTML = html
+    if (!list) return
+    const view = renderPanel(state)
+    if (view.key !== prevHtml) {
+      prevHtml = view.key
+      list.innerHTML = view.html()
+    } else {
+      paintRates(list, view.live)
+    }
   },
 }

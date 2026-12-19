@@ -1,5 +1,5 @@
 import type { GameState } from '../game.js'
-import { doBuy, getState, upgradeBlockReason } from '../game.js'
+import { doBuy, externalModifiers, getState, upgradeBlockReason } from '../game.js'
 import {
   getModeDefinition,
   getModeFlavor,
@@ -7,7 +7,9 @@ import {
   getUpgradeIcon,
   getUpgradeDescription,
   isUnlimited,
+  isMaxed,
   formatPrerequisiteExpression,
+  previewPurchase,
   readGameSec,
   type UpgradeDefinition,
 } from '@game/shared'
@@ -15,6 +17,7 @@ import { formatUpgradeCost, escapeAttr, purchaseLockCountdown, treeGateReason } 
 import { countdownAttrs } from './counters.js'
 import { formatCountdown } from './format-number.js'
 import type { Countdown } from './format-number.js'
+import { renderPurchasePreviewRows } from './purchase-preview.js'
 
 // ─── Upgrade Detail Popup ────────────────────────────────────────────
 //
@@ -30,6 +33,8 @@ const HOST_ID = 'tree-viewport'
 
 let openId: string | null = null
 let lastFocused: HTMLElement | null = null
+/** The preview markup last written, so a tick rewrites it only on change. */
+let shownPreviewHtml = ''
 
 /** Derived display data for the currently-open upgrade. */
 interface DetailView {
@@ -38,6 +43,8 @@ interface DetailView {
   readonly costLabel: string
   readonly levelLabel: string
   readonly description: string
+  /** Rows saying what buying the next level changes; `''` when nothing moves. */
+  readonly previewHtml: string
   readonly lockReason: string
   /** Set while the lock reason is an enemy purchase lock ticking down. */
   readonly lockCountdown: Countdown | null
@@ -100,6 +107,19 @@ function computeView(
   const name = getUpgradeName(flavor, u.id)
   const icon = getUpgradeIcon(flavor, u.id)
 
+  // What the next level is worth, in the player's own numbers. Shown even while
+  // the upgrade is locked or unaffordable — knowing its worth is planning. Not
+  // in the read-only reader (no live economy) or once maxed (nothing to add).
+  const previewHtml =
+    readOnly || isMaxed(u, owned)
+      ? ''
+      : renderPurchasePreviewRows(
+          previewPurchase(state.player, modeDef, { kind: 'upgrade', id: u.id }, (p) =>
+            externalModifiers(p, modeDef),
+          ),
+          flavor,
+        )
+
   return {
     // The node already shows the icon; strip a duplicate leading glyph from the
     // header name so it isn't rendered twice next to the hero icon.
@@ -108,6 +128,7 @@ function computeView(
     costLabel,
     levelLabel,
     description: getUpgradeDescription(flavor, u.id),
+    previewHtml,
     lockReason,
     lockCountdown,
     buyable: reason === null,
@@ -138,6 +159,7 @@ function renderMarkup(v: DetailView, readOnly: boolean): string {
           ${level}
         </div>
         <p class="upgrade-detail-desc">${escapeAttr(v.description)}</p>
+        <div class="purchase-preview upgrade-detail-preview" id="upgrade-detail-preview"${v.previewHtml ? '' : ' hidden'}>${v.previewHtml}</div>
         ${lock}
         <div class="upgrade-detail-actions">
           ${buy}
@@ -187,7 +209,9 @@ export function openUpgradeDetail(upgradeId: string, options: UpgradeDetailOptio
   openId = upgradeId
   lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null
 
-  host.insertAdjacentHTML('beforeend', renderMarkup(computeView(state, u, readOnly), readOnly))
+  const view = computeView(state, u, readOnly)
+  shownPreviewHtml = view.previewHtml
+  host.insertAdjacentHTML('beforeend', renderMarkup(view, readOnly))
 
   const backdrop = document.getElementById('upgrade-detail-backdrop')
   const dialog = document.getElementById('upgrade-detail')
@@ -240,7 +264,7 @@ export function isUpgradeDetailOpen(): boolean {
 }
 
 /**
- * Refresh the open popup's live fields (cost + Buy-enabled + lock reason) from
+ * Refresh the open popup's live fields (cost, Buy-enabled, preview, lock reason) from
  * current state. Called each tick so affordability tracks passive income.
  */
 export function updateUpgradeDetail(state: Readonly<GameState>): void {
@@ -257,6 +281,15 @@ export function updateUpgradeDetail(state: Readonly<GameState>): void {
 
   const buyBtn = document.getElementById('upgrade-detail-buy') as HTMLButtonElement | null
   if (buyBtn && buyBtn.disabled !== !v.buyable) buyBtn.disabled = !v.buyable
+
+  // The preview tracks income live (a generator bought, a debuff landing). Its
+  // markup is rebuilt only when a number in it changes.
+  const previewEl = document.getElementById('upgrade-detail-preview')
+  if (previewEl && shownPreviewHtml !== v.previewHtml) {
+    shownPreviewHtml = v.previewHtml
+    previewEl.innerHTML = v.previewHtml
+    previewEl.hidden = v.previewHtml === ''
+  }
 
   const lockEl = document.getElementById('upgrade-detail-lock')
   if (!lockEl) return
