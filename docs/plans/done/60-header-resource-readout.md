@@ -1,6 +1,6 @@
 # Header resource readout
 
-## Status: WIP · `fix/header-resource-readout` · [#199](https://github.com/yonisimian/incremental-game/pull/199) · option 1 implemented
+## Status: Done (option 1; option 2 waits on player feedback) · 2026-12-19 · `fix/header-resource-readout` · [#199](https://github.com/yonisimian/incremental-game/pull/199)
 
 ---
 
