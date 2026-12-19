@@ -4,10 +4,7 @@
 
 ## Overview
 
-Cookie Clicker–style buildings that passively generate resources.
-Three tiers for **clicker mode only** (idler mode unchanged for now).
-Each tier costs more but produces more.
-Generators are **repeatable** purchases — buy multiple copies; rate scales linearly with count.
+Cookie Clicker–style buildings that passively generate resources. Three tiers for **clicker mode only** (idler mode unchanged for now). Each tier costs more but produces more. Generators are **repeatable** purchases — buy multiple copies; rate scales linearly with count.
 
 ---
 
@@ -119,8 +116,7 @@ for (const gen of mode.generators) {
 }
 ```
 
-Generators contribute **additive** modifiers — they get multiplied by any
-existing multiplicative upgrades (e.g., Multiplier ×2) automatically.
+Generators contribute **additive** modifiers — they get multiplied by any existing multiplicative upgrades (e.g., Multiplier ×2) automatically.
 
 ### 3.3 Initial state (shared/src/modes/index.ts)
 
@@ -154,8 +150,7 @@ export interface PlayerAction {
 
 ### 4.2 No message format changes
 
-`ActionBatchMessage` already carries `PlayerAction[]` — adding a new
-action type + field is backward-compatible.
+`ActionBatchMessage` already carries `PlayerAction[]` — adding a new action type + field is backward-compatible.
 
 ---
 
@@ -200,14 +195,11 @@ Add a new branch:
 
 ### 5.4 No tick changes
 
-Generators produce income via `collectModifiers()` → `computePassiveRates()`
-→ `applyPassiveTick()`. The tick loop already calls this pipeline every 250ms.
-No modifications needed.
+Generators produce income via `collectModifiers()` → `computePassiveRates()` → `applyPassiveTick()`. The tick loop already calls this pipeline every 250ms. No modifications needed.
 
 ### 5.5 Broadcast — no changes needed
 
-`broadcastState()` sends the full `PlayerState` object (which now includes
-`generators`) — no serialization changes required.
+`broadcastState()` sends the full `PlayerState` object (which now includes `generators`) — no serialization changes required.
 
 ---
 
@@ -295,12 +287,7 @@ for (const gid of batch.generatorPurchases) {
 
 ### 6.4 Generator definitions source
 
-Generator definitions are read from `getModeDefinition()` (a shared import),
-**not** from a server-provided field on `RoundStartMessage`. This differs from
-upgrades which are sent in the ROUND_START config message. Rationale: generators
-are always the same per mode and don't vary per round. This avoids touching the
-message protocol. If per-round generator customization is needed later, add a
-`generators` field to `RoundStartMessage.config` at that time.
+Generator definitions are read from `getModeDefinition()` (a shared import), **not** from a server-provided field on `RoundStartMessage`. This differs from upgrades which are sent in the ROUND_START config message. Rationale: generators are always the same per mode and don't vary per round. This avoids touching the message protocol. If per-round generator customization is needed later, add a `generators` field to `RoundStartMessage.config` at that time.
 
 ---
 
@@ -326,28 +313,18 @@ export const generatorsPanel: Panel = {
 - "Cost: Y resource" (next cost, formatted)
 - Buy button (disabled if can't afford)
 
-**bind()**: Event delegation on the generator list container (same
-pattern as `bindUpgradeEvents()` — single delegated click handler).
+**bind()**: Event delegation on the generator list container (same pattern as `bindUpgradeEvents()` — single delegated click handler).
 
-**update()**: Dirty-check the rendered HTML (same `prevHtml` pattern
-as play-panel upgrades) to avoid DOM churn every tick.
+**update()**: Dirty-check the rendered HTML (same `prevHtml` pattern as play-panel upgrades) to avoid DOM churn every tick.
 
 ### 7.2 Register in init.ts (conditionally)
 
-The generators panel should only be registered when the mode has generators.
-Since `initPanels()` runs at startup (before mode is known), registration
-happens at match start instead:
+The generators panel should only be registered when the mode has generators. Since `initPanels()` runs at startup (before mode is known), registration happens at match start instead:
 
-- In `renderPlayingScreen()` (or a new `initMatchPanels(mode)` helper),
-  check `getModeDefinition(mode).generators.length > 0` and conditionally
-  call `registerPanel(1, generatorsPanel)` + unregister on match end.
-- **Simpler alternative**: Always register at slot 1. If the mode has no
-  generators, `render()` shows an empty/locked state. This avoids
-  dynamic registration complexity.
+- In `renderPlayingScreen()` (or a new `initMatchPanels(mode)` helper), check `getModeDefinition(mode).generators.length > 0` and conditionally call `registerPanel(1, generatorsPanel)` + unregister on match end.
+- **Simpler alternative**: Always register at slot 1. If the mode has no generators, `render()` shows an empty/locked state. This avoids dynamic registration complexity.
 
-**Decision**: Always register at slot 1. The panel's `render()` will check
-`generators.length` and show a placeholder if empty ("No generators in this
-mode"). This keeps init.ts simple:
+**Decision**: Always register at slot 1. The panel's `render()` will check `generators.length` and show a placeholder if empty ("No generators in this mode"). This keeps init.ts simple:
 
 ```ts
 import { generatorsPanel } from './generators-panel.js'
@@ -375,21 +352,21 @@ New classes under `/* Generators Panel */`:
 
 ## 8. File Change Summary
 
-| File                                       | Change                                                                                                                                     |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `shared/src/types.ts`                      | Add `GeneratorDefinition`, `generators` to `PlayerState`, `buy_generator` to `ActionType`, `generatorId` to `PlayerAction`                 |
-| `shared/src/modes/types.ts`                | Add `generators` to `ModeDefinition`                                                                                                       |
-| `shared/src/generators.ts`                 | **NEW** — `getGeneratorCost`, `canAffordGenerator`, `applyGeneratorPurchase`                                                               |
-| `shared/src/modes/clicker.ts`              | Add `generators` array (3 defs)                                                                                                            |
-| `shared/src/modes/idler.ts`                | Add `generators: []` (empty — no generators for idler)                                                                                     |
-| `shared/src/modes/index.ts`                | Update `createInitialState` + `collectModifiers` for generators                                                                            |
-| `shared/src/index.ts`                      | Re-export from `generators.ts`                                                                                                             |
-| `server/src/validation.ts`                 | Add `isValidGeneratorPurchase`                                                                                                             |
-| `server/src/match.ts`                      | Handle `buy_generator` action in `processActions`, build `generatorMap`                                                                    |
-| `client/src/game.ts`                       | Add `doBuyGenerator()`, `generators` in `EMPTY_PLAYER_STATE` + `clonePlayerState`, `generatorPurchases` in `PendingBatch` + reconciliation |
-| `client/src/ui/panels/generators-panel.ts` | **NEW** — generators panel                                                                                                                 |
-| `client/src/ui/panels/init.ts`             | Register generators panel at slot 1                                                                                                        |
-| `client/src/style.css`                     | Generator card styles                                                                                                                      |
+| File | Change |
+| --- | --- |
+| `shared/src/types.ts` | Add `GeneratorDefinition`, `generators` to `PlayerState`, `buy_generator` to `ActionType`, `generatorId` to `PlayerAction` |
+| `shared/src/modes/types.ts` | Add `generators` to `ModeDefinition` |
+| `shared/src/generators.ts` | **NEW** — `getGeneratorCost`, `canAffordGenerator`, `applyGeneratorPurchase` |
+| `shared/src/modes/clicker.ts` | Add `generators` array (3 defs) |
+| `shared/src/modes/idler.ts` | Add `generators: []` (empty — no generators for idler) |
+| `shared/src/modes/index.ts` | Update `createInitialState` + `collectModifiers` for generators |
+| `shared/src/index.ts` | Re-export from `generators.ts` |
+| `server/src/validation.ts` | Add `isValidGeneratorPurchase` |
+| `server/src/match.ts` | Handle `buy_generator` action in `processActions`, build `generatorMap` |
+| `client/src/game.ts` | Add `doBuyGenerator()`, `generators` in `EMPTY_PLAYER_STATE` + `clonePlayerState`, `generatorPurchases` in `PendingBatch` + reconciliation |
+| `client/src/ui/panels/generators-panel.ts` | **NEW** — generators panel |
+| `client/src/ui/panels/init.ts` | Register generators panel at slot 1 |
+| `client/src/style.css` | Generator card styles |
 
 ---
 
@@ -414,16 +391,7 @@ New classes under `/* Generators Panel */`:
 - **Generator-specific upgrades** — e.g., "Double cursor output". Can add later.
 - **Visual production indicators** — e.g., floating "+0.5/s" per tick. Nice-to-have.
 - **Balance tuning** — Costs and rates above are initial values; will need playtesting.
-- **Idler generators** — The infrastructure supports any mode having generators
-  (via `ModeDefinition.generators`), but idler mode ships with `generators: []`.
-  Can add idler-specific generators in a follow-up.
-- **Bot generator purchases** — The bot strategy (`server/src/bot.ts`) currently
-  only buys upgrades. Teaching it to buy generators requires strategy tuning
-  (when to invest in generators vs. upgrades). Out of scope for this commit;
-  tracked for a follow-up.
-- **End-of-round stats for generators** — `player.stats` currently tracks
-  `upgradesPurchased`. Generator purchases are not tracked in stats.
-  Can be added in a follow-up.
-- **Per-round generator customization** — Generator definitions are read from
-  `getModeDefinition()`, not from `RoundStartMessage`. If custom per-round
-  generators are needed later, extend the message protocol then.
+- **Idler generators** — The infrastructure supports any mode having generators (via `ModeDefinition.generators`), but idler mode ships with `generators: []`. Can add idler-specific generators in a follow-up.
+- **Bot generator purchases** — The bot strategy (`server/src/bot.ts`) currently only buys upgrades. Teaching it to buy generators requires strategy tuning (when to invest in generators vs. upgrades). Out of scope for this commit; tracked for a follow-up.
+- **End-of-round stats for generators** — `player.stats` currently tracks `upgradesPurchased`. Generator purchases are not tracked in stats. Can be added in a follow-up.
+- **Per-round generator customization** — Generator definitions are read from `getModeDefinition()`, not from `RoundStartMessage`. If custom per-round generators are needed later, extend the message protocol then.

@@ -61,8 +61,7 @@ Shared functions should compute:
 - `getUpgradeBulkCost(def, currentLevel, levelsToBuy)`
 - `getMaxAffordableUpgradeLevels(def, currentLevel, budget)`
 
-For `exponential` scaling, use geometric-series formulas.
-For `linear` scaling, use arithmetic-series formulas.
+For `exponential` scaling, use geometric-series formulas. For `linear` scaling, use arithmetic-series formulas.
 
 ---
 
@@ -102,8 +101,7 @@ Upgrade cards should show:
 - next-level cost
 - bulk cost for max purchasable levels when `buy-max` is enabled
 
-When an upgrade is capped, show `Maxed`.
-For dynamic-cost upgrades, show `Cost increases each level` in a tooltip.
+When an upgrade is capped, show `Maxed`. For dynamic-cost upgrades, show `Cost increases each level` in a tooltip.
 
 ---
 

@@ -91,13 +91,13 @@ This gives a **starting point** for the cost. Fine-tune it by running a chain tr
 
 ## 2. The Five Design Levers
 
-| #   | Lever                      | What it controls                                                                                                         | Target                                         |
-| --- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
-| 1   | **Time-to-first-decision** | How long before the player can buy _something_. Too fast = no anticipation. Too slow = boredom.                          | **8–15 seconds** in a 60s round                |
-| 2   | **Decision density**       | Number of meaningful choices per round. Fewer = scripted experience. More = overwhelming.                                | **3–5 decisions** in a 60s round               |
-| 3   | **Opportunity cost**       | Choosing path A should cost you path B. This is the engine of interesting play.                                          | Every purchase should have a visible trade-off |
-| 4   | **Strategy parity**        | Multiple viable paths should yield similar total scores (within ~10–15%). If one path dominates, there's no real choice. | ≥ 2 viable strategies within 10–15% score      |
-| 5   | **Growth curve shape**     | Score-over-time should be convex (accelerating). Early seconds are cheap; final seconds are where investment pays off.   | Exponential-ish, not linear                    |
+| # | Lever | What it controls | Target |
+| --- | --- | --- | --- |
+| 1 | **Time-to-first-decision** | How long before the player can buy _something_. Too fast = no anticipation. Too slow = boredom. | **8–15 seconds** in a 60s round |
+| 2 | **Decision density** | Number of meaningful choices per round. Fewer = scripted experience. More = overwhelming. | **3–5 decisions** in a 60s round |
+| 3 | **Opportunity cost** | Choosing path A should cost you path B. This is the engine of interesting play. | Every purchase should have a visible trade-off |
+| 4 | **Strategy parity** | Multiple viable paths should yield similar total scores (within ~10–15%). If one path dominates, there's no real choice. | ≥ 2 viable strategies within 10–15% score |
+| 5 | **Growth curve shape** | Score-over-time should be convex (accelerating). Early seconds are cheap; final seconds are where investment pays off. | Exponential-ish, not linear |
 
 ### Expanded Notes
 
@@ -201,10 +201,10 @@ Numbers can be correct and the game can still feel bad. After the math checks ou
 
 **Production rates** (per second, by highlight state and upgrades):
 
-| Highlight | 🪵 Wood (no upgrades) | 🪵 Wood (+TR) | 🪵 Wood (+TR +SA) | 🪵 Wood (+TR +SA +LM) | 🍺 Ale                 |
-| --------- | --------------------- | ------------- | ----------------- | --------------------- | ---------------------- |
-| 🪵 Wood   | 2                     | 4             | 8                 | 16                    | 1                      |
-| 🍺 Ale    | 1                     | 2             | 2                 | 4                     | 2 (no SA), 4 (with SA) |
+| Highlight | 🪵 Wood (no upgrades) | 🪵 Wood (+TR) | 🪵 Wood (+TR +SA) | 🪵 Wood (+TR +SA +LM) | 🍺 Ale |
+| --- | --- | --- | --- | --- | --- |
+| 🪵 Wood | 2 | 4 | 8 | 16 | 1 |
+| 🍺 Ale | 1 | 2 | 2 | 4 | 2 (no SA), 4 (with SA) |
 
 Production rates are unchanged — only upgrade costs were adjusted.
 
@@ -212,12 +212,12 @@ Production rates are unchanged — only upgrade costs were adjusted.
 
 **Upgrades:**
 
-| Upgrade            | Old Cost | New Cost  | Currency | Rationale                                            |
-| ------------------ | -------- | --------- | -------- | ---------------------------------------------------- |
-| 🪓 Sharpened Axes  | 40 🪵    | **30 🪵** | wood     | Lower spend fraction; make SA-first viable           |
-| 🏗️ Lumber Mill     | 120 🪵   | **80 🪵** | wood     | Spend fraction 0.99 → ~0.61; buy earlier, more slack |
-| 🍻 Tavern Recruits | 10 🍺    | **15 🍺** | ale      | Make ale detour a real decision (7.5s vs 5s)         |
-| 🫗 Liquid Courage  | 35 🍺    | **20 🍺** | ale      | Reachable via passive ale trickle (~20s at 1/s)      |
+| Upgrade | Old Cost | New Cost | Currency | Rationale |
+| --- | --- | --- | --- | --- |
+| 🪓 Sharpened Axes | 40 🪵 | **30 🪵** | wood | Lower spend fraction; make SA-first viable |
+| 🏗️ Lumber Mill | 120 🪵 | **80 🪵** | wood | Spend fraction 0.99 → ~0.61; buy earlier, more slack |
+| 🍻 Tavern Recruits | 10 🍺 | **15 🍺** | ale | Make ale detour a real decision (7.5s vs 5s) |
+| 🫗 Liquid Courage | 35 🍺 | **20 🍺** | ale | Reachable via passive ale trickle (~20s at 1/s) |
 
 ### Simulation Results (post-balance)
 
@@ -281,14 +281,8 @@ _This section grows as we iterate. Each entry captures a specific insight from b
 
 ### Lesson 1: Spend Fraction is the Best Single Diagnostic
 
-**Date:** 2026-04-19
-**Context:** First balance pass — the All-In strategy dominated at 100% with all others below 85%.
-**Observation:** The root cause of most problems traced back to spend fractions near 1.0. When SA costs 98% and LM costs 99% of accumulated resources: no timing slack (1s delay cascades), no alternative paths (no leftover resources for detours), and no room for LC (ale can't accumulate if you're always broke on wood). Lowering costs to hit 0.6–0.7 spend fraction fixed strategy parity, timing flexibility, and LC viability simultaneously.
-**Conclusion:** When multiple balance problems seem unrelated, check spend fraction first. It's the tightest binding constraint — loosening it often resolves several issues at once.
+**Date:** 2026-04-19 **Context:** First balance pass — the All-In strategy dominated at 100% with all others below 85%. **Observation:** The root cause of most problems traced back to spend fractions near 1.0. When SA costs 98% and LM costs 99% of accumulated resources: no timing slack (1s delay cascades), no alternative paths (no leftover resources for detours), and no room for LC (ale can't accumulate if you're always broke on wood). Lowering costs to hit 0.6–0.7 spend fraction fixed strategy parity, timing flexibility, and LC viability simultaneously. **Conclusion:** When multiple balance problems seem unrelated, check spend fraction first. It's the tightest binding constraint — loosening it often resolves several issues at once.
 
 ### Lesson 2: Constants Can't Fix Missing Content
 
-**Date:** 2026-04-19
-**Context:** Tried to address the "dead back half" (idle from ~29s) through cost reductions.
-**Observation:** Lower costs moved purchases earlier (LM at 23s instead of 29s), making the dead window _larger_ (36.7s instead of 31.2s). No arrangement of four upgrades can fill a 60-second round when the optimal strategy completes all purchases by second 23.
-**Conclusion:** If the problem is "nothing to do in phase X", the answer is new content for phase X, not tweaking existing content. Constants-only passes are for parity and timing; they can't conjure decisions that don't exist.
+**Date:** 2026-04-19 **Context:** Tried to address the "dead back half" (idle from ~29s) through cost reductions. **Observation:** Lower costs moved purchases earlier (LM at 23s instead of 29s), making the dead window _larger_ (36.7s instead of 31.2s). No arrangement of four upgrades can fill a 60-second round when the optimal strategy completes all purchases by second 23. **Conclusion:** If the problem is "nothing to do in phase X", the answer is new content for phase X, not tweaking existing content. Constants-only passes are for parity and timing; they can't conjure decisions that don't exist.

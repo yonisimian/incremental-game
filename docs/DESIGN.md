@@ -212,17 +212,17 @@ The prototype's 3 upgrades (clicker) and 6 upgrades (idler, including a tree wit
 
 ### Summary
 
-| Layer        | Technology              | Version   | Rationale                                          |
-| ------------ | ----------------------- | --------- | -------------------------------------------------- |
-| Language     | TypeScript              | ~6.x      | Type safety shared across client & server          |
-| Client       | Vanilla TS + HTML + CSS | —         | Maximum portability, no framework overhead         |
-| Client Build | Vite                    | ~8.x      | Fast dev server, native TS support, HMR            |
-| Server       | Node.js                 | ≥20.19    | Same language as client, Render native runtime     |
-| WebSocket    | `ws`                    | ~8.x      | Blazing fast, 22.7k★, thoroughly tested WS library |
-| Pkg Manager  | pnpm                    | ~10.x     | Workspace support for monorepo shared types        |
-| VCS          | Git + GitHub            | —         | Render auto-deploys from GitHub on push            |
-| Deploy       | Render                  | Free tier | $0 hosting — static site + WS web service          |
-| Server Dev   | `tsx`                   | latest    | TypeScript execution for Node.js (dev-only)        |
+| Layer | Technology | Version | Rationale |
+| --- | --- | --- | --- |
+| Language | TypeScript | ~6.x | Type safety shared across client & server |
+| Client | Vanilla TS + HTML + CSS | — | Maximum portability, no framework overhead |
+| Client Build | Vite | ~8.x | Fast dev server, native TS support, HMR |
+| Server | Node.js | ≥20.19 | Same language as client, Render native runtime |
+| WebSocket | `ws` | ~8.x | Blazing fast, 22.7k★, thoroughly tested WS library |
+| Pkg Manager | pnpm | ~10.x | Workspace support for monorepo shared types |
+| VCS | Git + GitHub | — | Render auto-deploys from GitHub on push |
+| Deploy | Render | Free tier | $0 hosting — static site + WS web service |
+| Server Dev | `tsx` | latest | TypeScript execution for Node.js (dev-only) |
 
 ### TypeScript (~6.x)
 
@@ -331,13 +331,13 @@ Both services deploy from the **same GitHub repo** (monorepo). Render's `buildFi
 
 #### Static Site (Client)
 
-| Setting        | Value                                                                                               |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| Type           | Static Site                                                                                         |
-| Root Directory | _(not set — repo root)_                                                                             |
-| Build Command  | `corepack enable && pnpm install && pnpm --filter @game/shared build && pnpm --filter client build` |
-| Publish Dir    | `client/dist`                                                                                       |
-| Cost           | $0 (static sites are always free)                                                                   |
+| Setting | Value |
+| --- | --- |
+| Type | Static Site |
+| Root Directory | _(not set — repo root)_ |
+| Build Command | `corepack enable && pnpm install && pnpm --filter @game/shared build && pnpm --filter client build` |
+| Publish Dir | `client/dist` |
+| Cost | $0 (static sites are always free) |
 
 - Produces a static `dist/` folder — just HTML, JS, CSS
 - Served from Render's CDN with automatic SSL (`https://your-game.onrender.com`)
@@ -346,15 +346,15 @@ Both services deploy from the **same GitHub repo** (monorepo). Render's `buildFi
 
 #### Web Service (Server)
 
-| Setting        | Value                                                                                               |
-| -------------- | --------------------------------------------------------------------------------------------------- |
-| Type           | Web Service                                                                                         |
-| Runtime        | Node                                                                                                |
-| Instance Type  | Free                                                                                                |
-| Root Directory | _(not set — repo root)_                                                                             |
-| Build Command  | `corepack enable && pnpm install && pnpm --filter @game/shared build && pnpm --filter server build` |
-| Start Command  | `node server/dist/main.js`                                                                          |
-| Cost           | $0 (750 free instance hours/month)                                                                  |
+| Setting | Value |
+| --- | --- |
+| Type | Web Service |
+| Runtime | Node |
+| Instance Type | Free |
+| Root Directory | _(not set — repo root)_ |
+| Build Command | `corepack enable && pnpm install && pnpm --filter @game/shared build && pnpm --filter server build` |
+| Start Command | `node server/dist/main.js` |
+| Cost | $0 (750 free instance hours/month) |
 
 - Binds to `process.env.PORT` (default: 10000) — required by Render
 - Serves both HTTP (health check at `/`) and WebSocket (upgrade at `/ws`) on the same port
@@ -405,14 +405,14 @@ Pushing this file to GitHub and clicking "New Blueprint" in Render creates both 
 
 ### Render Free Tier Limits
 
-| Resource               | Limit                        | Impact                                        |
-| ---------------------- | ---------------------------- | --------------------------------------------- |
-| Instance hours         | 750/month                    | ~24h/day if always on; sleeps when idle       |
-| Idle spin-down         | After 15 min no traffic      | ~60s cold start on next visit                 |
-| Bandwidth              | 100 GB/month included        | More than enough for 2 players                |
-| Build pipeline minutes | 500/month                    | Each build takes ~1-2 minutes                 |
-| Ephemeral filesystem   | Lost on every restart/deploy | No issue — game state is in-memory only       |
-| SSL                    | Automatic, free              | `wss://` for WebSocket, `https://` for client |
+| Resource | Limit | Impact |
+| --- | --- | --- |
+| Instance hours | 750/month | ~24h/day if always on; sleeps when idle |
+| Idle spin-down | After 15 min no traffic | ~60s cold start on next visit |
+| Bandwidth | 100 GB/month included | More than enough for 2 players |
+| Build pipeline minutes | 500/month | Each build takes ~1-2 minutes |
+| Ephemeral filesystem | Lost on every restart/deploy | No issue — game state is in-memory only |
+| SSL | Automatic, free | `wss://` for WebSocket, `https://` for client |
 
 ### Client → Server Connection
 
@@ -420,8 +420,7 @@ Pushing this file to GitHub and clicking "New Blueprint" in Render creates both 
 - Must use `wss://` (not `ws://`) — Render terminates SSL at the load balancer and forwards as `ws://` internally
 - The server URL is injected into the client via Vite's env variables:
   - `client/.env.production`: `VITE_WS_URL=wss://incremental-server.onrender.com/ws`
-  - `client/.env.development`: leaves `VITE_WS_URL` unset, so dev falls back to
-    `ws://<page host>:10000/ws` and works from other devices on the LAN
+  - `client/.env.development`: leaves `VITE_WS_URL` unset, so dev falls back to `ws://<page host>:10000/ws` and works from other devices on the LAN
   - Accessed in code as `import.meta.env.VITE_WS_URL`
 
 ---
@@ -694,23 +693,23 @@ A taxonomy of every bonus/upgrade system planned for the game, their relationshi
 
 Every ability that affects currency falls into exactly one **effect type**:
 
-| Effect Type   | What it does                             | Examples                                           |
-| ------------- | ---------------------------------------- | -------------------------------------------------- |
-| **Generate**  | Creates currency directly or indirectly  | "+100 wood", "each click worth 2× for 10s"         |
-| **Transmute** | Converts one currency into another       | "Convert 15 ale into a wood chopper"               |
-| **Sabotage**  | Destroys currency, mostly the opponent's | "Sacrifice 20 ale to reduce opponent's wood by 30" |
+| Effect Type | What it does | Examples |
+| --- | --- | --- |
+| **Generate** | Creates currency directly or indirectly | "+100 wood", "each click worth 2× for 10s" |
+| **Transmute** | Converts one currency into another | "Convert 15 ale into a wood chopper" |
+| **Sabotage** | Destroys currency, mostly the opponent's | "Sacrifice 20 ale to reduce opponent's wood by 30" |
 
 > **Note**: a _tier_ (passive auto-generator, à la Cookie Clicker) is always a generate-type bonus.
 
 ### Bonus Systems
 
-| System            | Layer  | When it applies   | Description                                                                                                   |
-| ----------------- | ------ | ----------------- | ------------------------------------------------------------------------------------------------------------- |
-| **Upgrade tree**  | Direct | During match      | Purchasable bonuses with dependency edges. Can be generate, transmute, or sabotage.                           |
-| **Tiers**         | Direct | During match      | Passive auto-generators bought with currency. Each tier produces more than the last. Always generate-type.    |
-| **Ability cards** | Direct | Pre-match + match | Chosen before the match from a limited hand. Activatable during the round. Can be any effect type.            |
-| **Perks**         | Meta   | Pre-match         | Passive amplifiers chosen before the match. Multiply or enhance other systems rather than producing currency. |
-| **Prestige**      | Meta   | Mid-match         | Voluntary currency reset in exchange for permanent multipliers for the rest of the round.                     |
+| System | Layer | When it applies | Description |
+| --- | --- | --- | --- |
+| **Upgrade tree** | Direct | During match | Purchasable bonuses with dependency edges. Can be generate, transmute, or sabotage. |
+| **Tiers** | Direct | During match | Passive auto-generators bought with currency. Each tier produces more than the last. Always generate-type. |
+| **Ability cards** | Direct | Pre-match + match | Chosen before the match from a limited hand. Activatable during the round. Can be any effect type. |
+| **Perks** | Meta | Pre-match | Passive amplifiers chosen before the match. Multiply or enhance other systems rather than producing currency. |
+| **Prestige** | Meta | Mid-match | Voluntary currency reset in exchange for permanent multipliers for the rest of the round. |
 
 **Direct** systems produce, convert, or destroy currency. **Meta** systems amplify direct systems.
 
@@ -718,9 +717,9 @@ Every ability that affects currency falls into exactly one **effect type**:
 
 Ability cards can additionally belong to a **class** that describes _how_ they deliver their bonus:
 
-| Class          | Mechanic                                          | Example                                  |
-| -------------- | ------------------------------------------------- | ---------------------------------------- |
-| **Randomizer** | Outcome depends on RNG                            | "Gain between 10–50 ale"                 |
+| Class | Mechanic | Example |
+| --- | --- | --- |
+| **Randomizer** | Outcome depends on RNG | "Gain between 10–50 ale" |
 | **Rhythmical** | Requires tapping in a specific rhythm to activate | "Tap 4 beats at 120 BPM to gain 40 wood" |
 
 Perks can target specific effect types or card classes. For example, a perk like _"Randomizers yield 10% more"_ would turn "gain 10–50 ale" into "gain 11–55 ale."

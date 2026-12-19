@@ -30,8 +30,7 @@ multiplier = min(1 + factor × elapsedSeconds, cap)
            = min(1 + (1/60) × elapsedSeconds, 10)
 ```
 
-At factor = 1/60, the multiplier reaches 10× after 540 seconds (9 minutes).
-In a 35-second timed round it reaches ≈ 1.58× if bought immediately.
+At factor = 1/60, the multiplier reaches 10× after 540 seconds (9 minutes). In a 35-second timed round it reaches ≈ 1.58× if bought immediately.
 
 ### Implementation Notes
 
@@ -44,14 +43,7 @@ In a 35-second timed round it reaches ≈ 1.58× if bought immediately.
 
 ### Status: superseded
 
-The original `u12` was wiped with the rest of the PoC tree (Phase 0), and the
-mechanic is now data-driven — see `shared/src/time-bonus.ts` and the
-`timeScaledModifier` / `timeFactorBoost` / `timeRetroactive` effects, wired to the
-idler's `ae-mf-ar-time` → `ae-atf` → `ae-tf-retro` branch. Two notes on the
-differences: the purchase timeline is `meta.purchaseTimes` (an array per upgrade,
-so a repeatable boost's levels can be dated individually), and there is no
-`globalMultiplier` field any more (removed in plan 27) — a clock targets each
-resource's rate, one effect ref per resource.
+The original `u12` was wiped with the rest of the PoC tree (Phase 0), and the mechanic is now data-driven — see `shared/src/time-bonus.ts` and the `timeScaledModifier` / `timeFactorBoost` / `timeRetroactive` effects, wired to the idler's `ae-mf-ar-time` → `ae-atf` → `ae-tf-retro` branch. Two notes on the differences: the purchase timeline is `meta.purchaseTimes` (an array per upgrade, so a repeatable boost's levels can be dated individually), and there is no `globalMultiplier` field any more (removed in plan 27) — a clock targets each resource's rate, one effect ref per resource.
 
 ### Future Considerations
 

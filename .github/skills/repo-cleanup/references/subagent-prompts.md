@@ -1,9 +1,6 @@
 # Subagent prompts for the cleanup pass
 
-Dispatch these in parallel (`Explore` agent, READ-ONLY), one per area:
-`shared/src` · `server/src` + `scripts` + `client/src/*.ts` + `client/src/stats`
-· `client/src/ui` + `client/src/style.css` · `client/src/dev` + `dev.css`.
-Substitute `<AREA>`. Their output is a set of **leads**: verify every one.
+Dispatch these in parallel (`Explore` agent, READ-ONLY), one per area: `shared/src` · `server/src` + `scripts` + `client/src/*.ts` + `client/src/stats` · `client/src/ui` + `client/src/style.css` · `client/src/dev` + `dev.css`. Substitute `<AREA>`. Their output is a set of **leads**: verify every one.
 
 ## A. Structure (duplication, dead code, simplification)
 
