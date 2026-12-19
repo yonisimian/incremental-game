@@ -17,6 +17,11 @@ const CLOSE_FALLBACK_MS = 250
  */
 const openStack: HTMLElement[] = []
 
+/** The topmost open dialog's overlay, or `null` when none is open. */
+export function topModal(): HTMLElement | null {
+  return openStack.at(-1) ?? null
+}
+
 interface ModalOptions {
   /** A near-full-screen dialog, for content that needs the room (the upgrade tree). */
   readonly wide?: boolean

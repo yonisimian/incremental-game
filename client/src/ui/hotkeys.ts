@@ -12,6 +12,7 @@ import { canBuy } from './helpers.js'
 import { switchToPanel, switchToPanelRelative } from './panels.js'
 import { SETTINGS_PANEL_INDEX } from './mode-ui.js'
 import { isUpgradeDetailOpen, closeUpgradeDetail } from './upgrade-detail.js'
+import { topModal } from './modal.js'
 import {
   getModeDefinition,
   getUpgradeCostTotal,
@@ -72,6 +73,21 @@ export function initHotkeys(): void {
     if (e.key.toLowerCase() === 'p' && state.screen === 'playing' && state.mode && state.vsBot) {
       e.preventDefault()
       togglePause()
+      return
+    }
+
+    // Backspace — back out to the whole upgrade map, like its ⤢ button. The map
+    // in front: the tree reader's when a dialog is open, else the in-game
+    // panel's. Only while the button shows (zoomed in), and not under a popup.
+    if (e.key === 'Backspace' && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      const scope = topModal() ?? document.getElementById('panel-container')
+      const overview = scope?.querySelector<HTMLElement>(
+        '.tree-viewport.zoomed-in .tree-overview-btn',
+      )
+      if (overview && !isUpgradeDetailOpen()) {
+        e.preventDefault()
+        overview.click()
+      }
       return
     }
 
