@@ -125,7 +125,7 @@ export const SLIDES: readonly Slide[] = [
     body: () => `
       <p>The ${tab(upgradeTreePanel.label)} tab holds the upgrade tree. Upgrades raise your
       income, unlock new ways to play, and open new tabs.</p>
-      <p>The tree is a map of islands. Tap one to fly there, and ⤢ (or <kbd>Backspace</kbd>) to
+      <p>The tree is a map of islands. Tap one to fly there, and ⤢<span class="kbd-hint"> (or <kbd>Backspace</kbd>)</span> to
       see them all, each with a count of what you can buy on it.</p>
       <p>Tap any upgrade to read what it does. <kbd>C</kbd> buys everything you can afford.</p>`,
   },

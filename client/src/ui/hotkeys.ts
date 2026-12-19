@@ -86,7 +86,8 @@ export function initHotkeys(): void {
       )
       if (overview && !isUpgradeDetailOpen()) {
         e.preventDefault()
-        overview.click()
+        // A held key would restart the flight every repeat.
+        if (!e.repeat) overview.click()
       }
       return
     }
