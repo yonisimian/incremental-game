@@ -1,6 +1,6 @@
 # Upgrades that raise another upgrade's level limit
 
-## Status: WIP · `feat/meta-upgrade`
+## Status: WIP · `feat/meta-upgrade` · [#209](https://github.com/yonisimian/incremental-game/pull/209)
 
 Grown from the board card "meta upgrade" in Monday ([Trello](https://trello.com/c/CbnSf2c6)), which this plan replaces: "upgrade to increase the limit of one or some other upgrades level, so I can buy more of these upgrades".
 
