@@ -62,13 +62,14 @@ The card asks for the highlight UI to be "less appealing": less prominent than t
  │     Wood      │ │      Ale      │
  └───────────────┘ └───────────────┘
    ╭────╮
-   │ 🪵 │  ▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱  🪔        ← highlight button + battery meter
+   │ 🪵 │  ×2  ▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱  🪔     ← highlight button, multiplier, battery meter
    ╰────╯
 ```
 
 - **The button** is round, on the left, and shows the icon of the highlighted resource. Each click moves to the next of three modes: 🪵 Wood, 🍺 Ale, and released (nothing highlighted). That is the same cycle Tab already runs (each resource, then released), so the mouse and the key agree. The button carries the `Tab` hint on desktop, like the click cards' `Space`.
-- **Released** shows a dimmed 🔎: nothing is boosted and, with the battery, it is charging.
-- **The battery meter** sits to the right of the button and fills the rest of the row, once the battery unlocks. It drains while something is highlighted and fills while nothing is. It is lit while charged (the battery factor applies) and dim when empty. The exact charge goes in its tooltip and its `meter` role. The extrapolating animation in [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts) is kept; only its markup changes.
+- **Released** dims the button. It shows 🔎 before the battery unlocks, and the lantern 🪔 after, since releasing is then what charges it.
+- **The multiplier** sits between the button and the meter, e.g. `×2`: the same figure as the data panel's (the highlight's factor with the lantern's share, red when an incoming debuff holds it down), and a dimmed `×1` while released.
+- **The battery meter** sits to the right of the button and fills the rest of the row, once the battery unlocks. It drains while something is highlighted and fills while nothing is. It turns red at the edge when empty. The time left (or to full) is its tooltip and its `meter` value, rather than text beside it. The extrapolating animation in [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts) is kept; only its markup changes.
 - **Before the battery unlocks**, the row is just the button. **Before the highlight unlocks**, there is no row, as today.
 - **Accessibility:** the button's label names the state and the action, e.g. "Highlighting Wood. Switch to Ale". A switch is announced through the label change.
 
@@ -85,7 +86,7 @@ The header stays exactly as it is.
 
 - [play-panel.ts](../../../client/src/ui/panels/play-panel.ts): the highlight slot renders the row (button + meter) instead of the selector cards and the bar; clicking the button calls a new `cycleHighlight()`.
 - [game.ts](../../../client/src/game.ts): `cycleHighlight()`, the "next mode" step that Tab uses today, moved out of [hotkeys.ts](../../../client/src/ui/hotkeys.ts) so the key and the button share it.
-- [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts): new markup for the meter (no icon block, no number); the anchor, prediction and rAF loop stay.
+- [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts): new markup for the meter (the 🪔 moves to its end, the number to its tooltip); the anchor, prediction and rAF loop stay.
 - [style.css](../../../client/src/style.css): the row, the round button and its released state, the meter; `.currency-card*` and the old `.battery-bar*` layout go.
 - e2e: ACT-04 checks `#card-r1` for the highlighted class; it moves to the button showing 🍺.
 
@@ -96,8 +97,8 @@ The header stays exactly as it is.
 - The battery's pure logic tests ([battery-bar.test.ts](../../../client/tests/battery-bar.test.ts)) stay as they are.
 - e2e: ACT-04 on the button.
 
-### Open questions
+### Decisions
 
-1. **The released icon:** a dimmed 🔎 (proposed), or something else, such as the lantern 🪔 to say "charging"?
-2. **The highlight factor:** show it (e.g. `×2`) in the button's tooltip, or nowhere? The header rate already includes it.
-3. **Shipping:** both parts in one PR (proposed, since Part 2 builds on Part 1's slot), or Part 1 first on its own?
+- Released shows a dimmed 🔎, and a dimmed 🪔 once the battery is unlocked.
+- The multiplier sits between the button and the meter.
+- Both parts ship in one PR.
