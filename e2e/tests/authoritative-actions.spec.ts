@@ -155,7 +155,7 @@ test('ACT-04 Tab highlight action persists after a server broadcast', async ({ p
   await actor.page.locator('.playing-top').click()
   const sentBefore = wire.sent('ACTION_BATCH').length
   await actor.page.keyboard.press('Tab')
-  await expect(actor.page.locator('#card-r1')).toHaveClass(/highlighted/u)
+  await expect(actor.page.locator('#highlight-btn-icon')).toHaveText('🍺')
 
   let highlightSeq: number | undefined
   await expect
@@ -172,7 +172,7 @@ test('ACT-04 Tab highlight action persists after a server broadcast', async ({ p
     })
     .toEqual(expect.any(Number))
   await expect.poll(() => acknowledgedState(wire, highlightSeq!)?.player.meta.highlight).toBe('r1')
-  await expect(actor.page.locator('#card-r1')).toHaveClass(/highlighted/u)
+  await expect(actor.page.locator('#highlight-btn-icon')).toHaveText('🍺')
 })
 
 test('ACT-05 excess rapid clicks reconcile down to the server-accepted state', async ({

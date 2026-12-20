@@ -706,14 +706,83 @@ body {
   border-color: var(--accent);
 }
 
-/* Highlight battery — the "lantern" bar above the currency cards */
+/* Highlight row (Play panel, under the click cards): the round highlight
+   button, its multiplier, then the lantern meter filling the rest of the line. */
 
-.battery-bar {
+.highlight-row {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
+  gap: 0.75rem;
   width: 100%;
-  margin-bottom: 0.75rem;
+  /* Lines up with the click cards, which keep this inset for their pulse. */
+  padding-inline: 1.5rem;
+}
+
+.highlight-btn {
+  position: relative;
+  flex: none;
+  width: 3.25rem;
+  height: 3.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 1.6rem;
+  line-height: 1;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.35);
+  cursor: pointer;
+  font-family: inherit;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.highlight-btn:hover {
+  border-color: var(--text);
+}
+
+/* Released: nothing is boosted, so the button steps back. */
+.highlight-btn.released {
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.highlight-btn.released .highlight-btn-icon {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.highlight-btn-hotkey {
+  position: absolute;
+  right: -0.45rem;
+  bottom: -0.35rem;
+}
+
+.highlight-mult {
+  min-width: 2.75rem;
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.highlight-mult.released {
+  color: var(--text-dim);
+}
+
+.highlight-mult.debuffed {
+  color: var(--danger);
+}
+
+.battery-bar {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
 }
 
 .battery-bar-icon {
@@ -747,25 +816,6 @@ body {
   border-color: var(--danger);
 }
 
-.battery-bar-value {
-  min-width: 5.5rem;
-  text-align: right;
-  font-size: 0.65rem;
-  font-weight: 600;
-  font-family: monospace;
-  color: var(--text-dim);
-}
-
-/* Currency cards (idler mode) */
-
-.currency-cards {
-  display: flex;
-  gap: 1rem;
-  width: 100%;
-  margin: auto 0;
-  position: relative;
-}
-
 /* Keyboard-hint badge (Space / Tab / Z) */
 kbd {
   font-size: 0.55rem;
@@ -780,71 +830,12 @@ kbd {
   box-shadow: 0 1px 0 var(--border);
 }
 
-.cards-hotkey {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 1;
-}
-
-.currency-card {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.75rem 0.5rem;
-  background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
-  color: var(--text);
-  font-family: inherit;
-}
-
-.currency-card:hover {
-  border-color: var(--text-dim);
-}
-
-.currency-card.highlighted {
-  border-color: var(--accent);
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.35);
-}
-
-.currency-card:disabled {
-  cursor: default;
-  opacity: 0.7;
-}
-
-.card-emoji {
-  font-size: 1.8rem;
-}
-
-.card-name {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-}
-
-.card-balance {
-  font-size: 1.4rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Click cards (clicker upgrades) — sized like currency cards */
+/* Click cards */
 
 .click-cards {
   display: flex;
   gap: 1rem;
   width: 100%;
-  margin-top: 1rem;
   position: relative;
   /* Horizontal breathing room so the edge cards' click pulse (scale 1.08 +
      glow) isn't clipped by the panel container's `overflow-x: clip`. */
@@ -1123,14 +1114,24 @@ kbd {
   gap: 1rem;
 }
 
-/* Play panel content wrapper: stacks the selector + click cards, preserving the
-   centered column layout the panel container gives its direct children. */
+/* Play panel content wrapper: stacks its fixed slots (click cards, then the
+   highlight row), preserving the centered column layout the panel container
+   gives its direct children. */
 .play-content {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1rem;
   width: 100%;
+}
+
+.play-slot {
+  width: 100%;
+}
+
+/* A slot whose gate is still closed takes no room (and no gap). */
+.play-slot:empty {
+  display: none;
 }
 
 .panel-placeholder {

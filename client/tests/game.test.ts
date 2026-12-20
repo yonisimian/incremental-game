@@ -1214,15 +1214,23 @@ describe('game.ts', () => {
       expect(game.getState().player.meta.highlight).toBeNull()
     })
 
-    it('toggles the held resource off and a different one on', () => {
+    it('cycles each resource, then released, then round again', () => {
       enterIdlerPlaying(game)
       unlockHighlight(game)
-      game.toggleHighlight('r0') // already held → release
-      expect(game.getState().player.meta.highlight).toBeNull()
-      game.toggleHighlight('r1') // nothing held → select
-      expect(game.getState().player.meta.highlight).toBe('r1')
-      game.toggleHighlight('r0') // a different one held → switch, not release
       expect(game.getState().player.meta.highlight).toBe('r0')
+      game.cycleHighlight()
+      expect(game.getState().player.meta.highlight).toBe('r1')
+      game.cycleHighlight()
+      expect(game.getState().player.meta.highlight).toBeNull()
+      game.cycleHighlight()
+      expect(game.getState().player.meta.highlight).toBe('r0')
+    })
+
+    it('does not cycle while the highlight is locked', () => {
+      enterIdlerPlaying(game)
+      const before = game.getState().player.meta.highlight
+      game.cycleHighlight()
+      expect(game.getState().player.meta.highlight).toBe(before)
     })
   })
 

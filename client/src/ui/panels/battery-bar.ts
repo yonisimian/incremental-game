@@ -1,5 +1,8 @@
 /**
- * The highlight-battery ("lantern") bar shown above the highlight selector.
+ * The highlight-battery ("lantern") meter, in the Play panel's highlight row to
+ * the right of the highlight button and its multiplier. The time left (or to
+ * full) is its tooltip and its accessible value rather than text beside it, so
+ * the row stays one compact line.
  *
  * The charge is authoritative server state (`meta.hlCharge`) arriving on each
  * `STATE_UPDATE` — every 500 ms. A meter redrawn only on those snapshots visibly
@@ -24,7 +27,6 @@ import type { BatteryParams } from '@game/shared'
 import { getConfirmedHighlight } from '../../game.js'
 import type { GameState } from '../../game.js'
 import { formatNumber } from '../format-number.js'
-import { setText } from '../helpers.js'
 import { fadeCorrection } from '../counters.js'
 
 /** Stable id of the bar's root, so the play panel can find/inject/remove it. */
@@ -53,7 +55,6 @@ export function renderBatteryBar(state: Readonly<GameState>): string {
   if (!isHighlightBatteryActive(state.player, modeDef)) return ''
   return `
     <div class="battery-bar" id="${BATTERY_BAR_ID}">
-      <span class="battery-bar-icon" aria-hidden="true">🪔</span>
       <div
         class="battery-bar-track"
         role="meter"
@@ -65,7 +66,7 @@ export function renderBatteryBar(state: Readonly<GameState>): string {
       >
         <div class="battery-bar-fill" id="battery-bar-fill"></div>
       </div>
-      <span class="battery-bar-value" id="battery-bar-value">—</span>
+      <span class="battery-bar-icon" aria-hidden="true">🪔</span>
     </div>
   `
 }
@@ -147,7 +148,7 @@ export function predictCharge(a: ChargeAnchor, nowMs: number): number {
 }
 
 /**
- * The text beside the bar. Seconds left (or to full) is what a player actually
+ * The bar's tooltip and accessible value. Seconds left (or to full) is what a player actually
  * plans against — raw charge units mean nothing without knowing the rates.
  *
  * Rounded **up**, so a bar with any charge left never reads `0s left` and a full
@@ -176,12 +177,17 @@ function paint(): void {
   const track = document.getElementById('battery-bar-track')
   if (track) {
     track.setAttribute('aria-valuenow', String(Math.round(pct)))
+    // Written only on change: the loop paints every frame, and the label moves
+    // once a second at most.
+    const label = batteryBarLabel(charge, params, held)
+    if (track.title !== label) {
+      track.title = label
+      track.setAttribute('aria-valuetext', label)
+    }
     // Empty is the state worth noticing — it's when the bonus is gone.
     track.classList.toggle('empty', charge <= 0)
     track.classList.toggle('draining', held && charge > 0)
   }
-
-  setText('battery-bar-value', batteryBarLabel(charge, params, held))
 }
 
 function loop(): void {

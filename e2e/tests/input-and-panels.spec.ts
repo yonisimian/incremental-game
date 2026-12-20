@@ -145,8 +145,13 @@ test('INPUT-06 Tab prevents focus wandering while cycling highlight', async ({ p
 
   const focusedBefore = await actor.page.evaluate(() => document.activeElement?.tagName)
   await actor.page.keyboard.press('Tab')
-  await expect(actor.page.locator('#card-r1')).toHaveClass(/highlighted/u)
+  await expect(actor.page.locator('#highlight-btn-icon')).toHaveText('🍺')
   expect(await actor.page.evaluate(() => document.activeElement?.tagName)).toBe(focusedBefore)
+
+  // The round button steps the same cycle: after Ale comes released.
+  await actor.page.locator('#highlight-btn').click()
+  await expect(actor.page.locator('#highlight-btn-icon')).toHaveText('🔎')
+  await expect(actor.page.locator('#highlight-mult')).toHaveText('×1')
 })
 
 test('INPUT-07 tree wheel/pan transform survives tab switches', async ({ players }) => {
