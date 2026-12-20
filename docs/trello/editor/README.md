@@ -11,3 +11,4 @@
 - [Allow bad upgrades](allow-bad-upgrades.md)
 - [attack stat effect the additive issue](attack-stat-effect-the-additive-issue.md)
 - [Error Handling](error-handling.md) · partly done
+- [Simulator strategies](simulator-strategies.md)

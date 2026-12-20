@@ -23,3 +23,7 @@
 - [Scalable active attack](scalable-active-attack.md)
 - [Automatic highlight battery](automatic-highlight-battery.md)
 - [Select-able upgrades/attacks](select-able-upgrades-attacks.md)
+- [More modes](more-modes.md)
+- [More player counts](more-player-counts.md)
+- [Presentation](presentation.md)
+- [Anti-cheat](anti-cheat.md)

@@ -12,3 +12,5 @@
 - [refresh on phone disconnects](refresh-on-phone-disconnects.md)
 - [after lobby disconnect the code does not work](after-lobby-disconnect-the-code-does-not-work.md)
 - [the round timer sometimes glitches for half a second](the-round-timer-sometimes-glitches-for-half-a-second.md)
+- [Leave button too far from the title](leave-button-too-far-from-title.md)
+- [Panel hotkeys on macOS](panel-hotkeys-on-macos.md)

@@ -8,3 +8,4 @@
 - [UI](ui.md)
 - [Cleanup before release](cleanup-before-release.md)
 - [Upgrade ux](upgrade-ux.md)
+- [Resign confirmation](resign-confirmation.md)
