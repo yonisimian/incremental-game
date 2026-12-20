@@ -7,7 +7,7 @@ Grown from two board cards: [Fixed place for highlight and clicks](https://trell
 Two parts:
 
 1. **Fixed order in the Play panel.** The click cards stay on top, and the highlight (with the battery) sits below them, whatever unlocks first. Small, and done first.
-2. **A redesign of the highlight and the battery.** Move highlight selection out of the panel and onto the resources in the header, with the battery as a thin lantern meter on the header. This part is a design to agree on before building; its open questions are at the end.
+2. **A redesign of the highlight and the battery.** The two selector cards and the separate battery bar become one compact row under the click cards: a round button on the left showing what is highlighted, which switches on click, and the battery meter to its right. The header is not touched.
 
 ## Today
 
@@ -50,54 +50,54 @@ A new DOM test, `client/tests/play-panel.dom.test.ts`:
 - the battery unlocking puts its bar at the top of the highlight slot, still below the click cards;
 - a gate closing removes only its own block.
 
-## Part 2: redesign (to agree on)
+## Part 2: redesign
 
 ### The idea
 
-The card asks for the highlight UI to be "less appealing": less prominent than two big cards in the main panel. The highlight is a choice about a _resource_, and the resources already live in the header, so the choice moves there.
+The card asks for the highlight UI to be "less appealing": less prominent than two big cards, each repeating a balance the header already shows. The highlight becomes one small control in the slot Part 1 gives it, under the click cards:
 
 ```text
- ┌────────────────────────────────────────┐
- │   🔎🪵 1,234          🍺 456            │   ← each resource is a button once the
- │   +12.0/s             +3.0/s           │     highlight unlocks; 🔎 marks the held one
- │ ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  🪔     │   ← lantern meter, once the battery unlocks
- └────────────────────────────────────────┘
+ ┌───────────────┐ ┌───────────────┐
+ │      🪵       │ │      🍺       │      ← click cards (unchanged)
+ │     Wood      │ │      Ale      │
+ └───────────────┘ └───────────────┘
+   ╭────╮
+   │ 🪵 │  ▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱  🪔        ← highlight button + battery meter
+   ╰────╯
 ```
 
-- **Before the highlight unlocks** the header is exactly as today, and not clickable.
-- **Once it unlocks**, each header resource becomes a toggle button (`aria-pressed`). The held resource gets a 🔎 on its icon and an accent ring. Clicking or tapping a resource highlights it; clicking the held one releases it, as the cards do today. Tab keeps cycling, and a small `Tab` hint sits on the pill on desktop, like the panel's other hotkey hints.
-- **The battery becomes a thin meter along the bottom of the header pill**, shown once the battery unlocks. It drains while something is highlighted and fills while nothing is. It is lit while charged (the battery factor applies) and dim when empty. The exact number moves to its tooltip and its `meter` role. The extrapolating animation in `battery-bar.ts` is kept as is; only where it mounts changes.
-- **The Play panel keeps only the click cards.** With Part 1 in place, the highlight slot is simply removed.
+- **The button** is round, on the left, and shows the icon of the highlighted resource. Each click moves to the next of three modes: 🪵 Wood, 🍺 Ale, and released (nothing highlighted). That is the same cycle Tab already runs (each resource, then released), so the mouse and the key agree. The button carries the `Tab` hint on desktop, like the click cards' `Space`.
+- **Released** shows a dimmed 🔎: nothing is boosted and, with the battery, it is charging.
+- **The battery meter** sits to the right of the button and fills the rest of the row, once the battery unlocks. It drains while something is highlighted and fills while nothing is. It is lit while charged (the battery factor applies) and dim when empty. The exact charge goes in its tooltip and its `meter` role. The extrapolating animation in [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts) is kept; only its markup changes.
+- **Before the battery unlocks**, the row is just the button. **Before the highlight unlocks**, there is no row, as today.
+- **Accessibility:** the button's label names the state and the action, e.g. "Highlighting Wood. Switch to Ale". A switch is announced through the label change.
 
-### Why the header
+The header stays exactly as it is.
 
-- It is visible from every tab, so switching the highlight no longer needs the Play tab. The battery drains in the background, so seeing it from anywhere matters.
-- The highlight multiplies a resource's production, and that resource's rate is right there. The effect of a switch shows where you clicked.
-- It removes the duplicate balance: the selector cards repeat the header's amounts.
+### Why this shape
 
-### Alternatives considered
-
-- **A meter under the highlighted resource only.** It ties the battery to what it powers, but when nothing is highlighted (the battery is charging) the meter has nowhere to be. Rejected.
-- **Keep the battery in the Play panel and move only the highlight.** The header stays cleaner, but the highlight would be split across two places, and the drain can't be watched from other tabs.
+- One control instead of two cards: the highlight stops competing with the click cards for attention, which is what the card asks.
+- It drops the balances the selector cards repeat from the header.
+- The battery sits next to the thing that drains it, in one row, instead of a separate bar above.
+- With more than two resources, the button keeps working (the cycle grows); only the number of clicks to reach one changes.
 
 ### Files
 
-- [playing.ts](../../../client/src/ui/playing.ts): the resource bar moves to its own module, `client/src/ui/resource-bar.ts`, with render, bind and in-place update. Today it has no bindings and is only repainted by the counters, so the highlighted state, the click handlers and the meter all need a home.
-- [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts): moves out of `panels/` (it is no longer a panel part). Its markup becomes the header meter; the anchor, prediction and rAF loop stay.
-- [play-panel.ts](../../../client/src/ui/panels/play-panel.ts): loses the selector cards and the battery.
-- [style.css](../../../client/src/style.css): the interactive resource items, the 🔎 marker, the meter; `.currency-card*` and `.battery-bar*` go.
-- [hotkeys.ts](../../../client/src/ui/hotkeys.ts): no change; Tab already calls `toggleHighlight`.
-- e2e: ACT-04 selects `#card-r1`; it moves to the header item.
+- [play-panel.ts](../../../client/src/ui/panels/play-panel.ts): the highlight slot renders the row (button + meter) instead of the selector cards and the bar; clicking the button calls a new `cycleHighlight()`.
+- [game.ts](../../../client/src/game.ts): `cycleHighlight()`, the "next mode" step that Tab uses today, moved out of [hotkeys.ts](../../../client/src/ui/hotkeys.ts) so the key and the button share it.
+- [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts): new markup for the meter (no icon block, no number); the anchor, prediction and rAF loop stay.
+- [style.css](../../../client/src/style.css): the row, the round button and its released state, the meter; `.currency-card*` and the old `.battery-bar*` layout go.
+- e2e: ACT-04 checks `#card-r1` for the highlighted class; it moves to the button showing 🍺.
 
 ### Tests
 
-- DOM: header items are plain before the unlock and buttons after it; a click sends `toggleHighlight`; the held item is marked; the meter appears with the battery and leaves without it.
-- The battery's pure logic tests (`battery-bar.test.ts`) move with the module, unchanged.
-- e2e: ACT-04 on the new selector; the accessibility check already covers the playing screen.
+- Unit: `cycleHighlight` steps r0 → r1 → released → r0, and is a no-op while the highlight is locked.
+- DOM: the button shows the highlighted resource's icon, and the dimmed 🔎 when released; a click cycles; the meter appears with the battery and leaves without it.
+- The battery's pure logic tests ([battery-bar.test.ts](../../../client/tests/battery-bar.test.ts)) stay as they are.
+- e2e: ACT-04 on the button.
 
 ### Open questions
 
-1. **Battery placement:** the meter on the header pill (recommended), or keep it in the Play panel?
-2. **The highlight factor:** show it (e.g. `×2`) next to the held resource's rate, or leave the rate to speak for itself? The rate already includes it.
-3. **Touch:** the header items need a tap target of about 44 px. Grow the pill on touch screens, or accept a slightly taller header everywhere?
-4. **Shipping:** Part 1 as its own small PR now, and Part 2 once this design is agreed? Or both in one PR?
+1. **The released icon:** a dimmed 🔎 (proposed), or something else, such as the lantern 🪔 to say "charging"?
+2. **The highlight factor:** show it (e.g. `×2`) in the button's tooltip, or nowhere? The header rate already includes it.
+3. **Shipping:** both parts in one PR (proposed, since Part 2 builds on Part 1's slot), or Part 1 first on its own?
