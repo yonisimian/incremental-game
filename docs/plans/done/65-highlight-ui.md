@@ -1,6 +1,6 @@
 # Highlight UI
 
-## Status: WIP · `feat/highlight-ui` · [#213](https://github.com/yonisimian/incremental-game/pull/213)
+## Status: Done · 2026-12-21 · `feat/highlight-ui` · [#213](https://github.com/yonisimian/incremental-game/pull/213)
 
 Grown from two board cards: [Fixed place for highlight and clicks](https://trello.com/c/IwFiWpWF) in Monday, and [Change the design](https://trello.com/c/122S49uP) in Highlight System. Both are deleted from the board; this plan holds them.
 

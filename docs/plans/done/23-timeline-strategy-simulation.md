@@ -162,7 +162,7 @@ Extend the existing Simulation tab ([client/src/dev/ui.ts](../../../client/src/d
   - Income + per-resource stockpile charts (existing).
   - A run report table: final score, per-action fire-times, any not-reached actions (with the unmet condition), checkpoint pass/fail if an envelope exists for the mode.
 - **Save / Load / New / Duplicate** buttons wired to the file I/O above.
-- **Envelope overlay:** reuse [shared/src/balance](../../../shared/src/balance) (`validateEnvelope`) — authored strategies become the input `SimScore[]`.
+- **Envelope overlay:** reuse `shared/src/balance` (`validateEnvelope`) — authored strategies become the input `SimScore[]`.
 
 ---
 

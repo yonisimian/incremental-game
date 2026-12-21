@@ -7,10 +7,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      '@game/shared':
-        specifier: workspace:*
-        version: link:shared
     devDependencies:
       '@eslint/js':
         specifier: ^10.0.1

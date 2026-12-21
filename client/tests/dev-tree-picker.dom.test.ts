@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 //
-// The dev panel's Tree picker chooses which mode the Queue, Envelopes, and
-// Editor tabs work on. DOM tier: what matters is that the picker lists every
+// The dev panel's Tree picker chooses which mode the Queue and Editor tabs work
+// on. DOM tier: what matters is that the picker lists every
 // bundled tree and that switching remounts the tree-bound tabs on the new one.
 // Only one tree ships, so a second mode is bundled here as a copy of it.
 
@@ -15,7 +15,7 @@ const COPY = 'idler-copy'
 
 type BundledModes = typeof import('../src/dev/bundled-modes.js')
 
-// The Envelopes tab resolves its tree through the bundled map, so the copy
+// The Editor tab resolves its tree through the bundled map, so the copy
 // must be bundled too, not just registered.
 vi.mock('../src/dev/bundled-modes.js', async (importOriginal) => {
   const actual = await importOriginal<BundledModes>()
@@ -80,11 +80,8 @@ describe('dev panel tree picker (DOM)', () => {
     expect(listText()).toContain('Strategy 1')
   })
 
-  it('remounts the envelopes and editor tabs on the selected tree', () => {
-    openTab('[data-subtab="envelopes"]')
+  it('remounts the editor tab on the selected tree', () => {
     selectTree(COPY)
-    expect(root.querySelector('#env-reset-btn')!.textContent).toContain(COPY)
-
     openTab('[data-tab="editor"]')
     expect(root.querySelector('#ed-reset-btn')!.textContent).toContain(COPY)
   })
