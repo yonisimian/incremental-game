@@ -151,7 +151,7 @@ export function opponentScore(page: Page) {
 
 export async function openClicker(page: Page): Promise<void> {
   await openPanel(page, 0)
-  await expect(page.locator('#click-btn-r0')).toBeVisible()
+  await expect(page.locator('#click-btn')).toBeVisible()
 }
 
 /**
@@ -165,7 +165,7 @@ export async function earn(page: Page, amount: number): Promise<void> {
   await page.waitForFunction(
     (target) => {
       if (Number(document.getElementById('header-r0')?.textContent) > target) return true
-      const button = document.getElementById('click-btn-r0') as HTMLButtonElement
+      const button = document.getElementById('click-btn') as HTMLButtonElement
       for (let i = 0; i < 3; i += 1) button.click()
       return false
     },
@@ -176,7 +176,7 @@ export async function earn(page: Page, amount: number): Promise<void> {
 
 export async function finishTargetMatch(player: GamePlayer): Promise<void> {
   await openClicker(player.page)
-  const click = player.page.locator('#click-btn-r0')
+  const click = player.page.locator('#click-btn')
   await click.evaluate((button) => {
     for (let i = 0; i < 10; i += 1) (button as HTMLButtonElement).click()
   })

@@ -9,7 +9,7 @@ Two parts:
 1. **Fixed order in the Play panel.** The click cards stay on top, and the highlight (with the battery) sits below them, whatever unlocks first. Small, and done first.
 2. **A redesign of the highlight and the battery.** The two selector cards and the separate battery bar become one compact row under the click cards: a round button on the left showing what is highlighted, which switches on click, and the battery meter to its right. The header is not touched.
 
-The click cards themselves stay as they are; turning them into one click button is its own plan, on `feat/click-button`.
+The click cards themselves stay as they are; turning them into one click button is its own plan, [Click button](click-button.md).
 
 ## Today
 
