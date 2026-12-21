@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "mode": "idler",
-  "drafts": [
-    { "id": "none", "label": "No perks", "offered": 0, "pick": 0 },
-    { "id": "classic", "label": "Pick 1 of 3", "offered": 3, "pick": 1, "default": true },
-    { "id": "wide", "label": "Pick 2 of 5", "offered": 5, "pick": 2 }
-  ]
-}

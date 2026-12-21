@@ -16,6 +16,7 @@ import {
   type RoomErrorReason,
   type RoundEndMessage,
   type PerkOfferMessage,
+  type PerkPickSettings,
   type RoundStartMessage,
   type ServerMessage,
   type StateUpdateMessage,
@@ -23,8 +24,8 @@ import {
   COUNTDOWN_SEC,
   createInitialState,
   getDefaultGoal,
-  getDefaultPerkDraft,
-  getPerkDrafts,
+  clampPerkPick,
+  updatePerkPick,
   isAvailableGoalChoice,
   getModeDefinition,
   getAvailableUpgrades,
@@ -501,7 +502,7 @@ export function joinRoom(code: string): void {
 export function updateRoomSettings(update: {
   mode?: GameMode
   goal?: GoalChoice
-  perkDraft?: string
+  perkPick?: Partial<PerkPickSettings>
 }): void {
   if (state.screen !== 'room') return
   if (!state.isRoomCreator) return
@@ -515,16 +516,20 @@ export function updateRoomSettings(update: {
     if (!isAvailableGoalChoice(update.mode, state.roomSettings.goal)) {
       state.roomSettings.goal = getDefaultGoal(update.mode)
     }
-    const perkDraft = state.roomSettings.perkDraft
-    if (!getPerkDrafts(update.mode).some((d) => d.id === perkDraft)) {
-      state.roomSettings.perkDraft = getDefaultPerkDraft(update.mode).id
-    }
+    state.roomSettings.perkPick = clampPerkPick(
+      getModeDefinition(update.mode),
+      state.roomSettings.perkPick,
+    )
   }
   if (update.goal !== undefined) {
     state.roomSettings = { ...state.roomSettings, goal: update.goal }
   }
-  if (update.perkDraft !== undefined) {
-    state.roomSettings = { ...state.roomSettings, perkDraft: update.perkDraft }
+  if (update.perkPick !== undefined) {
+    const { mode, perkPick } = state.roomSettings
+    state.roomSettings = {
+      ...state.roomSettings,
+      perkPick: updatePerkPick(getModeDefinition(mode), perkPick, update.perkPick),
+    }
   }
   notify()
 }

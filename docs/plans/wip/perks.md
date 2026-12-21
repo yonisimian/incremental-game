@@ -9,8 +9,7 @@ Grown from the board card [Perks](../../trello/ideas/perks.md) in Ideas ([Trello
 Before a round starts, each player picks one or more **perks** from an offered pool. A perk is a small bonus that lasts the whole round, such as starting with extra wood or having stronger clicks. The round starts once both players have picked.
 
 - **The tree** lists the perks that exist for its mode.
-- **A separate config file** sets how a pick works: how many perks are offered and how many a player keeps.
-- **The room lobby** lets the host choose the tree and one of these pick configs.
+- **The room lobby** lets the host choose the tree, turn perks on or off, and set how many perks are offered and how many a player keeps.
 
 The first seven perks:
 
@@ -43,26 +42,11 @@ The first seven perks:
 - **Perks get their own effect host, `'perk'`.** Each effect states where it may be placed. The static production and cost effects allow `'perk'` (`baseModifier`, `highlightMultiplier`, `generatorCost`, `upgradeCost` and the battery stats); unlock, attack, pact and steal effects don't, and neither do dynamic effects, whose live worth the data panel reports per upgrade only. Boot rejects the rest, so a perk can't carry an effect whose collector ignores perks.
 - **One iterator for every held effect.** `forEachHeldEffectOutput` and `collectRawModifiers` each scanned mode effects and then owned upgrades. They now share one `forEachHeldEffectSource(state, mode, visit)` that walks the mode, owned upgrades and the player's perks, rather than each gaining a third loop. Slots and the time bonus keep their own scans: they read effects a perk can't carry.
 - **The chosen perks live on the player state** as `perks?: readonly string[]`. They're in every `STATE_UPDATE` snapshot, so client prediction, the server and the simulator all read the same list.
-- **The pick config is a per-mode sidecar file:** `shared/perk-drafts/<mode>.json`, next to how [shared/balance/](../../../shared/balance/) works. The tree says _what_ perks exist; the sidecar says _how a match picks them_, which is a match setting. It holds named presets, and the lobby shows them like the goal picker:
-
-  ```json
-  {
-    "version": 1,
-    "mode": "idler",
-    "drafts": [
-      { "id": "none", "label": "No perks", "offered": 0, "pick": 0 },
-      { "id": "classic", "label": "Pick 1 of 3", "offered": 3, "pick": 1, "default": true },
-      { "id": "wide", "label": "Pick 2 of 5", "offered": 5, "pick": 2 }
-    ]
-  }
-  ```
-
-  Boot validates each preset against the tree: `0 ≤ pick ≤ offered ≤` the number of perks in the tree, `pick = 0` only together with `offered = 0`, unique ids, and exactly one `default`. A mode without a sidecar plays with no perks.
-
-- **One offer for both players,** drawn at random from the tree's perks, so neither gets a luckier draw. Both may take the same perk. `offered = 0` skips the pick screen entirely, which is how "No perks" works.
+- **The pick is a match setting, set in the lobby, not a file.** The tree says _what_ perks exist; the room says _how a match picks them_: `perkPick: { on, pick, offered }`. The host sees an on/off toggle and "Pick [n] of [m]". A new room starts on pick 1 of 3. Both ends clamp the numbers to `1 ≤ pick ≤ offered ≤` the mode's perk count, so a mode with fewer perks (or a mode switch) never leaves an impossible pick; `pick = offered` is allowed and means "take every perk offered". A mode with no perks plays none and shows no perks row. (A first version kept named presets in a per-mode `shared/perk-drafts/<mode>.json` sidecar; three inputs turned out simpler than a file, a loader and a route for three numbers.)
+- **One offer for both players,** drawn at random from the tree's perks, so neither gets a luckier draw. Both may take the same perk. With perks off, the match skips the pick screen entirely.
 - **A 20-second deadline, then an automatic pick.** A player who hasn't confirmed when time runs out gets random perks from their offer, so an idle player can't hold the round. A disconnect during the pick ends the match the same way a disconnect in the countdown does.
 - **The opponent's perks are hidden; espionage reveals them.** A new intel key, `perks`, for the existing `accessEnemyData` effect. The server sends the opponent's perks only to a player holding it, like every other intel key, and a new Espionage node grants it.
-- **Quick match uses the mode's default preset.** The bot picks at random, instantly. A rematch keeps the preset; a room rematch lets the host change it again.
+- **Quick match rolls its perk pick at random,** like its mode and goal: perks on whenever the mode has any, any offer size up to the mode's perks, and any pick up to the offer. The bot picks at random, instantly. A rematch keeps the settings (a quick match replays what it rolled); a room rematch lets the host change them again.
 
 ## Approach
 
@@ -86,10 +70,9 @@ The first seven perks:
   - a perk's effects are allowed on `'perk'`;
   - `upgradeCost` names a known category.
 
-### 3. Pick configs (`shared/src/perk-drafts/`)
+### 3. Pick settings ([perk-pick.ts](../../../shared/src/perk-pick.ts))
 
-- A zod schema, a loader and a registry, the same shape as `shared/src/balance/`, plus `validatePerkDrafts(mode, file)`.
-- [server/src/trees.ts](../../../server/src/trees.ts) loads `shared/perk-drafts/<mode>.json` beside each tree.
+- `PerkPickSettings { on, pick, offered }`, `clampPerkPick` (holds it to the mode), `updatePerkPick` (applies an untrusted partial update from a client), `perkOfferSize` (0 = no pick screen) and `rollPerkPick` (the quick-match roll), beside the offer and pick helpers.
 
 ### 4. Server
 
@@ -99,8 +82,8 @@ The first seven perks:
   - It tells each side when the other is ready (`PERK_READY`).
   - When both have picked (or at the deadline), it builds both initial states with their perks and sends `ROUND_START`.
 - `ROUND_START` carries the player's own perks. The opponent's perks go in the opponent view of `STATE_UPDATE`, only while the player holds the `perks` intel.
-- Rooms: `RoomSettings.perkDraft` (a preset id). `ROOM_UPDATE` can change it, and a rematch keeps it.
-- Quick match and the bot: the default preset. The bot answers its own offer at once.
+- Rooms: `RoomSettings.perkPick`. `ROOM_UPDATE` sends any of its fields; the server ignores fields of the wrong type and clamps the rest. A mode change re-clamps it, and a rematch keeps it.
+- Quick match and the bot from the queue: a rolled perk pick. A `Match` given none plays without perks. The bot answers its own offer at once.
 - Match log: each player's perks, so a replay starts from the same state.
 
 ### 5. Client
@@ -109,10 +92,10 @@ The first seven perks:
   - It shows the offered cards (icon, name, description).
   - The player selects up to `pick` of them and confirms.
   - It shows the deadline and whether the opponent is ready, never what they picked.
-- The room lobby gets a perk preset picker next to the goal picker.
+- The room lobby gets a perks row under the goal: an on/off toggle and the two counts, greyed out while off. The joiner sees "Pick n of m" or "Off".
 - During the round, your perks show as a small row of icons with tooltips. The espionage panel shows the opponent's once the intel is unlocked.
 - `GameState` keeps the offer and the picks (`perkPick`, absent outside the pick); `network.ts` sends `PERK_PICK`.
-- The e2e room journeys choose "No perks", so every player starts from the same state; waiting for the round takes the first perks offered when a match has a pick.
+- The e2e room journeys turn perks off, so every player starts from the same state; waiting for the round takes the first perks offered when a match has a pick.
 
 ### 6. Simulator and editor
 
@@ -143,19 +126,19 @@ The seven perks in [idler.json](../../../shared/trees/idler.json), with values t
 - **Shared, validation:**
   - a duplicate perk id, an unknown or over-limit `start` entry, and an effect not allowed on `'perk'` are rejected;
   - flavor must match;
-  - pick presets: `pick > offered`, `offered` above the tree's perk count, no default or two defaults are rejected.
+  - perk pick settings: clamped to `1 ≤ pick ≤ offered ≤` the mode's perks, bad fields ignored, `pick = offered` allowed, and the quick-match roll always valid.
 - **Server:**
   - both picks start the round;
   - the deadline fills in random perks;
   - a pick outside the offer, or of the wrong size, is ignored;
-  - the `none` preset skips the pick phase;
+  - perks off (or no perk pick at all) skips the pick phase;
   - the bot picks at once;
   - the log records the perks;
   - the opponent's perks reach a player only with the `perks` intel;
-  - a room preset change reaches the match, and a rematch keeps it.
+  - a room's perk pick change is clamped and reaches the match, a mode switch re-clamps it, and a rematch keeps it.
 - **Client DOM:**
   - the pick screen lets you select at most `pick` cards, confirm sends `PERK_PICK`, and the opponent-ready state shows;
-  - the lobby picker sends `ROOM_UPDATE`.
+  - the lobby toggle and counts send `ROOM_UPDATE`, clamped to their ranges, and the joiner sees the pick as text.
 - **Simulator:** a strategy with perks starts from the perked state; a log's perks carry into the strategy.
 
 ## Implementation order
@@ -163,11 +146,11 @@ The seven perks in [idler.json](../../../shared/trees/idler.json), with values t
 1. Types, schema, flavor and validation for perks; the `'perk'` host.
 2. `forEachHeldEffectSource`, and moving the existing scans onto it (no behavior change, existing tests stay green).
 3. `createInitialState` with perks; the `upgradeCost` effect.
-4. Pick-config sidecar, loader and validation.
+4. Pick settings: clamping, updates and the quick-match roll.
 5. Server drafting phase, messages, rooms, bot and log.
-6. Client pick screen, lobby picker and in-round perk row.
+6. Client pick screen, lobby perks row and in-round perk row.
 7. Simulator and editor.
 8. The `perks` intel key and its Espionage node.
-9. The seven perks in `idler.json` and the idler pick-config file; `pnpm verify` and the test suites.
+9. The perks in `idler.json`; `pnpm verify` and the test suites.
 
 One PR.

@@ -1,15 +1,17 @@
 import type WebSocket from 'ws'
-import type { GameMode, GoalChoice, RoomSettings } from '@game/shared'
+import type { GameMode, GoalChoice, PerkPickSettings, RoomSettings } from '@game/shared'
 import {
   MAX_ROOMS,
   ROOM_TTL_MS,
+  DEFAULT_PERK_PICK,
   getDefaultGoal,
-  getDefaultPerkDraft,
-  getPerkDrafts,
+  getModeDefinition,
   DEFAULT_MODE,
   isAvailableGoalChoice,
   isAvailableMode,
+  clampPerkPick,
   sanitizeGoalChoice,
+  updatePerkPick,
 } from '@game/shared'
 import { realTimeDelay } from './runtime-config.js'
 
@@ -27,8 +29,8 @@ export interface Room {
   players: QueuedPlayer[]
   mode: GameMode
   goal: GoalChoice
-  /** The perk pick preset id, one of the mode's (`getPerkDrafts`). */
-  perkDraft: string
+  /** How the match picks perks, held to what the mode allows. */
+  perkPick: PerkPickSettings
   createdAt: number
   ttlTimer: ReturnType<typeof setTimeout> | null
   /** Callback invoked when the TTL timer fires. Set at creation time. */
@@ -137,7 +139,7 @@ export function createRoom(player: QueuedPlayer, onExpire: (room: Room) => void)
     players: [player],
     mode: DEFAULT_MODE,
     goal: getDefaultGoal(DEFAULT_MODE),
-    perkDraft: getDefaultPerkDraft(DEFAULT_MODE).id,
+    perkPick: clampPerkPick(getModeDefinition(DEFAULT_MODE), DEFAULT_PERK_PICK),
     onExpire,
   })
   console.info(`[room] created ${room.code} by ${player.id}`)
@@ -149,7 +151,7 @@ export interface RoomSnapshot {
   code: string
   mode: GameMode
   goal: GoalChoice
-  perkDraft: string
+  perkPick: PerkPickSettings
 }
 
 /**
@@ -176,7 +178,7 @@ export function reopenRoom(
     players: [creator, joiner],
     mode: snapshot.mode,
     goal: snapshot.goal,
-    perkDraft: snapshot.perkDraft,
+    perkPick: snapshot.perkPick,
     onExpire,
   })
   console.info(`[room] reopened ${room.code} for a rematch`)
@@ -233,13 +235,13 @@ type UpdateResult = { ok: true; settings: RoomSettings } | { ok: false }
 
 /**
  * Update room settings. Only the creator may call this.
- * Validates mode/goal/perk preset. If mode changes and the current goal pick
- * or perk preset isn't available in the new mode, resets it to the new mode's
- * default.
+ * Validates mode/goal/perk pick. If mode changes and the current goal pick
+ * isn't available in the new mode, resets it to the new mode's default; the
+ * perk pick is held to what the new mode allows.
  */
 export function updateRoomSettings(
   playerId: string,
-  update: { mode?: GameMode; goal?: GoalChoice; perkDraft?: unknown },
+  update: { mode?: GameMode; goal?: GoalChoice; perkPick?: unknown },
 ): UpdateResult {
   const code = playerRooms.get(playerId)
   if (!code) return { ok: false }
@@ -255,9 +257,7 @@ export function updateRoomSettings(
     if (!isAvailableGoalChoice(room.mode, room.goal)) {
       room.goal = getDefaultGoal(room.mode)
     }
-    if (!getPerkDrafts(room.mode).some((d) => d.id === room.perkDraft)) {
-      room.perkDraft = getDefaultPerkDraft(room.mode).id
-    }
+    room.perkPick = clampPerkPick(getModeDefinition(room.mode), room.perkPick)
   }
 
   // Validate goal — unknown types (and `random` with nothing to roll) are
@@ -267,10 +267,9 @@ export function updateRoomSettings(
     if (goal) room.goal = goal
   }
 
-  // An unknown preset id is ignored, like an unknown goal.
-  const { perkDraft } = update
-  if (typeof perkDraft === 'string' && getPerkDrafts(room.mode).some((d) => d.id === perkDraft)) {
-    room.perkDraft = perkDraft
+  // Bad fields are ignored, like an unknown goal; numbers are clamped.
+  if (update.perkPick !== undefined) {
+    room.perkPick = updatePerkPick(getModeDefinition(room.mode), room.perkPick, update.perkPick)
   }
 
   return { ok: true, settings: roomSettings(room) }
@@ -278,7 +277,7 @@ export function updateRoomSettings(
 
 /** What clients are told a room's settings are. */
 export function roomSettings(room: Room): RoomSettings {
-  return { mode: room.mode, goal: room.goal, perkDraft: room.perkDraft }
+  return { mode: room.mode, goal: room.goal, perkPick: room.perkPick }
 }
 
 type LeaveRoomResult =

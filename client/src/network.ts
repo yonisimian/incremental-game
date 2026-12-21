@@ -9,12 +9,13 @@ import type {
   RoomJoinMessage,
   RoomStartMessage,
   PerkPickMessage,
+  PerkPickSettings,
   RoomUpdateMessage,
   UnpauseMessage,
   PlayerAction,
   ServerMessage,
 } from '@game/shared'
-import { loadPerkDrafts, loadTree } from '@game/shared'
+import { loadTree } from '@game/shared'
 
 // ─── Types ───────────────────────────────────────────────────────────
 
@@ -110,13 +111,6 @@ export async function connect(): Promise<void> {
       modes.forEach((mode, i) => {
         loadTree(mode, trees[i])
       })
-      // Each mode's perk pick presets, checked against its (now loaded) tree.
-      const drafts = await Promise.all(
-        modes.map((mode) => fetchJson(`${httpUrl}perk-drafts/${mode}.json`)),
-      )
-      modes.forEach((mode, i) => {
-        loadPerkDrafts(mode, drafts[i])
-      })
       treeLoaded = true
     } catch {
       // A bad/unreachable tree is fatal for play — surface a retryable error
@@ -169,7 +163,7 @@ export function sendRoomJoin(code: string, name: string): boolean {
 export function sendRoomUpdate(update: {
   mode?: GameMode
   goal?: GoalChoice
-  perkDraft?: string
+  perkPick?: Partial<PerkPickSettings>
 }): void {
   if (ws?.readyState !== WebSocket.OPEN) return
   const msg: RoomUpdateMessage = { type: 'ROOM_UPDATE', ...update }

@@ -1,17 +1,16 @@
 // The perk pick before the round: one offer for both players, a deadline that
 // picks at random for whoever hasn't, the bot's instant pick, and the starting
-// state each player gets. Runs on the idler mode patched with four perks and
-// two presets (this file's registry is its own, so nothing leaks into others).
+// state each player gets. Runs on the idler mode patched with four perks (this
+// file's registry is its own, so nothing leaks into others).
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
-import type { ModeDefinition, PerkDefinition } from '@game/shared'
+import type { ModeDefinition, PerkDefinition, PerkPickSettings } from '@game/shared'
 import {
   BROADCAST_INTERVAL_MS,
   COUNTDOWN_SEC,
   PERK_PICK_SEC,
   getModeDefinition,
-  loadPerkDrafts,
   registerMode,
   validateModeDefinition,
 } from '@game/shared'
@@ -44,16 +43,10 @@ beforeAll(() => {
   }
   validateModeDefinition('idler', patched)
   registerMode('idler', patched)
-  loadPerkDrafts('idler', {
-    version: 1,
-    mode: 'idler',
-    drafts: [
-      { id: 'none', label: 'No perks', offered: 0, pick: 0 },
-      { id: 'two-of-three', label: 'Pick 2 of 3', offered: 3, pick: 2, default: true },
-      { id: 'all', label: 'Pick 1 of all', offered: 4, pick: 1 },
-    ],
-  })
 })
+
+const TWO_OF_THREE: PerkPickSettings = { on: true, pick: 2, offered: 3 }
+const ONE_OF_ALL: PerkPickSettings = { on: true, pick: 1, offered: 4 }
 
 const TIMED = { type: 'timed', label: 'Timed', durationSec: 30 } as const
 
@@ -71,14 +64,14 @@ describe('perk pick', () => {
     vi.useRealTimers()
   })
 
-  function startMatch(perkDraft?: string): Match {
+  function startMatch(perkPick: PerkPickSettings = TWO_OF_THREE): Match {
     const m = new Match(
       { id: 'p1', ws: ws1, name: 'One' },
       { id: 'p2', ws: ws2, name: 'Two' },
       'idler',
       TIMED,
       undefined,
-      perkDraft,
+      perkPick,
     )
     m.start()
     return m
@@ -88,7 +81,7 @@ describe('perk pick', () => {
   const offerOf = (ws: WebSocket) => sentOfType(ws, 'PERK_OFFER')[0]
   const roundStart = (ws: WebSocket) => sentOfType(ws, 'ROUND_START')[0]
 
-  it('offers both players the same perks under the default preset, and waits', () => {
+  it('offers both players the same perks, and waits', () => {
     startMatch()
     const offer = offerOf(ws1)
     expect(offer).toMatchObject({ mode: 'idler', pick: 2, opponentName: 'Two', vsBot: false })
@@ -165,7 +158,7 @@ describe('perk pick', () => {
   })
 
   it('starts each player with their perks’ grants', () => {
-    const m = startMatch('all')
+    const m = startMatch(ONE_OF_ALL)
     m.handleMessage('p1', pickMsg(['p-rich']))
     m.handleMessage('p2', pickMsg(['p-ale']))
     vi.advanceTimersByTime(COUNTDOWN_SEC * 1000 + BROADCAST_INTERVAL_MS)
@@ -179,16 +172,42 @@ describe('perk pick', () => {
     expect(p1.r1).toBeLessThan(r1 + 500)
   })
 
-  it('skips the pick under "No perks"', () => {
-    startMatch('none')
+  it('skips the pick when perks are off', () => {
+    startMatch({ ...TWO_OF_THREE, on: false })
     expect(offerOf(ws1)).toBeUndefined()
     expect(roundStart(ws1).perks).toEqual([])
   })
 
+  it('plays without perks when the match is given no perk pick', () => {
+    new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', TIMED).start()
+    expect(offerOf(ws1)).toBeUndefined()
+    expect(roundStart(ws1).perks).toEqual([])
+  })
+
+  it('lets a player keep every offered perk', () => {
+    const m = startMatch({ on: true, pick: 3, offered: 3 })
+    const offer = offerOf(ws1)
+    expect(offer.pick).toBe(3)
+    m.handleMessage('p1', pickMsg(offer.offer))
+    m.handleMessage('p2', pickMsg(offer.offer))
+    expect(roundStart(ws1).perks).toEqual(offer.offer)
+  })
+
+  it('holds an offer larger than the mode to the mode’s perks', () => {
+    startMatch({ on: true, pick: 9, offered: 9 })
+    expect(offerOf(ws1)).toMatchObject({ pick: 4 })
+    expect(offerOf(ws1).offer).toHaveLength(4)
+  })
+
   it('lets the bot pick at once, so the round starts on the human’s pick', () => {
-    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', TIMED, {
-      decide: () => [],
-    })
+    const m = new Match(
+      { id: 'p1', ws: ws1 },
+      { id: 'bot', ws: null },
+      'idler',
+      TIMED,
+      { decide: () => [] },
+      TWO_OF_THREE,
+    )
     m.start()
     expect(sentOfType(ws1, 'PERK_READY')).toHaveLength(1)
     const [a, b] = offerOf(ws1).offer

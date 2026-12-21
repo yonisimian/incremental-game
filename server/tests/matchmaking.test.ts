@@ -101,7 +101,7 @@ describe('rooms', () => {
       code: 'ABCDEF',
       mode: 'idler' as const,
       goal: RANDOM_GOAL,
-      perkDraft: 'none',
+      perkPick: { on: false, pick: 1, offered: 1 },
     }
 
     it('seats both players back in a room with the old code, host seat and settings', () => {
@@ -277,27 +277,43 @@ describe('rooms', () => {
     expect(getRoomByPlayerId('p1')!.mode).toBe('idler-copy')
   })
 
-  it('starts a room on the mode’s default perk preset, and lets the creator change it', async () => {
-    const { getModeDefinition, loadPerkDrafts, registerMode } = await import('@game/shared')
-    registerMode('perky', getModeDefinition('idler'))
-    loadPerkDrafts('perky', {
-      version: 1,
-      mode: 'perky',
-      drafts: [
-        { id: 'plain', label: 'Plain', offered: 0, pick: 0, default: true },
-        { id: 'quiet', label: 'Quiet', offered: 0, pick: 0 },
-      ],
-    })
+  it('starts a room on pick 1 of 3 and lets the creator change each field', () => {
     createRoom(player('p1'), noop)
-    const switched = updateRoomSettings('p1', { mode: 'perky' })
-    // The old mode's preset isn't one of this mode's: back to its default.
-    expect(switched.ok && switched.settings.perkDraft).toBe('plain')
-    const picked = updateRoomSettings('p1', { perkDraft: 'quiet' })
-    expect(picked.ok && picked.settings.perkDraft).toBe('quiet')
-    // An unknown preset is ignored.
-    const bogus = updateRoomSettings('p1', { perkDraft: 'nope' })
-    expect(bogus.ok && bogus.settings.perkDraft).toBe('quiet')
-    expect(getRoomByPlayerId('p1')!.perkDraft).toBe('quiet')
+    expect(getRoomByPlayerId('p1')!.perkPick).toEqual({ on: true, pick: 1, offered: 3 })
+    const off = updateRoomSettings('p1', { perkPick: { on: false } })
+    expect(off.ok && off.settings.perkPick).toEqual({ on: false, pick: 1, offered: 3 })
+    const wide = updateRoomSettings('p1', { perkPick: { on: true, offered: 5, pick: 2 } })
+    expect(wide.ok && wide.settings.perkPick).toEqual({ on: true, pick: 2, offered: 5 })
+    // Keeping every offered perk is allowed.
+    const all = updateRoomSettings('p1', { perkPick: { pick: 5 } })
+    expect(all.ok && all.settings.perkPick).toEqual({ on: true, pick: 5, offered: 5 })
+    expect(getRoomByPlayerId('p1')!.perkPick).toEqual({ on: true, pick: 5, offered: 5 })
+  })
+
+  it('clamps the perk pick and ignores bad fields', async () => {
+    const { getModeDefinition } = await import('@game/shared')
+    const perks = getModeDefinition('idler').perks?.length ?? 0
+    createRoom(player('p1'), noop)
+    // More than the mode has, and a pick above the offer, are pulled down.
+    const big = updateRoomSettings('p1', { perkPick: { offered: 99, pick: 99 } })
+    expect(big.ok && big.settings.perkPick).toEqual({ on: true, pick: perks, offered: perks })
+    // Lowering the offer below the pick pulls the pick down with it.
+    const less = updateRoomSettings('p1', { perkPick: { offered: 2 } })
+    expect(less.ok && less.settings.perkPick).toEqual({ on: true, pick: 2, offered: 2 })
+    // Wrong types are ignored.
+    const bogus = updateRoomSettings('p1', { perkPick: { on: 'no', pick: '1', offered: null } })
+    expect(bogus.ok && bogus.settings.perkPick).toEqual({ on: true, pick: 2, offered: 2 })
+    expect(updateRoomSettings('p1', { perkPick: 'wide' }).ok).toBe(true)
+    expect(getRoomByPlayerId('p1')!.perkPick).toEqual({ on: true, pick: 2, offered: 2 })
+  })
+
+  it('holds the perk pick to a new mode with fewer perks', async () => {
+    const { getModeDefinition, registerMode } = await import('@game/shared')
+    const idler = getModeDefinition('idler')
+    registerMode('two-perks', { ...idler, perks: idler.perks?.slice(0, 2) })
+    createRoom(player('p1'), noop)
+    const res = updateRoomSettings('p1', { mode: 'two-perks' })
+    expect(res.ok && res.settings.perkPick).toEqual({ on: true, pick: 1, offered: 2 })
   })
 
   it('rejects settings update from non-creator', () => {

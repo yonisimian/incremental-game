@@ -424,8 +424,7 @@ body {
 }
 
 .mode-chips,
-.goal-chips,
-.perk-draft-chips {
+.goal-chips {
   width: 100%;
   display: flex;
   gap: 0.5rem;
@@ -434,7 +433,7 @@ body {
 
 .mode-chip,
 .goal-chip,
-.perk-draft-chip {
+.perk-toggle {
   flex-grow: 1;
   padding: 0.4rem 0.8rem;
   border: 2px solid var(--border);
@@ -451,16 +450,46 @@ body {
 
 .mode-chip:hover,
 .goal-chip:hover,
-.perk-draft-chip:hover {
+.perk-toggle:hover {
   border-color: var(--accent);
 }
 
 .mode-chip.selected,
 .goal-chip.selected,
-.perk-draft-chip.selected {
+.perk-toggle.selected {
   border-color: var(--accent);
   background: rgba(56, 189, 248, 0.12);
   color: var(--accent);
+}
+
+/* Perks: an on/off toggle, then "Pick [n] of [m]" (greyed out while off). */
+.perk-pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.perk-toggle {
+  flex-grow: 0;
+  min-width: 4rem;
+}
+
+.perk-pick-counts {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.perk-pick.off .perk-pick-counts,
+.perk-count-input:disabled {
+  color: var(--text-dim);
+}
+
+.perk-count-input {
+  width: 4.5rem;
+  text-align: center;
 }
 
 /* ─── Target-Score HUD ─────────────────────────────────────────────── */

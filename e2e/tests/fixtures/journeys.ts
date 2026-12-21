@@ -9,28 +9,28 @@ export type GoalSetup =
   | { readonly type: 'random' }
 
 /**
- * Create a room. Rooms default to no perks here (`perkDraft: 'none'`), so a
- * journey starts every player from the same state; a test of the perk pick
- * names a preset that has one.
+ * Create a room. Rooms default to perks off here, so a journey starts every
+ * player from the same state; a test of the perk pick turns them on (the room's
+ * own default, pick 1 of 3).
  */
 export async function createRoom(
   player: GamePlayer,
   goal?: GoalSetup,
-  perkDraft = 'none',
+  perks = false,
 ): Promise<string> {
   await player.page.getByRole('button', { name: /Create Room/u }).click()
   const code = player.page.locator('#room-code')
   await expect(code).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/u)
   if (goal) await configureGoal(player.page, goal)
-  await choosePerkDraft(player.page, perkDraft)
+  await setPerks(player.page, perks)
   return (await code.textContent())!
 }
 
-/** The room creator's perk preset chip (`none`, `classic`, …). */
-async function choosePerkDraft(page: Page, id: string): Promise<void> {
-  const chip = page.locator(`[data-perk-draft="${id}"]`)
-  await chip.click()
-  await expect(chip).toHaveClass(/selected/u)
+/** Turn the room's perk pick on or off with the creator's toggle. */
+async function setPerks(page: Page, on: boolean): Promise<void> {
+  const toggle = page.locator('#perk-toggle')
+  if ((await toggle.getAttribute('aria-pressed')) !== String(on)) await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', String(on))
 }
 
 /** On the perk pick screen, take the first perks offered and confirm. */

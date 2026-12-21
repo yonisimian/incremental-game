@@ -54,7 +54,7 @@ test('ROOM-03 creator configures all goals and exact settings reach both players
   await expect(creator.page.locator('[data-goal-type="buy-upgrade"]')).toHaveClass(/selected/u)
   await configureGoal(creator.page, { type: 'random' })
   await expect(creator.page.locator('[data-goal-type="random"]')).toHaveClass(/selected/u)
-  await expect(creator.page.locator('#room-settings input')).toHaveCount(0)
+  await expect(creator.page.locator('#goal-target-input, #goal-duration-input')).toHaveCount(0)
   await configureGoal(creator.page, { type: 'target-score', target: 5 })
   await expect(creator.page.locator('#goal-target-input')).toHaveValue('10')
 
@@ -186,9 +186,9 @@ test('PERK-01 a room pick offers both the same perks and starts each with their 
   const creator = await players.create('Perk-A')
   const joiner = await players.create('Perk-B')
   await Promise.all([creator.open(), joiner.open()])
-  const code = await createRoom(creator, { type: 'timed', durationSec: 30 }, 'classic')
+  const code = await createRoom(creator, { type: 'timed', durationSec: 30 }, true)
   await joinRoom(joiner, code)
-  await expect(joiner.page.locator('#perk-draft-value')).toHaveText('Pick 1 of 3')
+  await expect(joiner.page.locator('#perk-pick-value')).toHaveText('Pick 1 of 3')
   await startRoom(creator)
 
   await expect(creator.page.locator('.perks-screen')).toBeVisible()
@@ -227,7 +227,42 @@ test('PERK-02 a quick match against the bot waits on the human pick', async ({ p
   // The bot answers its offer at once.
   await expect(player.page.locator('#perk-status')).toHaveText('Your opponent is ready')
   expect(wire.received('ROUND_START')).toHaveLength(0)
+  // A quick match rolls its perk pick: keep whatever the offer asks for.
+  const offer = wire.received('PERK_OFFER').at(-1) as { offer: string[]; pick: number }
+  expect(offer.pick).toBeGreaterThanOrEqual(1)
+  expect(offer.pick).toBeLessThanOrEqual(offer.offer.length)
   await pickPerks(player.page)
   await waitForPlaying(player)
-  expect((wire.received('ROUND_START').at(-1) as { perks?: string[] }).perks).toHaveLength(1)
+  const perks = (wire.received('ROUND_START').at(-1) as { perks?: string[] }).perks
+  expect(perks).toHaveLength(offer.pick)
+})
+
+test('PERK-03 the host sets the perk pick and the joiner sees it, clamped', async ({ players }) => {
+  const creator = await players.create('Perk-Host')
+  const joiner = await players.create('Perk-Guest')
+  await Promise.all([creator.open(), joiner.open()])
+  const code = await createRoom(creator, undefined, true)
+  await joinRoom(joiner, code)
+  const shown = joiner.page.locator('#perk-pick-value')
+  const commit = async (id: string, value: string): Promise<void> => {
+    const input = creator.page.locator(id)
+    await input.fill(value)
+    await input.dispatchEvent('change')
+  }
+
+  await commit('#perk-offered-input', '5')
+  await expect(shown).toHaveText('Pick 1 of 5')
+  await commit('#perk-pick-input', '2')
+  await expect(shown).toHaveText('Pick 2 of 5')
+  // A pick above the offer keeps every offered perk.
+  await commit('#perk-pick-input', '9')
+  await expect(creator.page.locator('#perk-pick-input')).toHaveValue('5')
+  await expect(shown).toHaveText('Pick 5 of 5')
+  // Lowering the offer pulls the pick down with it.
+  await commit('#perk-offered-input', '3')
+  await expect(shown).toHaveText('Pick 3 of 3')
+
+  await creator.page.locator('#perk-toggle').click()
+  await expect(shown).toHaveText('Off')
+  await expect(creator.page.locator('#perk-pick-input')).toBeDisabled()
 })

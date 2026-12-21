@@ -2,18 +2,12 @@
 //
 // What the perk pick looks like: the offered cards, the Confirm button that
 // waits for exactly the pick count, the opponent's readiness, and the room's
-// preset chips. DOM tier because these are about the rendered screens; the
+// perk pick inputs. DOM tier because these are about the rendered screens; the
 // selection rules themselves are covered in perk-pick.test.ts.
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModeDefinition, PerkDefinition } from '@game/shared'
-import {
-  createInitialState,
-  getDefaultGoal,
-  getModeDefinition,
-  loadPerkDrafts,
-  registerMode,
-} from '@game/shared'
+import { createInitialState, getDefaultGoal, getModeDefinition, registerMode } from '@game/shared'
 import type { GameState, PerkPickState } from '../src/game.js'
 
 const togglePerk = vi.fn()
@@ -60,14 +54,6 @@ beforeAll(async () => {
     })),
   }
   registerMode('idler', patched)
-  loadPerkDrafts('idler', {
-    version: 1,
-    mode: 'idler',
-    drafts: [
-      { id: 'none', label: 'No perks', offered: 0, pick: 0 },
-      { id: 'two-of-three', label: 'Pick 2 of 3', offered: 3, pick: 2, default: true },
-    ],
-  })
   // `ui/helpers.ts` resolves `#app` at import time, so it must exist first.
   document.body.innerHTML = '<div id="app"></div>'
   screens = await import('../src/ui/screens.js')
@@ -151,40 +137,60 @@ describe('perk pick screen (DOM)', () => {
   })
 })
 
-describe('room perk preset picker (DOM)', () => {
-  function roomState(isRoomCreator: boolean, perkDraft = 'two-of-three'): GameState {
+describe('room perk pick inputs (DOM)', () => {
+  const TWO_OF_THREE = { on: true, pick: 2, offered: 3 }
+
+  function roomState(isRoomCreator: boolean, perkPick = TWO_OF_THREE, mode = 'idler'): GameState {
     return {
       roomCode: 'ABC123',
-      roomSettings: { mode: 'idler', goal: getDefaultGoal('idler'), perkDraft },
+      roomSettings: { mode, goal: getDefaultGoal('idler'), perkPick },
       roomPlayers: ['Me'],
       isRoomCreator,
     } as unknown as GameState
   }
 
-  const chips = (): HTMLButtonElement[] => [
-    ...document.querySelectorAll<HTMLButtonElement>('#perk-draft-chips .perk-draft-chip'),
-  ]
+  const toggle = () => document.getElementById('perk-toggle') as HTMLButtonElement | null
+  const input = (id: string) => document.getElementById(id) as HTMLInputElement
+  const commit = (el: HTMLInputElement, value: string): void => {
+    el.value = value
+    el.dispatchEvent(new Event('change'))
+  }
 
-  it('shows a chip per preset, the current one selected, and sends a pick', () => {
+  it('shows the toggle and the two counts, bounded by the offer and the mode', () => {
     screens.renderRoomScreen(roomState(true))
-    expect(chips().map((c) => c.textContent)).toEqual(['No perks', 'Pick 2 of 3'])
-    const selected = chips().filter((c) => c.classList.contains('selected'))
-    expect(selected.map((c) => c.dataset.perkDraft)).toEqual(['two-of-three'])
-    chips()[0].click()
-    expect(updateRoomSettings).toHaveBeenCalledWith({ perkDraft: 'none' })
+    expect(toggle()!.textContent).toBe('On')
+    expect(toggle()!.getAttribute('aria-pressed')).toBe('true')
+    expect(input('perk-pick-input').value).toBe('2')
+    expect(input('perk-pick-input').max).toBe('3')
+    expect(input('perk-offered-input').value).toBe('3')
+    expect(input('perk-offered-input').max).toBe(String(PERKS.length))
   })
 
-  it('re-renders the chips when the preset changes', () => {
+  it('turns perks off and greys the counts out', () => {
     screens.renderRoomScreen(roomState(true))
-    screens.updateRoomScreen(roomState(true, 'none'))
-    const selected = chips().filter((c) => c.classList.contains('selected'))
-    expect(selected.map((c) => c.dataset.perkDraft)).toEqual(['none'])
+    toggle()!.click()
+    expect(updateRoomSettings).toHaveBeenCalledWith({ perkPick: { on: false } })
+    screens.updateRoomScreen(roomState(true, { ...TWO_OF_THREE, on: false }))
+    expect(toggle()!.textContent).toBe('Off')
+    expect(input('perk-pick-input').disabled).toBe(true)
+    expect(input('perk-offered-input').disabled).toBe(true)
   })
 
-  it('shows the joining player the preset as text', () => {
+  it('sends each count, clamped to its input’s range', () => {
+    screens.renderRoomScreen(roomState(true))
+    commit(input('perk-offered-input'), '2')
+    expect(updateRoomSettings).toHaveBeenLastCalledWith({ perkPick: { offered: 2 } })
+    commit(input('perk-pick-input'), '7')
+    expect(updateRoomSettings).toHaveBeenLastCalledWith({ perkPick: { pick: 3 } })
+    expect(input('perk-pick-input').value).toBe('3')
+  })
+
+  it('shows the joining player the pick as text', () => {
     screens.renderRoomScreen(roomState(false))
-    expect(chips()).toHaveLength(0)
-    expect(document.getElementById('perk-draft-value')!.textContent).toBe('Pick 2 of 3')
+    expect(toggle()).toBeNull()
+    expect(document.getElementById('perk-pick-value')!.textContent).toBe('Pick 2 of 3')
+    screens.updateRoomScreen(roomState(false, { ...TWO_OF_THREE, on: false }))
+    expect(document.getElementById('perk-pick-value')!.textContent).toBe('Off')
   })
 })
 

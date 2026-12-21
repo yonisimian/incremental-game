@@ -7,7 +7,7 @@
  * may carry.
  *
  * How many perks a match offers, and how many each player keeps, is not here:
- * that is a match setting, in the mode's presets under `shared/perk-drafts/`.
+ * that is a match setting, set in the room lobby (see `shared/src/perk-pick.ts`).
  */
 
 import {

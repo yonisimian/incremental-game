@@ -10,12 +10,14 @@ import {
   getAvailableModes,
   isAvailableMode,
   resolveGoal,
+  rollPerkPick,
 } from '@game/shared'
 import type {
   ClientMessage,
   GameMode,
   Goal,
   GoalChoice,
+  PerkPickSettings,
   ServerMessage,
   ServerStatusMessage,
 } from '@game/shared'
@@ -44,7 +46,7 @@ import {
 } from './rematch.js'
 import type { FinishedMatch, RematchEntry } from './rematch.js'
 import { createBot } from './bot.js'
-import { loadPerkDraftFiles, loadTreeFiles } from './trees.js'
+import { loadTreeFiles } from './trees.js'
 import { GAME_TIME_SCALE, realTimeDelay } from './runtime-config.js'
 
 const PORT = Number(process.env.PORT) || 10000
@@ -57,11 +59,8 @@ const HOST = process.env.HOST
 // folder is a mode (see `trees.ts`): the server validates + registers each one
 // and caches the raw bytes to serve verbatim. Clients fetch the mode list from
 // `/trees.json` and each tree from `/trees/:mode.json`, so both ends agree on
-// the exact trees (multiplayer integrity). Each mode's perk pick presets
-// (`perk-drafts/<mode>.json`) load and serve the same way, at
-// `/perk-drafts/:mode.json`.
+// the exact trees (multiplayer integrity).
 const rawTrees = loadTreeFiles()
-const rawPerkDrafts = loadPerkDraftFiles(rawTrees.keys())
 const modeList = JSON.stringify([...rawTrees.keys()])
 
 // ─── HTTP Server (health check + tree files) ────────────────────────
@@ -77,10 +76,10 @@ const httpServer = createServer((req, res) => {
     res.end(modeList)
     return
   }
-  // Each mode's tree, and its perk pick presets beside it.
-  const treeMatch = /^\/(trees|perk-drafts)\/([a-z0-9-]+)\.json$/u.exec(req.url ?? '/')
+  // Each mode's tree.
+  const treeMatch = /^\/trees\/([a-z0-9-]+)\.json$/u.exec(req.url ?? '/')
   if (treeMatch) {
-    const raw = (treeMatch[1] === 'trees' ? rawTrees : rawPerkDrafts).get(treeMatch[2])
+    const raw = rawTrees.get(treeMatch[1])
     if (raw === undefined) {
       res.writeHead(404, { 'Access-Control-Allow-Origin': '*' })
       res.end('not found')
@@ -157,11 +156,15 @@ function reopenRoomForRematch(
   send(joiner.ws, { type: 'ROOM_JOINED', code: room.code, settings, players })
 }
 
-/** Roll random settings for quick-match. */
-function rollRandomSettings(): { mode: GameMode; goal: Goal } {
+/** Roll random settings for quick-match: mode, goal and perk pick. */
+function rollRandomSettings(): { mode: GameMode; goal: Goal; perkPick: PerkPickSettings } {
   const modes = getAvailableModes()
   const mode = modes[Math.floor(Math.random() * modes.length)]
-  return { mode, goal: resolveGoal(mode, RANDOM_GOAL) }
+  return {
+    mode,
+    goal: resolveGoal(mode, RANDOM_GOAL),
+    perkPick: rollPerkPick(getModeDefinition(mode)),
+  }
 }
 
 /** Callback when a room's TTL expires — notify remaining players. */
@@ -214,12 +217,14 @@ wss.on('connection', (ws: WebSocket) => {
       const name = sanitizeName(msg.name)
       const pair = addToQuickQueue({ id: data.id, ws, name })
       if (pair) {
-        const { mode, goal } = rollRandomSettings()
+        const { mode, goal, perkPick } = rollRandomSettings()
         const match = new Match(
           { id: pair[0].id, ws: pair[0].ws!, name: pair[0].name },
           { id: pair[1].id, ws: pair[1].ws!, name: pair[1].name },
           mode,
           goal,
+          undefined,
+          perkPick,
         )
         startMatch(match)
       }
@@ -245,8 +250,8 @@ wss.on('connection', (ws: WebSocket) => {
       // A room match goes back to its room for the host to start again; a
       // quick match replays its settings straight away.
       if (finished.roomCode !== null) {
-        const { roomCode: code, mode, goal, perkDraft } = finished
-        reopenRoomForRematch(pair, { code, mode, goal, perkDraft })
+        const { roomCode: code, mode, goal, perkPick } = finished
+        reopenRoomForRematch(pair, { code, mode, goal, perkPick })
         return
       }
       startMatch(
@@ -256,7 +261,7 @@ wss.on('connection', (ws: WebSocket) => {
           finished.mode,
           resolveGoal(finished.mode, finished.goal),
           undefined,
-          finished.perkDraft,
+          finished.perkPick,
         ),
       )
       return
@@ -328,7 +333,7 @@ wss.on('connection', (ws: WebSocket) => {
           room.mode,
           resolveGoal(room.mode, room.goal),
           undefined,
-          room.perkDraft,
+          room.perkPick,
         ),
         room,
       )
@@ -340,7 +345,7 @@ wss.on('connection', (ws: WebSocket) => {
       const result = updateRoomSettings(data.id, {
         mode: isAvailableMode(msg.mode) ? msg.mode : undefined,
         goal: msg.goal,
-        perkDraft: msg.perkDraft,
+        perkPick: msg.perkPick,
       })
       if (!result.ok) return
 
@@ -355,8 +360,8 @@ wss.on('connection', (ws: WebSocket) => {
       const queueEntry = getQueuedPlayer(data.id)
       if (queueEntry) {
         removeFromQuickQueue(data.id)
-        const { mode, goal } = rollRandomSettings()
-        startBotMatch({ id: data.id, ws, name: queueEntry.name }, mode, goal)
+        const { mode, goal, perkPick } = rollRandomSettings()
+        startBotMatch({ id: data.id, ws, name: queueEntry.name }, mode, goal, perkPick)
         return
       }
 
@@ -364,18 +369,18 @@ wss.on('connection', (ws: WebSocket) => {
       const pending = getPendingRematch(data.id)
       if (pending) {
         removeFromRematchQueue(data.id)
-        const { mode, goal, perkDraft } = pending.finished
-        startBotMatch({ id: data.id, ws, name: pending.entry.name }, mode, goal, perkDraft)
+        const { mode, goal, perkPick } = pending.finished
+        startBotMatch({ id: data.id, ws, name: pending.entry.name }, mode, goal, perkPick)
         return
       }
 
       // Try room (only if creator and alone)
       const room = getRoomByPlayerId(data.id)
       if (room?.creatorId === data.id && room.players.length === 1) {
-        const { mode, goal, perkDraft } = room
+        const { mode, goal, perkPick } = room
         const name = room.players[0].name
         leaveRoom(data.id) // destroys the now-empty room
-        startBotMatch({ id: data.id, ws, name }, mode, goal, perkDraft)
+        startBotMatch({ id: data.id, ws, name }, mode, goal, perkPick)
       }
     }
   })
@@ -424,13 +429,13 @@ function startBotMatch(
   human: { id: string; ws: WebSocket; name: string },
   mode: GameMode,
   goal: GoalChoice,
-  perkDraft?: string,
+  perkPick?: PerkPickSettings,
 ): void {
   const modeDef = getModeDefinition(mode)
   const played = resolveGoal(mode, goal)
   const bot = createBot(mode, modeDef, getAvailableUpgrades(modeDef, played))
   const botPlayer = { id: `bot-${randomUUID()}`, ws: null, name: 'Bot' }
-  startMatch(new Match(human, botPlayer, mode, played, bot, perkDraft))
+  startMatch(new Match(human, botPlayer, mode, played, bot, perkPick))
 }
 
 /**
@@ -442,7 +447,7 @@ function startMatch(match: Match, fromRoom?: Pick<Room, 'code' | 'goal'>): void 
   const finished: FinishedMatch = {
     mode: match.mode,
     goal: fromRoom?.goal ?? match.goal,
-    perkDraft: match.perkDraft.id,
+    perkPick: match.perkPick,
     roomCode: fromRoom?.code ?? null,
     seatTokens: match.getSeatTokens(),
   }

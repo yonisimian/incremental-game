@@ -7,12 +7,10 @@ import {
   DEFAULT_MODE,
   allEnvelopes,
   getModeDefinition,
-  getDefaultPerkDraft,
   getModeFlavor,
-  getPerkDrafts,
   loadBalance,
 } from '@game/shared'
-import { loadPerkDraftFiles, loadTreeFiles } from '../src/trees.js'
+import { loadTreeFiles } from '../src/trees.js'
 
 // The canonical tree files live in the shared package and are the single source
 // of truth (edited via the dev-page tree editor). Every file in `trees/` is a
@@ -53,13 +51,6 @@ describe('canonical tree files', () => {
     loadBalance(JSON.parse(raw) as unknown)
     const idler = allEnvelopes()
     expect(idler.map((e) => e.goalType).sort()).toEqual(['buy-upgrade', 'target-score', 'timed'])
-  })
-
-  it('every mode’s perk presets load against its tree', () => {
-    const modes = [...loadTreeFiles().keys()]
-    expect([...loadPerkDraftFiles(modes).keys()]).toEqual(modes)
-    expect(getPerkDrafts('idler').map((d) => d.id)).toEqual(['none', 'classic', 'wide'])
-    expect(getDefaultPerkDraft('idler').id).toBe('classic')
   })
 })
 

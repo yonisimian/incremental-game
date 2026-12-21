@@ -1,6 +1,7 @@
 import type { Modifier } from './modifiers/types.js'
 import type { MatchLog } from './match-log.js'
 import type { PactBonus } from './pacts.js'
+import type { PerkPickSettings } from './perk-pick.js'
 import type {
   ActivePact,
   GameMode,
@@ -49,8 +50,8 @@ export interface RoomUpdateMessage {
   type: 'ROOM_UPDATE'
   mode?: GameMode
   goal?: GoalChoice
-  /** A perk pick preset id of the room's mode (see `getPerkDrafts`). */
-  perkDraft?: string
+  /** Perk pick settings to change; the server ignores bad fields and clamps the rest. */
+  perkPick?: Partial<PerkPickSettings>
 }
 
 /**
@@ -359,7 +360,7 @@ export interface RoundStartMessage {
 }
 
 /**
- * Sent to both players when a match is made under a preset that offers perks,
+ * Sent to both players when a match is made with the perk pick on,
  * before `ROUND_START`: one offer for both, how many to keep, and how long they
  * have. A player who hasn't picked by then gets random perks from the offer.
  */
@@ -431,8 +432,8 @@ export interface RoundEndMessage {
 export interface RoomSettings {
   mode: GameMode
   goal: GoalChoice
-  /** The perk pick preset id (see `getPerkDrafts`). */
-  perkDraft: string
+  /** How the match picks perks (see `perk-pick.ts`). */
+  perkPick: PerkPickSettings
 }
 
 /**

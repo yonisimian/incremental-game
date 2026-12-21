@@ -1089,7 +1089,11 @@ describe('game.ts', () => {
   // ── startRoomMatch ───────────────────────────────────────────────
 
   describe('startRoomMatch', () => {
-    const settings = { mode: 'idler' as const, goal: defaultTimedGoal, perkDraft: 'none' }
+    const settings = {
+      mode: 'idler' as const,
+      goal: defaultTimedGoal,
+      perkPick: { on: false, pick: 1, offered: 1 },
+    }
 
     it('asks the server to start once the room is full', async () => {
       const { sendRoomStart } = await import('../src/network.js')

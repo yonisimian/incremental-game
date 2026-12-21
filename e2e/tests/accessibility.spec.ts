@@ -93,7 +93,7 @@ test('A11Y-02 waiting, perk pick, countdown, and load-error states pass axe @chr
   const first = await players.create('A11y-Count-A')
   const second = await players.create('A11y-Count-B')
   await Promise.all([first.open(), second.open()])
-  const room = await createRoom(first, { type: 'timed', durationSec: 10 }, 'classic')
+  const room = await createRoom(first, { type: 'timed', durationSec: 10 }, true)
   await second.page.locator('#room-code-input').fill(room)
   await second.page.locator('#join-room-btn').click()
   await startRoom(first)

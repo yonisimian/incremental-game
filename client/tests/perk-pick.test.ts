@@ -60,14 +60,6 @@ beforeEach(async () => {
     })),
   }
   shared.registerMode('idler', patched)
-  shared.loadPerkDrafts('idler', {
-    version: 1,
-    mode: 'idler',
-    drafts: [
-      { id: 'none', label: 'No perks', offered: 0, pick: 0, default: true },
-      { id: 'two-of-three', label: 'Pick 2 of 3', offered: 3, pick: 2 },
-    ],
-  })
   game = await import('../src/game.js')
   network = await import('../src/network.js')
 })
@@ -199,16 +191,23 @@ describe('perk pick (client)', () => {
     expect(game.getState().resigning).toBe(true)
   })
 
-  it('sends a preset change from the room', async () => {
+  it('sends a perk pick change from the room and applies it at once, clamped', async () => {
     const shared = await import('@game/shared')
     game.handleServerMessage({
       type: 'ROOM_CREATED',
       code: 'ABCDEF',
-      settings: { mode: 'idler', goal: shared.getDefaultGoal('idler'), perkDraft: 'none' },
+      settings: {
+        mode: 'idler',
+        goal: shared.getDefaultGoal('idler'),
+        perkPick: { on: false, pick: 1, offered: 3 },
+      },
       players: ['Me'],
     })
-    game.updateRoomSettings({ perkDraft: 'two-of-three' })
-    expect(network.sendRoomUpdate).toHaveBeenCalledWith({ perkDraft: 'two-of-three' })
-    expect(game.getState().roomSettings!.perkDraft).toBe('two-of-three')
+    game.updateRoomSettings({ perkPick: { on: true } })
+    expect(network.sendRoomUpdate).toHaveBeenCalledWith({ perkPick: { on: true } })
+    expect(game.getState().roomSettings!.perkPick).toEqual({ on: true, pick: 1, offered: 3 })
+    // The mode has three perks: a pick of 9 keeps all three.
+    game.updateRoomSettings({ perkPick: { pick: 9 } })
+    expect(game.getState().roomSettings!.perkPick).toEqual({ on: true, pick: 3, offered: 3 })
   })
 })

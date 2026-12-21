@@ -1848,8 +1848,7 @@ export function addPerk(tree: TreeFile): string {
 
 /**
  * Rename perk `oldId → newId` and each flavor's entry. Nothing in the tree
- * names a perk; the presets in `shared/perk-drafts/` count perks but never name
- * one. Fails (no mutation) when the new id is blank, in use, or the old id is absent.
+ * names a perk, and the lobby's perk pick only counts them. Fails (no mutation) when the new id is blank, in use, or the old id is absent.
  */
 export function renamePerk(tree: TreeFile, oldId: string, newId: string): boolean {
   if (oldId === newId) return true
@@ -1864,9 +1863,8 @@ export function renamePerk(tree: TreeFile, oldId: string, newId: string): boolea
 }
 
 /**
- * Remove perk `id` and its flavor entries. Never blocked from inside the tree,
- * but a preset offering more perks than are left fails to load: shrink it in
- * `shared/perk-drafts/` too.
+ * Remove perk `id` and its flavor entries. Never blocked: a room offering more
+ * perks than are left is clamped to what the mode has.
  */
 export function removePerk(tree: TreeFile, id: string): MutationResult {
   if (!tree.perks.some((p) => p.id === id)) return { ok: false, reason: `unknown perk '${id}'` }
