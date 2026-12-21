@@ -31,6 +31,7 @@ import { isTimeEffectType, timedUpgradeIds } from '../time-bonus.js'
 import { getPrerequisiteUpgradeIds, validateUpgradePrerequisites } from '../prerequisites.js'
 import { validateUpgradeChoiceGroups } from '../upgrade-groups.js'
 import { getUpgradeNextCost, upgradeCostFactors } from '../upgrade-costs.js'
+import { isMaxed, validateUpgradeLimits } from '../upgrade-limit.js'
 import { anchorGeneratorCurves, collectGeneratorCostFactors } from '../generators.js'
 import {
   MIN_TARGET_SCORE,
@@ -228,8 +229,8 @@ interface SlotBudgetedSystem {
  *   than its base grant has — the round would open over budget, which no
  *   purchase can repair;
  * - every entity of a capped kind must fit the greatest limit a player could
- *   ever reach (the base plus every grant bought to its purchase limit), or
- *   it can never be held.
+ *   ever reach (the base plus every grant bought to its reachable level
+ *   limit, `upgradeLimits`), or it can never be held.
  *
  * A kind no grant names (on the mode or on any upgrade, owned or not) is
  * uncapped and needs no check.
@@ -237,6 +238,7 @@ interface SlotBudgetedSystem {
 function checkStartingSlotBudget(
   id: string,
   def: ModeDefinition,
+  upgradeLimits: ReadonlyMap<string, number>,
   system: SlotBudgetedSystem,
 ): void {
   for (const entity of system.entities.values()) {
@@ -297,7 +299,7 @@ function checkStartingSlotBudget(
       grantsOf(u.effects, 0) // still caps the kinds it names
       continue
     }
-    const grants = grantsOf(u.effects, u.purchaseLimit)
+    const grants = grantsOf(u.effects, upgradeLimits.get(u.id) ?? u.purchaseLimit)
     if (u.choiceGroup === undefined) {
       for (const [kind, value] of grants) add(reachableSlots, kind, value)
       continue
@@ -364,8 +366,12 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     }
   }
 
+  // `upgradeLimit` raises come first: the checks below that bound an upgrade's
+  // level read the greatest limit it could reach, not its authored one.
+  const upgradeLimits = validateUpgradeLimits(id, def)
+
   // Prerequisite expression validation
-  validateUpgradePrerequisites(def.upgrades)
+  validateUpgradePrerequisites(def.upgrades, upgradeLimits)
   validateUpgradeChoiceGroups(def.upgrades)
   validateCategories(id, def)
 
@@ -561,7 +567,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
   for (const ref of def.effects ?? []) checkAttackStat('mode-level', ref, 1)
   for (const u of def.upgrades) {
-    for (const ref of u.effects ?? []) checkAttackStat(`upgrade '${u.id}'`, ref, u.purchaseLimit)
+    for (const ref of u.effects ?? [])
+      checkAttackStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
   }
 
   // `attackSlots` / `pactSlots`: a kind is capped once any grant names it,
@@ -574,7 +581,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   // every check here is: the validator sees refs, not outputs. A kind no grant
   // names is uncapped and needs no check; capping one kind but not the other
   // is legal.
-  checkStartingSlotBudget(id, def, {
+  checkStartingSlotBudget(id, def, upgradeLimits, {
     noun: 'attack',
     unlockType: 'unlockAttack',
     idField: 'attack',
@@ -582,7 +589,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     kindField: 'attackKind',
     entities: attacksById,
   })
-  checkStartingSlotBudget(id, def, {
+  checkStartingSlotBudget(id, def, upgradeLimits, {
     noun: 'pact',
     unlockType: 'unlockPact',
     idField: 'pact',
@@ -1272,11 +1279,6 @@ export function createInitialState(mode: ModeDefinition): PlayerState {
 /** Whether an upgrade can be purchased infinitely. */
 export function isUnlimited(upgrade: UpgradeDefinition): boolean {
   return upgrade.purchaseLimit === Infinity
-}
-
-/** Whether an upgrade has reached its purchase limit. */
-export function isMaxed(upgrade: UpgradeDefinition, ownedCount: number): boolean {
-  return ownedCount >= upgrade.purchaseLimit
 }
 
 // ─── Highlight ────────────────────────────────────────────────────────
@@ -2072,8 +2074,8 @@ export function applyPurchase(state: PlayerState, upgradeId: string, mode: ModeD
   const def = mode.upgrades.find((u) => u.id === upgradeId)
   if (!def) return
 
+  if (isMaxed(state, mode, def)) return
   const owned = state.upgrades[upgradeId] ?? 0
-  if (isMaxed(def, owned)) return
 
   // Deduct each currency in the cost map, at the price the player is actually
   // quoted (enemy cost inflation included — the same factors `purchaseBlockReason`
@@ -2108,16 +2110,4 @@ export function grantUpgradeLevel(
   const before = touchesCost ? collectGeneratorCostFactors(state, mode, 'sell') : undefined
   state.upgrades[upgradeId] = (state.upgrades[upgradeId] ?? 0) + 1
   if (before) anchorGeneratorCurves(state, mode, before)
-}
-
-/**
- * Normalize upgrade counts in a loaded `PlayerState` to respect `purchaseLimit`.
- * Useful for migration when loading older save files.
- */
-export function normalizeUpgrades(state: PlayerState, mode: ModeDefinition): void {
-  for (const u of mode.upgrades) {
-    if (isUnlimited(u)) continue
-    const cur = state.upgrades[u.id] ?? 0
-    if (cur > u.purchaseLimit) state.upgrades[u.id] = u.purchaseLimit
-  }
 }

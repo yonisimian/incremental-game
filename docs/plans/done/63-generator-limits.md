@@ -1,6 +1,6 @@
 # Generator limits
 
-## Status: WIP · `feat/generator-limits` · [#211](https://github.com/yonisimian/incremental-game/pull/211)
+## Status: Done · 2026-12-21 · `feat/generator-limits` · [#211](https://github.com/yonisimian/incremental-game/pull/211)
 
 Grown from the board card "generator limits" in Generator System ([Trello](https://trello.com/c/9uJwFuja)), which this plan replaces: "limit how many generators of each type you can buy. There will be upgrades that increase this limit. If you get to the limit, stealing a generator won't steal."
 
@@ -13,7 +13,7 @@ Today generators are unlimited. The only things that stop a purchase are the unl
 ## Decisions
 
 - **The base cap is a field, `limit`, on the generator.** It is optional, and absent means unlimited, so every existing generator and tree keeps working unchanged. A positive integer when present.
-- **Raises are a new upgrade effect, `generatorLimit`,** with params `{ generator, value }`: `value` more copies per owned level of the upgrade. It mirrors `attackSlots` and the `upgradeLimit` effect from [#209](https://github.com/yonisimian/incremental-game/pull/209): additive, `value` a positive integer, upgrades only (`hosts: ['upgrade']`), since on the mode it would just be a different base. One generator per ref; a node that raises several carries several refs.
+- **Raises are a new upgrade effect, `generatorLimit`,** with params `{ generator, value }`: `value` more copies per owned level of the upgrade. It mirrors `attackSlots` and the `upgradeLimit` effect from [upgrade limit raises](64-upgrade-limit-raise.md): additive, `value` a positive integer, upgrades only (`hosts: ['upgrade']`), since on the mode it would just be a different base. One generator per ref; a node that raises several carries several refs.
 - **Effective limit = `limit` + Σ `value × owned(raiser)`.** Upgrades are never lost, so the limit only grows. Copies can be sold, but that only frees room. So with buying and stealing both capped, a player can never hold more than their limit.
 - **Room = limit − owned** is the one number every path reads: buying, Buy max, and the attacker's side of a steal. The victim's side is unaffected: losing copies is never blocked.
 - **A steal takes `min(requested, victim's copies, attacker's room)`.** What doesn't fit stays with the victim, as the card asks. Copies the attacker never unlocked still count against the cap, since the cap is on holding, not on buying.
@@ -31,7 +31,7 @@ Today generators are unlimited. The only things that stop a purchase are the unl
 
 ### 2. Rules ([generators.ts](../../../shared/src/generators.ts))
 
-- `generatorLimit(state, mode, def)`: the base plus the raises held, `Infinity` when the generator has no `limit`. The effect reads no state, so the raise table is built once per mode and cached, in `shared/src/limit-raises.ts`, which #209's `upgradeLimit` joins after this merges.
+- `generatorLimit(state, mode, def)`: the base plus the raises held, `Infinity` when the generator has no `limit`. The effect reads no state, so the raise table is built once per mode and cached, in `shared/src/limit-raises.ts`, which `upgradeLimit` also uses.
 - `generatorRoom(state, mode, def)`: `generatorLimit − owned`, never below 0.
 - `generatorBlockReason` returns `'maxed'` when the room is 0, after `'locked'` and before `'locked-by-attack'`, so a player who is capped and broke is told they are capped.
 - `getMaxAffordableGeneratorCount` takes the room as a cap, so Buy max never quotes copies that don't fit.

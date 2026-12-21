@@ -41,6 +41,7 @@ import {
   upgradeCostFactors,
   applyPurchase,
   purchaseBlockReason,
+  upgradeLimit,
   grantUpgradeLevel,
   isClickUnlocked,
   readHighlight,
@@ -598,6 +599,15 @@ export function upgradeBlockReason(
     upgradeMaps.set(s.upgrades, map)
   }
   return purchaseBlockReason(player, upgradeId, map, getModeDefinition(s.mode))
+}
+
+/**
+ * How many levels of `u` the player may hold right now: its authored limit plus
+ * the raises they own (`upgradeLimit`). Outside a round there is no mode to read
+ * raises from, so the authored limit stands.
+ */
+export function upgradeLevelLimit(s: Readonly<GameState>, u: UpgradeDefinition): number {
+  return s.mode ? upgradeLimit(s.player, getModeDefinition(s.mode), u) : u.purchaseLimit
 }
 
 /** Attempt to purchase an upgrade (optimistic). */

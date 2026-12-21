@@ -12,6 +12,7 @@ import type { PlayerState } from './types.js'
 /** Each raise effect type, and the param naming the id whose cap it raises. */
 const RAISE_TARGET = {
   generatorLimit: 'generator',
+  upgradeLimit: 'upgrade',
 } as const
 
 type RaiseEffect = keyof typeof RAISE_TARGET

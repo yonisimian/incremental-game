@@ -233,8 +233,15 @@ describe('game.ts', () => {
       const stored = game.getState().upgrades.find((u) => u.id === unlimitedId)!
       expect(stored.purchaseLimit).toBe(Infinity)
       expect(isUnlimited(stored)).toBe(true)
-      expect(isMaxed(stored, 0)).toBe(false)
-      expect(isMaxed(stored, 5)).toBe(false)
+      const player = game.getState().player
+      expect(isMaxed(player, idlerDef, stored)).toBe(false)
+      expect(
+        isMaxed(
+          { ...player, upgrades: { ...player.upgrades, [unlimitedId]: 5 } },
+          idlerDef,
+          stored,
+        ),
+      ).toBe(false)
     })
   })
 

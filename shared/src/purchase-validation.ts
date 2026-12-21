@@ -13,7 +13,7 @@
 // and report), while the server only needs the boolean.
 
 import { isChoiceGroupAvailable } from './upgrade-groups.js'
-import { isMaxed } from './modes/index.js'
+import { isMaxed } from './upgrade-limit.js'
 import { isPrerequisiteSatisfied } from './prerequisites.js'
 import { getUpgradeNextCost, isCostAffordable, upgradeCostFactors } from './upgrade-costs.js'
 import {
@@ -98,8 +98,7 @@ export function purchaseBlockReason(
   if (!def) return 'unknown'
   if (def.comingSoon) return 'coming-soon'
 
-  const owned = state.upgrades[upgradeId] ?? 0
-  if (isMaxed(def, owned)) return 'maxed'
+  if (isMaxed(state, mode, def)) return 'maxed'
   if (!isPrerequisiteSatisfied(def.prerequisites, state)) return 'prerequisite'
   if (!isChoiceGroupAvailable(def, state, Array.from(upgradeMap.values()))) return 'choice-group'
   // Permanent for the current state (only a slot upgrade can lift it), so it
@@ -110,6 +109,7 @@ export function purchaseBlockReason(
   // locked *and* broke is told they are locked, since that is the thing no
   // income of theirs can fix right now.
   if (isPurchaseLocked(state, 'upgrade', upgradeId)) return 'locked-by-attack'
+  const owned = state.upgrades[upgradeId] ?? 0
   const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, upgradeId))
   if (!isCostAffordable(state.resources, cost)) return 'unaffordable'
   return null

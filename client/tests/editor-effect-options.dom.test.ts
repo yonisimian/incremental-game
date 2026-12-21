@@ -18,7 +18,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parseTreeFile } from '@game/shared'
 import idlerTreeFile from '@game/shared/trees/idler.json'
-import { cloneTree } from '../src/dev/editor/model.js'
+import { cloneTree, walkPositioned } from '../src/dev/editor/model.js'
 import { buildEffectsSection } from '../src/dev/editor/effects-editor.js'
 
 interface EffectEntry {
@@ -188,6 +188,33 @@ describe('effects editor — attackStat stat picker', () => {
       op: 'add',
       value: 1,
     })
+  })
+})
+
+describe('effects editor — upgradeLimit upgrade picker', () => {
+  it('lists only limited upgrades, with a note under the picker saying so', () => {
+    const tree = idler()
+    const section = buildEffectsSection({
+      tree,
+      effectHost: 'upgrade',
+      getEffects: () => [{ type: 'upgradeLimit', upgrade: '', value: 1 }],
+      setEffects: () => {},
+    })
+    document.body.append(section)
+    const row = [...section.querySelectorAll('.ed-field')].find(
+      (f) => f.querySelector('.ed-field-label')?.textContent === 'upgrade',
+    )!
+    const listed = [...row.querySelector('select')!.options].map((o) => o.value)
+    const unlimited = new Set(
+      walkPositioned(tree)
+        .filter((p) => p.node.purchaseLimit === null)
+        .map((p) => p.node.id),
+    )
+    expect(listed.length).toBeGreaterThan(0)
+    expect(listed.filter((id) => unlimited.has(id))).toEqual([])
+    expect(row.querySelector('.ed-hint')!.textContent).toMatch(/Only upgrades with a level limit/u)
+    // Only that field carries it.
+    expect(section.querySelectorAll('.ed-hint:not(.ed-effect-preview)')).toHaveLength(1)
   })
 })
 

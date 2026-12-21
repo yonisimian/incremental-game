@@ -38,7 +38,7 @@ import {
   type VariantSpec,
 } from './effect-schema.js'
 import { describeEffectRef } from './effect-preview.js'
-import { collectIds } from './model.js'
+import { collectIds, walkPositioned } from './model.js'
 import { ALL_PANELS } from '../../ui/mode-ui.js'
 import { el, field } from './views/dom.js'
 
@@ -234,6 +234,14 @@ export function effectFieldOptions(
   // checks the ref against.
   if (isTimeEffectType(effectType) && fieldKey === 'clock') {
     return collectIds(tree)
+  }
+  // `upgradeLimit` raises another node's level limit, so it picks from the
+  // nodes that have one: `validateUpgradeLimits` rejects an unlimited target.
+  // A note under the picker says so (see `FIELD_HINTS`).
+  if (effectType === 'upgradeLimit' && fieldKey === 'upgrade') {
+    return walkPositioned(tree)
+      .filter((p) => p.node.purchaseLimit !== null)
+      .map((p) => p.node.id)
   }
   // `baseModifier` and the time clock's payout target the same production catalog
   // the boot-time validator enforces: each resource's global rate (`rK`) and
@@ -640,6 +648,8 @@ function buildEffectBlock(
  * options are filtered, so an empty or short list says why.
  */
 const FIELD_HINTS: Readonly<Record<string, string>> = {
+  'upgradeLimit.upgrade':
+    'Only upgrades with a level limit are listed: an unlimited upgrade has no limit to raise.',
   'generatorLimit.generator':
     'Generators without a limit are not listed: give one a limit in Generators first.',
 }
@@ -678,7 +688,14 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
   },
   {
     label: 'Unlocks',
-    types: ['panelUnlock', 'systemUnlock', 'unlockAttack', 'unlockPact', 'accessEnemyData'],
+    types: [
+      'panelUnlock',
+      'systemUnlock',
+      'unlockAttack',
+      'unlockPact',
+      'accessEnemyData',
+      'upgradeLimit',
+    ],
   },
   {
     label: 'Offense',

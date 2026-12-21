@@ -39,44 +39,6 @@ export function getUpgradeNextCost(
   return out
 }
 
-/** Total cost map for buying `levelsToBuy` consecutive levels from `currentLevel`. */
-export function getUpgradeBulkCost(
-  def: UpgradeDefinition,
-  currentLevel: number,
-  levelsToBuy: number,
-  factors: CostFactors,
-): Record<string, number> {
-  const out: Record<string, number> = {}
-  if (levelsToBuy <= 0) return out
-  for (let i = 0; i < levelsToBuy; i++) {
-    const cost = getUpgradeNextCost(def, currentLevel + i, factors)
-    for (const [currency, amount] of Object.entries(cost)) {
-      out[currency] = (out[currency] ?? 0) + amount
-    }
-  }
-  return out
-}
-
-export function getMaxAffordableUpgradeLevels(
-  def: UpgradeDefinition,
-  currentLevel: number,
-  budget: Readonly<Record<string, number>>,
-  factors: CostFactors,
-): number {
-  const maxAllow =
-    def.purchaseLimit === Infinity ? Infinity : Math.max(0, def.purchaseLimit - currentLevel)
-  if (maxAllow === 0) return 0
-  let low = 0
-  let high = maxAllow === Infinity ? 64 : maxAllow
-  // binary search for largest n with cost <= budget (cost is monotonic in n)
-  while (low < high) {
-    const mid = Math.ceil((low + high) / 2)
-    if (isCostAffordable(budget, getUpgradeBulkCost(def, currentLevel, mid, factors))) low = mid
-    else high = mid - 1
-  }
-  return low
-}
-
 /** True if `resources` covers every currency required by `cost`. */
 export function isCostAffordable(
   resources: Readonly<Record<string, number>>,
