@@ -38,7 +38,7 @@ import {
   type VariantSpec,
 } from './effect-schema.js'
 import { describeEffectRef } from './effect-preview.js'
-import { collectIds } from './model.js'
+import { collectIds, walkPositioned } from './model.js'
 import { ALL_PANELS } from '../../ui/mode-ui.js'
 import { el, field } from './views/dom.js'
 
@@ -230,10 +230,13 @@ export function effectFieldOptions(
   if (isTimeEffectType(effectType) && fieldKey === 'clock') {
     return collectIds(tree)
   }
-  // `upgradeLimit` raises another node's level limit, so it picks from the same
-  // node ids `validateUpgradeLimits` checks the ref against.
+  // `upgradeLimit` raises another node's level limit, so it picks from the
+  // nodes that have one: `validateUpgradeLimits` rejects an unlimited target.
+  // A note under the picker says so (see `FIELD_HINTS`).
   if (effectType === 'upgradeLimit' && fieldKey === 'upgrade') {
-    return collectIds(tree)
+    return walkPositioned(tree)
+      .filter((p) => p.node.purchaseLimit !== null)
+      .map((p) => p.node.id)
   }
   // `baseModifier` and the time clock's payout target the same production catalog
   // the boot-time validator enforces: each resource's global rate (`rK`) and
@@ -591,6 +594,8 @@ function buildEffectBlock(
         effectFieldOptions(host.tree, ref.type, fieldSpec.key, params),
       )
       reads.set(fieldSpec.key, read)
+      const hint = effectFieldHint(ref.type, fieldSpec.key)
+      if (hint) row.append(el('p', 'ed-hint', hint))
       const line = el('p', 'ed-error ed-field-error')
       fieldErrors.set(fieldSpec.key, line)
       row.append(line)
@@ -631,6 +636,20 @@ function buildEffectBlock(
 
   block.append(fieldsWrap, preview, error)
   return block
+}
+
+/**
+ * A note shown under one effect's param, keyed `type.field`: for a picker whose
+ * options are filtered, so an empty or short list says why.
+ */
+const FIELD_HINTS: Readonly<Record<string, string>> = {
+  'upgradeLimit.upgrade':
+    'Only upgrades with a level limit are listed: an unlimited upgrade has no limit to raise.',
+}
+
+/** The note under `effectType`'s `fieldKey` param, if it has one. Exported for testing. */
+export function effectFieldHint(effectType: string, fieldKey: string): string | undefined {
+  return FIELD_HINTS[`${effectType}.${fieldKey}`]
 }
 
 /** A picker group: a label and the effect types to list under it. */

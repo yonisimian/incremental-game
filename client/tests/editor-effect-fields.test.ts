@@ -7,8 +7,12 @@ import {
   resolveEffect,
 } from '@game/shared'
 import idlerTreeFile from '@game/shared/trees/idler.json'
-import { cloneTree, collectIds } from '../src/dev/editor/model.js'
-import { describeParamIssue, effectFieldOptions } from '../src/dev/editor/effects-editor.js'
+import { cloneTree, walkPositioned } from '../src/dev/editor/model.js'
+import {
+  describeParamIssue,
+  effectFieldHint,
+  effectFieldOptions,
+} from '../src/dev/editor/effects-editor.js'
 import { defaultParamsForEffect, describeEffectSchema } from '../src/dev/editor/effect-schema.js'
 
 const idler = (): ReturnType<typeof parseTreeFile> => cloneTree(parseTreeFile(idlerTreeFile))
@@ -25,11 +29,24 @@ describe('effectFieldOptions', () => {
     expect(effectFieldOptions(tree, 'stealResource', 'resource')).toContain('r7')
   })
 
-  it('offers the tree’s upgrade ids for an upgradeLimit upgrade', () => {
+  it('offers only the upgrades with a level limit for an upgradeLimit upgrade', () => {
     const tree = idler()
+    const nodes = walkPositioned(tree).map((p) => p.node)
+    const limited = nodes.filter((n) => n.purchaseLimit !== null).map((n) => n.id)
+    const unlimited = nodes.filter((n) => n.purchaseLimit === null).map((n) => n.id)
+    // The idler tree has both kinds, so the filter is actually exercised.
+    expect(limited.length).toBeGreaterThan(0)
+    expect(unlimited.length).toBeGreaterThan(0)
     const options = effectFieldOptions(tree, 'upgradeLimit', 'upgrade')
-    expect(options).toEqual(collectIds(tree))
-    expect(options?.length).toBeGreaterThan(0)
+    expect(options).toEqual(limited)
+    // Giving a node a limit puts it in the list.
+    nodes.find((n) => n.id === unlimited[0])!.purchaseLimit = 3
+    expect(effectFieldOptions(tree, 'upgradeLimit', 'upgrade')).toContain(unlimited[0])
+  })
+
+  it('notes under an upgradeLimit upgrade that only limited upgrades are listed', () => {
+    expect(effectFieldHint('upgradeLimit', 'upgrade')).toMatch(/Only upgrades with a level limit/u)
+    expect(effectFieldHint('upgradeLimit', 'value')).toBeUndefined()
   })
 
   it('offers the tree’s attacks for an attackStat attack', () => {
