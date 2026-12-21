@@ -9,6 +9,7 @@ import {
 import { formatNumber, formatRateFigure } from '../format-number.js'
 import { costChangeMarker, purchaseLockCountdown } from '../helpers.js'
 import { countdownSpan } from '../counters.js'
+import { patchChildren } from '../patch-dom.js'
 import {
   type GeneratorDefinition,
   type ModeFlavor,
@@ -372,7 +373,7 @@ export const generatorsPanel: Panel = {
     const view = renderPanel(state)
     if (view.key !== prevHtml) {
       prevHtml = view.key
-      list.innerHTML = view.html()
+      patchChildren(list, view.html(), 'data-generator')
     } else {
       paintRates(list, view.live)
     }
