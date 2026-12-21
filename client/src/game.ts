@@ -285,13 +285,9 @@ let onChange: StateChangeHandler = () => {}
 let onRoomJoinResolved: (() => void) | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 
-/** The Play panel's click button, which the click effects anchor to. */
-export const CLICK_BUTTON_ID = 'click-btn'
-
 /**
- * Client-only: which resource the click button and the Space hotkey click.
- * `null` falls back to the mode's score resource. Chosen with the Play panel's
- * resource buttons or cycled with the `z` hotkey; not synced to the server
+ * Client-only: which resource the Space hotkey clicks. `null` falls back to the
+ * mode's score resource. Cycled with the `z` hotkey; not synced to the server
  * (each click action already carries its own resource).
  */
 let clickTarget: string | null = null
@@ -513,8 +509,8 @@ export function doClick(target?: string): void {
   const modeDef = getModeDefinition(state.mode)
   if (!isClickUnlocked(state.player, modeDef)) return
 
-  // Resolve which resource the click credits: an explicit target wins;
-  // otherwise (the click button, the Space hotkey) use the chosen click target.
+  // Resolve which resource the click credits. An explicit target (a click card)
+  // wins; otherwise (the Space hotkey) use the cycled click target.
   const resource = target && modeDef.resources.includes(target) ? target : getClickTarget(modeDef)
 
   // Optimistic local update
@@ -525,10 +521,11 @@ export function doClick(target?: string): void {
   // reconciliation, so optimistic re-application can't double-count.
   roundStats.recordClick(resource, income)
 
-  // Visual effects (anchored to the click button)
-  spawnClickPopup(income, CLICK_BUTTON_ID, `header-${resource}`)
-  spawnClickRipple(CLICK_BUTTON_ID)
-  pulseClickButton(CLICK_BUTTON_ID)
+  // Visual effects (anchored to the clicked button)
+  const anchorId = `click-btn-${resource}`
+  spawnClickPopup(income, anchorId, `header-${resource}`)
+  spawnClickRipple(anchorId)
+  pulseClickButton(anchorId)
 
   // Queue for server
   queueAction({ type: 'click', timestamp: Date.now(), resource })
@@ -547,23 +544,18 @@ export function getClickTarget(modeDef: ModeDefinition): string {
     : modeDef.scoreResource
 }
 
-/** Choose which resource the click button (and Space) clicks. */
-export function setClickTarget(target: string): void {
+/** Cycle the Space hotkey's click target to the next clickable resource. */
+export function cycleClickTarget(): void {
   if (!canAct() || !state.mode) return
   const modeDef = getModeDefinition(state.mode)
   if (!isClickUnlocked(state.player, modeDef)) return
-  if (!modeDef.resources.includes(target) || getClickTarget(modeDef) === target) return
-  clickTarget = target
-  notify()
-}
-
-/** Cycle the click target to the next clickable resource (the Z hotkey). */
-export function cycleClickTarget(): void {
-  if (!state.mode) return
-  const modeDef = getModeDefinition(state.mode)
   const { resources } = modeDef
-  const idx = resources.indexOf(getClickTarget(modeDef))
-  setClickTarget(resources[(idx + 1) % resources.length])
+  if (resources.length < 2) return
+
+  const current = getClickTarget(modeDef)
+  const idx = resources.indexOf(current)
+  clickTarget = resources[(idx + 1) % resources.length]
+  notify()
 }
 
 /**

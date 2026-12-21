@@ -4,11 +4,12 @@
 
 Grown from two board cards: [Fixed place for highlight and clicks](https://trello.com/c/IwFiWpWF) in Monday, and [Change the design](https://trello.com/c/122S49uP) in Highlight System. Both are deleted from the board; this plan holds them.
 
-Three parts:
+Two parts:
 
 1. **Fixed order in the Play panel.** The click cards stay on top, and the highlight (with the battery) sits below them, whatever unlocks first. Small, and done first.
 2. **A redesign of the highlight and the battery.** The two selector cards and the separate battery bar become one compact row under the click cards: a round button on the left showing what is highlighted, which switches on click, and the battery meter to its right. The header is not touched.
-3. **One click button.** The two click cards become one click button for the chosen resource, with a small button per resource on its left to choose it.
+
+The click cards themselves stay as they are; turning them into one click button is its own plan, on `feat/click-button`.
 
 ## Today
 
@@ -73,6 +74,7 @@ The card asks for the highlight UI to be "less appealing": less prominent than t
 - **The battery meter** sits to the right of the button and fills the rest of the row, once the battery unlocks. It drains while something is highlighted and fills while nothing is. It turns red at the edge when empty. The time left (or to full) is its tooltip and its `meter` value, rather than text beside it. The extrapolating animation in [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts) is kept; only its markup changes.
 - **Before the battery unlocks**, the row is just the button. **Before the highlight unlocks**, there is no row, as today.
 - **Accessibility:** the button's label names the state and the action, e.g. "Highlighting Wood. Switch to Ale". A switch is announced through the label change.
+- **Titles:** each row has a small dimmed title above it on the left, "Clicking" and "Highlight", which comes and goes with its row.
 
 The header stays exactly as it is.
 
@@ -103,37 +105,3 @@ The header stays exactly as it is.
 - Released shows a dimmed 🔎, and a dimmed 🪔 once the battery is unlocked.
 - The multiplier sits between the button and the meter.
 - Both parts ship in one PR.
-
-## Part 3: one click button
-
-### The idea
-
-The two click cards become one row, built like the highlight row under it:
-
-```text
- ╭────╮ ┌──────────────────────────┐
- │ 🪵 │ │            🪵            │  ← resource buttons (chosen one lit), click button
- │ 🍺 │ │           Wood           │
- ╰────╯ └──────────────────────────┘
- ╭────╮
- │ 🪵 │  ×2  ▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱  🪔     ← highlight row (Part 2)
- ╰────╯
-```
-
-- **The click button** fills the row and clicks the chosen resource, showing its icon and name. It keeps the click cards' raised look, the `Space` hint and the click effects.
-- **The resource buttons** are a small stack on its left, one per resource, as wide as the highlight button so the two rows line up. The chosen one is lit and the others dimmed. Choosing is the same client-only click target that Z already cycles, so the mouse and the key agree; the stack carries the `Z` hint.
-- With a single resource there is nothing to choose, so the stack is left out.
-- **Titles:** each row has a small dimmed title above it on the left, "Clicking" and "Highlight", which comes and goes with its row.
-
-### Files
-
-- [game.ts](../../../client/src/game.ts): `setClickTarget(resource)`, which `cycleClickTarget` (Z) now goes through; the click effects anchor to the one click button.
-- [play-panel.ts](../../../client/src/ui/panels/play-panel.ts): the click slot renders the row; the button calls `doClick()`, the resource buttons `setClickTarget`.
-- [style.css](../../../client/src/style.css): the row and the resource buttons; `.click-cards` goes.
-- e2e: `#click-btn-r0` becomes `#click-btn` (the default target is Wood); ACT-02 also chooses with a resource button.
-
-### Tests
-
-- Unit: `setClickTarget` chooses directly and ignores an unknown resource or a locked click.
-- DOM: the resource buttons sit left of the click button; the button shows the chosen resource and follows a new one in place; the button clicks and the resource buttons choose.
-- e2e: ACT-02 checks a click after choosing Wood with its resource button.

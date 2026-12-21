@@ -1709,25 +1709,6 @@ describe('game.ts', () => {
       expect(game.getClickTarget(idlerDef)).toBe('r0')
     })
 
-    it('setClickTarget chooses a resource directly', () => {
-      enterIdlerPlaying(game)
-      unlockClicking(game)
-      game.setClickTarget('r1')
-      expect(game.getClickTarget(idlerDef)).toBe('r1')
-      game.setClickTarget('r0')
-      expect(game.getClickTarget(idlerDef)).toBe('r0')
-    })
-
-    it('setClickTarget ignores an unknown resource and a locked click', () => {
-      enterIdlerPlaying(game)
-      game.handleServerMessage(makeStateUpdate()) // sc-unlock: 0 → clicking locked
-      game.setClickTarget('r1')
-      expect(game.getClickTarget(idlerDef)).toBe('r0')
-      unlockClicking(game)
-      game.setClickTarget('bogus')
-      expect(game.getClickTarget(idlerDef)).toBe('r0')
-    })
-
     it('doClick() with no target uses the cycled target', () => {
       enterIdlerPlaying(game)
       unlockClicking(game)

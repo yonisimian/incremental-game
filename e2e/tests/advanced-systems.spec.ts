@@ -90,7 +90,7 @@ test('SYS-02 espionage reveals only purchased resource, rate, and CPS tiers', as
   await buyUpgrade(spy.page, 'e-se-cps')
   await waitForOwnedUpgrade(spyWire, 'e-se-cps')
   await openPanel(target.page, 0)
-  for (let i = 0; i < 3; i += 1) await target.page.locator('#click-btn').click()
+  for (let i = 0; i < 3; i += 1) await target.page.locator('#click-btn-r0').click()
   await expect.poll(() => latestState(spyWire)?.opponent.rates.r0).toEqual(expect.any(Number))
   await expect.poll(() => latestState(spyWire)?.opponent.peakCps ?? 0).toBeGreaterThan(0)
   await openPanel(spy.page, 5)

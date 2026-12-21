@@ -830,66 +830,16 @@ kbd {
   box-shadow: 0 1px 0 var(--border);
 }
 
-/* Click row: the resource buttons, then the click button */
+/* Click cards */
 
-.click-row {
+.click-cards {
   display: flex;
-  align-items: stretch;
-  gap: 0.75rem;
+  gap: 1rem;
   width: 100%;
-  /* Horizontal breathing room so the click button's pulse (scale 1.08 + glow)
-     isn't clipped by the panel container's `overflow-x: clip`. Matches the
-     highlight row, so the resource buttons line up over the highlight button. */
-  padding-inline: 1.5rem;
-}
-
-/* As wide as the highlight button below it; the buttons share its height. */
-.click-picker {
   position: relative;
-  flex: none;
-  width: 3.25rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-}
-
-.click-pick {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  font-size: 1.1rem;
-  line-height: 1;
-  background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  font-family: inherit;
-  opacity: 0.55;
-  filter: grayscale(0.6);
-  transition:
-    border-color 0.2s,
-    opacity 0.2s,
-    filter 0.2s;
-}
-
-.click-pick:hover {
-  border-color: var(--text);
-  opacity: 0.85;
-}
-
-.click-pick.selected {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
-  opacity: 1;
-  filter: none;
-}
-
-.click-picker-hotkey {
-  position: absolute;
-  right: -0.45rem;
-  bottom: -0.35rem;
+  /* Horizontal breathing room so the edge cards' click pulse (scale 1.08 +
+     glow) isn't clipped by the panel container's `overflow-x: clip`. */
+  padding-inline: 1.5rem;
 }
 
 /* Raised like a physical key: a lit top edge, a solid darker lip under the card
@@ -954,6 +904,14 @@ kbd {
   position: absolute;
   top: 0.35rem;
   right: 0.35rem;
+}
+
+.click-cards-hotkey {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
 }
 
 /* Scoreboard */

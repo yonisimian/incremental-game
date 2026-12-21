@@ -1,12 +1,10 @@
 // @vitest-environment happy-dom
 //
-// The Play panel's layout and its two rows, on the real idler mode: the click
-// row always sits above the highlight row whichever unlocks first. The click
-// row is one click button for the chosen resource, with a small button per
-// resource on its left to choose it. The highlight row's round button shows
-// what is highlighted (🔎 released, 🪔 once the lantern is unlocked), with the
-// multiplier and then the lantern meter beside it. DOM tier because the order
-// and the rows are about the rendered panel.
+// The Play panel's layout and its highlight row, on the real idler mode: the
+// click cards always sit above the highlight row whichever unlocks first, and
+// the row's round button shows what is highlighted (🔎 released, 🪔 once the
+// lantern is unlocked), with the multiplier and then the lantern meter beside
+// it. DOM tier because the order and the row are about the rendered panel.
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Modifier } from '@game/shared'
@@ -14,16 +12,11 @@ import type { GameState } from '../src/game.js'
 import type { Panel } from '../src/ui/panels.js'
 
 const cycleHighlight = vi.fn()
-const doClick = vi.fn()
-const setClickTarget = vi.fn()
-let clickTarget = 'r0'
 
 vi.mock('../src/game.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/game.js')>()),
   cycleHighlight,
-  doClick,
-  setClickTarget,
-  getClickTarget: () => clickTarget,
+  doClick: vi.fn(),
 }))
 
 let playPanel: Panel
@@ -36,7 +29,6 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  clickTarget = 'r0'
 })
 
 /** Upgrade ids that open each gate in the idler tree. */
@@ -79,7 +71,7 @@ const update = (state: GameState): void => playPanel.update?.(state)
 
 /** The blocks in the panel, in DOM order. */
 const blocks = (): string[] =>
-  [...container.querySelectorAll('.click-row, .highlight-row')].map((el) => el.className)
+  [...container.querySelectorAll('.click-cards, .highlight-row')].map((el) => el.className)
 
 const button = (): HTMLButtonElement =>
   document.getElementById('highlight-btn') as HTMLButtonElement
@@ -93,45 +85,40 @@ describe('play panel order', () => {
     for (const slot of container.querySelectorAll('.play-slot')) expect(slot.innerHTML).toBe('')
   })
 
-  it('keeps the click row on top when the highlight unlocks after them', () => {
+  it('keeps the click cards on top when the highlight unlocks after them', () => {
     render(makeState([CLICK]))
-    expect(blocks()).toEqual(['click-row'])
+    expect(blocks()).toEqual(['click-cards'])
     update(makeState([CLICK, HIGHLIGHT]))
-    expect(blocks()).toEqual(['click-row', 'highlight-row'])
+    expect(blocks()).toEqual(['click-cards', 'highlight-row'])
   })
 
-  it('puts the click row on top when they unlock after the highlight', () => {
+  it('puts the click cards on top when they unlock after the highlight', () => {
     render(makeState([HIGHLIGHT]))
     expect(blocks()).toEqual(['highlight-row'])
     update(makeState([HIGHLIGHT, CLICK]))
-    expect(blocks()).toEqual(['click-row', 'highlight-row'])
-  })
-
-  it('removes only the block whose gate closes', () => {
-    render(makeState([CLICK, HIGHLIGHT]))
-    update(makeState([CLICK]))
-    expect(blocks()).toEqual(['click-row'])
+    expect(blocks()).toEqual(['click-cards', 'highlight-row'])
   })
 
   it('titles each row, above it, and drops the title with its row', () => {
-    const titled = (): string[][] =>
-      [...container.querySelectorAll('.play-slot')]
-        .filter((slot) => slot.firstElementChild)
-        .map((slot) => [...slot.children].map((el) => el.textContent || el.id))
+    const titles = (): string[] =>
+      [...container.querySelectorAll('.play-slot-title')].map((el) => el.textContent)
     render(makeState([CLICK]))
     update(makeState([CLICK, HIGHLIGHT]))
-    expect(titled().map((slot) => slot[0])).toEqual(['Clicking', 'Highlight'])
-    expect(titled().map((slot) => slot.length)).toEqual([2, 2])
+    expect(titles()).toEqual(['Clicking', 'Highlight'])
     expect(
-      container.querySelector('#play-click-slot > .play-slot-title + #click-row'),
+      container.querySelector('#play-click-slot > .play-slot-title + .click-cards'),
     ).not.toBeNull()
     expect(
       container.querySelector('#play-highlight-slot > .play-slot-title + #highlight-row'),
     ).not.toBeNull()
     update(makeState([CLICK]))
-    expect([...container.querySelectorAll('.play-slot-title')].map((el) => el.textContent)).toEqual(
-      ['Clicking'],
-    )
+    expect(titles()).toEqual(['Clicking'])
+  })
+
+  it('removes only the block whose gate closes', () => {
+    render(makeState([CLICK, HIGHLIGHT]))
+    update(makeState([CLICK]))
+    expect(blocks()).toEqual(['click-cards'])
   })
 })
 
@@ -197,48 +184,5 @@ describe('highlight row', () => {
     ])
     update(makeState([HIGHLIGHT]))
     expect(document.getElementById('battery-bar')).toBeNull()
-  })
-})
-
-describe('click row', () => {
-  const clickButton = (): HTMLButtonElement =>
-    document.getElementById('click-btn') as HTMLButtonElement
-  const pick = (key: string): HTMLButtonElement =>
-    document.getElementById(`click-pick-${key}`) as HTMLButtonElement
-
-  it('puts a small button per resource left of the click button', () => {
-    render(makeState([CLICK]))
-    const row = document.getElementById('click-row')!
-    expect([...row.children].map((el) => el.className)).toEqual(['click-picker', 'click-card'])
-    const picks = [...row.querySelectorAll('.click-pick')].map((el) => el.textContent)
-    expect(picks).toEqual(['🪵', '🍺'])
-  })
-
-  it('shows the chosen resource on the click button and marks its small button', () => {
-    render(makeState([CLICK]))
-    expect(document.getElementById('click-btn-icon')!.textContent).toBe('🪵')
-    expect(document.getElementById('click-btn-name')!.textContent).toBe('Wood')
-    expect(pick('r0').getAttribute('aria-pressed')).toBe('true')
-    expect(pick('r1').classList.contains('selected')).toBe(false)
-  })
-
-  it('follows a new target in place', () => {
-    render(makeState([CLICK]))
-    const before = clickButton()
-    clickTarget = 'r1'
-    update(makeState([CLICK]))
-    expect(clickButton()).toBe(before)
-    expect(document.getElementById('click-btn-icon')!.textContent).toBe('🍺')
-    expect(document.getElementById('click-btn-name')!.textContent).toBe('Ale')
-    expect(pick('r1').classList.contains('selected')).toBe(true)
-    expect(pick('r0').getAttribute('aria-pressed')).toBe('false')
-  })
-
-  it('clicks the chosen resource and chooses with the small buttons', () => {
-    render(makeState([CLICK]))
-    clickButton().click()
-    expect(doClick).toHaveBeenCalledExactlyOnceWith()
-    pick('r1').click()
-    expect(setClickTarget).toHaveBeenCalledExactlyOnceWith('r1')
   })
 })
