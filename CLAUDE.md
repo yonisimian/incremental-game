@@ -76,6 +76,7 @@ Vanilla DOM, no framework. [client/src/game.ts](client/src/game.ts) = local stat
 
 - [docs/DESIGN.md](docs/DESIGN.md) — full architecture, game flow, deployment (Render), and the systems roadmap.
 - [docs/BALANCE.md](docs/BALANCE.md) — balancing framework and formulas.
+- [docs/trello/](docs/trello/README.md) — the task board: one folder per list, one file per card. Delete a card in the PR that finishes it.
 - `docs/plans/` — feature plans: `future/` (unscheduled), `wip/` (open branch), `done/` (numbered, with merge date, branch and PR). Rules in [.github/prompts/plan.prompt.md](.github/prompts/plan.prompt.md).
 
 ## Notes
