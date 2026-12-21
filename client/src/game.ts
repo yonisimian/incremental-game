@@ -44,6 +44,7 @@ import {
   upgradeLimit,
   grantUpgradeLevel,
   isClickUnlocked,
+  isHighlightActive,
   readHighlight,
   readGameSec,
   applyHighlightSelection,
@@ -573,9 +574,17 @@ export function setHighlight(target: string | null): void {
   notify()
 }
 
-/** Toggle the highlight on `target` — selecting it, or releasing it if already held. */
-export function toggleHighlight(target: string): void {
-  setHighlight(readHighlight(state.player) === target ? null : target)
+/**
+ * Step the highlight to its next mode (the Tab key): each resource in order,
+ * then released, then round again. An unrecognized current value steps to the
+ * first resource. No-op while the highlight is locked.
+ */
+export function cycleHighlight(): void {
+  if (!state.mode) return
+  const modeDef = getModeDefinition(state.mode)
+  if (!isHighlightActive(state.player, modeDef)) return
+  const cycle: (string | null)[] = [...modeDef.resources, null]
+  setHighlight(cycle[(cycle.indexOf(readHighlight(state.player)) + 1) % cycle.length])
 }
 
 const upgradeMaps = new WeakMap<
