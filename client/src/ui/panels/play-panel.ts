@@ -1,9 +1,10 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
-import { doClick, toggleHighlight, getClickTarget } from '../../game.js'
-import { formatNumber } from '../format-number.js'
-import { counterAttr } from '../counters.js'
+import { doClick, getClickTarget, setHighlight } from '../../game.js'
+import { formatMultiplier } from '../format-number.js'
 import {
+  debuffedHighlightFactor,
+  getHighlightMultiplier,
   getModeDefinition,
   getModeFlavor,
   getResourceIcon,
@@ -17,6 +18,18 @@ import type { ModeDefinition } from '@game/shared'
 import { BATTERY_BAR_ID, renderBatteryBar, syncBatteryBar } from './battery-bar.js'
 
 // ─── Play Panel ────────────────────────────────────────────────
+//
+// Two fixed slots, in order: the click cards, then the highlight row (a
+// segmented switch with the lantern meter under it), each under a small title.
+// Each slot fills when its gate opens and empties when it closes, so what
+// unlocks first never changes where anything sits.
+
+const CLICK_SLOT_ID = 'play-click-slot'
+const HIGHLIGHT_SLOT_ID = 'play-highlight-slot'
+const HIGHLIGHT_ROW_ID = 'highlight-row'
+const OFF_SEGMENT_ID = 'highlight-seg-off'
+
+const segmentId = (key: string): string => `highlight-seg-${key}`
 
 function renderClickButtons(state: Readonly<GameState>): string {
   const modeDef = getModeDefinition(state.mode!)
@@ -40,66 +53,112 @@ function renderClickButtons(state: Readonly<GameState>): string {
     })
     .join('')
 
-  return `<div class="click-cards">${showCycleHint ? '<kbd class="click-cards-hotkey" aria-hidden="true">Z to switch</kbd>' : ''}${cards}</div>`
+  return `<h3 class="play-slot-title">Clicking</h3><div class="click-cards">${showCycleHint ? '<kbd class="click-cards-hotkey" aria-hidden="true">Z to switch</kbd>' : ''}${cards}</div>`
 }
 
 /**
- * The highlight selector cards (one per resource). They exist only while
- * highlighting is unlocked — before that the player sees nothing here, since
- * resource balances live in the always-on header resource bar. Returns '' when
- * highlighting is locked.
+ * The highlight row's static markup, or '' while the highlight is locked: one
+ * segment per resource, then the release segment. {@link syncHighlightRow}
+ * paints which one is held, the multiplier and the lantern.
  */
-function renderCurrencyCards(state: Readonly<GameState>): string {
+function renderHighlightRow(state: Readonly<GameState>): string {
   const modeDef = getModeDefinition(state.mode!)
   if (!isHighlightActive(state.player, modeDef)) return ''
   const flavor = getModeFlavor(modeDef)
-  const highlight = readHighlight(state.player)
-
-  const cards = modeDef.resources
-    .map((key) => {
-      const balance = formatNumber(state.player.resources[key])
-      const isHighlighted = highlight === key
-      return `
-      <button class="currency-card ${isHighlighted ? 'highlighted' : ''}" id="card-${key}" aria-pressed="${isHighlighted}">
-        <span class="card-emoji">${getResourceIcon(flavor, key)}</span>
-        <span class="card-name">${getResourceName(flavor, key)}</span>
-        <span class="card-balance" id="${key}-balance"${counterAttr('own', key)}>${balance}</span>
-      </button>`
-    })
+  const segments = modeDef.resources
+    .map(
+      (key) => `
+        <button type="button" class="highlight-seg" id="${segmentId(key)}" aria-pressed="false">
+          <span class="highlight-seg-icon" aria-hidden="true">${getResourceIcon(flavor, key)}</span>
+          <span class="highlight-seg-name">${getResourceName(flavor, key)}</span>
+          <span class="highlight-mult" hidden></span>
+        </button>`,
+    )
     .join('')
-
   return `
-    <div class="currency-cards">
-      <kbd class="cards-hotkey" aria-hidden="true">Tab</kbd>
-      ${cards}
-    </div>
-  `
-}
-
-function renderIdlerContent(state: Readonly<GameState>): string {
-  // Wrap in the panel's own stable root (like the other panels' inner lists) so
-  // update() has a fixed anchor for the cards it injects/removes — the cards
-  // themselves come and go as their gates flip, so they can't be the anchor.
-  return `
-    <div class="play-content" id="play-content">
-      ${renderBatteryBar(state)}
-      ${renderCurrencyCards(state)}
-      ${renderClickButtons(state)}
+    <h3 class="play-slot-title">Highlight</h3>
+    <div class="highlight-row" id="${HIGHLIGHT_ROW_ID}">
+      <div class="highlight-switch" role="group" aria-label="Highlight">
+        <kbd class="highlight-switch-hotkey" aria-hidden="true">Tab</kbd>
+        ${segments}
+        <button type="button" class="highlight-seg" id="${OFF_SEGMENT_ID}" aria-pressed="false">
+          <span class="highlight-seg-icon" aria-hidden="true" hidden>🪔</span>
+          <span id="highlight-off-name">Off</span>
+        </button>
+      </div>
     </div>
   `
 }
 
 /**
- * Attach highlight-select listeners to the currency cards currently in the DOM.
- * Clicking the held card releases the highlight — the only way to get back to
- * "nothing highlighted" with the mouse.
+ * Paint the row in place. The held segment shows the multiplier the data panel
+ * shows: the highlight's factor with the lantern's share, scaled by incoming
+ * highlight debuffs. Once the lantern is unlocked, releasing is what charges
+ * it, so the release segment becomes 🪔 Charge and the meter appears.
  */
-function bindCurrencyCards(modeDef: ModeDefinition): void {
+function syncHighlightRow(
+  root: ParentNode,
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+): void {
+  const row = root.querySelector<HTMLElement>(`#${HIGHLIGHT_ROW_ID}`)
+  if (!row) return
+  const current = readHighlight(state.player)
+  const factor = getHighlightMultiplier(state.player, modeDef)
+  const multiplier = debuffedHighlightFactor(factor, state.debuffs)
+
   for (const key of modeDef.resources) {
-    document.getElementById(`card-${key}`)?.addEventListener('click', () => {
-      toggleHighlight(key)
+    const segment = row.querySelector(`#${segmentId(key)}`)
+    const mult = segment?.querySelector<HTMLElement>('.highlight-mult')
+    if (!segment || !mult) continue
+    const held = key === current
+    segment.setAttribute('aria-pressed', String(held))
+    mult.hidden = !held
+    if (held) {
+      mult.textContent = `×${formatMultiplier(multiplier)}`
+      mult.classList.toggle('debuffed', multiplier < factor)
+    }
+  }
+
+  const lantern = isHighlightBatteryActive(state.player, modeDef)
+  const off = row.querySelector<HTMLElement>(`#${OFF_SEGMENT_ID}`)
+  const offIcon = off?.querySelector<HTMLElement>('.highlight-seg-icon')
+  const offName = off?.querySelector<HTMLElement>('#highlight-off-name')
+  if (off && offIcon && offName) {
+    off.setAttribute('aria-pressed', String(current === null))
+    off.title = lantern ? 'Highlight nothing to charge the lantern' : 'Highlight nothing'
+    offIcon.hidden = !lantern
+    offName.textContent = lantern ? 'Charge' : 'Off'
+  }
+
+  const bar = row.querySelector(`#${BATTERY_BAR_ID}`)
+  if (lantern && !bar) row.insertAdjacentHTML('beforeend', renderBatteryBar(state))
+  else if (!lantern && bar) bar.remove()
+}
+
+function renderPlayContent(state: Readonly<GameState>): string {
+  // The slots are the panel's stable anchors: the blocks inside them come and
+  // go as their gates flip. No whitespace inside a slot, so an empty one
+  // matches `:empty` and takes no room.
+  return `
+    <div class="play-content" id="play-content">
+      <div class="play-slot" id="${CLICK_SLOT_ID}">${renderClickButtons(state)}</div>
+      <div class="play-slot" id="${HIGHLIGHT_SLOT_ID}">${renderHighlightRow(state)}</div>
+    </div>
+  `
+}
+
+/** Attach the highlight segments' listeners, if the row is in the DOM. */
+function bindHighlightSwitch(modeDef: ModeDefinition): void {
+  const bindSegment = (id: string, target: string | null): void => {
+    document.getElementById(id)?.addEventListener('click', (e) => {
+      setHighlight(target)
+      // A pointer click drops focus, so a later Space or Enter can't press this segment again.
+      if (e.detail > 0) (e.currentTarget as HTMLElement).blur()
     })
   }
+  for (const key of modeDef.resources) bindSegment(segmentId(key), key)
+  bindSegment(OFF_SEGMENT_ID, null)
 }
 
 /** Attach click listeners to the click cards currently in the DOM. */
@@ -111,84 +170,63 @@ function bindClickCards(modeDef: ModeDefinition): void {
   }
 }
 
+/** Fill `slot` with `html` when its gate opens, empty it when it closes. Returns whether it just filled. */
+function syncSlot(slot: HTMLElement, open: boolean, html: () => string): boolean {
+  const filled = slot.firstElementChild !== null
+  if (open && !filled) {
+    slot.innerHTML = html()
+    return true
+  }
+  if (!open && filled) slot.innerHTML = ''
+  return false
+}
+
 export const playPanel: Panel = {
   id: 'play',
   label: 'Play',
   icon: '🎮',
 
   render(container, state) {
-    container.innerHTML = renderIdlerContent(state)
+    container.innerHTML = renderPlayContent(state)
+    syncHighlightRow(container, state, getModeDefinition(state.mode!))
   },
 
   bind(state) {
     const modeDef = getModeDefinition(state.mode!)
-    bindCurrencyCards(modeDef)
+    bindHighlightSwitch(modeDef)
     bindClickCards(modeDef)
   },
 
   update(state) {
     const modeDef = getModeDefinition(state.mode!)
-    const root = document.getElementById('play-content')
-    if (!root) return
+    const clickSlot = document.getElementById(CLICK_SLOT_ID)
+    const highlightSlot = document.getElementById(HIGHLIGHT_SLOT_ID)
+    if (!clickSlot || !highlightSlot) return
 
-    // Lantern bar: present only once the battery is unlocked, and always above
-    // the selector cards it belongs to. Same inject/remove-on-gate-flip pattern
-    // as the cards below.
-    const batteryUnlocked = isHighlightBatteryActive(state.player, modeDef)
-    const bar = document.getElementById(BATTERY_BAR_ID)
-    if (batteryUnlocked && !bar) {
-      root.insertAdjacentHTML('afterbegin', renderBatteryBar(state))
-    } else if (!batteryUnlocked && bar) {
-      bar.remove()
-    }
-    // Re-anchors the extrapolation from this snapshot and (re)starts its rAF loop.
-    syncBatteryBar(state)
-
-    // Highlight selector cards: present only while highlighting is unlocked.
-    // Inject/remove on the frame the gate flips (mid-match purchase) so the
-    // resource blocks aren't shown until the player can actually highlight them.
-    const highlightUnlocked = isHighlightActive(state.player, modeDef)
-    let cards = root.querySelector('.currency-cards')
-    if (highlightUnlocked && !cards) {
-      // Keep DOM order (lantern bar first); fall back to the panel start when the
-      // bar is absent (battery still locked).
-      const barEl = document.getElementById(BATTERY_BAR_ID)
-      if (barEl) barEl.insertAdjacentHTML('afterend', renderCurrencyCards(state))
-      else root.insertAdjacentHTML('afterbegin', renderCurrencyCards(state))
-      cards = root.querySelector('.currency-cards')
-      bindCurrencyCards(modeDef)
-    } else if (!highlightUnlocked && cards) {
-      cards.remove()
-      cards = null
-    }
-    if (cards) {
-      const highlight = readHighlight(state.player)
-      for (const key of modeDef.resources) {
-        const card = document.getElementById(`card-${key}`)
-        card?.classList.toggle('highlighted', highlight === key)
-        card?.setAttribute('aria-pressed', String(highlight === key))
-      }
-    }
-
-    // Click cards: present only while clicking is unlocked, independent of the
-    // selector cards above.
-    const clickUnlocked = isClickUnlocked(state.player, modeDef)
-    const clickCards = root.querySelector('.click-cards')
-    if (clickUnlocked && !clickCards) {
-      // Keep DOM order (selector cards first); fall back to the panel end when
-      // the selector cards are absent (highlighting still locked).
-      if (cards) cards.insertAdjacentHTML('afterend', renderClickButtons(state))
-      else root.insertAdjacentHTML('beforeend', renderClickButtons(state))
+    // Click cards: present only while clicking is unlocked.
+    if (
+      syncSlot(clickSlot, isClickUnlocked(state.player, modeDef), () => renderClickButtons(state))
+    )
       bindClickCards(modeDef)
-    } else if (!clickUnlocked && clickCards) {
-      clickCards.remove()
-    } else if (clickUnlocked && clickCards) {
+    if (clickSlot.firstElementChild) {
       // Move the Space badge to the currently-targeted click card (cycled via Z).
       const clickTarget = getClickTarget(modeDef)
       for (const key of modeDef.resources) {
-        const badge = document.querySelector(`#click-btn-${key} .click-card-hotkey`)
-        if (badge) (badge as HTMLElement).hidden = key !== clickTarget
+        const badge = document.querySelector<HTMLElement>(`#click-btn-${key} .click-card-hotkey`)
+        if (badge) badge.hidden = key !== clickTarget
       }
     }
+
+    // Highlight row: present only while highlighting is unlocked; the meter
+    // inside it follows the battery's own gate.
+    if (
+      syncSlot(highlightSlot, isHighlightActive(state.player, modeDef), () =>
+        renderHighlightRow(state),
+      )
+    )
+      bindHighlightSwitch(modeDef)
+    syncHighlightRow(highlightSlot, state, modeDef)
+    // Re-anchors the extrapolation from this snapshot and (re)starts its rAF loop.
+    syncBatteryBar(state)
   },
 }

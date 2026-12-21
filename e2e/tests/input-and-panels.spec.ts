@@ -145,8 +145,12 @@ test('INPUT-06 Tab prevents focus wandering while cycling highlight', async ({ p
 
   const focusedBefore = await actor.page.evaluate(() => document.activeElement?.tagName)
   await actor.page.keyboard.press('Tab')
-  await expect(actor.page.locator('#card-r1')).toHaveClass(/highlighted/u)
+  await expect(actor.page.locator('#highlight-seg-r1')).toHaveAttribute('aria-pressed', 'true')
   expect(await actor.page.evaluate(() => document.activeElement?.tagName)).toBe(focusedBefore)
+
+  // A segment picks its mode directly: Wood is one click from Ale.
+  await actor.page.locator('#highlight-seg-r0').click()
+  await expect(actor.page.locator('#highlight-seg-r0')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('INPUT-07 tree wheel/pan transform survives tab switches', async ({ players }) => {

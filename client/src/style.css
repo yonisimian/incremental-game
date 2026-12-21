@@ -706,24 +706,111 @@ body {
   border-color: var(--accent);
 }
 
-/* Highlight battery — the "lantern" bar above the currency cards */
+/* Highlight row (Play panel, under the click cards): a segmented switch, one
+   segment per resource and then the release segment, with the lantern meter
+   under it. */
+
+.highlight-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  width: 100%;
+  /* Lines up with the click cards, which keep this inset for their pulse. */
+  padding-inline: 1.5rem;
+}
+
+.highlight-switch {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+
+.highlight-switch-hotkey {
+  position: absolute;
+  top: -0.55rem;
+  right: 1rem;
+}
+
+.highlight-seg {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.5rem;
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+}
+
+.highlight-seg:hover {
+  color: var(--text);
+}
+
+.highlight-seg[aria-pressed='true'] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  border-color: var(--accent);
+}
+
+.highlight-seg-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.highlight-seg[aria-pressed='false'] .highlight-seg-icon {
+  opacity: 0.6;
+  filter: grayscale(0.6);
+}
+
+.highlight-mult {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.highlight-mult.debuffed {
+  color: var(--danger);
+}
+
+/* Too narrow for "🪵 Wood ×1.65": the icons name the resources. Visually hidden
+   only, as the icons are aria-hidden. */
+@container (max-width: 300px) {
+  .highlight-seg-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 
 .battery-bar {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  width: 100%;
-  margin-bottom: 0.75rem;
-}
-
-.battery-bar-icon {
-  font-size: 1.1rem;
-  line-height: 1;
+  /* Starts and ends under the switch's rounded ends. */
+  padding-inline: 0.75rem;
 }
 
 .battery-bar-track {
   flex: 1;
-  height: 0.65rem;
+  height: 0.4rem;
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: 999px;
@@ -747,25 +834,6 @@ body {
   border-color: var(--danger);
 }
 
-.battery-bar-value {
-  min-width: 5.5rem;
-  text-align: right;
-  font-size: 0.65rem;
-  font-weight: 600;
-  font-family: monospace;
-  color: var(--text-dim);
-}
-
-/* Currency cards (idler mode) */
-
-.currency-cards {
-  display: flex;
-  gap: 1rem;
-  width: 100%;
-  margin: auto 0;
-  position: relative;
-}
-
 /* Keyboard-hint badge (Space / Tab / Z) */
 kbd {
   font-size: 0.55rem;
@@ -780,71 +848,12 @@ kbd {
   box-shadow: 0 1px 0 var(--border);
 }
 
-.cards-hotkey {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 1;
-}
-
-.currency-card {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.75rem 0.5rem;
-  background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
-  color: var(--text);
-  font-family: inherit;
-}
-
-.currency-card:hover {
-  border-color: var(--text-dim);
-}
-
-.currency-card.highlighted {
-  border-color: var(--accent);
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.35);
-}
-
-.currency-card:disabled {
-  cursor: default;
-  opacity: 0.7;
-}
-
-.card-emoji {
-  font-size: 1.8rem;
-}
-
-.card-name {
-  font-size: 0.75rem;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--text-dim);
-}
-
-.card-balance {
-  font-size: 1.4rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Click cards (clicker upgrades) — sized like currency cards */
+/* Click cards */
 
 .click-cards {
   display: flex;
   gap: 1rem;
   width: 100%;
-  margin-top: 1rem;
   position: relative;
   /* Horizontal breathing room so the edge cards' click pulse (scale 1.08 +
      glow) isn't clipped by the panel container's `overflow-x: clip`. */
@@ -1123,14 +1132,40 @@ kbd {
   gap: 1rem;
 }
 
-/* Play panel content wrapper: stacks the selector + click cards, preserving the
-   centered column layout the panel container gives its direct children. */
+/* Play panel content wrapper: stacks its fixed slots (click cards, then the
+   highlight row), preserving the centered column layout the panel container
+   gives its direct children. */
 .play-content {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 1rem;
   width: 100%;
+}
+
+.play-slot {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* The small title above each slot's row ("Clicking", "Highlight"). */
+.play-slot-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  text-align: left;
+  /* The rows' inset, so the title starts where its row's first button does. */
+  padding-inline: 1.5rem;
+}
+
+/* A slot whose gate is still closed takes no room (and no gap). */
+.play-slot:empty {
+  display: none;
 }
 
 .panel-placeholder {
