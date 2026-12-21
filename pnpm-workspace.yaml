@@ -3,3 +3,6 @@ packages:
   - e2e
   - server
   - shared
+
+ignoredBuiltDependencies:
+  - simple-git-hooks
