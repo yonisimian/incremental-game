@@ -114,7 +114,7 @@ Must be carried by `clonePlayerState` (client) and `playerWithoutGenerators` (sh
 
 **Why a fee and no interest:** with a free vault the dominant play is "vault everything, withdraw just before each buy," which turns steals into a click tax. The fee makes vaulting a reaction to a threat rather than a default. Yield belongs to investments.
 
-**Balance note:** `a0` steals 10% of held `r0`. A 10% fee makes pre-emptive vaulting break-even against a single landed steal, so the vault only pays off when a steal is actually coming. That is the attack alert's job. Tune `withdrawFee` with check-balance, not in this doc.
+**Balance note:** `a0` steals 10% of held `r0`. A 10% fee makes pre-emptive vaulting break-even against a single landed steal, so the vault only pays off when a steal is actually coming. That is the attack alert's job. Tune `withdrawFee` in the dev panel's simulator, not in this doc.
 
 ---
 
@@ -205,7 +205,7 @@ Toasts: `💰 Took Moneylender's advance` (own action, predicted). Maturity toas
 - Investment `timber-futures` 🌲: `r0`, `termSec: 20`, `yield: 0.25`.
 - Loan `moneylender` 💰: `r0`, `scoreFraction: 0.25`, `durationSec: 30`, effect `enemyProductionModifier { stage: multiplicative, field: r0, value: 0.6 }`.
 
-The timed goal is 35 s by default (10–600 s authorable), so a 30 s penalty is most of a default round. These numbers are placeholders until check-balance runs.
+The timed goal is 35 s by default (10–600 s authorable), so a 30 s penalty is most of a default round. These numbers are placeholders until they're tuned in the simulator.
 
 ---
 
@@ -216,7 +216,7 @@ Each phase ships on its own and is useful by itself:
 1. **Vault + panel.** State field, 2 actions, schema/flavor/validation, panel (vault block), idler node. Delivers "safe from attacks."
 2. **Loans.** Host `loan`, `collectLoanDebuffs` in `collectModifiers`, `take_loan`, `unlockBankProduct`, loan block.
 3. **Investments.** `invest`, tick maturity, investment block.
-4. **Tooling.** Editor view `client/src/dev/editor/views/bank.ts` (mirrors `pacts.ts`), plus sim/strategy support for `take_loan` / `invest` so check-balance can tune them. Both are single-player, so the sim can model them exactly, unlike attacks.
+4. **Tooling.** Editor view `client/src/dev/editor/views/bank.ts` (mirrors `pacts.ts`), plus sim/strategy support for `take_loan` / `invest` so the simulator can tune them. Both are single-player, so the sim can model them exactly, unlike attacks.
 
 ---
 

@@ -6,7 +6,7 @@
 
 **Do it.** This is the final deferred piece of [23-timeline-strategy-simulation.md](23-timeline-strategy-simulation.md) (its **Phase 5**) and it closes the loop on [05-balance-design.md](05-balance-design.md) (Phase A.4 overlay + Phase C CI).
 
-The queue-based simulation (plan 23, phases 1–4) is done and merged: authored strategies live under [shared/strategies/idler/](../../../shared/strategies/idler), they run through the shared `simulate()` engine, and the Queue tab charts them with a run report. What's missing is the _balance verdict_ — comparing those runs against a **target envelope** and failing CI when the mode drifts out of band. Everything needed already exists in [shared/src/balance/](../../../shared/src/balance) (`validateEnvelope`, `TargetEnvelope`, `SimScore`, `EnvelopeReport`) and was proven by the **old** Simulation tab; this plan wires it into the **new** Queue tab and into CI.
+The queue-based simulation (plan 23, phases 1–4) is done and merged: authored strategies live under [shared/strategies/idler/](../../../shared/strategies/idler), they run through the shared `simulate()` engine, and the Queue tab charts them with a run report. What's missing is the _balance verdict_ — comparing those runs against a **target envelope** and failing CI when the mode drifts out of band. Everything needed already exists in `shared/src/balance/` (`validateEnvelope`, `TargetEnvelope`, `SimScore`, `EnvelopeReport`) and was proven by the **old** Simulation tab; this plan wires it into the **new** Queue tab and into CI.
 
 ---
 
@@ -91,8 +91,8 @@ Authoring/curating this corpus is a **first-class deliverable** (Phase 2b), not 
 
 | Piece | Location | Status |
 | --- | --- | --- |
-| `validateEnvelope(env, perfect[], delayed[])` | [shared/src/balance/validate.ts](../../../shared/src/balance/validate.ts) | Done, unit-tested |
-| `TargetEnvelope`, `SimScore`, `EnvelopeReport` | [shared/src/balance/types.ts](../../../shared/src/balance/types.ts) | Done |
+| `validateEnvelope(env, perfect[], delayed[])` | `shared/src/balance/validate.ts` | Done, unit-tested |
+| `TargetEnvelope`, `SimScore`, `EnvelopeReport` | `shared/src/balance/types.ts` | Done |
 | `IDLER_TIMED_ENVELOPE` | `shared/src/modes/idler-envelope.ts` | Exists but **placeholder values** |
 | `toSimScores` + `renderEnvelopeReport` | [client/src/dev/ui.ts](../../../client/src/dev/ui.ts) (old tab) | Reference impl to port |
 | `.envelope-*` / `.dev-envelope` styles | [client/src/dev/dev.css](../../../client/src/dev/dev.css) | Reusable as-is |
@@ -140,7 +140,7 @@ Ordered so each phase is independently shippable and the risky calibration lands
 
 1. **`shared/src/balance/project.ts`** — export `simResultsToScores(results: SimResult[], envelope: TargetEnvelope): SimScore[]`, lifted verbatim from the old tab's `toSimScores` (last snapshot at-or-before each `checkpoint.timeSec`, default `0`). Pure; unit-tested against a synthetic `SimResult`. Also export `goalTypeOf(goal: SimGoal): TargetEnvelope['goalType']` (`timed→timed`, `score→target-score`, `race_to_buy→buy-upgrade`) so the `SimGoal.kind` ↔ `goalType` name mismatch is resolved in exactly one place (D3).
 2. **`shared/src/balance/registry.ts`** — export `envelopeFor(mode: GameMode, goalType: TargetEnvelope['goalType']): TargetEnvelope | PacingEnvelope | undefined` backed by a `Record<'${mode}:${goalType}', …>` seeded with `'idler:timed' → IDLER_TIMED_ENVELOPE`. The value type is a union from the start (timed → `TargetEnvelope`; score/race → `PacingEnvelope`, added in Phase 6) so later goal types are pure data additions, no signature churn.
-3. Re-export both from [shared/src/balance/index.ts](../../../shared/src/balance/index.ts) and the shared barrel.
+3. Re-export both from `shared/src/balance/index.ts` and the shared barrel.
 4. **Tests** (`shared/tests/`): projection picks the right snapshot at exact, between, and past-end checkpoint times; `goalTypeOf` maps all three kinds; registry hit/miss.
 
 _No UI or CI touched yet. `pnpm --filter @game/shared build && test` green._

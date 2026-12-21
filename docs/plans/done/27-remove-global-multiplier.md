@@ -146,7 +146,7 @@ In [pipeline.test.ts](../../../shared/tests/pipeline.test.ts) or [rate-breakdown
 - **New:** a modifier naming `globalMultiplier` is now **inert** — it neither scales rates nor click income (it falls through `resolveField` to `continue`). This is the regression test that the branch is really gone.
 - [effects.test.ts](../../../shared/tests/effects.test.ts) catalog case: drop the `{ key: 'globalMultiplier', label: 'Global multiplier' }` line from the expected `addressableTargetsFor(['r0'], ['g0','g1'])` array.
 - [flavor.test.ts](../../../shared/tests/flavor.test.ts): the test named "accepts an enemyProductionModifier debuffing the globalMultiplier" **inverts** — rename it to "rejects …" and assert `toThrow(/only resource rates can be debuffed/u)`. Add (or confirm) a sibling case that a resource-rate debuff is still accepted, so the catalog narrowing is pinned from both sides.
-- [project.test.ts](../../../shared/tests/project.test.ts) / mode boot: unchanged and must stay green — it proves the committed trees never used the field.
+- `project.test.ts` / mode boot: unchanged and must stay green — it proves the committed trees never used the field.
 
 Full gate: `pnpm typecheck && pnpm format:check && pnpm lint && pnpm lint:css` plus all three suites. `pnpm lint:exports` (knip) will flag anything left orphaned by the removal.
 

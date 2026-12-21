@@ -36,7 +36,7 @@ The prerequisite that makes the whole thing possible is unglamorous and comes fi
 | Highlight UI | Selector cards injected/removed on the gate flip at [play-panel.ts:133-160](../../../client/src/ui/panels/play-panel.ts#L133-L160); Tab cycling at [hotkeys.ts:115-119](../../../client/src/ui/hotkeys.ts#L115-L119). |
 | Highlight telemetry | Dwell-per-resource in [round-stats.ts:79-91](../../../client/src/stats/round-stats.ts#L79-L91); Highlight section in [data-panel.ts:162-188](../../../client/src/ui/panels/data-panel.ts#L162-L188). |
 | Editor | [effects-editor.ts:377](../../../client/src/dev/editor/effects-editor.ts#L377) builds forms from `listEffectTypes()` + the zod schema. **A new effect appears automatically** — nothing to hand-register. |
-| Sim gate handling | [metrics.ts:191](../../../shared/src/balance/metrics.ts#L191) already treats `systemUnlock` as a sim-reachability gate, so a new system reuses that for free. |
+| Sim gate handling | `metrics.ts:191` already treats `systemUnlock` as a sim-reachability gate, so a new system reuses that for free. |
 
 ### The two structural gaps
 
@@ -251,7 +251,7 @@ Strategies cannot express "release the highlight" today ([strategy.ts:50](../../
 
 `set_highlight` takes `string | null` end to end: schema + validation ([strategy.ts:171-173](../../../shared/src/simulation/strategy.ts#L171-L173)), label ([simulate.ts:158](../../../shared/src/simulation/simulate.ts#L158)), live-export round-trip (`live-export.ts:97`, since removed), and the dev panel's queue model.
 
-Also owed: [balance/validate.ts](../../../shared/src/balance/validate.ts)'s perfect-vs-delayed highlight-timing comparison becomes battery-dependent — a "delayed switch" now also means a differently-charged battery. Revisit its interpretation in the tuning commit rather than silently keeping a verdict that no longer means what it did.
+Also owed: `balance/validate.ts`'s perfect-vs-delayed highlight-timing comparison becomes battery-dependent — a "delayed switch" now also means a differently-charged battery. Revisit its interpretation in the tuning commit rather than silently keeping a verdict that no longer means what it did.
 
 ---
 

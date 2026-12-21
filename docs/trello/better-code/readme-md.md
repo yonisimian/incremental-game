@@ -4,7 +4,7 @@ trello: https://trello.com/c/PNrROy18
 
 # README.md
 
-**Status (2026-12-19):** Still out of date. About a dozen scripts are missing from its table, such as `verify`, `lint:links` and `check:balance`.
+**Status (2026-12-19):** Still out of date. About a dozen scripts are missing from its table, such as `verify` and `lint:links`.
 
 Need to either:
 
