@@ -1,9 +1,9 @@
 import type { CostEntry, GeneratorDefinition, PlayerState } from './types.js'
 import type { ModeDefinition } from './modes/types.js'
-import type { EffectOutput, GeneratorCostOutput, GeneratorLimitParams } from './effects/index.js'
+import type { EffectOutput, GeneratorCostOutput } from './effects/index.js'
 // Importing from the effects barrel ensures seed effects (incl. `generatorCost`)
 // are registered whenever cost factors are collected.
-import { forEachHeldEffectOutput, prepareEffect } from './effects/index.js'
+import { forEachHeldEffectOutput } from './effects/index.js'
 import type { CostFactors } from './cost.js'
 import {
   applyCostFactors,
@@ -15,6 +15,7 @@ import {
   stampedCostFactors,
 } from './cost.js'
 import { generatorGate, isGranted } from './unlock-gates.js'
+import { raisedLimit } from './limit-raises.js'
 import { GENERATOR_SELL_REFUND_RATE } from './game-config.js'
 
 /** The single currency a generator is paid in (generators are single-currency). */
@@ -291,50 +292,6 @@ export function isGeneratorUnlocked(
 
 // ─── Limits ──────────────────────────────────────────────────────────
 
-/** The `generatorLimit` effect type, which raises a generator's cap. */
-const GENERATOR_LIMIT_EFFECT = 'generatorLimit'
-
-/** One raise of a generator's cap: `value` copies per owned level of `raiser`. */
-interface GeneratorLimitRaise {
-  readonly raiser: string
-  readonly value: number
-}
-
-const raisesByMode = new WeakMap<
-  ModeDefinition,
-  ReadonlyMap<string, readonly GeneratorLimitRaise[]>
->()
-
-/**
- * Every `generatorLimit` raise in `mode`, keyed by the generator it raises.
- *
- * The effect reads no player state, so the table is built once per mode and
- * cached: a cap check is then a sum over that generator's own raisers rather
- * than a scan of the whole tree, and the generators panel asks for every card
- * on every update.
- */
-function generatorLimitRaises(
-  mode: ModeDefinition,
-): ReadonlyMap<string, readonly GeneratorLimitRaise[]> {
-  const cached = raisesByMode.get(mode)
-  if (cached) return cached
-  const raises = new Map<string, GeneratorLimitRaise[]>()
-  for (const u of mode.upgrades) {
-    for (const ref of u.effects ?? []) {
-      if (ref.type !== GENERATOR_LIMIT_EFFECT) continue
-      const { generator, value } = prepareEffect(ref).params as GeneratorLimitParams
-      let list = raises.get(generator)
-      if (!list) {
-        list = []
-        raises.set(generator, list)
-      }
-      list.push({ raiser: u.id, value })
-    }
-  }
-  raisesByMode.set(mode, raises)
-  return raises
-}
-
 /**
  * The most copies of `def` the player may hold now: its authored `limit` plus
  * `value × owned` for every `generatorLimit` raise they hold. `Infinity` when
@@ -346,11 +303,7 @@ export function generatorLimit(
   def: GeneratorDefinition,
 ): number {
   if (def.limit === undefined) return Infinity
-  let limit = def.limit
-  for (const { raiser, value } of generatorLimitRaises(mode).get(def.id) ?? []) {
-    limit += value * (state.upgrades[raiser] ?? 0)
-  }
-  return limit
+  return raisedLimit(state, mode, 'generatorLimit', def.id, def.limit)
 }
 
 /**

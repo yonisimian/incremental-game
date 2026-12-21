@@ -134,7 +134,7 @@ export interface AttackSlotsOutput {
 /**
  * Raises a generator's cap while the owning upgrade is held. Emitted by the
  * `generatorLimit` effect, which is state-independent, so the raises are read
- * once per mode (`generatorLimitRaises`) rather than per check.
+ * once per mode (`limit-raises.ts`) rather than per check.
  * `generatorLimit` sums `value × owned` over a generator's raisers on top of its
  * authored `limit`. Carries no production weight, so the modifier pipeline
  * ignores it.

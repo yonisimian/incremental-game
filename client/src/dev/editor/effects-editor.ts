@@ -99,7 +99,8 @@ export type EffectFieldOption = string | { readonly value: string; readonly labe
  * Fixed option set for an effect's string param, or `undefined` to render a free
  * text input. The effect schema (`z.string()`) carries no enum, so id-referencing
  * fields are mapped here — a UI-only concern: `generatorCost`'s `generator` picks
- * from the tree's generators (`generatorLimit`'s from the limited ones), `panelUnlock`'s `panel` from the known panels, and
+ * from the tree's generators (`generatorLimit`'s from the limited ones),
+ * `panelUnlock`'s `panel` from the known panels, and
  * `unlockAttack`'s and `attackStat`'s `attack` from the tree's attacks, and
  * `accessEnemyData`'s `data` from the tree's resource keys (stockpile) plus a
  * `:rate` variant per resource (per-second production) and the non-resource

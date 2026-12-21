@@ -239,6 +239,7 @@ function buildRow(
   limit.min = '1'
   limit.step = '1'
   limit.placeholder = '∞'
+  let committed = limit.value
   limit.addEventListener('change', () => {
     const raw = limit.value.trim()
     const n = Number(raw)
@@ -247,9 +248,10 @@ function buildRow(
     } else if (Number.isInteger(n) && n > 0) {
       setGeneratorField(tree, row.id, { limit: n })
     } else {
-      limit.value = row.limit?.toString() ?? ''
+      limit.value = committed
       return
     }
+    committed = raw
     ctx.markDirty()
     renderPreview()
   })

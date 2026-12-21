@@ -31,7 +31,7 @@ Today generators are unlimited. The only things that stop a purchase are the unl
 
 ### 2. Rules ([generators.ts](../../../shared/src/generators.ts))
 
-- `generatorLimit(state, mode, def)`: the base plus the raises held, `Infinity` when the generator has no `limit`. The effect reads no state, so the raise table is built once per mode and cached in a WeakMap, as #209 does for upgrades.
+- `generatorLimit(state, mode, def)`: the base plus the raises held, `Infinity` when the generator has no `limit`. The effect reads no state, so the raise table is built once per mode and cached, in `shared/src/limit-raises.ts`, which #209's `upgradeLimit` joins after this merges.
 - `generatorRoom(state, mode, def)`: `generatorLimit − owned`, never below 0.
 - `generatorBlockReason` returns `'maxed'` when the room is 0, after `'locked'` and before `'locked-by-attack'`, so a player who is capped and broke is told they are capped.
 - `getMaxAffordableGeneratorCount` takes the room as a cap, so Buy max never quotes copies that don't fit.
