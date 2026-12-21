@@ -1,6 +1,6 @@
 # Upgrades that raise another upgrade's level limit
 
-## Status: WIP · `feat/meta-upgrade` · [#209](https://github.com/yonisimian/incremental-game/pull/209)
+## Status: Done · 2026-12-21 · `feat/meta-upgrade` · [#209](https://github.com/yonisimian/incremental-game/pull/209)
 
 Grown from the board card "meta upgrade" in Monday ([Trello](https://trello.com/c/CbnSf2c6)), which this plan replaces: "upgrade to increase the limit of one or some other upgrades level, so I can buy more of these upgrades".
 
@@ -30,7 +30,7 @@ Today each upgrade's `purchaseLimit` is fixed in the tree. `isMaxed(def, owned)`
 
 ### 2. Rules (new `shared/src/upgrade-limit.ts`)
 
-- `upgradeLimit(state, mode, def)`: the base limit plus the raises (`Infinity` stays `Infinity`), summed by `raisedLimit` in `shared/src/limit-raises.ts`, the cached raise table `generatorLimit` (#211) also uses.
+- `upgradeLimit(state, mode, def)`: the base limit plus the raises (`Infinity` stays `Infinity`), summed by `raisedLimit` in `shared/src/limit-raises.ts`, the cached raise table `generatorLimit` ([generator limits](63-generator-limits.md)) also uses.
 - `isMaxed(def, owned)` moves here from `modes/index.ts` and becomes `isMaxed(state, mode, def)`, reading the owned count itself. Shared callers: `applyPurchase` and `purchaseBlockReason`, which already have `mode`.
 - The client's `formatUpgradeCost`, tree nodes and upgrade popup go through `upgradeLevelLimit(state, u)` in `client/src/game.ts`, next to `upgradeBlockReason`, which resolves the mode from the game state.
 
