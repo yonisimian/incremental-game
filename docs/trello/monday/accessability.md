@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/lseyiXvv
-status: partial
 ---
 
 # Accessability

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/wSZ9MJPE
-status: open
 ---
 
 # Choice switcher

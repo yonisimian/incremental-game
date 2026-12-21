@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/xounUT1m
-status: open
 ---
 
 # Or resource purchase

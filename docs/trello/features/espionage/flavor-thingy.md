@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/F7CWLYRE
-status: open
 ---
 
 # Flavor thingy

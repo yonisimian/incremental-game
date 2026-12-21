@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/gbZlRwzT
-status: open
 ---
 
 # UI

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/kGfk4Per
-status: open
 ---
 
 # New data params

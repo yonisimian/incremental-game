@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/rDI4pwBn
-status: open
 ---
 
 # Clicker: CPS Encourager Mechanism

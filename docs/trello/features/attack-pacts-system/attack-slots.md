@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/TthdjQQN
-status: open
 ---
 
 # Attack Slots

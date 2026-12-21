@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/iyDnF45h
-status: open
 ---
 
 # Allow bad upgrades

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/kKWflvM9
-status: open
 ---
 
 # Configure cost scaling 2

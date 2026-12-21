@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/ya4bbHCd
-status: open
 ---
 
 # multi select in some effects

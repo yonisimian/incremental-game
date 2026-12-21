@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/zyjt6cuA
-status: open
 ---
 
 # Ctrl z support
