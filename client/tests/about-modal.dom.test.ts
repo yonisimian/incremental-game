@@ -25,6 +25,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   document.getElementById('about-overlay')?.remove()
+  document.getElementById('privacy-overlay')?.remove()
 })
 
 const aboutBtn = (): HTMLButtonElement => document.querySelector<HTMLButtonElement>('#about-btn')!
@@ -45,5 +46,16 @@ describe('about modal (DOM)', () => {
     aboutBtn().click()
 
     expect(document.querySelectorAll('#about-overlay')).toHaveLength(1)
+  })
+
+  it('opens the privacy notice, with a contact address, over the About dialog', () => {
+    renderLobbyScreen()
+    aboutBtn().click()
+    document.querySelector<HTMLButtonElement>('#about-privacy-btn')!.click()
+
+    const privacy = document.getElementById('privacy-overlay')!
+    expect(privacy.querySelector('h2')!.textContent).toBe('Privacy')
+    expect(privacy.querySelector('a[href^="mailto:"]')).not.toBeNull()
+    expect(document.getElementById('about-overlay')).not.toBeNull()
   })
 })

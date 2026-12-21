@@ -25,7 +25,10 @@ export const ClickBucketSchema = z.strictObject({
  * One strike as the server resolved it. `power` and `held` are what a replay
  * needs to re-size the steals under a different balance (see
  * `resourceStealAmount`): `power` is the attacker's, `held` is what the victim
- * held of each steal target just before the strike.
+ * held of each steal target just before the strike. `room` is how many more
+ * copies of each *limited* generator target the attacker could hold (see
+ * `generatorRoom`), since that also caps a generator steal; a generator it
+ * doesn't list was unlimited.
  */
 export const LoggedStrikeSchema = z.strictObject({
   t: z.number().min(0),
@@ -35,6 +38,7 @@ export const LoggedStrikeSchema = z.strictObject({
     resources: z.record(z.string(), z.number()),
     generators: z.record(z.string(), z.number()),
   }),
+  room: z.record(z.string(), z.number().int().min(0)).optional(),
 })
 
 const ModifierSchema = z.strictObject({

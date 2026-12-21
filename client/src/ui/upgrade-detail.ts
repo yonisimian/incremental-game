@@ -1,5 +1,11 @@
 import type { GameState } from '../game.js'
-import { doBuy, externalModifiers, getState, upgradeBlockReason } from '../game.js'
+import {
+  doBuy,
+  externalModifiers,
+  getState,
+  upgradeBlockReason,
+  upgradeLevelLimit,
+} from '../game.js'
 import {
   getModeDefinition,
   getModeFlavor,
@@ -7,7 +13,6 @@ import {
   getUpgradeIcon,
   getUpgradeDescription,
   isUnlimited,
-  isMaxed,
   formatPrerequisiteExpression,
   previewPurchase,
   readGameSec,
@@ -81,8 +86,9 @@ function computeView(
 
   const costLabel = formatUpgradeCost(state, u, flavor)
 
-  const levelLabel =
-    u.purchaseLimit > 1 && !isUnlimited(u) && owned > 0 ? `${owned}/${u.purchaseLimit}` : ''
+  // The limit in force, raises included, so a raised upgrade reads `3/5`.
+  const limit = upgradeLevelLimit(state, u)
+  const levelLabel = limit > 1 && !isUnlimited(u) && owned > 0 ? `${owned}/${limit}` : ''
 
   // Without a stated reason a blocked node looks affordable and does nothing on
   // click, which reads as a bug. Maxed and unaffordable need no words: the cost
@@ -111,7 +117,7 @@ function computeView(
   // the upgrade is locked or unaffordable — knowing its worth is planning. Not
   // in the read-only reader (no live economy) or once maxed (nothing to add).
   const previewHtml =
-    readOnly || isMaxed(u, owned)
+    readOnly || owned >= limit
       ? ''
       : renderPurchasePreviewRows(
           previewPurchase(state.player, modeDef, { kind: 'upgrade', id: u.id }, (p) =>

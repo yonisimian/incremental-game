@@ -30,8 +30,6 @@ The client has a **DOM test tier**: files named `*.dom.test.ts` opt into happy-d
 
 `pre-push` hook runs `pnpm verify` (typecheck, format, lint, CSS/instructions/Markdown lints; `lint:md` includes `lint:links`, which checks every relative Markdown link) — run it before pushing or the push fails. Commits use [conventional commits](https://www.conventionalcommits.org/) and land directly on `main`.
 
-The balance envelope gate (`pnpm check:balance`) is **temporarily out of `verify`**, and so out of pre-push and CI: the envelopes in `shared/balance/idler.json` are stale against the current goals, and the real-match strategies fail the race spread. Run it by hand; put it back in `verify` once the envelopes are re-baselined.
-
 ## The shared-build dependency (most common gotcha)
 
 `@game/shared` compiles to `shared/dist/`, and `server`/`client` import the **compiled output**, not the source. `pnpm dev`, `build`, and `typecheck` all build shared first. If you edit a file under `shared/src/` and then run server or client tests/typecheck directly, you'll be testing stale code — rebuild with `pnpm --filter @game/shared build` (or keep `pnpm dev:shared` running in watch mode). The dev server (`tsx watch`) is configured to also restart on changes to `shared/dist/**` and `shared/trees/**`.
@@ -78,6 +76,7 @@ Vanilla DOM, no framework. [client/src/game.ts](client/src/game.ts) = local stat
 
 - [docs/DESIGN.md](docs/DESIGN.md) — full architecture, game flow, deployment (Render), and the systems roadmap.
 - [docs/BALANCE.md](docs/BALANCE.md) — balancing framework and formulas.
+- [docs/trello/](docs/trello/README.md) — the task board: one folder per list, one file per card. Delete a card in the PR that finishes it.
 - `docs/plans/` — feature plans: `future/` (unscheduled), `wip/` (open branch), `done/` (numbered, with merge date, branch and PR). Rules in [.github/prompts/plan.prompt.md](.github/prompts/plan.prompt.md).
 
 ## Notes

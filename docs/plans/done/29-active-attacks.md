@@ -493,7 +493,7 @@ Steps 1–4 are shippable behind "no UI"; step 6 is what turns it on.
 
 What is blind, concretely:
 
-- **The envelope gate** ([balance/](../../../shared/src/balance/)) validates strategies against score checkpoints. A strategy that steals, or gets stolen from, cannot be expressed, so the gate's verdict is only valid for an attack-free match. `analyzeCoverage` can't report attack usage either — there is no event kind for it.
+- **The envelope gate** (`balance/`) validates strategies against score checkpoints. A strategy that steals, or gets stolen from, cannot be expressed, so the gate's verdict is only valid for an attack-free match. `analyzeCoverage` can't report attack usage either — there is no event kind for it.
 - **Mechanic ROI** (`metrics.ts`) can't price an attack at all: no `SimAction`, no cost, no contribution. A future "is Steal Wood worth 1000 wood?" question has no tooling answer today.
 - **Live export** silently drops recorded activations (`live-export.ts` (since removed) maps only the action types it knows), so a real round that used attacks re-runs as a _different round_ in the simulator, with no warning. If plan [26](./26-sell-generators.md)'s live-export work lands first, consider adding a loud skip-warning for unmapped action types at the same time — that turns this hole from silent into visible, cheaply.
 

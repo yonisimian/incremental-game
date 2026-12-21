@@ -134,11 +134,18 @@ export function formatPrerequisiteExpression(
   return format(expr)
 }
 
-/** Validate prerequisites for a single upgrade. */
+/**
+ * Validate prerequisites for a single upgrade.
+ *
+ * `upgradeLimits` gives the greatest level each upgrade could reach once
+ * `upgradeLimit` raises are counted (`validateUpgradeLimits`); an upgrade it
+ * doesn't list is bounded by its authored `purchaseLimit`.
+ */
 export function validatePrerequisiteExpression(
   prerequisites: UpgradePrerequisites | undefined,
   upgradeById: ReadonlyMap<string, UpgradeDefinition>,
   upgradeId: string,
+  upgradeLimits?: ReadonlyMap<string, number>,
 ): void {
   if (!prerequisites) return
 
@@ -157,9 +164,10 @@ export function validatePrerequisiteExpression(
             `[prerequisites] upgrade '${upgradeId}' references prerequisite '${node.id}' with invalid minLevel ${node.minLevel}`,
           )
         }
-        if (target.purchaseLimit !== Infinity && node.minLevel > target.purchaseLimit) {
+        const maxLevel = upgradeLimits?.get(node.id) ?? target.purchaseLimit
+        if (node.minLevel > maxLevel) {
           throw new Error(
-            `[prerequisites] upgrade '${upgradeId}' references prerequisite '${node.id}' with minLevel ${node.minLevel} greater than max level ${target.purchaseLimit}`,
+            `[prerequisites] upgrade '${upgradeId}' references prerequisite '${node.id}' with minLevel ${node.minLevel} greater than max level ${maxLevel}`,
           )
         }
       }
@@ -198,13 +206,17 @@ export function validatePrerequisiteExpression(
 
 /**
  * Validate all upgrade prerequisite definitions, detect cycles, and reject any
- * upgrade that can only unlock through a coming-soon one.
+ * upgrade that can only unlock through a coming-soon one. `upgradeLimits` is
+ * as in {@link validatePrerequisiteExpression}.
  */
-export function validateUpgradePrerequisites(upgrades: readonly UpgradeDefinition[]): void {
+export function validateUpgradePrerequisites(
+  upgrades: readonly UpgradeDefinition[],
+  upgradeLimits?: ReadonlyMap<string, number>,
+): void {
   const upgradeById = new Map(upgrades.map((u) => [u.id, u]))
 
   for (const upgrade of upgrades) {
-    validatePrerequisiteExpression(upgrade.prerequisites, upgradeById, upgrade.id)
+    validatePrerequisiteExpression(upgrade.prerequisites, upgradeById, upgrade.id, upgradeLimits)
   }
 
   const graph = new Map<string, readonly string[]>()
