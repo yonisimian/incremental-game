@@ -123,7 +123,7 @@ describe.each([
   })
 
   it('fires from a button rendered before the update', () => {
-    // Broke at the press, affordable at the release: the update rebuilds the button.
+    // The panel's click handler still reaches the button kept across the update.
     mount(panel, makeState(0, owned))
     const pressed = button()
 

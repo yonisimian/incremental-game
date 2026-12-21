@@ -16,7 +16,7 @@
  * a card appears or disappears in the middle: the mismatch is replaced instead.
  * Anything that doesn't match is replaced; surplus old nodes are removed.
  */
-export function patchChildren(target: Element, html: string, keyAttr = 'data-key'): void {
+export function patchChildren(target: Element, html: string, keyAttr: string): void {
   const template = document.createElement('template')
   template.innerHTML = html
   syncChildren(target, template.content, keyAttr)

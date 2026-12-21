@@ -296,9 +296,6 @@ export const internationalRelationshipPanel: Panel = {
     if (html === prevHtml) return
     prevHtml = html
     const content = document.getElementById('pact-content')
-    // Patched in place, never reassigned: an affordability, phase or cooldown
-    // change rebuilds the markup, and replacing the buttons would drop a click
-    // whose press and release straddle the swap.
     if (content) patchChildren(content, html, 'data-pact')
   },
 }
