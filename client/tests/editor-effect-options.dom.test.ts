@@ -190,3 +190,24 @@ describe('effects editor — attackStat stat picker', () => {
     })
   })
 })
+
+describe('effects editor — generatorLimit generator picker', () => {
+  it('notes under the picker that generators without a limit are not listed', () => {
+    const tree = idler()
+    for (const g of tree.generators) delete g.limit
+    const section = buildEffectsSection({
+      tree,
+      effectHost: 'upgrade',
+      getEffects: () => [{ type: 'generatorLimit', generator: '', value: 1 }],
+      setEffects: () => {},
+    })
+    document.body.append(section)
+    const row = [...section.querySelectorAll('.ed-field')].find(
+      (f) => f.querySelector('.ed-field-label')?.textContent === 'generator',
+    )!
+    expect(row.querySelector('select')!.options).toHaveLength(0)
+    expect(row.querySelector('.ed-hint')!.textContent).toMatch(/without a limit are not listed/u)
+    // Only that field carries it.
+    expect(section.querySelectorAll('.ed-hint:not(.ed-effect-preview)')).toHaveLength(1)
+  })
+})

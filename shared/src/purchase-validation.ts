@@ -16,7 +16,12 @@ import { isChoiceGroupAvailable } from './upgrade-groups.js'
 import { isMaxed } from './modes/index.js'
 import { isPrerequisiteSatisfied } from './prerequisites.js'
 import { getUpgradeNextCost, isCostAffordable, upgradeCostFactors } from './upgrade-costs.js'
-import { canAffordGenerator, isGeneratorUnlocked, resolveGeneratorDef } from './generators.js'
+import {
+  canAffordGenerator,
+  generatorRoom,
+  isGeneratorUnlocked,
+  resolveGeneratorDef,
+} from './generators.js'
 import { hasAttackSlotsFor } from './attacks.js'
 import { hasPactSlotsFor } from './pacts.js'
 import type { ModeDefinition } from './modes/types.js'
@@ -133,6 +138,7 @@ export function isValidPurchase(
 export type GeneratorBlockReason =
   | 'unknown' // no such generator
   | 'locked' // not yet unlocked (no gating upgrade owned)
+  | 'maxed' // holds as many copies as its limit allows
   | 'locked-by-attack' // an opponent's open attack window bars generator purchases
   | 'unaffordable' // valid target, cannot pay the next copy yet
 
@@ -145,6 +151,9 @@ export function generatorBlockReason(
   const def = mode.generators.find((g) => g.id === generatorId)
   if (!def) return 'unknown'
   if (!isGeneratorUnlocked(state, def, mode)) return 'locked'
+  // Permanent until a raise is bought, so it sits with the permanent reasons:
+  // a player who is capped and broke is told they are capped.
+  if (generatorRoom(state, mode, def) <= 0) return 'maxed'
   if (isPurchaseLocked(state, 'generator', generatorId)) return 'locked-by-attack'
   if (!canAffordGenerator(state, resolveGeneratorDef(def, state, mode, 'buy')))
     return 'unaffordable'
@@ -152,9 +161,9 @@ export function generatorBlockReason(
 }
 
 /**
- * Validate a generator purchase. True if the generator exists, is unlocked, no
- * enemy purchase lock is in force, and the player can afford the next
- * (cost-adjusted) copy.
+ * Validate a generator purchase. True if the generator exists, is unlocked, the
+ * player has room under its limit, no enemy purchase lock is in force, and the
+ * player can afford the next (cost-adjusted) copy.
  */
 export function isValidGeneratorPurchase(
   state: PlayerState,

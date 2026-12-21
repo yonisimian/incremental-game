@@ -50,6 +50,7 @@ import {
   collectAttackAlert,
   incomingAttacksWithin,
   attackSteals,
+  generatorRoom,
   collectAttackParams,
   readGameSec,
 } from '@game/shared'
@@ -846,17 +847,34 @@ export class Match {
         const def = this.modeDef.attacks.find((a) => a.id === pending.attack)
         if (!def) continue
         // For the log: what a replay needs to re-size this strike's steals
-        // under another balance — the attacker's power, and what the victim
-        // holds of each target before the strike takes it.
+        // under another balance — the attacker's power, what the victim holds
+        // of each target before the strike takes it, and the attacker's room
+        // under each limited generator target, which also caps the steal.
         const { power } = collectAttackParams(attacker.state, this.modeDef, def.id)
         const held: LoggedStrike['held'] = { resources: {}, generators: {} }
+        const room: Record<string, number> = {}
         for (const steal of attackSteals(def, attacker.state, this.modeDef)) {
-          if (steal.kind === 'resourceSteal')
+          if (steal.kind === 'resourceSteal') {
             held.resources[steal.resource] = victim.state.resources[steal.resource] ?? 0
-          else held.generators[steal.generator] = victim.state.generators[steal.generator] ?? 0
+            continue
+          }
+          held.generators[steal.generator] = victim.state.generators[steal.generator] ?? 0
+          const gen = this.modeDef.generators.find((g) => g.id === steal.generator)
+          const left = gen ? generatorRoom(attacker.state, this.modeDef, gen) : Infinity
+          if (left !== Infinity) room[steal.generator] = left
         }
-        const moved = resolveAttackStrike(attacker.state, victim.state, def, this.modeDef)
-        this.recorder.strike(i as Seat, { t: gameSec, attack: pending.attack, power, held })
+        const results = resolveAttackStrike(attacker.state, victim.state, def, this.modeDef)
+        this.recorder.strike(i as Seat, {
+          t: gameSec,
+          attack: pending.attack,
+          power,
+          held,
+          ...(Object.keys(room).length > 0 ? { room } : {}),
+        })
+        // A steal the attacker's cap blocked moved nothing: it only explains a
+        // miss to the attacker, so it is not an event of its own.
+        const moved = results.filter((r) => r.kind !== 'no-room')
+        const noRoom = results.flatMap((r) => (r.kind === 'no-room' ? [r.generator] : []))
         // Every landed active strike counts toward the `meta` prerequisites that
         // unlock defensive nodes, even one that moved nothing — being attacked
         // is what the gate asks about. A passive attack never passes through here.
@@ -864,13 +882,15 @@ export class Match {
           ((victim.state.meta[ATTACKS_SUFFERED_META_KEY] as number | undefined) ?? 0) + 1
         if (moved.length === 0) {
           // The strike landed but moved nothing (the victim owned none of the
-          // target). Report it to both sides: the attacker gets feedback that
-          // the attack fired, and the victim learns an attempt was made even
-          // though nothing was lost.
+          // target, or the attacker had no room for it). Report it to both
+          // sides: the attacker gets feedback that the attack fired, and why
+          // when it was their cap, and the victim learns an attempt was made
+          // even though nothing was lost.
           attacker.attackEvents.push({
             attack: pending.attack,
             direction: 'outgoing',
             kind: 'none',
+            ...(noRoom.length > 0 ? { noRoom } : {}),
             t: gameSec,
           })
           victim.attackEvents.push({

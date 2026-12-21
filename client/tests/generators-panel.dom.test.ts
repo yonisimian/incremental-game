@@ -13,6 +13,7 @@ import {
   ROUND_DURATION_SEC,
   computeRateBreakdown,
   getModeDefinition,
+  registerMode,
   type PlayerState,
 } from '@game/shared'
 import type { GameState } from '../src/game.js'
@@ -140,6 +141,71 @@ describe('generators panel — live rates', () => {
 
     expect(rateText(el)).not.toBe(before)
     expect(el.querySelector(`[data-generator="${G0.id}"] button`)).toBe(button)
+  })
+})
+
+describe('generators panel — limits', () => {
+  /** Run `fn` with the first generator capped at `limit` copies. */
+  function withLimit(limit: number, fn: () => void): void {
+    registerMode('idler', {
+      ...mode,
+      generators: mode.generators.map((g) => (g.id === G0.id ? { ...g, limit } : g)),
+    })
+    try {
+      fn()
+    } finally {
+      registerMode('idler', mode)
+    }
+  }
+
+  const card = (el: HTMLElement) => el.querySelector(`[data-generator="${G0.id}"]`)!
+  const button = (el: HTMLElement, action: string) =>
+    card(el).querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!
+
+  it('shows the count against the limit', () => {
+    withLimit(10, () => {
+      const el = render(makeState({ generators: { [G0.id]: 8 } }))
+      expect(card(el).querySelector('.generator-count')!.textContent).toBe('×8/10')
+    })
+  })
+
+  it('caps Buy max at the room left', () => {
+    withLimit(10, () => {
+      const el = render(makeState({ generators: { [G0.id]: 8 }, resources: { r0: 0, r1: 1e9 } }))
+      expect(button(el, 'buy-max').textContent).toContain('×2')
+    })
+  })
+
+  it('reads Maxed and disables both buys at the limit, leaving Sell open', () => {
+    withLimit(10, () => {
+      const el = render(makeState({ generators: { [G0.id]: 10 }, resources: { r0: 0, r1: 1e9 } }))
+      for (const action of ['buy', 'buy-max']) {
+        expect(button(el, action).textContent).toContain('Maxed')
+        expect(button(el, action).disabled).toBe(true)
+      }
+      expect(button(el, 'sell').disabled).toBe(false)
+    })
+  })
+
+  it('shows no limit on an unlimited generator', () => {
+    const el = render(makeState({ generators: { [G0.id]: 8 } }))
+    expect(card(el).querySelector('.generator-count')!.textContent).toBe('×8')
+  })
+
+  it('turns the same Buy button into Maxed when an update reaches the limit', () => {
+    withLimit(10, () => {
+      const rich = { r0: 0, r1: 1e9 }
+      const el = render(makeState({ generators: { [G0.id]: 9 }, resources: rich }))
+      const buy = button(el, 'buy')
+      expect(buy.disabled).toBe(false)
+
+      generatorsPanel.update!(makeState({ generators: { [G0.id]: 10 }, resources: rich }))
+
+      expect(button(el, 'buy')).toBe(buy)
+      expect(buy.textContent).toContain('Maxed')
+      expect(buy.disabled).toBe(true)
+      expect(card(el).querySelector('.generator-count')!.textContent).toBe('×10/10')
+    })
   })
 })
 

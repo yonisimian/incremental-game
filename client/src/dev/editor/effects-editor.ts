@@ -99,7 +99,8 @@ export type EffectFieldOption = string | { readonly value: string; readonly labe
  * Fixed option set for an effect's string param, or `undefined` to render a free
  * text input. The effect schema (`z.string()`) carries no enum, so id-referencing
  * fields are mapped here — a UI-only concern: `generatorCost`'s `generator` picks
- * from the tree's generators, `panelUnlock`'s `panel` from the known panels, and
+ * from the tree's generators (`generatorLimit`'s from the limited ones),
+ * `panelUnlock`'s `panel` from the known panels, and
  * `unlockAttack`'s and `attackStat`'s `attack` from the tree's attacks, and
  * `accessEnemyData`'s `data` from the tree's resource keys (stockpile) plus a
  * `:rate` variant per resource (per-second production) and the non-resource
@@ -202,6 +203,10 @@ export function effectFieldOptions(
     fieldKey === 'generator'
   ) {
     return tree.generators.map((g) => g.id)
+  }
+  if (effectType === 'generatorLimit' && fieldKey === 'generator') {
+    // Only a generator with a limit can have it raised (boot rejects the rest).
+    return tree.generators.filter((g) => g.limit !== undefined).map((g) => g.id)
   }
   if (effectType === 'panelUnlock' && fieldKey === 'panel') {
     return ALL_PANELS.map((p) => p.id)
@@ -586,6 +591,8 @@ function buildEffectBlock(
         effectFieldOptions(host.tree, ref.type, fieldSpec.key, params),
       )
       reads.set(fieldSpec.key, read)
+      const hint = effectFieldHint(ref.type, fieldSpec.key)
+      if (hint) row.append(el('p', 'ed-hint', hint))
       const line = el('p', 'ed-error ed-field-error')
       fieldErrors.set(fieldSpec.key, line)
       row.append(line)
@@ -628,6 +635,20 @@ function buildEffectBlock(
   return block
 }
 
+/**
+ * A note shown under one effect's param, keyed `type.field`: for a picker whose
+ * options are filtered, so an empty or short list says why.
+ */
+const FIELD_HINTS: Readonly<Record<string, string>> = {
+  'generatorLimit.generator':
+    'Generators without a limit are not listed: give one a limit in Generators first.',
+}
+
+/** The note under `effectType`'s `fieldKey` param, if it has one. Exported for testing. */
+export function effectFieldHint(effectType: string, fieldKey: string): string | undefined {
+  return FIELD_HINTS[`${effectType}.${fieldKey}`]
+}
+
 /** A picker group: a label and the effect types to list under it. */
 export interface EffectGroup {
   readonly label: string
@@ -649,6 +670,7 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
     types: [
       'generatorCost',
       'generatorUnlock',
+      'generatorLimit',
       'lowerTierBoost',
       'dominantGenerator',
       'balancedGenerators',
