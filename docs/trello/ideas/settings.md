@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/psbr4E9U
-status: open
 ---
 
 # settings

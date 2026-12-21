@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/L2rAJHTP
-status: partial
 ---
 
 # Show prepare time and cooldown on attacks card

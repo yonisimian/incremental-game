@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/cKWAxMEj
-status: open
 ---
 
 # Temporary buff

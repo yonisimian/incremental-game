@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/3RgpWd7z
-status: open
 ---
 
 # missing upgrades

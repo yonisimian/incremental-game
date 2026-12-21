@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/tcPLTUFr
-status: open
 ---
 
 # the round timer sometimes glitches for half a second

@@ -357,7 +357,7 @@ function pruneDanglingUpgradeRefs(tree: TreeFile, removed: ReadonlySet<string>):
     if (isTimeEffectType(ref.type) && typeof ref.clock === 'string' && removed.has(ref.clock))
       return true
     const entity = namedEntity(ref)
-    return entity !== null && entity.scope === 'upgrade' && removed.has(entity.id)
+    return entity?.scope === 'upgrade' && removed.has(entity.id)
   }
 
   tree.startingEffects = tree.startingEffects.filter((ref) => !dangling(ref))

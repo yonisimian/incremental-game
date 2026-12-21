@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/RzNmBfYb
-status: open
 ---
 
 # Competitive Ideas

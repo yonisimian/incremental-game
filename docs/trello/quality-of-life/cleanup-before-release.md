@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/uyyu9AnW
-status: open
 ---
 
 # Cleanup before release

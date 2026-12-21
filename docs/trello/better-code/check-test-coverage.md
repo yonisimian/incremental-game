@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/x5ysZFbz
-status: partial
 ---
 
 # Check test coverage

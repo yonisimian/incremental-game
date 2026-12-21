@@ -2704,20 +2704,29 @@ kbd {
 /* ─── Report a Bug Modal ───────────────────────────────────────────── */
 
 .report-body,
-.about-body {
+.about-body,
+.privacy-body {
   text-align: left;
 }
 
 .report-body p,
-.about-body p {
+.about-body p,
+.privacy-body p {
   margin: 0 0 0.75rem;
   font-size: 0.95rem;
   line-height: 1.5;
   color: var(--text);
 }
 
-.report-body a {
+.report-body a,
+.privacy-body a {
   color: var(--accent);
+}
+
+.privacy-body .privacy-updated {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-dim);
 }
 
 .report-export-btn {

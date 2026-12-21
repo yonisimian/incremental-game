@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/IwFiWpWF
-status: open
 ---
 
 # Fixed place for highlight and clicks

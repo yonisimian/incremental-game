@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/ZQFVY7XM
-status: open
 ---
 
 # More attacks ideas

@@ -11,6 +11,7 @@ Deep architecture, commands, and conventions live in [CLAUDE.md](../CLAUDE.md) a
 | Red-team review | `/review` → `.github/prompts/review.prompt.md` | on invoke |
 | Commit → push → PR | `/ship` → `.github/prompts/ship.prompt.md` | on invoke |
 | Periodic cleanup pass | `/repo-cleanup` → `.github/skills/repo-cleanup/` | on invoke |
+| Task board (one file per card) | `docs/trello/` (rules in its `README.md`) | on demand |
 | `shared/` conventions | `.github/instructions/shared.instructions.md` | editing `shared/src/**` |
 | `client/` conventions | `.github/instructions/client.instructions.md` | editing `client/src/**` |
 | `server/` conventions | `.github/instructions/server.instructions.md` | editing `server/src/**` |

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/iAYsw2YP
-status: open
 ---
 
 # Active attacks

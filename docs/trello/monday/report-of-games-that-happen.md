@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/r22NZ6TH
-status: partial
 ---
 
 # Report of games that happen

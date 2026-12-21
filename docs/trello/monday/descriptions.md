@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/YxOsZqzS
-status: partial
 ---
 
 # Descriptions

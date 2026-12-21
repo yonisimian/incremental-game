@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/wpAMgkqz
-status: open
 ---
 
 # In the attack prepare cost there is no interpolation

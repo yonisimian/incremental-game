@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/9uJwFuja
-status: open
 ---
 
 # generator limits
