@@ -2,8 +2,8 @@
 //
 // The Play panel's layout and its highlight row, on the real idler mode: the
 // click cards always sit above the highlight row whichever unlocks first, and
-// the row's round button shows what is highlighted (🔎 released, 🪔 once the
-// lantern is unlocked), with the multiplier and then the lantern meter beside
+// the row is a segmented switch (one segment per resource, then Off, which
+// becomes 🪔 Charge once the lantern is unlocked) with the lantern meter under
 // it. DOM tier because the order and the row are about the rendered panel.
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,11 +11,11 @@ import type { Modifier } from '@game/shared'
 import type { GameState } from '../src/game.js'
 import type { Panel } from '../src/ui/panels.js'
 
-const cycleHighlight = vi.fn()
+const setHighlight = vi.fn()
 
 vi.mock('../src/game.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/game.js')>()),
-  cycleHighlight,
+  setHighlight,
   doClick: vi.fn(),
 }))
 
@@ -73,10 +73,18 @@ const update = (state: GameState): void => playPanel.update?.(state)
 const blocks = (): string[] =>
   [...container.querySelectorAll('.click-cards, .highlight-row')].map((el) => el.className)
 
-const button = (): HTMLButtonElement =>
-  document.getElementById('highlight-btn') as HTMLButtonElement
-const icon = (): string => document.getElementById('highlight-btn-icon')!.textContent
-const mult = (): HTMLElement => document.getElementById('highlight-mult')!
+const segment = (key: string): HTMLButtonElement =>
+  document.getElementById(`highlight-seg-${key}`) as HTMLButtonElement
+/** Which segments are pressed, by id suffix. */
+const pressed = (): string[] =>
+  [...container.querySelectorAll('.highlight-seg[aria-pressed="true"]')].map((el) =>
+    el.id.replace('highlight-seg-', ''),
+  )
+/** The visible multipliers' text. */
+const mults = (): string[] =>
+  [...container.querySelectorAll<HTMLElement>('.highlight-mult')]
+    .filter((el) => !el.hidden)
+    .map((el) => el.textContent)
 
 describe('play panel order', () => {
   it('starts with both slots empty', () => {
@@ -123,65 +131,73 @@ describe('play panel order', () => {
 })
 
 describe('highlight row', () => {
-  it('shows the highlighted resource and its multiplier', () => {
+  it('presses the held resource and shows its multiplier only there', () => {
     render(makeState([HIGHLIGHT], 'r0'))
-    expect(icon()).toBe('🪵')
-    expect(button().classList.contains('released')).toBe(false)
-    expect(button().getAttribute('aria-label')).toBe('Highlighting Wood. Click for Ale')
-    expect(mult().textContent).toBe('×2')
+    expect(pressed()).toEqual(['r0'])
+    expect(mults()).toEqual(['×2'])
+    expect(segment('r0').querySelector<HTMLElement>('.highlight-mult')!.hidden).toBe(false)
   })
 
-  it('shows a dimmed 🔎 and ×1 while released', () => {
+  it('presses Off with no multiplier while released', () => {
     render(makeState([HIGHLIGHT], null))
-    expect(icon()).toBe('🔎')
-    expect(button().classList.contains('released')).toBe(true)
-    expect(button().getAttribute('aria-label')).toBe('Nothing highlighted. Click for Wood')
-    expect(mult().textContent).toBe('×1')
-    expect(mult().classList.contains('released')).toBe(true)
+    expect(pressed()).toEqual(['off'])
+    expect(mults()).toEqual([])
+    expect(segment('off').querySelector('#highlight-off-name')!.textContent).toBe('Off')
+    expect(segment('off').querySelector<HTMLElement>('.highlight-seg-icon')!.hidden).toBe(true)
   })
 
-  it('says the last step releases', () => {
-    render(makeState([HIGHLIGHT], 'r1'))
-    expect(button().getAttribute('aria-label')).toBe('Highlighting Ale. Click to release')
-  })
-
-  it('shows the lantern while released once the battery is unlocked', () => {
-    render(makeState([HIGHLIGHT, LANTERN], null))
-    expect(icon()).toBe('🪔')
+  it('turns Off into 🪔 Charge once the lantern is unlocked', () => {
+    render(makeState([HIGHLIGHT], null))
+    update(makeState([HIGHLIGHT, LANTERN], null))
+    const icon = segment('off').querySelector<HTMLElement>('.highlight-seg-icon')!
+    expect(icon.hidden).toBe(false)
+    expect(icon.textContent).toBe('🪔')
+    expect(segment('off').querySelector('#highlight-off-name')!.textContent).toBe('Charge')
   })
 
   it('follows a switch in place', () => {
     render(makeState([HIGHLIGHT], 'r0'))
+    const before = segment('r1')
     update(makeState([HIGHLIGHT], 'r1'))
-    expect(icon()).toBe('🍺')
+    expect(segment('r1')).toBe(before)
+    expect(pressed()).toEqual(['r1'])
+    expect(mults()).toEqual(['×2'])
     update(makeState([HIGHLIGHT], null))
-    expect(icon()).toBe('🔎')
-    expect(button().classList.contains('released')).toBe(true)
+    expect(pressed()).toEqual(['off'])
   })
 
-  it('cycles the highlight on a click', () => {
-    render(makeState([HIGHLIGHT]))
-    button().click()
-    expect(cycleHighlight).toHaveBeenCalledOnce()
+  it('sets the highlight straight to the clicked segment', () => {
+    render(makeState([HIGHLIGHT], 'r0'))
+    segment('r1').click()
+    expect(setHighlight).toHaveBeenLastCalledWith('r1')
+    segment('off').click()
+    expect(setHighlight).toHaveBeenLastCalledWith(null)
+  })
+
+  it('drops focus after a pointer click, but keeps it for a keyboard press', () => {
+    render(makeState([HIGHLIGHT], 'r0'))
+    segment('r1').focus()
+    segment('r1').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(document.activeElement).not.toBe(segment('r1'))
+    segment('r1').focus()
+    segment('r1').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+    expect(document.activeElement).toBe(segment('r1'))
   })
 
   it('marks a multiplier an incoming debuff holds down', () => {
     const debuff: Modifier = { stage: 'multiplicative', field: 'highlightFactor', value: 0.5 }
     render(makeState([HIGHLIGHT], 'r0', [debuff]))
-    expect(mult().classList.contains('debuffed')).toBe(true)
-    expect(mult().textContent).not.toBe('×2')
+    const mult = segment('r0').querySelector('.highlight-mult')!
+    expect(mult.classList.contains('debuffed')).toBe(true)
+    expect(mult.textContent).not.toBe('×2')
   })
 
-  it('adds the lantern meter after the multiplier when the battery unlocks, and drops it after', () => {
+  it('adds the lantern meter under the switch when the battery unlocks, and drops it after', () => {
     render(makeState([HIGHLIGHT]))
     expect(document.getElementById('battery-bar')).toBeNull()
     update(makeState([HIGHLIGHT, LANTERN]))
     const row = document.getElementById('highlight-row')!
-    expect([...row.children].map((el) => el.id)).toEqual([
-      'highlight-btn',
-      'highlight-mult',
-      'battery-bar',
-    ])
+    expect([...row.children].map((el) => el.className)).toEqual(['highlight-switch', 'battery-bar'])
     update(makeState([HIGHLIGHT]))
     expect(document.getElementById('battery-bar')).toBeNull()
   })

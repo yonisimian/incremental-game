@@ -1,8 +1,7 @@
 /**
- * The highlight-battery ("lantern") meter, in the Play panel's highlight row to
- * the right of the highlight button and its multiplier. The time left (or to
- * full) is its tooltip and its accessible value rather than text beside it, so
- * the row stays one compact line.
+ * The highlight-battery ("lantern") meter, in the Play panel's highlight row
+ * under the highlight switch. The time left (or to full) is its tooltip and its
+ * accessible value rather than text beside it, so the meter stays one thin line.
  *
  * The charge is authoritative server state (`meta.hlCharge`) arriving on each
  * `STATE_UPDATE` — every 500 ms. A meter redrawn only on those snapshots visibly
@@ -66,7 +65,6 @@ export function renderBatteryBar(state: Readonly<GameState>): string {
       >
         <div class="battery-bar-fill" id="battery-bar-fill"></div>
       </div>
-      <span class="battery-bar-icon" aria-hidden="true">🪔</span>
     </div>
   `
 }

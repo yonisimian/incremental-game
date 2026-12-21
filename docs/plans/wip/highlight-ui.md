@@ -7,7 +7,7 @@ Grown from two board cards: [Fixed place for highlight and clicks](https://trell
 Two parts:
 
 1. **Fixed order in the Play panel.** The click cards stay on top, and the highlight (with the battery) sits below them, whatever unlocks first. Small, and done first.
-2. **A redesign of the highlight and the battery.** The two selector cards and the separate battery bar become one compact row under the click cards: a round button on the left showing what is highlighted, which switches on click, and the battery meter to its right. The header is not touched.
+2. **A redesign of the highlight and the battery.** The two selector cards and the separate battery bar become one compact row under the click cards: a segmented switch (one segment per resource, then Off) with the battery meter under it. The header is not touched.
 
 The click cards themselves stay as they are; turning them into one click button is its own plan, on `feat/click-button`.
 
@@ -63,17 +63,18 @@ The card asks for the highlight UI to be "less appealing": less prominent than t
  │      🪵       │ │      🍺       │      ← click cards (unchanged)
  │     Wood      │ │      Ale      │
  └───────────────┘ └───────────────┘
-   ╭────╮
-   │ 🪵 │  ×2  ▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱  🪔     ← highlight button, multiplier, battery meter
-   ╰────╯
+ ╭─────────────┬─────────────┬─────────────╮
+ │ 🪵 Wood ×2  │   🍺 Ale    │  🪔 Charge  │   ← segmented switch
+ ╰─────────────┴─────────────┴─────────────╯
+  ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   ← lantern meter
 ```
 
-- **The button** is round, on the left, and shows the icon of the highlighted resource. Each click moves to the next of three modes: 🪵 Wood, 🍺 Ale, and released (nothing highlighted). That is the same cycle Tab already runs (each resource, then released), so the mouse and the key agree. The button carries the `Tab` hint on desktop, like the click cards' `Space`.
-- **Released** dims the button. It shows 🔎 before the battery unlocks, and the lantern 🪔 after, since releasing is then what charges it.
-- **The multiplier** sits between the button and the meter, e.g. `×2`: the same figure as the data panel's (the highlight's factor with the lantern's share, red when an incoming debuff holds it down), and a dimmed `×1` while released.
-- **The battery meter** sits to the right of the button and fills the rest of the row, once the battery unlocks. It drains while something is highlighted and fills while nothing is. It turns red at the edge when empty. The time left (or to full) is its tooltip and its `meter` value, rather than text beside it. The extrapolating animation in [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts) is kept; only its markup changes.
-- **Before the battery unlocks**, the row is just the button. **Before the highlight unlocks**, there is no row, as today.
-- **Accessibility:** the button's label names the state and the action, e.g. "Highlighting Wood. Switch to Ale". A switch is announced through the label change.
+- **The switch** has one segment per resource, then a release segment. A click on a segment selects it directly; Tab still steps through the same order (each resource, then released). The switch carries the `Tab` hint on desktop.
+- **The release segment** reads "Off" before the battery unlocks and "🪔 Charge" after, since releasing is then what charges the lantern. That names the trade-off: boost now, or charge for ×3 later.
+- **The multiplier** shows inside the held segment, e.g. `×2`: the same figure as the data panel's (the highlight's factor with the lantern's share, red when an incoming debuff holds it down). Nothing is shown while released.
+- **The battery meter** is a thin bar under the switch, once the battery unlocks. It drains while a resource is held and fills while Charge is. It turns red at the edge when empty. The time left (or to full) is its tooltip and its `meter` value. The extrapolating animation in [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts) is kept; only its markup changes.
+- **Before the battery unlocks**, the row is just the switch. **Before the highlight unlocks**, there is no row, as today.
+- **Accessibility:** the switch is a labelled group of buttons with `aria-pressed`.
 - **Titles:** each row has a small dimmed title above it on the left, "Clicking" and "Highlight", which comes and goes with its row.
 
 The header stays exactly as it is.
@@ -82,26 +83,28 @@ The header stays exactly as it is.
 
 - One control instead of two cards: the highlight stops competing with the click cards for attention, which is what the card asks.
 - It drops the balances the selector cards repeat from the header.
-- The battery sits next to the thing that drains it, in one row, instead of a separate bar above.
-- With more than two resources, the button keeps working (the cycle grows); only the number of clicks to reach one changes.
+- Every choice is visible and one click away. A round button that cycled through the modes was tried first: it hid the options and made Ale → Wood two clicks through "released".
+- The battery sits under the thing that drains it, in one row, instead of a separate bar above.
+- With more than two resources, the switch gains a segment each; at two it fits a 360 px screen.
 
 ### Files
 
-- [play-panel.ts](../../../client/src/ui/panels/play-panel.ts): the highlight slot renders the row (button + meter) instead of the selector cards and the bar; clicking the button calls a new `cycleHighlight()`.
-- [game.ts](../../../client/src/game.ts): `cycleHighlight()`, the "next mode" step that Tab uses today, moved out of [hotkeys.ts](../../../client/src/ui/hotkeys.ts) so the key and the button share it.
-- [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts): new markup for the meter (the 🪔 moves to its end, the number to its tooltip); the anchor, prediction and rAF loop stay.
-- [style.css](../../../client/src/style.css): the row, the round button and its released state, the meter; `.currency-card*` and the old `.battery-bar*` layout go.
-- e2e: ACT-04 checks `#card-r1` for the highlighted class; it moves to the button showing 🍺.
+- [play-panel.ts](../../../client/src/ui/panels/play-panel.ts): the highlight slot renders the row (switch + meter) instead of the selector cards and the bar; a segment calls `setHighlight` with its resource, or `null`.
+- [game.ts](../../../client/src/game.ts): `cycleHighlight()`, the "next mode" step that Tab uses, moved out of [hotkeys.ts](../../../client/src/ui/hotkeys.ts).
+- [battery-bar.ts](../../../client/src/ui/panels/battery-bar.ts): new markup for the meter (no icon, the number in its tooltip); the anchor, prediction and rAF loop stay.
+- [style.css](../../../client/src/style.css): the row, the switch and its segments, the meter; `.currency-card*` and the old `.battery-bar*` layout go.
+- e2e: ACT-04 checks `#card-r1` for the highlighted class; it moves to the Ale segment being pressed.
 
 ### Tests
 
 - Unit: `cycleHighlight` steps r0 → r1 → released → r0, and is a no-op while the highlight is locked.
-- DOM: the button shows the highlighted resource's icon, and the dimmed 🔎 when released; a click cycles; the meter appears with the battery and leaves without it.
+- DOM: the held segment is pressed and shows its multiplier; released presses Off; Off becomes 🪔 Charge with the battery; a segment click sets that mode; the meter appears with the battery and leaves without it.
 - The battery's pure logic tests ([battery-bar.test.ts](../../../client/tests/battery-bar.test.ts)) stay as they are.
-- e2e: ACT-04 on the button.
+- e2e: ACT-04 and INPUT-06 on the segments.
 
 ### Decisions
 
-- Released shows a dimmed 🔎, and a dimmed 🪔 once the battery is unlocked.
-- The multiplier sits between the button and the meter.
+- A segmented switch, not a cycling button (see above).
+- The release segment is "Off", then "🪔 Charge" once the battery unlocks.
+- The multiplier sits inside the held segment.
 - Both parts ship in one PR.
