@@ -123,6 +123,7 @@ The two click cards become one row, built like the highlight row under it:
 - **The click button** fills the row and clicks the chosen resource, showing its icon and name. It keeps the click cards' raised look, the `Space` hint and the click effects.
 - **The resource buttons** are a small stack on its left, one per resource, as wide as the highlight button so the two rows line up. The chosen one is lit and the others dimmed. Choosing is the same client-only click target that Z already cycles, so the mouse and the key agree; the stack carries the `Z` hint.
 - With a single resource there is nothing to choose, so the stack is left out.
+- **Titles:** each row has a small dimmed title above it on the left, "Clicking" and "Highlight", which comes and goes with its row.
 
 ### Files
 

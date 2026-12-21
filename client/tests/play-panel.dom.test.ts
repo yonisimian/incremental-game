@@ -112,6 +112,27 @@ describe('play panel order', () => {
     update(makeState([CLICK]))
     expect(blocks()).toEqual(['click-row'])
   })
+
+  it('titles each row, above it, and drops the title with its row', () => {
+    const titled = (): string[][] =>
+      [...container.querySelectorAll('.play-slot')]
+        .filter((slot) => slot.firstElementChild)
+        .map((slot) => [...slot.children].map((el) => el.textContent || el.id))
+    render(makeState([CLICK]))
+    update(makeState([CLICK, HIGHLIGHT]))
+    expect(titled().map((slot) => slot[0])).toEqual(['Clicking', 'Highlight'])
+    expect(titled().map((slot) => slot.length)).toEqual([2, 2])
+    expect(
+      container.querySelector('#play-click-slot > .play-slot-title + #click-row'),
+    ).not.toBeNull()
+    expect(
+      container.querySelector('#play-highlight-slot > .play-slot-title + #highlight-row'),
+    ).not.toBeNull()
+    update(makeState([CLICK]))
+    expect([...container.querySelectorAll('.play-slot-title')].map((el) => el.textContent)).toEqual(
+      ['Clicking'],
+    )
+  })
 })
 
 describe('highlight row', () => {

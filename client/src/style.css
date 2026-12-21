@@ -1169,6 +1169,22 @@ kbd {
 
 .play-slot {
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* The small title above each slot's row ("Clicking", "Highlight"). */
+.play-slot-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+  text-align: left;
+  /* The rows' inset, so the title starts where its row's first button does. */
+  padding-inline: 1.5rem;
 }
 
 /* A slot whose gate is still closed takes no room (and no gap). */

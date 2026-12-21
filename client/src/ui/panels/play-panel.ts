@@ -28,10 +28,10 @@ import { BATTERY_BAR_ID, renderBatteryBar, syncBatteryBar } from './battery-bar.
 // ─── Play Panel ────────────────────────────────────────────────
 //
 // Two fixed slots, in order: the click row (the resource buttons and the click
-// button), then the highlight row (the
-// highlight button, its multiplier and the lantern meter). Each slot fills when
-// its gate opens and empties when it closes, so what unlocks first never
-// changes where anything sits.
+// button), then the highlight row (the highlight button, its multiplier and the
+// lantern meter), each under a small title. Each slot fills when its gate opens
+// and empties when it closes, so what unlocks first never changes where
+// anything sits.
 
 const CLICK_SLOT_ID = 'play-click-slot'
 const CLICK_ROW_ID = 'click-row'
@@ -43,7 +43,7 @@ const RELEASED_ICON = '🔎'
 const RELEASED_LANTERN_ICON = '🪔'
 
 /**
- * The click row, or '' while clicking is locked: one click button for the
+ * The click row under its title, or '' while clicking is locked: one click button for the
  * chosen resource, and to its left a small button per resource that chooses it.
  * Space clicks and Z cycles the choice; with one resource there is nothing to
  * choose, so the small buttons are left out.
@@ -67,6 +67,7 @@ function renderClickRow(state: Readonly<GameState>): string {
       : ''
 
   return `
+    <h3 class="play-slot-title">Clicking</h3>
     <div class="click-row" id="${CLICK_ROW_ID}">
       ${picker}
       <button type="button" class="click-card" id="${CLICK_BUTTON_ID}">
@@ -144,12 +145,13 @@ function highlightView(state: Readonly<GameState>, modeDef: ModeDefinition): Hig
   }
 }
 
-/** The highlight row, or '' while the highlight is locked. */
+/** The highlight row under its title, or '' while the highlight is locked. */
 function renderHighlightRow(state: Readonly<GameState>): string {
   const modeDef = getModeDefinition(state.mode!)
   if (!isHighlightActive(state.player, modeDef)) return ''
   const view = highlightView(state, modeDef)
   return `
+    <h3 class="play-slot-title">Highlight</h3>
     <div class="highlight-row" id="${HIGHLIGHT_ROW_ID}">
       <button
         type="button"
