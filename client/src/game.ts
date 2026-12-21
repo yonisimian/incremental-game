@@ -30,17 +30,18 @@ import {
   pactModifiers,
   computeClickIncome as pipelineClickIncome,
   creditResource,
-  canAffordGenerator,
   getMaxAffordableGeneratorCount,
   applyGeneratorPurchase,
   applyGeneratorSell,
   canSellGenerator,
-  isGeneratorUnlocked,
+  generatorBlockReason,
+  generatorRoom,
   resolveGeneratorDef,
   getUpgradeNextCost,
   upgradeCostFactors,
   applyPurchase,
   purchaseBlockReason,
+  upgradeLimit,
   grantUpgradeLevel,
   isClickUnlocked,
   isHighlightActive,
@@ -51,7 +52,6 @@ import {
   applyAttackActivation,
   applyPactActivation,
   isValidPactActivation,
-  isPurchaseLocked,
   getModeFlavor,
   getAttackName,
   getAttackIcon,
@@ -616,6 +616,15 @@ export function upgradeBlockReason(
   return purchaseBlockReason(player, upgradeId, map, getModeDefinition(s.mode))
 }
 
+/**
+ * How many levels of `u` the player may hold right now: its authored limit plus
+ * the raises they own (`upgradeLimit`). Outside a round there is no mode to read
+ * raises from, so the authored limit stands.
+ */
+export function upgradeLevelLimit(s: Readonly<GameState>, u: UpgradeDefinition): number {
+  return s.mode ? upgradeLimit(s.player, getModeDefinition(s.mode), u) : u.purchaseLimit
+}
+
 /** Attempt to purchase an upgrade (optimistic). */
 export function doBuy(upgradeId: string): void {
   if (!canAct()) return
@@ -638,12 +647,8 @@ export function doBuy(upgradeId: string): void {
 export function doBuyGenerator(generatorId: string): void {
   if (!canAct() || !state.mode) return
   const modeDef = getModeDefinition(state.mode)
-  const def = modeDef.generators.find((g) => g.id === generatorId)
-  if (!def) return
-  if (!isGeneratorUnlocked(state.player, def, modeDef)) return
-  if (isPurchaseLocked(state.player, 'generator', generatorId)) return
-  const effectiveDef = resolveGeneratorDef(def, state.player, modeDef, 'buy')
-  if (!canAffordGenerator(state.player, effectiveDef)) return
+  // The server's own rule, so a predicted buy it would drop never happens here.
+  if (generatorBlockReason(state.player, generatorId, modeDef) !== null) return
   applyGeneratorPurchase(state.player, generatorId, modeDef)
   queueAction({ type: 'buy_generator', timestamp: Date.now(), generatorId })
   trackPredicted({ kind: 'buy_generator', generatorId })
@@ -656,15 +661,19 @@ export function doBuyGeneratorMax(generatorId: string): void {
   const modeDef = getModeDefinition(state.mode)
   const def = modeDef.generators.find((g) => g.id === generatorId)
   if (!def) return
-  if (!isGeneratorUnlocked(state.player, def, modeDef)) return
-  if (isPurchaseLocked(state.player, 'generator', generatorId)) return
+  if (generatorBlockReason(state.player, generatorId, modeDef) !== null) return
   const effectiveDef = resolveGeneratorDef(def, state.player, modeDef, 'buy')
 
-  const quantity = getMaxAffordableGeneratorCount(state.player, effectiveDef)
+  const quantity = getMaxAffordableGeneratorCount(
+    state.player,
+    effectiveDef,
+    generatorRoom(state.player, modeDef, def),
+  )
   if (quantity <= 0) return
 
   for (let i = 0; i < quantity; i += 1) {
-    if (!canAffordGenerator(state.player, effectiveDef)) break
+    // Each copy checked by the server's rule, which also re-reads the room.
+    if (generatorBlockReason(state.player, generatorId, modeDef) !== null) break
     applyGeneratorPurchase(state.player, generatorId, modeDef)
     queueAction({ type: 'buy_generator', timestamp: Date.now(), generatorId })
     trackPredicted({ kind: 'buy_generator', generatorId })
@@ -956,11 +965,9 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
         }
         case 'buy_generator': {
           if (!modeDef) break
-          const gdef = modeDef.generators.find((g) => g.id === action.generatorId)
-          if (!gdef) break
-          if (isPurchaseLocked(reconciled, 'generator', action.generatorId)) break
-          const effectiveGdef = resolveGeneratorDef(gdef, reconciled, modeDef, 'buy')
-          if (!canAffordGenerator(reconciled, effectiveGdef)) break
+          // The server's own rule, the limit included, so a replayed buy it
+          // would refuse is never re-applied on top of its snapshot.
+          if (generatorBlockReason(reconciled, action.generatorId, modeDef) !== null) break
           applyGeneratorPurchase(reconciled, action.generatorId, modeDef)
           break
         }
@@ -1075,7 +1082,18 @@ function showAttackEvents(
       // nothing — valuable intel about their intentions (warning), no shake
       // since you lost nothing.
       if (ev.direction === 'outgoing') {
-        spawnToast(`${name}: nothing to steal`, 'info', { icon })
+        // The victim had copies, but this player already holds as many as the
+        // generator's limit allows: say so, or "nothing to steal" misleads.
+        const full = (ev.noRoom ?? []).map(
+          (g) => `${getGeneratorIcon(flavor, g)} ${getGeneratorName(flavor, g)}`,
+        )
+        spawnToast(
+          full.length > 0
+            ? `${name}: no room for more ${full.join(', ')}`
+            : `${name}: nothing to steal`,
+          'info',
+          { icon },
+        )
       } else {
         spawnToast(`${name}: attack repelled`, 'warning', { icon })
       }

@@ -9,6 +9,7 @@ import {
 import { formatNumber, formatRateFigure } from '../format-number.js'
 import { costChangeMarker, purchaseLockCountdown } from '../helpers.js'
 import { countdownSpan } from '../counters.js'
+import { patchChildren } from '../patch-dom.js'
 import {
   type GeneratorDefinition,
   type ModeFlavor,
@@ -21,6 +22,8 @@ import {
   getMaxAffordableGeneratorCount,
   canAffordGenerator,
   canSellGenerator,
+  generatorLimit,
+  generatorRoom,
   isGeneratorUnlocked,
   resolveGeneratorDef,
   getResourceIcon,
@@ -46,6 +49,12 @@ export interface GeneratorCardNums {
   readonly bulkCost: number
   readonly sellRefund: number
   readonly canSell: boolean
+  /**
+   * The most copies the player may hold now, raises included, when the
+   * generator has a limit. Shown beside the count (`×8/10`); at it, both buy
+   * buttons read `Maxed`. Absent = unlimited.
+   */
+  readonly limit?: number
   /**
    * The marker for a buy price bent off the authored curve — an opponent's
    * attack inflating it (`⬆`) or a pact discounting it (`⬇`), see
@@ -108,6 +117,7 @@ export function renderGeneratorCardView(
   const { owned, nextCost, affordable, maxAffordable, bulkCost, sellRefund, canSell } = nums
   const locked = nums.locked === true
   const attackLock = nums.attackLockLabel
+  const maxed = nums.limit !== undefined && owned >= nums.limit
   const marker = nums.costMarker ? ` ${nums.costMarker}` : ''
   const prodIcon = getResourceIcon(flavor, def.production.resource)
   const live = nums.live ?? {
@@ -117,22 +127,27 @@ export function renderGeneratorCardView(
   }
   // A gain only where the button can buy: a locked button's label is its reason.
   // The blank span keeps the line, so a lock doesn't shift the cards below.
-  const buyOpen = !locked && !attackLock
+  const buyOpen = !locked && !maxed && !attackLock
   const gain = (attr: string, text: string, open: boolean): string =>
     open
       ? `<span class="generator-gain" ${attr}="${def.id}">${text}</span>`
       : '<span class="generator-gain"></span>'
   const costIcon = getResourceIcon(flavor, generatorCostCurrency(def))
   const inert = !affordable && !canSell // Dim when we can't buy and can't sell the card.
-  // The unlock lock wins over the attack lock: the former is the permanent
-  // reason, and a card that cannot be bought at all has nothing to count down.
+  // The unlock lock wins over the cap, and both over the attack lock: they are
+  // the permanent reasons, and a card that cannot be bought at all has nothing
+  // to count down. The same order as `generatorBlockReason`.
   const buyLabel = locked
     ? '🔒 Locked'
-    : (attackLock ?? `Buy 1 — ${costIcon}${formatNumber(nextCost)}${marker}`)
+    : maxed
+      ? 'Maxed'
+      : (attackLock ?? `Buy 1 — ${costIcon}${formatNumber(nextCost)}${marker}`)
   const buyMaxLabel = locked
     ? '🔒 Locked'
-    : (attackLock ??
-      `Buy ×${maxAffordable > 1 ? maxAffordable : 0} — ${costIcon}${maxAffordable > 1 ? formatNumber(bulkCost) : '—'}`)
+    : maxed
+      ? 'Maxed'
+      : (attackLock ??
+        `Buy ×${maxAffordable > 1 ? maxAffordable : 0} — ${costIcon}${maxAffordable > 1 ? formatNumber(bulkCost) : '—'}`)
   return `
     <article class="generator-card${inert ? ' too-expensive' : ''}${attackLock ? ' locked-by-attack' : ''}" data-generator="${def.id}">
       <div class="generator-summary">
@@ -141,7 +156,7 @@ export function renderGeneratorCardView(
           <span class="generator-name">${getGeneratorName(flavor, def.id)}</span>
           <span class="generator-rate" data-rate-for="${def.id}">${live.rate}</span>
         </span>
-        <span class="generator-count">×${owned}</span>
+        <span class="generator-count">×${owned}${nums.limit !== undefined ? `/${nums.limit}` : ''}</span>
       </div>
       <div class="generator-actions">
         <button class="generator-buy-btn" data-action="buy" ${!affordable ? 'disabled' : ''}>
@@ -249,12 +264,16 @@ function cardEntries(state: Readonly<GameState>, modeDef: ModeDefinition): CardE
       const unlocked = isGeneratorUnlocked(state.player, def, modeDef)
       const nextCost = getGeneratorCost(effectiveDef, owned)
       // Buying is gated exactly as `generatorBlockReason` gates it: unlocked,
-      // no enemy purchase lock, then affordable.
+      // room under the limit, no enemy purchase lock, then affordable.
       const lock = purchaseLockCountdown(state, 'generator', def.id)
       const attackLocked = lock !== null
-      const buyable = unlocked && !attackLocked
+      const limit = generatorLimit(state.player, modeDef, def)
+      const room = generatorRoom(state.player, modeDef, def)
+      const buyable = unlocked && room > 0 && !attackLocked
       const affordable = buyable && canAffordGenerator(state.player, effectiveDef)
-      const maxAffordable = buyable ? getMaxAffordableGeneratorCount(state.player, effectiveDef) : 0
+      const maxAffordable = buyable
+        ? getMaxAffordableGeneratorCount(state.player, effectiveDef, room)
+        : 0
       const bulkCost =
         maxAffordable > 0 ? getGeneratorBulkCost(effectiveDef, owned, maxAffordable) : 0
       // Refunds are priced at the player's own factors only (`'sell'`), so the
@@ -284,6 +303,7 @@ function cardEntries(state: Readonly<GameState>, modeDef: ModeDefinition): CardE
         canSell,
         costMarker,
         locked: !unlocked,
+        ...(limit !== Infinity ? { limit } : {}),
         ...(lock ? { attackLockLabel: countdownSpan(lock, readGameSec(state.player)) } : {}),
       }
       return { def, nums }
@@ -372,7 +392,7 @@ export const generatorsPanel: Panel = {
     const view = renderPanel(state)
     if (view.key !== prevHtml) {
       prevHtml = view.key
-      list.innerHTML = view.html()
+      patchChildren(list, view.html(), 'data-generator')
     } else {
       paintRates(list, view.live)
     }

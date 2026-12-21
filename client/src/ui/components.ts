@@ -1,5 +1,5 @@
 import type { GameState } from '../game.js'
-import { upgradeBlockReason } from '../game.js'
+import { upgradeBlockReason, upgradeLevelLimit } from '../game.js'
 import {
   canBuy,
   escapeAttr,
@@ -21,7 +21,6 @@ import {
   getPrerequisiteUpgradeIds,
   getUpgradeName,
   getUpgradeIcon,
-  isMaxed,
   type PurchaseBlockReason,
   type UpgradeDefinition,
 } from '@game/shared'
@@ -307,7 +306,7 @@ export function renderUpgradeTree(
   const nodes = tree
     .map((u) => {
       if (!u.position || !isVisible(u.id)) return ''
-      const maxed = isMaxed(u, state.player.upgrades[u.id] ?? 0)
+      const maxed = (state.player.upgrades[u.id] ?? 0) >= upgradeLevelLimit(state, u)
       const reason = options.plain ? treeGateReason(u) : upgradeBlockReason(state, u.id)
       const dimmed = reason !== null && !(options.plain && reason === 'prerequisite')
       const stateClass = dimmed ? NODE_STATE_CLASS[reason] : ''

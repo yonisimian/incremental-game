@@ -12,6 +12,7 @@ import { enemyCostModifier } from './seed/enemy-cost-modifier.js'
 import { enemyProductionModifier } from './seed/enemy-production-modifier.js'
 import { enemyPurchaseLock } from './seed/enemy-purchase-lock.js'
 import { generatorCost } from './seed/generator-cost.js'
+import { generatorLimit } from './seed/generator-limit.js'
 import { generatorUnlock } from './seed/generator-unlock.js'
 import { highlightMultiplier } from './seed/highlight-multiplier.js'
 import { lowerTierBoost } from './seed/lower-tier-boost.js'
@@ -30,6 +31,7 @@ import { timeRetroactive } from './seed/time-retroactive.js'
 import { timeScaledModifier } from './seed/time-scaled-modifier.js'
 import { unlockAttack } from './seed/unlock-attack.js'
 import { unlockPact } from './seed/unlock-pact.js'
+import { upgradeLimit } from './seed/upgrade-limit.js'
 
 // Register seed effects exactly once, at module load.
 registerEffect('baseModifier', baseModifier)
@@ -38,6 +40,7 @@ registerEffect('lowerTierBoost', lowerTierBoost)
 registerEffect('dominantGenerator', dominantGenerator)
 registerEffect('balancedGenerators', balancedGenerators)
 registerEffect('generatorCost', generatorCost)
+registerEffect('generatorLimit', generatorLimit)
 registerEffect('batteryStat', batteryStat)
 registerEffect('batteryBand', batteryBand)
 registerEffect('panelUnlock', panelUnlock)
@@ -63,6 +66,7 @@ registerEffect('stealGenerator', stealGenerator)
 registerEffect('timeScaledModifier', timeScaledModifier)
 registerEffect('timeFactorBoost', timeFactorBoost)
 registerEffect('timeRetroactive', timeRetroactive)
+registerEffect('upgradeLimit', upgradeLimit)
 
 export type { EffectDef, EffectHost } from './types.js'
 export type {
@@ -78,6 +82,8 @@ export type {
   AttackStatOutput,
   AttackSlotsOutput,
   AttackAlertOutput,
+  UpgradeLimitOutput,
+  GeneratorLimitOutput,
   PactUnlockOutput,
   EnemyDataAccessOutput,
   EnemyModifierOutput,
@@ -140,6 +146,8 @@ export type { UnlockAttackParams } from './seed/unlock-attack.js'
 // exactly one path to each.
 export type { AttackStatParams } from './seed/attack-stat.js'
 export type { AttackSlotsParams } from './seed/attack-slots.js'
+export type { UpgradeLimitParams } from './seed/upgrade-limit.js'
+export type { GeneratorLimitParams } from './seed/generator-limit.js'
 export type { AttackAlertParams } from './seed/attack-alert.js'
 export type { UnlockPactParams } from './seed/unlock-pact.js'
 export type { PactSlotsParams } from './seed/pact-slots.js'
