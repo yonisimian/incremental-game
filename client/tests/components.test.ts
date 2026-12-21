@@ -158,7 +158,7 @@ describe('renderUpgradeTree', () => {
 
   it('does not emit any `.upgrade-hotkey` span on tree nodes', () => {
     // Regression guard: tree-panel hotkey labels were removed in favour of
-    // future generic hotkeys (buy-cheapest / buy-all). See TODO.md.
+    // the generic `C` hotkey (buy everything affordable, cheapest first).
     const { nodes } = renderUpgradeTree(makeIdlerState())
     expect(nodes).not.toContain('upgrade-hotkey')
   })

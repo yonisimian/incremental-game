@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/Lvg9ADqV
-status: open
 ---
 
 # Sell upgrades

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/OGW1nIX7
-status: open
 ---
 
 # Click effect

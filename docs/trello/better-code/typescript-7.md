@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/6F6rg66F
-status: open
 ---
 
 # TypeScript 7

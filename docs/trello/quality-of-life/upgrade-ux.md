@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/MEtNhl2m
-status: open
 ---
 
 # Upgrade ux

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/KFBos1Gi
-status: open
 ---
 
 # after lobby disconnect the code does not work

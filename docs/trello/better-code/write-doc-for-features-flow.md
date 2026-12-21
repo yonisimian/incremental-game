@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/AnGWsWGo
-status: open
 ---
 
 # write doc for features flow

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/c5RNtHK4
-status: open
 ---
 
 # Tests

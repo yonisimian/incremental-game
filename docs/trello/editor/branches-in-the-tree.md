@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/enNEQ0wZ
-status: partial
 ---
 
 # Branches in the tree

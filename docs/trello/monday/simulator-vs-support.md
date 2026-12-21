@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/bzomcKe3
-status: partial
 ---
 
 # simulator vs support

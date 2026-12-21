@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/75AovOMG
-status: open
 ---
 
 # Client doesn't predict its own pact bonus

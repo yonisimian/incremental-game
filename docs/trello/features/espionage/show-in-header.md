@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/8eAVw1GW
-status: open
 ---
 
 # Show in header

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/7KTQYtzL
-status: open
 ---
 
 # Unlock Attacks => Unlock Generators

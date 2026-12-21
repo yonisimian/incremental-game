@@ -84,6 +84,8 @@ export async function connect(): Promise<void> {
       controller.abort()
     }, HEALTH_COLD_START_MS)
     const res = await fetch(httpUrl, { signal: controller.signal })
+    // Drain the body: Chromium counts an unread fetch as in flight, so a reload aborts it.
+    await res.text()
     clearTimeout(timeout)
     if (!res.ok) throw new Error('unhealthy')
   } catch {

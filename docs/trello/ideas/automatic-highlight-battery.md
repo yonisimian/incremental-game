@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/muHAg5ga
-status: open
 ---
 
 # Automatic highlight battery

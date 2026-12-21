@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/Av59dhxL
-status: open
 ---
 
 # Research resource

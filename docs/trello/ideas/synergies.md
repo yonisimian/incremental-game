@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/3Snz9S73
-status: open
 ---
 
 # Synergies

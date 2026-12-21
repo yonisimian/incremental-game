@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/KuWUThei
-status: partial
 ---
 
 # Error Handling
