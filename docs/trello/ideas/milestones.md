@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/YB2ATtB1
-status: open
 ---
 
 # Milestones

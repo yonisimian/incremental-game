@@ -10,3 +10,4 @@ The server is the single source of truth: it owns all game state, the round time
 
 - **Validate every client action** — never trust client-reported score, resources, or timing.
 - **Wire types live in [shared/src/messages.ts](../../shared/src/messages.ts)** — change the type there, not ad hoc per side. Rebuild shared after editing it or you'll run against stale logic.
+- **Keep the privacy notice true.** Persisting or logging player data (names, IPs, match logs) means updating [privacy-modal.ts](../../client/src/ui/privacy-modal.ts) and its date.

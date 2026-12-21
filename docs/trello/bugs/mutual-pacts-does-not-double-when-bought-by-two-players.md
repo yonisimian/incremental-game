@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/1kprtg6T
-status: open
 ---
 
 # Mutual pacts does not double when bought by two players

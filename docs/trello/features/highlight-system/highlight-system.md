@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/U9ppfyb2
-status: partial
 ---
 
 # Highlight System

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/45mOIQ2k
-status: open
 ---
 
 # in quick match add option what gamemode

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/e679ud7B
-status: open
 ---
 
 # Auto generate upgrade description

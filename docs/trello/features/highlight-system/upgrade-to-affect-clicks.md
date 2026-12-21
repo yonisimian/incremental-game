@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/Q8IV5km2
-status: open
 ---
 
 # Upgrade to affect clicks

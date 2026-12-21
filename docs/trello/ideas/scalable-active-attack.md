@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/nqgsD9Rf
-status: open
 ---
 
 # Scalable active attack

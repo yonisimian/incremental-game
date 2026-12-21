@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/H7gSSFAB
-status: open
 ---
 
 # Pacts missing prepare time

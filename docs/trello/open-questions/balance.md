@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/9KNv19e8
-status: open
 ---
 
 # Balance

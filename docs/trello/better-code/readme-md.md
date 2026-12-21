@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/PNrROy18
-status: open
 ---
 
 # README.md

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/L65M5lON
-status: open
 ---
 
 # More pacts ideas

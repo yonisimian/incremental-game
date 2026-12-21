@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/MiFUcBO8
-status: open
 ---
 
 # Perks

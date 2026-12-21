@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/EdXgQH0U
-status: open
 ---
 
 # choice upgrades not intuitive

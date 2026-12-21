@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/h5h28Wnz
-status: open
 ---
 
 # Conditional Modifier
