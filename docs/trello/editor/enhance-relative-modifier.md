@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/CLSJytLk
-status: open
 ---
 
 # Enhance Relative Modifier

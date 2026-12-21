@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/CbnSf2c6
-status: open
 ---
 
 # meta upgrade

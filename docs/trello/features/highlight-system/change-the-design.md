@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/122S49uP
-status: open
 ---
 
 # Change the design

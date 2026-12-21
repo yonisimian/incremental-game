@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/krBK2tfP
-status: open
 ---
 
 # Pipeline v2 add categories

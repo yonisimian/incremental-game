@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/BQO0ji0b
-status: open
 ---
 
 # attack stat effect the additive issue

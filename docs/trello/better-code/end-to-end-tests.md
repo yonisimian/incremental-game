@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/7CNjCUh5
-status: open
 ---
 
 # End to end tests

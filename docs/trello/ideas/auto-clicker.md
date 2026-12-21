@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/QLYIIN5x
-status: open
 ---
 
 # Auto Clicker

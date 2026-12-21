@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/AKgCOHRM
-status: open
 ---
 
 # Strategy plans

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/hVaUcvMj
-status: open
 ---
 
 # Edit numeric validation with a string

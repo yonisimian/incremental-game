@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/n8xKW4dW
-status: open
 ---
 
 # For the clicking pact add visual affect of clicking

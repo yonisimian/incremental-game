@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/JAVgTeix
-status: open
 ---
 
 # Conditional Pacts

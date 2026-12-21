@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/RjaPaMq8
-status: open
 ---
 
 # Sell data

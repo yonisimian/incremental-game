@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/m0LWgcaa
-status: open
 ---
 
 # Thoughts
