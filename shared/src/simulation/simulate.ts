@@ -544,7 +544,14 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     atTime(timeSec)
 
     // 3b) race-to-buy: independently attempt the goal purchase (not queue-driven).
-    if (raceBuy && applySimAction(state, raceBuy, modeDef, upgradeMap).status === 'applied') {
+    // The race is won once the target is owned, whoever bought it: a replayed
+    // match log queues its own `buy:goal`, which can fire first under `asap`.
+    if (raceTargetId && (state.upgrades[raceTargetId] ?? 0) > 0) {
+      stoppedEarly = true
+    } else if (
+      raceBuy &&
+      applySimAction(state, raceBuy, modeDef, upgradeMap).status === 'applied'
+    ) {
       events.push({ timeSec, index: -1, kind: 'buy', label: label(raceBuy) })
       stoppedEarly = true
     }
