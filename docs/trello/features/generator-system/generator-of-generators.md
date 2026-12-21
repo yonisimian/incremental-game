@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/NhEaWRiQ
-status: open
 ---
 
 # generator of generators

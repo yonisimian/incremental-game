@@ -1,7 +1,3 @@
----
-status: open
----
-
 # More modes
 
 **Status (2026-12-20):** Only the idler exists. A mode is one `<mode>.json` file in `shared/trees/`.

@@ -1,7 +1,3 @@
----
-status: open
----
-
 # Simulator strategies
 
 **Status (2026-12-20):** `generateStrategies` in `client/src/dev/strategies.ts` still enumerates every `2^n` subset and falls back to the baseline above `MAX_ENUM_UPGRADES`, so the idler tree gets no generated strategies. Its `UPGRADE_ABBR` table names ids that no longer exist.

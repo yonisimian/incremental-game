@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/VgKQ5BI8
-status: open
 ---
 
 # Tal game slow

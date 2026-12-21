@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/rGX0ugru
-status: open
 ---
 
 # new browse rooms

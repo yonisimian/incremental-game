@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/q5zKIdkp
-status: open
 ---
 
 # refresh on phone disconnects

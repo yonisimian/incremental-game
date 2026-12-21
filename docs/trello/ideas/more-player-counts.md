@@ -1,7 +1,3 @@
----
-status: open
----
-
 # More player counts
 
 **Status (2026-12-20):** Only 1 vs 1 and 1 vs bot.

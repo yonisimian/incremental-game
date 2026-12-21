@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/yBnKwv60
-status: open
 ---
 
 # Select-able upgrades/attacks

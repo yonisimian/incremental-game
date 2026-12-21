@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/203gjz4w
-status: open
 ---
 
 # Sometimes buy generator don`t work

@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/Cj7ePraQ
-status: open
 ---
 
 # UX: "gathering results" interstitial

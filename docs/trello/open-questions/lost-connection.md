@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/oVi9YKzo
-status: open
 ---
 
 # Lost connection

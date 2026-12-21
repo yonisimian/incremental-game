@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/3h9RZdJY
-status: open
 ---
 
 # Hotkeys

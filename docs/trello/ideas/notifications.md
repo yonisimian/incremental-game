@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/vocwW5li
-status: partial
 ---
 
 # Notifications
