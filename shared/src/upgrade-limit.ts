@@ -8,8 +8,7 @@
  * derived from the upgrade counts every snapshot already carries.
  */
 
-import { prepareEffect } from './effects/index.js'
-import type { UpgradeLimitParams } from './effects/index.js'
+import { raisedLimit } from './limit-raises.js'
 import type { ModeDefinition } from './modes/types.js'
 import type { PlayerState, UpgradeDefinition } from './types.js'
 
@@ -22,41 +21,6 @@ interface UpgradeLimitRaise {
   readonly value: number
 }
 
-const raisesByMode = new WeakMap<
-  ModeDefinition,
-  ReadonlyMap<string, readonly UpgradeLimitRaise[]>
->()
-
-/**
- * Every raise in `mode`, keyed by the upgrade it raises.
- *
- * The `upgradeLimit` effect reads no player state, so the table is built once per
- * mode and cached: a limit check is then a sum over the target's own raisers
- * rather than a scan of the whole tree, which matters because the tree view asks
- * for every node on every render.
- */
-export function upgradeLimitRaises(
-  mode: ModeDefinition,
-): ReadonlyMap<string, readonly UpgradeLimitRaise[]> {
-  const cached = raisesByMode.get(mode)
-  if (cached) return cached
-  const raises = new Map<string, UpgradeLimitRaise[]>()
-  for (const u of mode.upgrades) {
-    for (const ref of u.effects ?? []) {
-      if (ref.type !== UPGRADE_LIMIT_EFFECT) continue
-      const { upgrade, value } = prepareEffect(ref).params as UpgradeLimitParams
-      let list = raises.get(upgrade)
-      if (!list) {
-        list = []
-        raises.set(upgrade, list)
-      }
-      list.push({ raiser: u.id, value })
-    }
-  }
-  raisesByMode.set(mode, raises)
-  return raises
-}
-
 /**
  * How many levels of `upgrade` the player may hold now: the authored
  * `purchaseLimit` plus `value × owned` for every raise the player holds.
@@ -67,12 +31,8 @@ export function upgradeLimit(
   mode: ModeDefinition,
   upgrade: UpgradeDefinition,
 ): number {
-  let limit = upgrade.purchaseLimit
-  if (limit === Infinity) return limit
-  for (const { raiser, value } of upgradeLimitRaises(mode).get(upgrade.id) ?? []) {
-    limit += value * (state.upgrades[raiser] ?? 0)
-  }
-  return limit
+  if (upgrade.purchaseLimit === Infinity) return Infinity
+  return raisedLimit(state, mode, UPGRADE_LIMIT_EFFECT, upgrade.id, upgrade.purchaseLimit)
 }
 
 /** Whether the player already holds as many levels of `upgrade` as they may. */

@@ -30,8 +30,7 @@ Today each upgrade's `purchaseLimit` is fixed in the tree. `isMaxed(def, owned)`
 
 ### 2. Rules (new `shared/src/upgrade-limit.ts`)
 
-- `upgradeLimitRaises(mode)`: cached `Map<targetId, { raiser, value }[]>`, built from the upgrades' refs.
-- `upgradeLimit(state, mode, def)`: the base limit plus the raises (`Infinity` stays `Infinity`).
+- `upgradeLimit(state, mode, def)`: the base limit plus the raises (`Infinity` stays `Infinity`), summed by `raisedLimit` in `shared/src/limit-raises.ts`, the cached raise table `generatorLimit` (#211) also uses.
 - `isMaxed(def, owned)` moves here from `modes/index.ts` and becomes `isMaxed(state, mode, def)`, reading the owned count itself. Shared callers: `applyPurchase` and `purchaseBlockReason`, which already have `mode`.
 - The client's `formatUpgradeCost`, tree nodes and upgrade popup go through `upgradeLevelLimit(state, u)` in `client/src/game.ts`, next to `upgradeBlockReason`, which resolves the mode from the game state.
 
