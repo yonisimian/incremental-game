@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/vjmqy0H3
-status: open
 ---
 
 # Make the ui for attacks better

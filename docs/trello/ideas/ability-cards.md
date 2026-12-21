@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/GaCQ98TQ
-status: open
 ---
 
 # Ability Cards

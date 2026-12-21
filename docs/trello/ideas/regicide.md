@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/c5s4MT2Q
-status: open
 ---
 
 # Regicide

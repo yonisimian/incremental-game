@@ -1,6 +1,5 @@
 ---
 trello: https://trello.com/c/BvxD98cg
-status: open
 ---
 
 # Generator prerequisites
