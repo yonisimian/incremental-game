@@ -7,7 +7,7 @@ import type { EffectDef, UpgradeLimitOutput } from '../types.js'
  *
  * Raises another upgrade's level limit: while the owning upgrade is held, the
  * target can be bought `value × owned` more times than its authored
- * `purchaseLimit`. `upgradeLimit` in `modes/index.ts` owns the sum.
+ * `purchaseLimit`. `upgradeLimit` in `upgrade-limit.ts` owns the sum.
  *
  * One target per ref: a node that raises several upgrades carries one ref per
  * target. Additive only, like `attackSlots`: a multiplier on a small level
