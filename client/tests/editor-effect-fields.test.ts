@@ -8,7 +8,11 @@ import {
 } from '@game/shared'
 import idlerTreeFile from '@game/shared/trees/idler.json'
 import { cloneTree } from '../src/dev/editor/model.js'
-import { describeParamIssue, effectFieldOptions } from '../src/dev/editor/effects-editor.js'
+import {
+  describeParamIssue,
+  effectFieldHint,
+  effectFieldOptions,
+} from '../src/dev/editor/effects-editor.js'
 import { defaultParamsForEffect, describeEffectSchema } from '../src/dev/editor/effect-schema.js'
 
 const idler = (): ReturnType<typeof parseTreeFile> => cloneTree(parseTreeFile(idlerTreeFile))
@@ -101,6 +105,13 @@ describe('effectFieldOptions', () => {
     expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([])
     tree.generators[1].limit = 4
     expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([tree.generators[1].id])
+  })
+
+  it('notes under a generatorLimit generator that unlimited generators are not listed', () => {
+    expect(effectFieldHint('generatorLimit', 'generator')).toMatch(
+      /without a limit are not listed/u,
+    )
+    expect(effectFieldHint('generatorCost', 'generator')).toBeUndefined()
   })
 
   it('leaves an unmapped effect/field pair as free text', () => {

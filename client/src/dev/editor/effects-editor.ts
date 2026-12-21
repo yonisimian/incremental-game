@@ -590,6 +590,8 @@ function buildEffectBlock(
         effectFieldOptions(host.tree, ref.type, fieldSpec.key, params),
       )
       reads.set(fieldSpec.key, read)
+      const hint = effectFieldHint(ref.type, fieldSpec.key)
+      if (hint) row.append(el('p', 'ed-hint', hint))
       const line = el('p', 'ed-error ed-field-error')
       fieldErrors.set(fieldSpec.key, line)
       row.append(line)
@@ -630,6 +632,20 @@ function buildEffectBlock(
 
   block.append(fieldsWrap, preview, error)
   return block
+}
+
+/**
+ * A note shown under one effect's param, keyed `type.field`: for a picker whose
+ * options are filtered, so an empty or short list says why.
+ */
+const FIELD_HINTS: Readonly<Record<string, string>> = {
+  'generatorLimit.generator':
+    'Generators without a limit are not listed: give one a limit in Generators first.',
+}
+
+/** The note under `effectType`'s `fieldKey` param, if it has one. Exported for testing. */
+export function effectFieldHint(effectType: string, fieldKey: string): string | undefined {
+  return FIELD_HINTS[`${effectType}.${fieldKey}`]
 }
 
 /** A picker group: a label and the effect types to list under it. */
