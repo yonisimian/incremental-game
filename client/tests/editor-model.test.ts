@@ -756,6 +756,36 @@ describe('generators', () => {
     expect(entry.scaleFactor).toBe(2)
   })
 
+  it('setGeneratorField sets a limit, and null clears it', () => {
+    const tree = idler()
+    const id = tree.generators[0].id
+    setGeneratorField(tree, id, { limit: 10 })
+    expect(tree.generators[0].limit).toBe(10)
+    expect(listGenerators(tree)[0].limit).toBe(10)
+    setGeneratorField(tree, id, { limit: null })
+    expect(tree.generators[0]).not.toHaveProperty('limit')
+    expect(listGenerators(tree)[0]).not.toHaveProperty('limit')
+  })
+
+  it('renameGenerator rewrites a generatorLimit reference, which blocks removal', () => {
+    const tree = idler()
+    const id = tree.generators[0].id
+    tree.generators[0].limit = 5
+    // Upgrade-only: the first node is an upgrade, so the tree stays loadable.
+    tree.categories[0].upgrades[0].effects = [
+      ...(tree.categories[0].upgrades[0].effects ?? []),
+      { type: 'generatorLimit', generator: id, value: 1 },
+    ]
+    expect(removeGenerator(tree, id).ok).toBe(false)
+    expect(renameGenerator(tree, id, 'gX')).toBe(true)
+    expect(tree.categories[0].upgrades[0].effects).toContainEqual({
+      type: 'generatorLimit',
+      generator: 'gX',
+      value: 1,
+    })
+    expect(() => toModeDefinition(tree)).not.toThrow()
+  })
+
   // A `stealGenerator` on an attack points at a generator just like
   // `generatorCost`/`generatorUnlock` do, so it must cascade on rename and block
   // deletion — otherwise the edit leaves a dangling id the loader rejects.

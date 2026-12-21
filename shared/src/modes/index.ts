@@ -382,23 +382,36 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   if (def.highlightEnabled && !('highlight' in def.initialMeta))
     throw new Error(`[${id}] highlightEnabled is true but initialMeta has no 'highlight' key`)
 
-  // Referential integrity for generator-targeting effects: `generatorCost` and
-  // `generatorUnlock` both name a generator by id (the generic effect schema
-  // only checks it's a string), so a typo would otherwise be silently ignored
-  // at runtime. These are the effects that point at another mechanic, so the
-  // check is targeted by type.
-  const generatorIds = new Set(def.generators.map((g) => g.id))
+  // Referential integrity for generator-targeting effects: `generatorCost`,
+  // `generatorUnlock` and `generatorLimit` all name a generator by id (the
+  // generic effect schema only checks it's a string), so a typo would otherwise
+  // be silently ignored at runtime. These are the effects that point at another
+  // mechanic, so the check is targeted by type.
+  const generatorsById = new Map(def.generators.map((g) => [g.id, g]))
   const generatorHosts = [
     { where: 'mode', refs: def.effects },
     ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects })),
   ]
   for (const { where, refs } of generatorHosts) {
     for (const ref of refs ?? []) {
-      if (ref.type !== 'generatorCost' && ref.type !== 'generatorUnlock') continue
+      if (
+        ref.type !== 'generatorCost' &&
+        ref.type !== 'generatorUnlock' &&
+        ref.type !== 'generatorLimit'
+      )
+        continue
       const target = ref.generator
-      if (typeof target === 'string' && !generatorIds.has(target))
+      if (typeof target !== 'string') continue
+      const gen = generatorsById.get(target)
+      if (!gen)
         throw new Error(
           `[${id}] ${where} ${ref.type} effect references unknown generator '${target}'`,
+        )
+      // Raising an unlimited generator's cap means nothing: the node would be
+      // bought and do nothing.
+      if (ref.type === 'generatorLimit' && gen.limit === undefined)
+        throw new Error(
+          `[${id}] ${where} generatorLimit raises generator '${target}', which has no limit`,
         )
     }
   }
@@ -419,6 +432,11 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     if (currencies.length !== 1)
       throw new Error(
         `[${id}] generator '${g.id}' must cost exactly one currency (has ${currencies.length})`,
+      )
+    // The tree schema covers files; this covers a mode built in code.
+    if (g.limit !== undefined && !(Number.isInteger(g.limit) && g.limit > 0))
+      throw new Error(
+        `[${id}] generator '${g.id}' has limit ${g.limit} — it must be a positive whole number of copies`,
       )
   }
 
@@ -1056,7 +1074,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         throw new Error(
           `[${id}] attack '${attack.id}' carries a stealGenerator effect but is not active (steals resolve on a strike, which only active attacks have)`,
         )
-      if (typeof ref.generator === 'string' && !generatorIds.has(ref.generator))
+      if (typeof ref.generator === 'string' && !generatorsById.has(ref.generator))
         throw new Error(
           `[${id}] attack '${attack.id}' stealGenerator effect references unknown generator '${ref.generator}'`,
         )

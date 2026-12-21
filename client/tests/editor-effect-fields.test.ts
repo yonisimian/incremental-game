@@ -120,6 +120,20 @@ describe('effectFieldOptions', () => {
     expect(pairs('mirrorCostModifier')).toEqual(lock)
   })
 
+  it('offers only the limited generators for a generatorLimit generator', () => {
+    const tree = idler()
+    expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([])
+    tree.generators[1].limit = 4
+    expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([tree.generators[1].id])
+  })
+
+  it('notes under a generatorLimit generator that unlimited generators are not listed', () => {
+    expect(effectFieldHint('generatorLimit', 'generator')).toMatch(
+      /without a limit are not listed/u,
+    )
+    expect(effectFieldHint('generatorCost', 'generator')).toBeUndefined()
+  })
+
   it('leaves an unmapped effect/field pair as free text', () => {
     expect(effectFieldOptions(idler(), 'stealResource', 'fraction')).toBeUndefined()
     expect(effectFieldOptions(idler(), 'highlightMultiplier', 'multiplier')).toBeUndefined()
@@ -222,10 +236,11 @@ describe('effect hosts', () => {
 
   it('offers every production effect on upgrades and the mode, and no offensive one', () => {
     const upgrade = typesFor('upgrade')
-    // The one upgrade-only effect: raising a limit on the mode would just be a
-    // different authored `purchaseLimit`.
-    expect(upgrade.filter((t) => t !== 'upgradeLimit')).toEqual(typesFor('mode'))
-    expect(upgrade).toContain('upgradeLimit')
+    // The upgrade-only effects: raising a limit on the mode would just be a
+    // different authored `purchaseLimit` or `limit`.
+    const upgradeOnly = ['upgradeLimit', 'generatorLimit']
+    expect(upgrade.filter((t) => !upgradeOnly.includes(t))).toEqual(typesFor('mode'))
+    for (const t of upgradeOnly) expect(upgrade).toContain(t)
     expect(upgrade).toContain('baseModifier')
     expect(upgrade).toContain('panelUnlock')
     // An attack *stat* is granted by an upgrade, not carried by the attack.

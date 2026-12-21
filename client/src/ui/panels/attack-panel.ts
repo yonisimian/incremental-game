@@ -31,6 +31,7 @@ import type {
 } from '@game/shared'
 import { formatDecimal, formatMultiplier, formatNumber } from '../format-number.js'
 import { countdownSpan } from '../counters.js'
+import { patchChildren } from '../patch-dom.js'
 import { renderSlotCostBadge, renderSlotsBadge } from '../components.js'
 import { formatCostSum } from '../helpers.js'
 import { attackLifecycle } from '../lifecycle.js'
@@ -282,6 +283,6 @@ export const attackPanel: Panel = {
     if (html === prevHtml) return
     prevHtml = html
     const content = document.getElementById('attack-content')
-    if (content) content.innerHTML = html
+    if (content) patchChildren(content, html, 'data-attack')
   },
 }

@@ -403,9 +403,10 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
 
   /**
    * Land the opponent's recorded strikes. Each steal is re-sized from the
-   * attack as authored in *this* mode definition, the attacker's logged power,
-   * and what this player holds now — so a balance change to a steal, or to how
-   * much this player holds when hit, reaches the result.
+   * attack as authored in *this* mode definition, the attacker's logged power
+   * and room under each generator's limit, and what this player holds now — so
+   * a balance change to a steal, or to how much this player holds when hit,
+   * reaches the result.
    */
   const landIncomingStrikes = (timeSec: number): void => {
     while (
@@ -424,8 +425,9 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
           state.resources[steal.resource] = held - resourceStealAmount(steal, held, strike.power)
         } else {
           const owned = state.generators[steal.generator] ?? 0
+          const room = strike.room?.[steal.generator] ?? Infinity
           state.generators[steal.generator] =
-            owned - generatorStealCount(steal, owned, strike.power)
+            owned - generatorStealCount(steal, owned, strike.power, room)
         }
       }
       events.push({ timeSec, index: -1, kind: 'hit', label: `hit:${strike.attack}` })
