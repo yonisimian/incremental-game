@@ -1,6 +1,6 @@
 # Click button
 
-## Status: WIP · `feat/click-button`
+## Status: WIP · `feat/click-button` · [#219](https://github.com/yonisimian/incremental-game/pull/219)
 
 Split out of [Highlight UI](highlight-ui.md), which keeps the two click cards. This plan turns them into one click button, built like the highlight row under it.
 
