@@ -11,6 +11,9 @@ import { getAvailableModes, getModeDefinition, getModeFlavor, registerMode } fro
 import type { GameMode } from '@game/shared'
 import type { GameState } from '../src/game.js'
 
+/** The room's perk pick: off, so these lobby tests see no perk row. */
+const OFF = { on: false, pick: 1, offered: 1 }
+
 const updateRoomSettings = vi.fn()
 
 vi.mock('../src/game.js', () => ({
@@ -40,7 +43,7 @@ beforeAll(async () => {
 function roomState(mode: GameMode, isRoomCreator = true): GameState {
   return {
     roomCode: 'ABC123',
-    roomSettings: { mode, goal: getModeDefinition(mode).goals[0] },
+    roomSettings: { mode, goal: getModeDefinition(mode).goals[0], perkPick: OFF },
     roomPlayers: ['Me'],
     isRoomCreator,
   } as unknown as GameState

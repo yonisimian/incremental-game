@@ -159,12 +159,12 @@ export function initHotkeys(): void {
             getUpgradeCostTotal(
               a,
               state.player.upgrades[a.id] ?? 0,
-              upgradeCostFactors(state.player, a.id),
+              upgradeCostFactors(state.player, modeDef, a.id),
             ) -
             getUpgradeCostTotal(
               b,
               state.player.upgrades[b.id] ?? 0,
-              upgradeCostFactors(state.player, b.id),
+              upgradeCostFactors(state.player, modeDef, b.id),
             ),
         )
       for (const u of buyable) doBuy(u.id)

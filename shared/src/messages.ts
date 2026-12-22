@@ -1,6 +1,7 @@
 import type { Modifier } from './modifiers/types.js'
 import type { MatchLog } from './match-log.js'
 import type { PactBonus } from './pacts.js'
+import type { PerkPickSettings } from './perk-pick.js'
 import type {
   ActivePact,
   GameMode,
@@ -49,6 +50,28 @@ export interface RoomUpdateMessage {
   type: 'ROOM_UPDATE'
   mode?: GameMode
   goal?: GoalChoice
+  /** Perk pick settings to change; the server ignores bad fields and clamps the rest. */
+  perkPick?: Partial<PerkPickSettings>
+}
+
+/**
+ * Sent by a client during the perk pick (after `PERK_OFFER`): the perks it
+ * keeps. Exactly `pick` distinct perks from the offer, else ignored; only the
+ * first valid pick counts.
+ */
+export interface PerkPickMessage {
+  type: 'PERK_PICK'
+  perks: string[]
+}
+
+/**
+ * Sent by a client on every change to its selection before it confirms: up to
+ * `pick` perks from the offer. At the deadline the server keeps it, topped up
+ * at random, so what the screen shows is what the player gets.
+ */
+export interface PerkSelectMessage {
+  type: 'PERK_SELECT'
+  perks: string[]
 }
 
 /** Sent by the room creator to start the match once the second player is in. */
@@ -107,6 +130,8 @@ export type ClientMessage =
   | UnpauseMessage
   | BotRequestMessage
   | RematchMessage
+  | PerkPickMessage
+  | PerkSelectMessage
 
 // ─── Server → Client ────────────────────────────────────────────────
 
@@ -140,7 +165,10 @@ export interface PurchaseEvent {
  * fired attack always yields feedback and the target learns of the attempt.
  */
 export type AttackEvent =
-  ResourceAttackEvent | GeneratorAttackEvent | DebuffAttackEvent | MissedAttackEvent
+  | ResourceAttackEvent
+  | GeneratorAttackEvent
+  | DebuffAttackEvent
+  | MissedAttackEvent
 
 /** Fields every strike event carries, whatever it moved. */
 interface AttackEventBase {
@@ -191,6 +219,13 @@ export interface DebuffAttackEvent extends AttackEventBase {
  */
 export interface MissedAttackEvent extends AttackEventBase {
   kind: 'none'
+  /**
+   * Outgoing only: generators the victim had copies of that the strike could
+   * not take, because the attacker already holds as many as the generator's
+   * limit allows. Absent when nothing was blocked that way, which is the usual
+   * "nothing to steal".
+   */
+  noRoom?: string[]
 }
 
 /**
@@ -236,6 +271,12 @@ export interface OpponentView {
   rates: Record<string, number>
   /** Opponent's peak clicks-per-second; present only if the viewer unlocked CPS intel. */
   peakCps?: number
+  /**
+   * The perks the opponent took before the round (abstract ids, resolved to a
+   * name / icon client-side); present only if the viewer unlocked perk intel
+   * (`accessEnemyData: perks`). Empty when the opponent holds none.
+   */
+  perks?: string[]
   /**
    * Opponent purchases observed since the *previous* update — a delta, not the
    * full log (oldest first). Present only if the viewer unlocked purchase intel
@@ -335,6 +376,38 @@ export interface RoundStartMessage {
   vsBot: boolean
   /** Server timestamp (ms) for clock synchronization. */
   serverTime: number
+  /** This player's perks for the round (the opponent's are never sent here). */
+  perks: string[]
+}
+
+/**
+ * Sent to both players when a match is made with the perk pick on,
+ * before `ROUND_START`: one offer for both, how many to keep, and how long they
+ * have. A player who hasn't confirmed by then keeps their selection (see
+ * `PERK_SELECT`, starting from `preselected`), topped up at random.
+ */
+export interface PerkOfferMessage {
+  type: 'PERK_OFFER'
+  matchId: string
+  /** This player's seat token, as `ROUND_START` sends it (a quit during the pick can still rematch). */
+  seatToken: string
+  mode: GameMode
+  /** Opponent's display name (may be empty). */
+  opponentName: string
+  vsBot: boolean
+  /** Perk ids offered to both players. */
+  offer: string[]
+  /** How many of them to keep. */
+  pick: number
+  /** This player's perks already selected (a quick match); empty when they start from none. */
+  preselected: string[]
+  /** Seconds to pick in. */
+  deadlineSec: number
+}
+
+/** Sent when the opponent has confirmed their perks — never which ones. */
+export interface PerkReadyMessage {
+  type: 'PERK_READY'
 }
 
 /** Why the round ended. */
@@ -383,6 +456,8 @@ export interface RoundEndMessage {
 export interface RoomSettings {
   mode: GameMode
   goal: GoalChoice
+  /** How the match picks perks (see `perk-pick.ts`). */
+  perkPick: PerkPickSettings
 }
 
 /**
@@ -459,6 +534,8 @@ export interface ServerStatusMessage {
 export type ServerMessage =
   | StateUpdateMessage
   | RoundStartMessage
+  | PerkOfferMessage
+  | PerkReadyMessage
   | RoundEndMessage
   | RoomCreatedMessage
   | RoomJoinedMessage

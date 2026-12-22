@@ -10,6 +10,9 @@ import { RANDOM_GOAL, getModeDefinition } from '@game/shared'
 import type { GoalChoice } from '@game/shared'
 import type { GameState } from '../src/game.js'
 
+/** The room's perk pick: off, so these lobby tests see no perk row. */
+const OFF = { on: false, pick: 1, offered: 1 }
+
 const updateRoomSettings = vi.fn()
 
 vi.mock('../src/game.js', () => ({
@@ -33,7 +36,7 @@ const idlerGoals = () => getModeDefinition('idler').goals
 function roomState(goal: GoalChoice, isRoomCreator = true): GameState {
   return {
     roomCode: 'ABC123',
-    roomSettings: { mode: 'idler', goal },
+    roomSettings: { mode: 'idler', goal, perkPick: OFF },
     roomPlayers: ['Me'],
     isRoomCreator,
   } as unknown as GameState
@@ -65,7 +68,7 @@ describe('room goal picker (DOM)', () => {
     renderRoomScreen(roomState(RANDOM_GOAL))
     const selected = chips().filter((c) => c.classList.contains('selected'))
     expect(selected.map((c) => c.dataset.goalType)).toEqual(['random'])
-    expect(document.querySelector('#room-settings input')).toBeNull()
+    expect(document.querySelector('#goal-target-input, #goal-duration-input')).toBeNull()
   })
 
   it('tells the joining player the goal is random', () => {

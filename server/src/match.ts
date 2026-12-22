@@ -3,6 +3,15 @@ import WebSocket from 'ws'
 import {
   BROADCAST_INTERVAL_MS,
   COUNTDOWN_SEC,
+  PERK_PICK_SEC,
+  PERKS_OFF,
+  QUICK_PERK_PICK_SEC,
+  clampPerkPick,
+  completePerkPick,
+  drawPerkOffer,
+  isPerkSelection,
+  isValidPerkPick,
+  perkOfferSize,
   TICK_INTERVAL_MS,
   MAX_RESOURCE,
   getAvailableUpgrades,
@@ -41,6 +50,7 @@ import {
   enemyDataKeysFor,
   ENEMY_DATA_CPS_KEY,
   ENEMY_DATA_PURCHASES_KEY,
+  ENEMY_DATA_PERKS_KEY,
   ENEMY_DATA_PURCHASE_KIND_KEY,
   ENEMY_DATA_PURCHASE_UPGRADE_KEY,
   ENEMY_DATA_PURCHASE_GENERATOR_KEY,
@@ -50,11 +60,13 @@ import {
   collectAttackAlert,
   incomingAttacksWithin,
   attackSteals,
+  generatorRoom,
   collectAttackParams,
   readGameSec,
 } from '@game/shared'
 import type {
   ClientMessage,
+  PerkPickSettings,
   GameMode,
   LoggedAction,
   LoggedStrike,
@@ -158,7 +170,29 @@ interface LoggedPurchase extends PurchaseEvent {
   seq: number
 }
 
-type MatchPhase = 'countdown' | 'playing' | 'ended'
+/**
+ * `picking`: players pick perks (only when the match's perk pick is on);
+ * `countdown`: the 3-2-1 after `ROUND_START`; then the round; then over.
+ */
+type MatchPhase = 'picking' | 'countdown' | 'playing' | 'ended'
+
+/** A finished perk pick: the shared offer and each seat's perks, in seat order. */
+export interface PerkPickResult {
+  offer: string[]
+  picks: [string[], string[]]
+}
+
+/** What a match plays with beyond its players, mode and goal. */
+export interface MatchOptions {
+  /** Drives the second seat; absent = two humans. */
+  bot?: BotStrategy
+  /** How the match picks perks; absent = no perks. */
+  perkPick?: PerkPickSettings
+  /** A quick match: each player starts the pick with a random one selected, on a shorter clock. */
+  quickPick?: boolean
+  /** The last match's pick: a rematch offers it again, each seat's pick preselected. */
+  lastPerks?: PerkPickResult | null
+}
 
 /** `Omit` over each member of a union, so the discriminant survives. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
@@ -205,6 +239,20 @@ export class Match {
   private readonly upgradeMap: ReadonlyMap<string, UpgradeDefinition>
   private readonly players: [MatchPlayer, MatchPlayer]
   private readonly bot: BotStrategy | null
+  /** How this match picks perks (see `perk-pick.ts`). */
+  readonly perkPick: PerkPickSettings
+  /** See {@link MatchOptions.quickPick}. */
+  readonly quickPick: boolean
+  /** See {@link MatchOptions.lastPerks}. */
+  private readonly lastPerks: PerkPickResult | null
+  /** The perks offered to both players; empty when the match offers none. */
+  private perkOffer: string[] = []
+  /** Each seat's confirmed perks, `null` until it picks. */
+  private readonly perkPicks: [string[] | null, string[] | null] = [null, null]
+  /** Each seat's selection so far; topped up at random if it doesn't confirm by the deadline. */
+  private perkSelections: [string[], string[]] = [[], []]
+  /** Fires at the pick deadline, picking at random for whoever hasn't. */
+  private perkTimer: ReturnType<typeof setTimeout> | null = null
   private phase: MatchPhase = 'countdown'
   private tick = 0
   private timeLeftSec: number
@@ -236,12 +284,15 @@ export class Match {
     p2: { id: string; ws: WebSocket | null; name?: string },
     mode: GameMode,
     goal?: Goal,
-    bot?: BotStrategy,
+    { bot, perkPick = PERKS_OFF, quickPick = false, lastPerks = null }: MatchOptions = {},
   ) {
     this.id = randomUUID()
     this.mode = mode
     this.goal = goal ?? getDefaultGoal(mode)
     this.modeDef = getModeDefinition(mode)
+    this.perkPick = clampPerkPick(this.modeDef, perkPick)
+    this.quickPick = quickPick
+    this.lastPerks = lastPerks
     this.initialSec = this.goal.type === 'timed' ? this.goal.durationSec : this.goal.safetyCapSec
     this.timeLeftSec = this.initialSec
     this.availableUpgrades = getAvailableUpgrades(this.modeDef, this.goal)
@@ -266,6 +317,14 @@ export class Match {
     return this.seatTokens
   }
 
+  /** The offer and both seats' perks, once both are set; `null` if the match had no pick. */
+  getPerkPickResult(): PerkPickResult | null {
+    const [one, two] = this.perkPicks
+    return this.perkOffer.length > 0 && one && two
+      ? { offer: this.perkOffer, picks: [one, two] }
+      : null
+  }
+
   /**
    * Test-only seam: add to a player's resource balances. Used by tests to set up
    * scenarios that are impractical to reach through passive income alone (e.g.
@@ -284,8 +343,98 @@ export class Match {
     }
   }
 
-  /** Send ROUND_START to both, then begin the game loop after countdown. */
+  /**
+   * Start the match: the perk pick first when the match offers a choice of
+   * perks (one offer for both; the bot picks at once), else straight to the
+   * countdown — holding every offered perk when there is nothing to choose.
+   */
   start(): void {
+    const offered = perkOfferSize(this.modeDef, this.perkPick)
+    if (offered === 0) {
+      this.beginCountdown()
+      return
+    }
+    this.phase = 'picking'
+    const { pick } = this.perkPick
+    this.perkOffer = this.lastPerks?.offer ?? drawPerkOffer(this.modeDef, offered)
+    const random = (): string[] => completePerkPick(this.perkOffer, pick, [])
+    this.perkSelections =
+      this.lastPerks?.picks ?? (this.quickPick ? [random(), random()] : [[], []])
+    if (pick === offered) {
+      this.finishPerkPick()
+      return
+    }
+    const deadlineSec = this.quickPick ? QUICK_PERK_PICK_SEC : PERK_PICK_SEC
+    for (let i = 0; i < this.players.length; i++) {
+      this.send(this.players[i], {
+        type: 'PERK_OFFER',
+        matchId: this.id,
+        seatToken: this.seatTokens[i],
+        mode: this.mode,
+        opponentName: this.players[1 - i].name,
+        vsBot: this.bot !== null,
+        offer: this.perkOffer,
+        pick,
+        preselected: this.perkSelections[i],
+        deadlineSec,
+      })
+    }
+    this.perkTimer = setTimeout(
+      () => {
+        this.finishPerkPick()
+      },
+      realTimeDelay(deadlineSec * 1000),
+    )
+    if (this.bot) {
+      this.acceptPerkPick(1, completePerkPick(this.perkOffer, pick, this.perkSelections[1]))
+    }
+  }
+
+  /** A player's `PERK_SELECT`: their selection so far, kept until they confirm. */
+  private handlePerkSelect(player: MatchPlayer, perks: unknown): void {
+    if (this.phase !== 'picking' || !Array.isArray(perks)) return
+    if (!isPerkSelection(this.perkOffer, this.perkPick.pick, perks)) return
+    const seat = this.players[0] === player ? 0 : 1
+    if (this.perkPicks[seat] === null) this.perkSelections[seat] = perks
+  }
+
+  /** A player's `PERK_PICK`: kept if it is their first valid one. */
+  private handlePerkPick(player: MatchPlayer, perks: unknown): void {
+    if (this.phase !== 'picking' || !Array.isArray(perks)) return
+    if (!isValidPerkPick(this.perkOffer, this.perkPick.pick, perks)) return
+    this.acceptPerkPick(this.players[0] === player ? 0 : 1, perks)
+  }
+
+  /** Record a seat's pick, tell the other seat (never what), and start once both are in. */
+  private acceptPerkPick(seat: 0 | 1, perks: string[]): void {
+    if (this.perkPicks[seat] !== null) return
+    this.perkPicks[seat] = perks
+    this.send(this.players[1 - seat], { type: 'PERK_READY' })
+    if (this.perkPicks[0] !== null && this.perkPicks[1] !== null) this.finishPerkPick()
+  }
+
+  /**
+   * End the pick: each seat that didn't confirm keeps its selection, topped up
+   * at random; each player's starting state is built with theirs, then the countdown.
+   */
+  private finishPerkPick(): void {
+    if (this.phase !== 'picking') return
+    if (this.perkTimer) clearTimeout(this.perkTimer)
+    this.perkTimer = null
+    for (const seat of [0, 1] as const) {
+      const perks =
+        this.perkPicks[seat] ??
+        completePerkPick(this.perkOffer, this.perkPick.pick, this.perkSelections[seat])
+      this.perkPicks[seat] = perks
+      this.players[seat].state = createInitialState(this.modeDef, perks)
+      this.recorder.perks(seat, perks)
+    }
+    this.phase = 'countdown'
+    this.beginCountdown()
+  }
+
+  /** Send ROUND_START to both, then begin the game loop after countdown. */
+  private beginCountdown(): void {
     const config = { mode: this.mode, goal: this.goal }
 
     for (let i = 0; i < this.players.length; i++) {
@@ -299,6 +448,7 @@ export class Match {
         opponentName: opponent.name,
         vsBot: this.bot !== null,
         serverTime: Date.now(),
+        perks: this.perkPicks[i] ?? [],
       })
     }
 
@@ -323,6 +473,16 @@ export class Match {
 
     if (msg.type === 'QUIT') {
       this.handleQuit(playerId)
+      return
+    }
+
+    if (msg.type === 'PERK_PICK') {
+      this.handlePerkPick(player, msg.perks)
+      return
+    }
+
+    if (msg.type === 'PERK_SELECT') {
+      this.handlePerkSelect(player, msg.perks)
       return
     }
 
@@ -846,17 +1006,34 @@ export class Match {
         const def = this.modeDef.attacks.find((a) => a.id === pending.attack)
         if (!def) continue
         // For the log: what a replay needs to re-size this strike's steals
-        // under another balance — the attacker's power, and what the victim
-        // holds of each target before the strike takes it.
+        // under another balance — the attacker's power, what the victim holds
+        // of each target before the strike takes it, and the attacker's room
+        // under each limited generator target, which also caps the steal.
         const { power } = collectAttackParams(attacker.state, this.modeDef, def.id)
         const held: LoggedStrike['held'] = { resources: {}, generators: {} }
+        const room: Record<string, number> = {}
         for (const steal of attackSteals(def, attacker.state, this.modeDef)) {
-          if (steal.kind === 'resourceSteal')
+          if (steal.kind === 'resourceSteal') {
             held.resources[steal.resource] = victim.state.resources[steal.resource] ?? 0
-          else held.generators[steal.generator] = victim.state.generators[steal.generator] ?? 0
+            continue
+          }
+          held.generators[steal.generator] = victim.state.generators[steal.generator] ?? 0
+          const gen = this.modeDef.generators.find((g) => g.id === steal.generator)
+          const left = gen ? generatorRoom(attacker.state, this.modeDef, gen) : Infinity
+          if (left !== Infinity) room[steal.generator] = left
         }
-        const moved = resolveAttackStrike(attacker.state, victim.state, def, this.modeDef)
-        this.recorder.strike(i as Seat, { t: gameSec, attack: pending.attack, power, held })
+        const results = resolveAttackStrike(attacker.state, victim.state, def, this.modeDef)
+        this.recorder.strike(i as Seat, {
+          t: gameSec,
+          attack: pending.attack,
+          power,
+          held,
+          ...(Object.keys(room).length > 0 ? { room } : {}),
+        })
+        // A steal the attacker's cap blocked moved nothing: it only explains a
+        // miss to the attacker, so it is not an event of its own.
+        const moved = results.filter((r) => r.kind !== 'no-room')
+        const noRoom = results.flatMap((r) => (r.kind === 'no-room' ? [r.generator] : []))
         // Every landed active strike counts toward the `meta` prerequisites that
         // unlock defensive nodes, even one that moved nothing — being attacked
         // is what the gate asks about. A passive attack never passes through here.
@@ -864,13 +1041,15 @@ export class Match {
           ((victim.state.meta[ATTACKS_SUFFERED_META_KEY] as number | undefined) ?? 0) + 1
         if (moved.length === 0) {
           // The strike landed but moved nothing (the victim owned none of the
-          // target). Report it to both sides: the attacker gets feedback that
-          // the attack fired, and the victim learns an attempt was made even
-          // though nothing was lost.
+          // target, or the attacker had no room for it). Report it to both
+          // sides: the attacker gets feedback that the attack fired, and why
+          // when it was their cap, and the victim learns an attempt was made
+          // even though nothing was lost.
           attacker.attackEvents.push({
             attack: pending.attack,
             direction: 'outgoing',
             kind: 'none',
+            ...(noRoom.length > 0 ? { noRoom } : {}),
             t: gameSec,
           })
           victim.attackEvents.push({
@@ -1148,6 +1327,10 @@ export class Match {
       this.projectPurchaseFeed(viewer, opponent, view)
     }
 
+    if (hasEnemyDataAccess(viewer.state, mode, ENEMY_DATA_PERKS_KEY)) {
+      view.perks = [...(opponent.state.perks ?? [])]
+    }
+
     this.projectIncomingAttacks(viewer, opponent, view)
 
     // The opponent's pacts that reach the viewer (mutual ones, and windows
@@ -1355,6 +1538,8 @@ export class Match {
   }
 
   private clearTimers(): void {
+    if (this.perkTimer) clearTimeout(this.perkTimer)
+    this.perkTimer = null
     if (this.tickTimer) clearInterval(this.tickTimer)
     if (this.broadcastTimer) clearInterval(this.broadcastTimer)
     this.tickTimer = null

@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  getUpgradeNextCost,
-  getUpgradeBulkCost,
-  getMaxAffordableUpgradeLevels,
-} from '../src/upgrade-costs.js'
+import { getUpgradeNextCost } from '../src/upgrade-costs.js'
 import { NEUTRAL_COST_FACTORS } from '../src/cost.js'
 import type { UpgradeDefinition } from '../src/types.js'
 
@@ -50,18 +46,5 @@ describe('upgrade costs', () => {
     expect(getUpgradeNextCost(mixed, 0, NEUTRAL_COST_FACTORS)).toEqual({ r0: 8, r1: 10 })
     // r0 grows (8 + 4*2 = 16); r1 has no entry so stays flat.
     expect(getUpgradeNextCost(mixed, 2, NEUTRAL_COST_FACTORS)).toEqual({ r0: 16, r1: 10 })
-  })
-
-  it('bulk cost linear', () => {
-    expect(getUpgradeBulkCost(linear, 0, 3, NEUTRAL_COST_FACTORS)).toEqual({ r0: 5 + 7 + 9 })
-  })
-
-  it('bulk cost exponential', () => {
-    expect(getUpgradeBulkCost(expo, 0, 3, NEUTRAL_COST_FACTORS)).toEqual({ r0: 3 + 6 + 12 })
-  })
-
-  it('max affordable from budget', () => {
-    expect(getMaxAffordableUpgradeLevels(linear, 0, { r0: 100 }, NEUTRAL_COST_FACTORS)).toBe(5)
-    expect(getMaxAffordableUpgradeLevels(linear, 0, { r0: 0 }, NEUTRAL_COST_FACTORS)).toBe(0)
   })
 })

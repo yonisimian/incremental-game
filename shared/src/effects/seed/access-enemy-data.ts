@@ -45,6 +45,13 @@ export const ENEMY_DATA_PURCHASE_UPGRADE_KEY = 'purchaseUpgradeId'
 export const ENEMY_DATA_PURCHASE_GENERATOR_KEY = 'purchaseGeneratorId'
 
 /**
+ * Intel key revealing which perks the opponent took before the round
+ * (`OpponentView.perks`). The pick itself is never shown; only this grant
+ * reveals it, so knowing the opponent's build is something you research.
+ */
+export const ENEMY_DATA_PERKS_KEY = 'perks'
+
+/**
  * Intel keys that name no resource — their display data lives in a flavor's
  * `intel` list rather than `resources`, and `validateModeDefinition` accepts
  * them on an `accessEnemyData` effect without resolving them to a resource. New
@@ -56,6 +63,7 @@ export const NON_RESOURCE_INTEL_KEYS: readonly string[] = [
   ENEMY_DATA_PURCHASE_KIND_KEY,
   ENEMY_DATA_PURCHASE_UPGRADE_KEY,
   ENEMY_DATA_PURCHASE_GENERATOR_KEY,
+  ENEMY_DATA_PERKS_KEY,
 ]
 
 /** The two intel keys a resource exposes: its stockpile and its per-second rate. */

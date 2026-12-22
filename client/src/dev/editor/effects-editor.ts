@@ -38,7 +38,7 @@ import {
   type VariantSpec,
 } from './effect-schema.js'
 import { describeEffectRef } from './effect-preview.js'
-import { collectIds } from './model.js'
+import { collectIds, walkPositioned } from './model.js'
 import { ALL_PANELS } from '../../ui/mode-ui.js'
 import { el, field } from './views/dom.js'
 
@@ -99,7 +99,9 @@ export type EffectFieldOption = string | { readonly value: string; readonly labe
  * Fixed option set for an effect's string param, or `undefined` to render a free
  * text input. The effect schema (`z.string()`) carries no enum, so id-referencing
  * fields are mapped here — a UI-only concern: `generatorCost`'s `generator` picks
- * from the tree's generators, `panelUnlock`'s `panel` from the known panels, and
+ * from the tree's generators (`generatorLimit`'s from the limited ones),
+ * `upgradeCost`'s `category` from its categories, `panelUnlock`'s `panel` from
+ * the known panels, and
  * `unlockAttack`'s and `attackStat`'s `attack` from the tree's attacks, and
  * `accessEnemyData`'s `data` from the tree's resource keys (stockpile) plus a
  * `:rate` variant per resource (per-second production) and the non-resource
@@ -203,6 +205,13 @@ export function effectFieldOptions(
   ) {
     return tree.generators.map((g) => g.id)
   }
+  if (effectType === 'generatorLimit' && fieldKey === 'generator') {
+    // Only a generator with a limit can have it raised (boot rejects the rest).
+    return tree.generators.filter((g) => g.limit !== undefined).map((g) => g.id)
+  }
+  if (effectType === 'upgradeCost' && fieldKey === 'category') {
+    return tree.categories.map((c) => c.id)
+  }
   if (effectType === 'panelUnlock' && fieldKey === 'panel') {
     return ALL_PANELS.map((p) => p.id)
   }
@@ -229,6 +238,14 @@ export function effectFieldOptions(
   // checks the ref against.
   if (isTimeEffectType(effectType) && fieldKey === 'clock') {
     return collectIds(tree)
+  }
+  // `upgradeLimit` raises another node's level limit, so it picks from the
+  // nodes that have one: `validateUpgradeLimits` rejects an unlimited target.
+  // A note under the picker says so (see `FIELD_HINTS`).
+  if (effectType === 'upgradeLimit' && fieldKey === 'upgrade') {
+    return walkPositioned(tree)
+      .filter((p) => p.node.purchaseLimit !== null)
+      .map((p) => p.node.id)
   }
   // `baseModifier` and the time clock's payout target the same production catalog
   // the boot-time validator enforces: each resource's global rate (`rK`) and
@@ -586,6 +603,8 @@ function buildEffectBlock(
         effectFieldOptions(host.tree, ref.type, fieldSpec.key, params),
       )
       reads.set(fieldSpec.key, read)
+      const hint = effectFieldHint(ref.type, fieldSpec.key)
+      if (hint) row.append(el('p', 'ed-hint', hint))
       const line = el('p', 'ed-error ed-field-error')
       fieldErrors.set(fieldSpec.key, line)
       row.append(line)
@@ -628,6 +647,22 @@ function buildEffectBlock(
   return block
 }
 
+/**
+ * A note shown under one effect's param, keyed `type.field`: for a picker whose
+ * options are filtered, so an empty or short list says why.
+ */
+const FIELD_HINTS: Readonly<Record<string, string>> = {
+  'upgradeLimit.upgrade':
+    'Only upgrades with a level limit are listed: an unlimited upgrade has no limit to raise.',
+  'generatorLimit.generator':
+    'Generators without a limit are not listed: give one a limit in Generators first.',
+}
+
+/** The note under `effectType`'s `fieldKey` param, if it has one. Exported for testing. */
+export function effectFieldHint(effectType: string, fieldKey: string): string | undefined {
+  return FIELD_HINTS[`${effectType}.${fieldKey}`]
+}
+
 /** A picker group: a label and the effect types to list under it. */
 export interface EffectGroup {
   readonly label: string
@@ -643,12 +678,14 @@ export interface EffectGroup {
  */
 export const EFFECT_GROUPS: readonly EffectGroup[] = [
   { label: 'Production', types: ['baseModifier', 'relativeModifier', 'enemyProductionModifier'] },
+  { label: 'Upgrades', types: ['upgradeCost'] },
   { label: 'Highlight', types: ['highlightMultiplier', 'batteryStat', 'batteryBand'] },
   {
     label: 'Generators',
     types: [
       'generatorCost',
       'generatorUnlock',
+      'generatorLimit',
       'lowerTierBoost',
       'dominantGenerator',
       'balancedGenerators',
@@ -656,7 +693,14 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
   },
   {
     label: 'Unlocks',
-    types: ['panelUnlock', 'systemUnlock', 'unlockAttack', 'unlockPact', 'accessEnemyData'],
+    types: [
+      'panelUnlock',
+      'systemUnlock',
+      'unlockAttack',
+      'unlockPact',
+      'accessEnemyData',
+      'upgradeLimit',
+    ],
   },
   {
     label: 'Offense',

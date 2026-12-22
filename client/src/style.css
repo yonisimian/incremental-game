@@ -34,11 +34,7 @@ textarea {
   --info: #60a5fa;
   --warning: #fb923c;
 
-  font-family:
-    'Inter',
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
   font-size: 16px;
   line-height: 1.5;
   color: var(--text);
@@ -305,7 +301,8 @@ body {
 
 /* Custom fast tooltips (native title= has ~400ms browser delay) */
 .copy-btn::after,
-.share-btn::after {
+.share-btn::after,
+.perk-chip::after {
   content: attr(data-tooltip);
   position: absolute;
   bottom: calc(100% + 6px);
@@ -323,7 +320,8 @@ body {
 }
 
 .copy-btn:hover::after,
-.share-btn:hover::after {
+.share-btn:hover::after,
+.perk-chip:hover::after {
   opacity: 1;
 }
 
@@ -430,7 +428,8 @@ body {
 }
 
 .mode-chip,
-.goal-chip {
+.goal-chip,
+.perk-toggle {
   flex-grow: 1;
   padding: 0.4rem 0.8rem;
   border: 2px solid var(--border);
@@ -446,15 +445,47 @@ body {
 }
 
 .mode-chip:hover,
-.goal-chip:hover {
+.goal-chip:hover,
+.perk-toggle:hover {
   border-color: var(--accent);
 }
 
 .mode-chip.selected,
-.goal-chip.selected {
+.goal-chip.selected,
+.perk-toggle.selected {
   border-color: var(--accent);
   background: rgba(56, 189, 248, 0.12);
   color: var(--accent);
+}
+
+/* Perks: an on/off toggle, then "Pick [n] of [m]" (greyed out while off). */
+.perk-pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.perk-toggle {
+  flex-grow: 0;
+  min-width: 4rem;
+}
+
+.perk-pick-counts {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.perk-pick.off .perk-pick-counts,
+.perk-count-input:disabled {
+  color: var(--text-dim);
+}
+
+.perk-count-input {
+  width: 4.5rem;
+  text-align: center;
 }
 
 /* ─── Target-Score HUD ─────────────────────────────────────────────── */
@@ -539,6 +570,116 @@ body {
   font-size: 1rem;
   color: var(--text-dim);
   opacity: 0.6;
+}
+
+/* ─── Perk Pick ────────────────────────────────────────────────────── */
+
+.perks-screen {
+  justify-content: center;
+  min-height: 60dvh;
+  gap: 1rem;
+}
+
+.perks-screen .quit-btn {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.perks-vs {
+  color: var(--text-dim);
+}
+
+.perk-timer {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.perk-cards {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.perk-card {
+  width: 10rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.9rem 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.1s;
+}
+
+.perk-card:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.perk-card.selected {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.perk-card:disabled {
+  cursor: default;
+}
+
+.perk-card:disabled:not(.selected) {
+  opacity: 0.5;
+}
+
+.perk-card-icon {
+  font-size: 2rem;
+}
+
+.perk-card-name {
+  font-weight: 700;
+}
+
+.perk-card-desc {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.perks-screen .start-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
+  transform: none;
+}
+
+.perk-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.perk-chip {
+  position: relative;
+  font-size: 1.1rem;
+  cursor: default;
+}
+
+/* Perk tooltips carry a description: drop below the row and wrap. */
+.perk-chip::after {
+  top: calc(100% + 6px);
+  bottom: auto;
+  z-index: 10;
+  width: max-content;
+  max-width: 14rem;
+  white-space: normal;
+  font-weight: 400;
 }
 
 /* ─── Countdown ────────────────────────────────────────────────────── */
@@ -706,93 +847,111 @@ body {
   border-color: var(--accent);
 }
 
-/* Highlight row (Play panel, under the click cards): the round highlight
-   button, its multiplier, then the lantern meter filling the rest of the line. */
+/* Highlight row (Play panel, under the click cards): a segmented switch, one
+   segment per resource and then the release segment, with the lantern meter
+   under it. */
 
 .highlight-row {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.45rem;
   width: 100%;
   /* Lines up with the click cards, which keep this inset for their pulse. */
   padding-inline: 1.5rem;
 }
 
-.highlight-btn {
+.highlight-switch {
   position: relative;
-  flex: none;
-  width: 3.25rem;
-  height: 3.25rem;
+  container-type: inline-size;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+
+.highlight-switch-hotkey {
+  position: absolute;
+  top: -0.55rem;
+  right: 1rem;
+}
+
+.highlight-seg {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  font-size: 1.6rem;
-  line-height: 1;
-  background: var(--surface);
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  box-shadow: 0 0 12px rgba(99, 102, 241, 0.35);
-  cursor: pointer;
+  gap: 0.35rem;
+  padding: 0.45rem 0.5rem;
   font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
   transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 
-.highlight-btn:hover {
-  border-color: var(--text);
+.highlight-seg:hover {
+  color: var(--text);
 }
 
-/* Released: nothing is boosted, so the button steps back. */
-.highlight-btn.released {
-  border-color: var(--border);
-  box-shadow: none;
+.highlight-seg[aria-pressed='true'] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  border-color: var(--accent);
 }
 
-.highlight-btn.released .highlight-btn-icon {
-  opacity: 0.45;
-  filter: grayscale(1);
+.highlight-seg-icon {
+  font-size: 1.05rem;
+  line-height: 1;
 }
 
-.highlight-btn-hotkey {
-  position: absolute;
-  right: -0.45rem;
-  bottom: -0.35rem;
+.highlight-seg[aria-pressed='false'] .highlight-seg-icon {
+  opacity: 0.6;
+  filter: grayscale(0.6);
 }
 
 .highlight-mult {
-  min-width: 2.75rem;
-  font-size: 1rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
-}
-
-.highlight-mult.released {
-  color: var(--text-dim);
 }
 
 .highlight-mult.debuffed {
   color: var(--danger);
 }
 
-.battery-bar {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-width: 0;
+/* Too narrow for "🪵 Wood ×1.65": the icons name the resources. Visually hidden
+   only, as the icons are aria-hidden. */
+@container (max-width: 300px) {
+  .highlight-seg-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
-.battery-bar-icon {
-  font-size: 1.1rem;
-  line-height: 1;
+.battery-bar {
+  display: flex;
+  /* Starts and ends under the switch's rounded ends. */
+  padding-inline: 0.75rem;
 }
 
 .battery-bar-track {
   flex: 1;
-  height: 0.65rem;
+  height: 0.4rem;
   background: var(--surface);
   border: 1.5px solid var(--border);
   border-radius: 999px;

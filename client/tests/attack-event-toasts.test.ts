@@ -13,6 +13,8 @@ import {
   COUNTDOWN_SEC,
   ROUND_DURATION_SEC,
   getAttackIcon,
+  getGeneratorIcon,
+  getGeneratorName,
   getModeDefinition,
   getModeFlavor,
   getPactIcon,
@@ -63,6 +65,7 @@ const roundStart: RoundStartMessage = {
   opponentName: '',
   vsBot: false,
   serverTime: Date.now(),
+  perks: [],
 }
 
 function stateUpdate(attackEvents: AttackEvent[]): StateUpdateMessage {
@@ -141,6 +144,28 @@ describe('debuff attack events → toasts', () => {
     const texts = spawnToast.mock.calls.map(([text]) => text)
     expect(texts[0]).toContain('lost')
     expect(texts[1]).toContain('debuffed for 10s')
+  })
+
+  it('tells the attacker a steal found nothing', () => {
+    game.handleServerMessage(
+      stateUpdate([{ attack: 'a0', direction: 'outgoing', kind: 'none', t: 5 }]),
+    )
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    expect(spawnToast.mock.calls[0][0]).toContain('nothing to steal')
+  })
+
+  it('tells the attacker their limit blocked a steal, naming the generator', () => {
+    const flavor = getModeFlavor(getModeDefinition('idler'))
+    game.handleServerMessage(
+      stateUpdate([{ attack: 'a0', direction: 'outgoing', kind: 'none', noRoom: ['g0'], t: 5 }]),
+    )
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    const [text, tone] = spawnToast.mock.calls[0]
+    expect(text).toContain(
+      `no room for more ${getGeneratorIcon(flavor, 'g0')} ${getGeneratorName(flavor, 'g0')}`,
+    )
+    expect(text).not.toContain('nothing to steal')
+    expect(tone).toBe('info')
   })
 })
 

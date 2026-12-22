@@ -1,14 +1,19 @@
 import type WebSocket from 'ws'
-import type { GameMode, GoalChoice, RoomSettings } from '@game/shared'
+import type { GameMode, GoalChoice, PerkPickSettings, RoomSettings } from '@game/shared'
 import {
   MAX_ROOMS,
   ROOM_TTL_MS,
+  DEFAULT_PERK_PICK,
   getDefaultGoal,
+  getModeDefinition,
   DEFAULT_MODE,
   isAvailableGoalChoice,
   isAvailableMode,
+  clampPerkPick,
   sanitizeGoalChoice,
+  updatePerkPick,
 } from '@game/shared'
+import type { PerkPickResult } from './match.js'
 import { realTimeDelay } from './runtime-config.js'
 
 // ─── Types ───────────────────────────────────────────────────────────
@@ -25,6 +30,10 @@ export interface Room {
   players: QueuedPlayer[]
   mode: GameMode
   goal: GoalChoice
+  /** How the match picks perks, held to what the mode allows. */
+  perkPick: PerkPickSettings
+  /** The last match's perks, offered again until the mode, the perk pick or a player changes. */
+  lastPerks: PerkPickResult | null
   createdAt: number
   ttlTimer: ReturnType<typeof setTimeout> | null
   /** Callback invoked when the TTL timer fires. Set at creation time. */
@@ -108,7 +117,8 @@ function cancelTtlTimer(room: Room): void {
 }
 
 type CreateRoomResult =
-  { ok: true; room: Room } | { ok: false; reason: 'room_limit' | 'already_in_room' }
+  | { ok: true; room: Room }
+  | { ok: false; reason: 'room_limit' | 'already_in_room' }
 
 /** Register a room and seat its players, then start its clock. */
 function openRoom(fields: Omit<Room, 'createdAt' | 'ttlTimer'>): Room {
@@ -133,6 +143,8 @@ export function createRoom(player: QueuedPlayer, onExpire: (room: Room) => void)
     players: [player],
     mode: DEFAULT_MODE,
     goal: getDefaultGoal(DEFAULT_MODE),
+    perkPick: clampPerkPick(getModeDefinition(DEFAULT_MODE), DEFAULT_PERK_PICK),
+    lastPerks: null,
     onExpire,
   })
   console.info(`[room] created ${room.code} by ${player.id}`)
@@ -144,6 +156,8 @@ export interface RoomSnapshot {
   code: string
   mode: GameMode
   goal: GoalChoice
+  perkPick: PerkPickSettings
+  lastPerks: PerkPickResult | null
 }
 
 /**
@@ -170,6 +184,8 @@ export function reopenRoom(
     players: [creator, joiner],
     mode: snapshot.mode,
     goal: snapshot.goal,
+    perkPick: snapshot.perkPick,
+    lastPerks: snapshot.lastPerks,
     onExpire,
   })
   console.info(`[room] reopened ${room.code} for a rematch`)
@@ -177,7 +193,8 @@ export function reopenRoom(
 }
 
 type JoinRoomResult =
-  { ok: true; room: Room } | { ok: false; reason: 'full' | 'not_found' | 'already_in_room' }
+  | { ok: true; room: Room }
+  | { ok: false; reason: 'full' | 'not_found' | 'already_in_room' }
 
 /**
  * Join an existing room by code. A full room stays in the map, waiting for
@@ -201,7 +218,8 @@ export function joinRoom(player: QueuedPlayer, code: string): JoinRoomResult {
 }
 
 type StartRoomResult =
-  { ok: true; room: Room } | { ok: false; reason: 'not_in_room' | 'not_creator' | 'not_full' }
+  | { ok: true; room: Room }
+  | { ok: false; reason: 'not_in_room' | 'not_creator' | 'not_full' }
 
 /**
  * Start a full room's match. Only the creator may call this. The room is
@@ -226,18 +244,20 @@ type UpdateResult = { ok: true; settings: RoomSettings } | { ok: false }
 
 /**
  * Update room settings. Only the creator may call this.
- * Validates mode/goal. If mode changes and the current goal pick isn't
- * available in the new mode, resets goal to the new mode's default.
+ * Validates mode/goal/perk pick. If mode changes and the current goal pick
+ * isn't available in the new mode, resets it to the new mode's default; the
+ * perk pick is held to what the new mode allows.
  */
 export function updateRoomSettings(
   playerId: string,
-  update: { mode?: GameMode; goal?: GoalChoice },
+  update: { mode?: GameMode; goal?: GoalChoice; perkPick?: unknown },
 ): UpdateResult {
   const code = playerRooms.get(playerId)
   if (!code) return { ok: false }
   const room = rooms.get(code)
   if (!room) return { ok: false }
   if (room.creatorId !== playerId) return { ok: false }
+  const { mode, perkPick } = room
 
   // Validate mode
   if (update.mode !== undefined) {
@@ -247,6 +267,7 @@ export function updateRoomSettings(
     if (!isAvailableGoalChoice(room.mode, room.goal)) {
       room.goal = getDefaultGoal(room.mode)
     }
+    room.perkPick = clampPerkPick(getModeDefinition(room.mode), room.perkPick)
   }
 
   // Validate goal — unknown types (and `random` with nothing to roll) are
@@ -256,7 +277,27 @@ export function updateRoomSettings(
     if (goal) room.goal = goal
   }
 
-  return { ok: true, settings: { mode: room.mode, goal: room.goal } }
+  // Bad fields are ignored, like an unknown goal; numbers are clamped.
+  if (update.perkPick !== undefined) {
+    room.perkPick = updatePerkPick(getModeDefinition(room.mode), room.perkPick, update.perkPick)
+  }
+
+  const next = room.perkPick
+  if (
+    room.mode !== mode ||
+    next.on !== perkPick.on ||
+    next.pick !== perkPick.pick ||
+    next.offered !== perkPick.offered
+  ) {
+    room.lastPerks = null
+  }
+
+  return { ok: true, settings: roomSettings(room) }
+}
+
+/** What clients are told a room's settings are. */
+export function roomSettings(room: Room): RoomSettings {
+  return { mode: room.mode, goal: room.goal, perkPick: room.perkPick }
 }
 
 type LeaveRoomResult =
@@ -281,6 +322,7 @@ export function leaveRoom(playerId: string): LeaveRoomResult {
   const leaverName = room.players.find((p) => p.id === playerId)?.name ?? 'Player'
   room.players = room.players.filter((p) => p.id !== playerId)
   playerRooms.delete(playerId)
+  room.lastPerks = null
 
   if (room.players.length === 0) {
     destroyRoom(code)

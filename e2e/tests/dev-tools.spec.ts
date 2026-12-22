@@ -10,7 +10,7 @@ async function openDev(page: import('@playwright/test').Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'incremenTal — Dev Panel' })).toBeVisible()
 }
 
-const BALANCE_SUBTABS = new Set(['queue', 'live', 'envelopes'])
+const BALANCE_SUBTABS = new Set(['queue', 'live'])
 
 async function switchDevTab(page: import('@playwright/test').Page, name: string): Promise<void> {
   if (BALANCE_SUBTABS.has(name)) {
@@ -25,7 +25,7 @@ test('DEV-01 production dev entry mounts and unmounts every tab cleanly', async 
   const player = await players.create('DevBoot')
   await openDev(player.page)
 
-  for (const tab of ['queue', 'live', 'editor', 'envelopes', 'live', 'editor', 'queue']) {
+  for (const tab of ['queue', 'live', 'editor', 'live', 'editor', 'queue']) {
     await switchDevTab(player.page, tab)
     const active = BALANCE_SUBTABS.has(tab)
       ? player.page.locator(`[data-subtab="${tab}"]`)
@@ -33,8 +33,6 @@ test('DEV-01 production dev entry mounts and unmounts every tab cleanly', async 
     await expect(active).toHaveClass(/active/u)
     await expect(active).toBeVisible()
   }
-  await switchDevTab(player.page, 'envelopes')
-  await expect(player.page.locator('#env-host .ed-env-card')).not.toHaveCount(0)
   await switchDevTab(player.page, 'editor')
   await expect(player.page.locator('#ed-section-host')).toBeVisible()
 })
@@ -46,7 +44,6 @@ test('DEV-02 Queue executes bundled strategies and renders reports', async ({ pl
   await switchDevTab(player.page, 'queue')
   await player.page.locator('#q-run').click()
   await expect(player.page.locator('#q-report')).not.toBeEmpty()
-  await expect(player.page.locator('#q-envelope')).not.toBeEmpty()
 })
 
 test('DEV-03 editor JSON download contains a parseable artifact', async ({ players }) => {

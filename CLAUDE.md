@@ -23,12 +23,12 @@ pnpm --filter @game/shared exec vitest -t "name"                    # single tes
 
 pnpm typecheck           # builds shared, then tsc --noEmit across all three packages
 pnpm lint                # eslint (also: lint:fix, lint:md, lint:css, lint:exports)
-pnpm format              # prettier write (format:check for CI)
+pnpm format              # oxfmt write (format:check for CI)
 ```
 
 The client has a **DOM test tier**: files named `*.dom.test.ts` opt into happy-dom with `// @vitest-environment happy-dom` on line 1 and run under the normal `pnpm --filter client test`. Pick a tier with the "lowest tier that can fail truthfully" rule — see [.github/instructions/testing.instructions.md](.github/instructions/testing.instructions.md).
 
-`pre-push` hook runs `pnpm verify` (typecheck, format, lint, CSS/instructions/Markdown lints, balance check; `lint:md` includes `lint:links`, which checks every relative Markdown link) — run it before pushing or the push fails. Commits use [conventional commits](https://www.conventionalcommits.org/) and land directly on `main`.
+`pre-push` hook runs `pnpm static-checks` (typecheck, format, lint, CSS/instructions/Markdown lints; `lint:md` includes `lint:links`, which checks every relative Markdown link), one step at a time with each step's time (`pnpm static-checks:timed`) — run it before pushing or the push fails. Commits use [conventional commits](https://www.conventionalcommits.org/) and land directly on `main`.
 
 ## The shared-build dependency (most common gotcha)
 
@@ -50,7 +50,7 @@ All mechanics use abstract IDs — resources `r0/r1`, upgrades `u0…`, generato
 
 ### Modifier pipeline + effects registry (how bonuses compose)
 
-Every system that affects income funnels through one pipeline ([shared/src/modifiers/pipeline.ts](shared/src/modifiers/pipeline.ts)): base → mode starting effects → tiers (additive) → upgrades/cards → perks/prestige (multiplicative). Adding a system means registering a modifier stage, not editing existing code.
+Every system that affects income funnels through one pipeline ([shared/src/modifiers/pipeline.ts](shared/src/modifiers/pipeline.ts)): base → mode starting effects → tiers (additive) → upgrades, perks and cards → prestige (multiplicative). Adding a system means registering a modifier stage, not editing existing code. A source of held effects (the mode, owned upgrades, a player's perks) is walked in one place, `forEachHeldEffectSource` in [shared/src/effects/registry.ts](shared/src/effects/registry.ts), so a new kind of source is added there rather than to each collector.
 
 Cross-player systems keep effects pure and single-player: an attack or pact effect only _describes_ a debuff or buff, and a resolver that holds both states turns it into numbers — `collectEnemyDebuffs`/`collectEnemyCostFactors` in [shared/src/modes/index.ts](shared/src/modes/index.ts) for attacks, [shared/src/pacts.ts](shared/src/pacts.ts) for pacts. Only the server has both states, so it resolves and ships results (`debuffs`, `pactBonuses`, the stamped `incomingCostFactors`/`pactCostFactors`).
 
@@ -70,6 +70,8 @@ Vanilla DOM, no framework. [client/src/game.ts](client/src/game.ts) = local stat
 
 **Add a panel:** implement the `Panel` interface (`render` + optional `update`/`bind`) in `client/src/ui/panels/`, then place it in the 10-slot (5×2) tab grid via `configurePanels` (driven per-mode by [ui/mode-ui.ts](client/src/ui/mode-ui.ts)). To gate a tab behind an upgrade, the panel's stable `id` must match the `panel` field of a `panelUnlock` effect — keep those two strings in sync, or the tab never unlocks (or unlocks unconditionally). Unlocks are monotonic (locked→unlocked, never back).
 
+**Add a perk:** add an entry to the tree's `perks` and to its flavor's `perks`. A perk has a `start` grant (resources, generators, upgrade levels), applied once in `createInitialState`, and/or `effects` held all round as if it were an upgrade owned at level 1. Only effects whose `hosts` list `'perk'` may sit on a perk: those whose collector reads through `forEachHeldEffectSource`. Unlock, slot and time effects are read by walks over upgrades only, so boot validation rejects them on a perk rather than let them silently do nothing. To let an effect ride on perks, read it through that walk, then add `'perk'` to its `hosts`. Whether a match picks perks, and how many, is a match setting (`PerkPickSettings` in [shared/src/perk-pick.ts](shared/src/perk-pick.ts)), not part of the tree.
+
 **Edit the idler tree:** prefer the visual editor at `/dev.html` over hand-editing [shared/trees/idler.json](shared/trees/idler.json) — it introspects effect schemas and writes valid JSON. After either, `validateModeDefinition` runs at startup and will refuse to boot on malformed data.
 
 ## Reference docs
@@ -83,4 +85,4 @@ Vanilla DOM, no framework. [client/src/game.ts](client/src/game.ts) = local stat
 
 - `COUNTDOWN_SEC` in [shared/src/game-config.ts](shared/src/game-config.ts) is temporarily `0` for dev; restore to `3` before publishing.
 - ESLint enforces `eqeqeq`, `prefer-template`, `no-floating-promises`, and `no-console` (warn; `warn`/`error`/`info` allowed) in non-test code. Test and script files relax these.
-- Markdown: don't hard-wrap prose. Write each paragraph or list item as one line, so it reads the same in plain text, rendered views and diffs. Prettier enforces this (`proseWrap: never`).
+- Markdown: don't hard-wrap prose. Write each paragraph or list item as one line, so it reads the same in plain text, rendered views and diffs. oxfmt enforces this (`proseWrap: never`).

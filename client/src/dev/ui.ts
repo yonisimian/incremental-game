@@ -14,16 +14,15 @@ import { updateChart } from './chart.js'
 import { startLiveListener, stopLiveListener, getLiveState, liveStateToSimResult } from './live.js'
 import type { LiveState } from './live.js'
 import { initEditor } from './editor/index.js'
-import { initEnvelopes } from './envelopes.js'
 import { initQueueSim, importMatchLogToQueue } from './queue-sim.js'
 import { saveMatchLogToFile } from '../strategy-file.js'
 
 type Tab = 'balance' | 'editor'
-type BalanceSubtab = 'queue' | 'live' | 'envelopes'
+type BalanceSubtab = 'queue' | 'live'
 
 // ─── Selected tree ───────────────────────────────────────────────────
 //
-// The Queue, Envelopes, and Editor tabs all work on one selected tree (mode).
+// The Queue and Editor tabs both work on one selected tree (mode).
 // The choice is a per-browser convenience, so storage failures are ignored.
 
 const MODE_STORAGE_KEY = 'dev-panel:mode'
@@ -58,7 +57,6 @@ export function initDevPanel(root: HTMLElement): void {
   const livePane = root.querySelector<HTMLDivElement>('#pane-live')!
   const editorPane = root.querySelector<HTMLDivElement>('#pane-editor')!
   const queuePane = root.querySelector<HTMLDivElement>('#pane-queue')!
-  const envelopesPane = root.querySelector<HTMLDivElement>('#pane-envelopes')!
 
   // ── Live pane elements ──
   const liveStatus = root.querySelector<HTMLDivElement>('#live-status')!
@@ -89,9 +87,8 @@ export function initDevPanel(root: HTMLElement): void {
   // The editor is mounted lazily on first entry and torn down on leave (it owns
   // pan/zoom listeners); `editorTeardown` is non-null only while it is mounted.
   let editorTeardown: (() => void) | null = null
-  // The queue and envelopes panes are each mounted once, lazily, on first entry.
+  // The queue pane is mounted once, lazily, on first entry.
   let queueMounted = false
-  let envelopesMounted = false
   let activeTab: Tab = 'balance'
   let activeSubtab: BalanceSubtab = 'queue'
 
@@ -104,7 +101,6 @@ export function initDevPanel(root: HTMLElement): void {
     editorPane.classList.toggle('hidden', activeTab !== 'editor')
     livePane.classList.toggle('hidden', sub !== 'live')
     queuePane.classList.toggle('hidden', sub !== 'queue')
-    envelopesPane.classList.toggle('hidden', sub !== 'envelopes')
 
     if (sub === 'live') {
       startLiveListener((state) => {
@@ -132,11 +128,6 @@ export function initDevPanel(root: HTMLElement): void {
     if (sub === 'queue' && !queueMounted) {
       queueMounted = true
       initQueueSim(queuePane, activeMode)
-    }
-
-    if (sub === 'envelopes' && !envelopesMounted) {
-      envelopesMounted = true
-      initEnvelopes(envelopesPane, activeMode)
     }
   }
 
@@ -175,9 +166,7 @@ export function initDevPanel(root: HTMLElement): void {
     editorTeardown?.()
     editorTeardown = null
     queueMounted = false
-    envelopesMounted = false
     queuePane.innerHTML = ''
-    envelopesPane.innerHTML = ''
     render()
   })
 
@@ -203,7 +192,6 @@ function buildLayout(): string {
       <nav class="dev-tabs dev-tabs--sub">
         <button class="dev-tab" data-subtab="queue">🧪 Queue</button>
         <button class="dev-tab" data-subtab="live">🔴 Live</button>
-        <button class="dev-tab" data-subtab="envelopes">🎯 Envelopes</button>
       </nav>
       <div id="pane-queue" class="hidden"></div>
       <div id="pane-live" class="hidden">
@@ -223,7 +211,6 @@ function buildLayout(): string {
           <div id="live-chart-resources"></div>
         </section>
       </div>
-      <div id="pane-envelopes" class="hidden"></div>
     </div>
     <div id="pane-editor" class="hidden"></div>
   `

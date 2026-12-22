@@ -39,4 +39,4 @@ Be honest over agreeable. When assessing a plan or design: lead with a one-line 
 
 - **Build:** `pnpm build` — **Test:** `pnpm --filter <pkg> test`
 - **`gh pr edit` / `gh pr create` are BROKEN here** (Projects-classic bug). Use the REST API: `gh api -X PATCH "repos/{owner}/{repo}/pulls/{n}" -f title="..." -F body=@body.md` (or `-X POST .../pulls` to create). Read-only `gh pr view --json ...` works.
-- **Markdown:** don't hard-wrap prose. Write each paragraph or list item as one line, so it reads the same in plain text, rendered views and diffs. Prettier enforces this (`proseWrap: never`).
+- **Markdown:** don't hard-wrap prose. Write each paragraph or list item as one line, so it reads the same in plain text, rendered views and diffs. oxfmt enforces this (`proseWrap: never`).

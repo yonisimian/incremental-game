@@ -4,7 +4,7 @@
  * creating/mutating session strategies. No DOM here — this is unit-testable.
  */
 
-import { getModeDefinition, getModeFlavor } from '@game/shared'
+import { getModeDefinition, getModeFlavor, getPerkFlavor } from '@game/shared'
 import type { GameMode, ModeDefinition, QueueStrategy, SimAction } from '@game/shared'
 
 import type { Strategy } from './strategies.js'
@@ -46,6 +46,33 @@ export function pactOptions(mode: ModeDefinition): Option[] {
   return mode.pacts
     .filter((p) => p.kind === 'active')
     .map((p) => ({ value: p.id, label: names.get(p.id) ?? p.id }))
+}
+
+/** Perk checkbox options, in the tree's order (empty when the mode has none). */
+export function perkOptions(mode: ModeDefinition): Option[] {
+  const flavor = getModeFlavor(mode)
+  return (mode.perks ?? []).map((p) => {
+    const perk = getPerkFlavor(flavor, p.id)
+    return { value: p.id, label: `${perk.icon} ${perk.name}` }
+  })
+}
+
+/**
+ * Start the strategy with perk `id` (`on`) or without it. Kept in the tree's
+ * order so a save diffs cleanly, and dropped entirely when none is left.
+ */
+export function setStrategyPerk(
+  strategy: QueueStrategy,
+  mode: ModeDefinition,
+  id: string,
+  on: boolean,
+): void {
+  const held = new Set(strategy.perks)
+  if (on) held.add(id)
+  else held.delete(id)
+  const perks = (mode.perks ?? []).map((p) => p.id).filter((p) => held.has(p))
+  if (perks.length > 0) strategy.perks = perks
+  else delete strategy.perks
 }
 
 /**

@@ -10,6 +10,18 @@ import type { BatteryBandSide } from './seed/battery-band.js'
 import type { AttackStat, AttackStatOp } from './seed/attack-stat.js'
 
 /**
+ * Output of the `upgradeCost` effect: every upgrade in `category` costs
+ * `costFactor` times its price. Consumed by `upgradeCostFactors`.
+ */
+export interface UpgradeCostOutput {
+  readonly kind: 'upgradeCost'
+  /** The category whose upgrades get cheaper (matches `UpgradeDefinition.category`). */
+  readonly category: string
+  /** Multiplies the price at every level (e.g. `0.75` = 25% cheaper). */
+  readonly costFactor: number
+}
+
+/**
  * A reduction to a generator's cost curve, emitted by a cost-track effect.
  *
  * Unlike a {@link Modifier} (which feeds the production pipeline), this output
@@ -128,6 +140,38 @@ export interface AttackSlotsOutput {
   /** Which kind of attack this budget covers. */
   readonly attackKind: AttackKind
   /** Slots granted, per owned level. */
+  readonly value: number
+}
+
+/**
+ * Raises another upgrade's level limit while the owning upgrade is held.
+ * Emitted by the `upgradeLimit` effect, which is state-independent, so the
+ * raises are read once per mode (`limit-raises.ts`) rather than per check.
+ * `upgradeLimit` sums `value × owned` over a target's raisers on top of its
+ * authored `purchaseLimit`. Carries no production weight, so the modifier
+ * pipeline ignores it.
+ */
+export interface UpgradeLimitOutput {
+  readonly kind: 'upgradeLimit'
+  /** Id of the upgrade whose limit is raised. */
+  readonly upgrade: string
+  /** Levels added, per owned level of the raiser. */
+  readonly value: number
+}
+
+/**
+ * Raises a generator's cap while the owning upgrade is held. Emitted by the
+ * `generatorLimit` effect, which is state-independent, so the raises are read
+ * once per mode (`limit-raises.ts`) rather than per check.
+ * `generatorLimit` sums `value × owned` over a generator's raisers on top of its
+ * authored `limit`. Carries no production weight, so the modifier pipeline
+ * ignores it.
+ */
+export interface GeneratorLimitOutput {
+  readonly kind: 'generatorLimit'
+  /** Id of the generator whose cap is raised. */
+  readonly generator: string
+  /** Copies added, per owned level of the raiser. */
   readonly value: number
 }
 
@@ -504,12 +548,15 @@ export type EffectOutput =
   | Modifier
   | BaseModifierOutput
   | GeneratorCostOutput
+  | UpgradeCostOutput
   | PanelUnlockOutput
   | GeneratorUnlockOutput
   | SystemUnlockOutput
   | AttackUnlockOutput
   | AttackSlotsOutput
   | AttackAlertOutput
+  | UpgradeLimitOutput
+  | GeneratorLimitOutput
   | PactUnlockOutput
   | PactSlotsOutput
   | EnemyDataAccessOutput
@@ -557,7 +604,19 @@ export type EffectOutput =
  *   `partnerAutoClick` (`collectPartnerAutoClicks`).
  */
 export type EffectHost =
-  'mode' | 'upgrade' | 'passiveAttack' | 'activeAttack' | 'passivePact' | 'activePact'
+  | 'mode'
+  | 'upgrade'
+  | 'passiveAttack'
+  | 'activeAttack'
+  | 'passivePact'
+  | 'activePact'
+  /**
+   * A perk, held all round at level 1. Opt-in: only effects whose collector
+   * walks `forEachHeldEffectSource` (static production and cost bonuses) list
+   * it, since an unlock, slot or time effect on a perk would be read by code
+   * that never looks at perks.
+   */
+  | 'perk'
 
 /**
  * A registered effect: a zod schema describing its params, plus how to turn

@@ -32,8 +32,7 @@ import type {
 } from '@game/shared'
 
 import { renderChart } from './chart.js'
-import type { ChartBand, ChartMarker, ChartPoint, ChartSeries } from './chart.js'
-import { renderEnvelopeSection, envelopeBand } from './queue-envelope.js'
+import type { ChartMarker, ChartPoint, ChartSeries } from './chart.js'
 import {
   loadBundledStrategies,
   loadMatchLogFromFile,
@@ -50,6 +49,8 @@ import {
   modeDefOf,
   moveAction,
   pactOptions,
+  perkOptions,
+  setStrategyPerk,
   resourceOptions,
   upgradeOptions,
 } from './queue-model.js'
@@ -117,6 +118,7 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
 
   const listEl = pane.querySelector<HTMLDivElement>('#q-list')!
   const nameInput = pane.querySelector<HTMLInputElement>('#q-name')!
+  const perksEl = pane.querySelector<HTMLDivElement>('#q-perks')!
   const tableBody = pane.querySelector<HTMLTableSectionElement>('#q-rows')!
   const kindSelect = pane.querySelector<HTMLSelectElement>('#q-kind')!
   const paramsEl = pane.querySelector<HTMLDivElement>('#q-params')!
@@ -125,7 +127,6 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
   const formError = pane.querySelector<HTMLDivElement>('#q-form-error')!
   const chartsEl = pane.querySelector<HTMLDivElement>('#q-charts')!
   const reportEl = pane.querySelector<HTMLDivElement>('#q-report')!
-  const envelopeEl = pane.querySelector<HTMLDivElement>('#q-envelope')!
   const ioStatus = pane.querySelector<HTMLSpanElement>('#q-io-status')!
   const goalSelect = pane.querySelector<HTMLSelectElement>('#q-goal')!
   const goalTimeInput = pane.querySelector<HTMLInputElement>('#q-goal-time')!
@@ -224,8 +225,33 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
     })
   }
 
+  /** One checkbox per perk the mode defines; none (and no row) without perks. */
+  function renderPerks(): void {
+    const options = perkOptions(mode)
+    perksEl.replaceChildren()
+    perksEl.classList.toggle('hidden', options.length === 0)
+    if (options.length === 0) return
+    const title = document.createElement('span')
+    title.textContent = 'Perks'
+    perksEl.append(title)
+    const held = new Set(current().perks)
+    for (const option of options) {
+      const label = document.createElement('label')
+      const cb = document.createElement('input')
+      cb.type = 'checkbox'
+      cb.checked = held.has(option.value)
+      cb.dataset.perk = option.value
+      cb.addEventListener('change', () => {
+        setStrategyPerk(current(), mode, option.value, cb.checked)
+      })
+      label.append(cb, ` ${option.label}`)
+      perksEl.append(label)
+    }
+  }
+
   function renderEditor(): void {
     nameInput.value = current().name
+    renderPerks()
     tableBody.innerHTML = ''
     const actions = current().actions
     actions.forEach((action, i) => {
@@ -570,7 +596,7 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
       modeId,
       buildGoal(),
       timingSelect.value as TimingChoice,
-      { chartsEl, reportEl, envelopeEl, collapsed: collapsedCharts },
+      { chartsEl, reportEl, collapsed: collapsedCharts },
     )
   })
 
@@ -614,7 +640,6 @@ function runStrategies(
   out: {
     chartsEl: HTMLDivElement
     reportEl: HTMLDivElement
-    envelopeEl: HTMLDivElement
     collapsed: Set<string>
   },
 ): void {
@@ -646,9 +671,8 @@ function runStrategies(
     real ? [{ label: `${strategy.name} · real`, samples: real }] : [],
   )
 
-  renderCharts(results, mode, out.chartsEl, out.collapsed, envelopeBand(modeId, goal), reals)
+  renderCharts(results, mode, out.chartsEl, out.collapsed, reals)
   renderReport(runs, goal, problems, out.reportEl)
-  renderEnvelopeSection(modeId, results, goal, out.envelopeEl)
 }
 
 /**
@@ -716,7 +740,6 @@ function renderCharts(
   mode: ModeDefinition,
   container: HTMLDivElement,
   collapsed: Set<string>,
-  scoreBand: ChartBand | undefined,
   reals: { label: string; samples: RealSamples }[],
 ): void {
   container.innerHTML = ''
@@ -742,7 +765,7 @@ function renderCharts(
 
   // Build one collapsible chart card. The chart is rendered while visible so
   // uPlot measures the right width; collapse is applied afterward.
-  const addCard = (title: string, series: ChartSeries[], band?: ChartBand): void => {
+  const addCard = (title: string, series: ChartSeries[]): void => {
     const card = document.createElement('section')
     card.className = 'q-chart-card'
     card.dataset.title = title
@@ -759,7 +782,7 @@ function renderCharts(
     container.appendChild(card)
     cards.push(card)
 
-    renderChart(body, title, xData, series, band)
+    renderChart(body, title, xData, series)
 
     const setCollapsed = (v: boolean): void => {
       card.classList.toggle('collapsed', v)
@@ -789,18 +812,14 @@ function renderCharts(
   const flavorRes = getModeFlavor(mode).resources
   const resName = (key: string): string => flavorRes.find((r) => r.key === key)?.displayName ?? key
 
-  addCard(
-    'Score',
-    [
-      ...results.map((r) => ({
-        label: r.name,
-        data: r.snapshots.map((s) => s.score),
-        markers: markersFor(r),
-      })),
-      ...reals.map((r) => ({ label: r.label, data: realSeries(r.samples, xData) })),
-    ],
-    scoreBand,
-  )
+  addCard('Score', [
+    ...results.map((r) => ({
+      label: r.name,
+      data: r.snapshots.map((s) => s.score),
+      markers: markersFor(r),
+    })),
+    ...reals.map((r) => ({ label: r.label, data: realSeries(r.samples, xData) })),
+  ])
 
   // Cumulative upgrade/generator purchases over time. The step line shows the
   // pace of buying; each labeled dot marks a specific purchase (hover to see
@@ -1017,6 +1036,7 @@ function layout(): string {
       </aside>
       <div class="q-editor">
         <label class="q-name-label">Name <input id="q-name" type="text" /></label>
+        <div class="q-perks" id="q-perks"></div>
         <table class="q-table">
           <thead>
             <tr><th>#</th><th>Kind</th><th>Target</th><th>Params</th><th></th></tr>
@@ -1034,7 +1054,6 @@ function layout(): string {
     </div>
     <section class="dev-charts" id="q-charts"></section>
     <section class="dev-report"><h2>Run Report</h2><div id="q-report"></div></section>
-    <section class="dev-envelope"><h2>Balance Envelope</h2><div id="q-envelope"></div></section>
   `
 }
 

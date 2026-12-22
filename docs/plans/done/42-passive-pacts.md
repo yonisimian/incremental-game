@@ -94,7 +94,12 @@ export interface PactDefinition {
 
 ```ts
 export type EffectHost =
-  'mode' | 'upgrade' | 'passiveAttack' | 'activeAttack' | 'passivePact' | 'activePact'
+  | 'mode'
+  | 'upgrade'
+  | 'passiveAttack'
+  | 'activeAttack'
+  | 'passivePact'
+  | 'activePact'
 ```
 
 The host-name record in `modes/index.ts` (the one ending `activeAttack: 'an active attack'`) gains `passivePact: 'a passive pact'` and `activePact: 'an active pact'`, and the placement loop that walks `def.attacks` gains a twin over `def.pacts`. Both new effects declare `hosts: ['passivePact', 'activePact']` — plan 44 reads the `activePact` half, nothing reads it until then, which is exactly the situation `enemyPurchaseLock` was in before its collector existed.

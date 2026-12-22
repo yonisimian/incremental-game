@@ -89,6 +89,8 @@ export const QueueStrategySchema = z.strictObject({
   name: z.string(),
   /** A loaded mode's id — modes are discovered at runtime, so load trees first. */
   mode: z.string().refine(isAvailableMode, { error: 'unknown or unloaded mode' }),
+  /** The perks the run starts with, as picked before a round (none when absent). */
+  perks: z.array(z.string()).optional(),
   /** Processed strictly in order; timed only by their optional `at`. */
   actions: z.array(SimActionSchema),
   /**
@@ -180,8 +182,8 @@ function canonicalActionBody(action: SimAction): Record<string, unknown> {
 
 /**
  * Serialize a strategy to canonical, pretty-printed JSON (trailing newline).
- * Key order is fixed (`version, name, mode, actions`, then the optional recorded
- * sections; `kind` first and `at` last per action)
+ * Key order is fixed (`version, name, mode`, the optional `perks`, `actions`,
+ * then the optional recorded sections; `kind` first and `at` last per action)
  * so repeated save round-trips are byte-stable and git diffs stay minimal.
  */
 export function serializeStrategy(strategy: QueueStrategy): string {
@@ -189,6 +191,7 @@ export function serializeStrategy(strategy: QueueStrategy): string {
     version: strategy.version,
     name: strategy.name,
     mode: strategy.mode,
+    ...(strategy.perks && { perks: strategy.perks }),
     actions: strategy.actions.map(canonicalAction),
     ...(strategy.clicks && { clicks: strategy.clicks }),
     ...(strategy.outcomes && { outcomes: strategy.outcomes }),
@@ -209,6 +212,14 @@ export function validateStrategyForMode(strategy: QueueStrategy, mode: ModeDefin
   const resources = new Set(mode.resources)
   const attackIds = new Set(mode.attacks.map((a) => a.id))
   const pactIds = new Set(mode.pacts.map((p) => p.id))
+  const perkIds = new Set(mode.perks?.map((p) => p.id))
+
+  const seenPerks = new Set<string>()
+  for (const perk of strategy.perks ?? []) {
+    if (!perkIds.has(perk)) problems.push(`perks: unknown perk "${perk}"`)
+    else if (seenPerks.has(perk)) problems.push(`perks: "${perk}" listed twice`)
+    seenPerks.add(perk)
+  }
 
   strategy.actions.forEach((action, i) => {
     const at = `action ${i} (${action.kind})`

@@ -335,9 +335,9 @@ describe('collectEnemyCostFactors', () => {
       incomingCostFactors: collectEnemyCostFactors(buffedAttacker, mode),
     })
     const def = upgradeMap(mode).get('u-flat')!
-    const base = getUpgradeNextCost(def, 0, upgradeCostFactors(makeState(), 'u-flat')).r0
-    const inflated = getUpgradeNextCost(def, 0, upgradeCostFactors(plain, 'u-flat')).r0
-    const doubled = getUpgradeNextCost(def, 0, upgradeCostFactors(buffed, 'u-flat')).r0
+    const base = getUpgradeNextCost(def, 0, upgradeCostFactors(makeState(), mode, 'u-flat')).r0
+    const inflated = getUpgradeNextCost(def, 0, upgradeCostFactors(plain, mode, 'u-flat')).r0
+    const doubled = getUpgradeNextCost(def, 0, upgradeCostFactors(buffed, mode, 'u-flat')).r0
     expect(base).toBe(100)
     expect(inflated).toBe(125)
     expect(doubled).toBe(150)
@@ -394,19 +394,23 @@ describe('upgrade prices under inflation', () => {
   it('inflates every upgrade for a whole-scope attack', () => {
     const mode = makeMode()
     const victim = victimOf(mode, 'a-upgrades')
-    expect(getUpgradeNextCost(FLAT_UPGRADE, 0, upgradeCostFactors(victim, 'u-flat'))).toEqual({
-      r0: 125,
-    })
-    expect(getUpgradeNextCost(EXPO_UPGRADE, 1, upgradeCostFactors(victim, 'u-expo'))).toEqual({
-      r0: 250,
-    })
+    expect(getUpgradeNextCost(FLAT_UPGRADE, 0, upgradeCostFactors(victim, mode, 'u-flat'))).toEqual(
+      {
+        r0: 125,
+      },
+    )
+    expect(getUpgradeNextCost(EXPO_UPGRADE, 1, upgradeCostFactors(victim, mode, 'u-expo'))).toEqual(
+      {
+        r0: 250,
+      },
+    )
   })
 
   // The base price is untouched; only the growth compounds — which is why the
   // two knobs are reported as separate sentences in the UI.
   it('steepens only the curve for a scaling-only attack', () => {
     const mode = makeMode()
-    const factors = upgradeCostFactors(victimOf(mode, 'a-steepen'), 'u-expo')
+    const factors = upgradeCostFactors(victimOf(mode, 'a-steepen'), mode, 'u-expo')
     // scaleFactor 2 → 1 + (2-1)*1.5 = 2.5
     expect(getUpgradeNextCost(EXPO_UPGRADE, 0, factors)).toEqual({ r0: 100 })
     expect(getUpgradeNextCost(EXPO_UPGRADE, 1, factors)).toEqual({ r0: 250 })
@@ -416,9 +420,11 @@ describe('upgrade prices under inflation', () => {
   it('leaves an upgrade the attack doesn’t name alone', () => {
     const mode = makeMode()
     const victim = victimOf(mode, 'a-steepen')
-    expect(getUpgradeNextCost(FLAT_UPGRADE, 0, upgradeCostFactors(victim, 'u-flat'))).toEqual({
-      r0: 100,
-    })
+    expect(getUpgradeNextCost(FLAT_UPGRADE, 0, upgradeCostFactors(victim, mode, 'u-flat'))).toEqual(
+      {
+        r0: 100,
+      },
+    )
   })
 
   // `costFactor` means "×N at every level" on both curve shapes, so the
@@ -456,7 +462,11 @@ describe('validated price === charged price', () => {
   it('charges exactly the inflated quote for an upgrade', () => {
     const mode = makeMode()
     const victim = victimOf(mode, 'a-upgrades')
-    const quoted = getUpgradeNextCost(FLAT_UPGRADE, 0, upgradeCostFactors(victim, 'u-flat')).r0
+    const quoted = getUpgradeNextCost(
+      FLAT_UPGRADE,
+      0,
+      upgradeCostFactors(victim, mode, 'u-flat'),
+    ).r0
     expect(quoted).toBe(125)
     expect(chargedFor(mode, victim, 'u-flat')).toBe(quoted)
   })

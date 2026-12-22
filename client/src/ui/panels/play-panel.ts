@@ -2,11 +2,10 @@ import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import {
   CLICK_BUTTON_ID,
-  cycleHighlight,
   doClick,
   getClickTarget,
-  nextHighlight,
   setClickTarget,
+  setHighlight,
 } from '../../game.js'
 import { formatMultiplier } from '../format-number.js'
 import { escapeAttr } from '../helpers.js'
@@ -28,19 +27,18 @@ import { BATTERY_BAR_ID, renderBatteryBar, syncBatteryBar } from './battery-bar.
 // ─── Play Panel ────────────────────────────────────────────────
 //
 // Two fixed slots, in order: the click row (the resource buttons and the click
-// button), then the highlight row (the highlight button, its multiplier and the
-// lantern meter), each under a small title. Each slot fills when its gate opens
-// and empties when it closes, so what unlocks first never changes where
-// anything sits.
+// button), then the highlight row (a segmented switch with the lantern meter
+// under it), each under a small title. Each slot fills when its gate opens and
+// empties when it closes, so what unlocks first never changes where anything
+// sits.
 
 const CLICK_SLOT_ID = 'play-click-slot'
 const CLICK_ROW_ID = 'click-row'
 const HIGHLIGHT_SLOT_ID = 'play-highlight-slot'
 const HIGHLIGHT_ROW_ID = 'highlight-row'
+const OFF_SEGMENT_ID = 'highlight-seg-off'
 
-/** Shown on the button while nothing is highlighted, before and after the lantern. */
-const RELEASED_ICON = '🔎'
-const RELEASED_LANTERN_ICON = '🪔'
+const segmentId = (key: string): string => `highlight-seg-${key}`
 
 /**
  * The click row under its title, or '' while clicking is locked: one click button for the
@@ -98,106 +96,84 @@ function syncClickRow(modeDef: ModeDefinition): void {
   }
 }
 
-/** What the highlight button and its multiplier show for the current state. */
-interface HighlightView {
-  /** The highlighted resource's icon, or the released icon. */
-  readonly icon: string
-  /** Nothing is highlighted. */
-  readonly released: boolean
-  /** The button's accessible name: what is highlighted, and what a click does. */
-  readonly label: string
-  /** The multiplier the highlight applies right now (1 while released). */
-  readonly multiplier: number
-  /** An incoming debuff holds the multiplier below its own worth. */
-  readonly debuffed: boolean
-}
-
 /**
- * The highlight row's content. The multiplier matches the data panel's: the
- * highlight's factor with the lantern's share, scaled by incoming highlight
- * debuffs while a resource is held, and a neutral ×1 while released. Released,
- * the button shows 🔎, or the lantern 🪔 once the battery is unlocked, since
- * releasing is then what charges it.
+ * The highlight row's static markup, or '' while the highlight is locked: one
+ * segment per resource, then the release segment. {@link syncHighlightRow}
+ * paints which one is held, the multiplier and the lantern.
  */
-function highlightView(state: Readonly<GameState>, modeDef: ModeDefinition): HighlightView {
-  const flavor = getModeFlavor(modeDef)
-  const current = readHighlight(state.player)
-  const next = nextHighlight(modeDef, current)
-  const action = next === null ? 'Click to release' : `Click for ${getResourceName(flavor, next)}`
-  if (current === null) {
-    const lantern = isHighlightBatteryActive(state.player, modeDef)
-    return {
-      icon: lantern ? RELEASED_LANTERN_ICON : RELEASED_ICON,
-      released: true,
-      label: `Nothing highlighted. ${action}`,
-      multiplier: 1,
-      debuffed: false,
-    }
-  }
-  const factor = getHighlightMultiplier(state.player, modeDef)
-  const multiplier = debuffedHighlightFactor(factor, state.debuffs)
-  return {
-    icon: getResourceIcon(flavor, current),
-    released: false,
-    label: `Highlighting ${getResourceName(flavor, current)}. ${action}`,
-    multiplier,
-    debuffed: multiplier < factor,
-  }
-}
-
-/** The highlight row under its title, or '' while the highlight is locked. */
 function renderHighlightRow(state: Readonly<GameState>): string {
   const modeDef = getModeDefinition(state.mode!)
   if (!isHighlightActive(state.player, modeDef)) return ''
-  const view = highlightView(state, modeDef)
+  const flavor = getModeFlavor(modeDef)
+  const segments = modeDef.resources
+    .map(
+      (key) => `
+        <button type="button" class="highlight-seg" id="${segmentId(key)}" aria-pressed="false">
+          <span class="highlight-seg-icon" aria-hidden="true">${getResourceIcon(flavor, key)}</span>
+          <span class="highlight-seg-name">${getResourceName(flavor, key)}</span>
+          <span class="highlight-mult" hidden></span>
+        </button>`,
+    )
+    .join('')
   return `
     <h3 class="play-slot-title">Highlight</h3>
     <div class="highlight-row" id="${HIGHLIGHT_ROW_ID}">
-      <button
-        type="button"
-        class="highlight-btn${view.released ? ' released' : ''}"
-        id="highlight-btn"
-        aria-label="${escapeAttr(view.label)}"
-        title="${escapeAttr(view.label)}"
-      >
-        <span class="highlight-btn-icon" id="highlight-btn-icon" aria-hidden="true">${view.icon}</span>
-        <kbd class="highlight-btn-hotkey" aria-hidden="true">Tab</kbd>
-      </button>
-      <span class="highlight-mult${view.released ? ' released' : ''}${view.debuffed ? ' debuffed' : ''}" id="highlight-mult">×${formatMultiplier(view.multiplier)}</span>
-      ${renderBatteryBar(state)}
+      <div class="highlight-switch" role="group" aria-label="Highlight">
+        <kbd class="highlight-switch-hotkey" aria-hidden="true">Tab</kbd>
+        ${segments}
+        <button type="button" class="highlight-seg" id="${OFF_SEGMENT_ID}" aria-pressed="false">
+          <span class="highlight-seg-icon" aria-hidden="true" hidden>🪔</span>
+          <span id="highlight-off-name">Off</span>
+        </button>
+      </div>
     </div>
   `
 }
 
-/** Repaint the row in place: icon, label, multiplier, and the meter's presence. */
-function syncHighlightRow(state: Readonly<GameState>, modeDef: ModeDefinition): void {
-  const row = document.getElementById(HIGHLIGHT_ROW_ID)
+/**
+ * Paint the row in place. The held segment shows the multiplier the data panel
+ * shows: the highlight's factor with the lantern's share, scaled by incoming
+ * highlight debuffs. Once the lantern is unlocked, releasing is what charges
+ * it, so the release segment becomes 🪔 Charge and the meter appears.
+ */
+function syncHighlightRow(
+  root: ParentNode,
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+): void {
+  const row = root.querySelector<HTMLElement>(`#${HIGHLIGHT_ROW_ID}`)
   if (!row) return
-  const view = highlightView(state, modeDef)
+  const current = readHighlight(state.player)
+  const factor = getHighlightMultiplier(state.player, modeDef)
+  const multiplier = debuffedHighlightFactor(factor, state.debuffs)
 
-  const btn = document.getElementById('highlight-btn')
-  if (btn) {
-    btn.classList.toggle('released', view.released)
-    if (btn.getAttribute('aria-label') !== view.label) {
-      btn.setAttribute('aria-label', view.label)
-      btn.title = view.label
+  for (const key of modeDef.resources) {
+    const segment = row.querySelector(`#${segmentId(key)}`)
+    const mult = segment?.querySelector<HTMLElement>('.highlight-mult')
+    if (!segment || !mult) continue
+    const held = key === current
+    segment.setAttribute('aria-pressed', String(held))
+    mult.hidden = !held
+    if (held) {
+      mult.textContent = `×${formatMultiplier(multiplier)}`
+      mult.classList.toggle('debuffed', multiplier < factor)
     }
   }
-  const icon = document.getElementById('highlight-btn-icon')
-  if (icon && icon.textContent !== view.icon) icon.textContent = view.icon
 
-  const mult = document.getElementById('highlight-mult')
-  if (mult) {
-    mult.classList.toggle('released', view.released)
-    mult.classList.toggle('debuffed', view.debuffed)
-    mult.textContent = `×${formatMultiplier(view.multiplier)}`
+  const lantern = isHighlightBatteryActive(state.player, modeDef)
+  const off = row.querySelector<HTMLElement>(`#${OFF_SEGMENT_ID}`)
+  const offIcon = off?.querySelector<HTMLElement>('.highlight-seg-icon')
+  const offName = off?.querySelector<HTMLElement>('#highlight-off-name')
+  if (off && offIcon && offName) {
+    off.setAttribute('aria-pressed', String(current === null))
+    off.title = lantern ? 'Highlight nothing to charge the lantern' : 'Highlight nothing'
+    offIcon.hidden = !lantern
+    offName.textContent = lantern ? 'Charge' : 'Off'
   }
 
-  // The lantern meter: present only once the battery is unlocked, at the row's end.
-  const batteryUnlocked = isHighlightBatteryActive(state.player, modeDef)
-  const bar = document.getElementById(BATTERY_BAR_ID)
-  if (batteryUnlocked && !bar) row.insertAdjacentHTML('beforeend', renderBatteryBar(state))
-  else if (!batteryUnlocked && bar) bar.remove()
+  const bar = row.querySelector(`#${BATTERY_BAR_ID}`)
+  if (lantern && !bar) row.insertAdjacentHTML('beforeend', renderBatteryBar(state))
+  else if (!lantern && bar) bar.remove()
 }
 
 function renderPlayContent(state: Readonly<GameState>): string {
@@ -212,9 +188,17 @@ function renderPlayContent(state: Readonly<GameState>): string {
   `
 }
 
-/** Attach the highlight button's listener, if the row is in the DOM. */
-function bindHighlightButton(): void {
-  document.getElementById('highlight-btn')?.addEventListener('click', cycleHighlight)
+/** Attach the highlight segments' listeners, if the row is in the DOM. */
+function bindHighlightSwitch(modeDef: ModeDefinition): void {
+  const bindSegment = (id: string, target: string | null): void => {
+    document.getElementById(id)?.addEventListener('click', (e) => {
+      setHighlight(target)
+      // A pointer click drops focus, so a later Space or Enter can't press this segment again.
+      if (e.detail > 0) (e.currentTarget as HTMLElement).blur()
+    })
+  }
+  for (const key of modeDef.resources) bindSegment(segmentId(key), key)
+  bindSegment(OFF_SEGMENT_ID, null)
 }
 
 /** Attach the click row's listeners, if the row is in the DOM. */
@@ -247,11 +231,13 @@ export const playPanel: Panel = {
 
   render(container, state) {
     container.innerHTML = renderPlayContent(state)
+    syncHighlightRow(container, state, getModeDefinition(state.mode!))
   },
 
   bind(state) {
-    bindHighlightButton()
-    bindClickRow(getModeDefinition(state.mode!))
+    const modeDef = getModeDefinition(state.mode!)
+    bindHighlightSwitch(modeDef)
+    bindClickRow(modeDef)
   },
 
   update(state) {
@@ -272,8 +258,8 @@ export const playPanel: Panel = {
         renderHighlightRow(state),
       )
     )
-      bindHighlightButton()
-    syncHighlightRow(state, modeDef)
+      bindHighlightSwitch(modeDef)
+    syncHighlightRow(highlightSlot, state, modeDef)
     // Re-anchors the extrapolation from this snapshot and (re)starts its rAF loop.
     syncBatteryBar(state)
   },

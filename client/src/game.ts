@@ -15,6 +15,8 @@ import {
   type RoomSettings,
   type RoomErrorReason,
   type RoundEndMessage,
+  type PerkOfferMessage,
+  type PerkPickSettings,
   type RoundStartMessage,
   type ServerMessage,
   type StateUpdateMessage,
@@ -22,6 +24,8 @@ import {
   COUNTDOWN_SEC,
   createInitialState,
   getDefaultGoal,
+  clampPerkPick,
+  updatePerkPick,
   isAvailableGoalChoice,
   getModeDefinition,
   getAvailableUpgrades,
@@ -30,17 +34,18 @@ import {
   pactModifiers,
   computeClickIncome as pipelineClickIncome,
   creditResource,
-  canAffordGenerator,
   getMaxAffordableGeneratorCount,
   applyGeneratorPurchase,
   applyGeneratorSell,
   canSellGenerator,
-  isGeneratorUnlocked,
+  generatorBlockReason,
+  generatorRoom,
   resolveGeneratorDef,
   getUpgradeNextCost,
   upgradeCostFactors,
   applyPurchase,
   purchaseBlockReason,
+  upgradeLimit,
   grantUpgradeLevel,
   isClickUnlocked,
   isHighlightActive,
@@ -51,7 +56,6 @@ import {
   applyAttackActivation,
   applyPactActivation,
   isValidPactActivation,
-  isPurchaseLocked,
   getModeFlavor,
   getAttackName,
   getAttackIcon,
@@ -71,6 +75,8 @@ import {
   sendRoomJoin,
   sendRoomStart,
   sendRoomUpdate,
+  sendPerkPick,
+  sendPerkSelect,
   flushBatch,
   sendQuit,
   sendPause,
@@ -96,6 +102,7 @@ export type Screen =
   | 'lobby' // connected, choosing game mode
   | 'room' // in a room, waiting for opponent / adjusting settings
   | 'waiting' // in quick-match queue, looking for opponent
+  | 'perks' // matched, picking perks before the round
   | 'countdown' // matched, counting down 3-2-1
   | 'playing' // active round
   | 'ended' // round finished, showing results
@@ -196,6 +203,24 @@ export interface GameState {
   serverActiveRooms: number
   /** Last room error reason (shown as toast, cleared on next action). */
   roomError: RoomErrorReason | null
+  /** The perk pick in progress (the `'perks'` screen); absent or `null` otherwise. */
+  perkPick?: PerkPickState | null
+}
+
+/** The perk pick before a round (from `PERK_OFFER`). */
+export interface PerkPickState {
+  /** Perk ids offered (the same to both players). */
+  readonly offer: readonly string[]
+  /** How many to keep. */
+  readonly pick: number
+  /** When the server keeps the selection, topped up at random (`Date.now()` ms). */
+  readonly deadlineAt: number
+  /** The perks selected so far, in selection order. */
+  selected: string[]
+  /** Sent to the server; the selection is final. */
+  confirmed: boolean
+  /** The opponent has confirmed theirs. */
+  opponentReady: boolean
 }
 
 export type StateChangeHandler = (state: Readonly<GameState>) => void
@@ -269,6 +294,7 @@ const state: GameState = {
   isRoomCreator: false,
   serverActiveRooms: 0,
   roomError: null,
+  perkPick: null,
 }
 
 const pendingBatches: PendingBatch[] = []
@@ -363,6 +389,16 @@ try {
 /** Handle an incoming server message. Called by network.ts. */
 export function handleServerMessage(msg: ServerMessage): void {
   switch (msg.type) {
+    case 'PERK_OFFER':
+      onRoomJoinResolved?.()
+      handlePerkOffer(msg)
+      break
+    case 'PERK_READY':
+      if (state.perkPick) {
+        state.perkPick.opponentReady = true
+        notify()
+      }
+      break
     case 'ROUND_START':
       onRoomJoinResolved?.()
       handleRoundStart(msg)
@@ -469,7 +505,11 @@ export function joinRoom(code: string): void {
 }
 
 /** Update room settings (creator only). Optimistically updates local state. */
-export function updateRoomSettings(update: { mode?: GameMode; goal?: GoalChoice }): void {
+export function updateRoomSettings(update: {
+  mode?: GameMode
+  goal?: GoalChoice
+  perkPick?: Partial<PerkPickSettings>
+}): void {
   if (state.screen !== 'room') return
   if (!state.isRoomCreator) return
   if (!state.roomSettings) return
@@ -482,9 +522,20 @@ export function updateRoomSettings(update: { mode?: GameMode; goal?: GoalChoice 
     if (!isAvailableGoalChoice(update.mode, state.roomSettings.goal)) {
       state.roomSettings.goal = getDefaultGoal(update.mode)
     }
+    state.roomSettings.perkPick = clampPerkPick(
+      getModeDefinition(update.mode),
+      state.roomSettings.perkPick,
+    )
   }
   if (update.goal !== undefined) {
     state.roomSettings = { ...state.roomSettings, goal: update.goal }
+  }
+  if (update.perkPick !== undefined) {
+    const { mode, perkPick } = state.roomSettings
+    state.roomSettings = {
+      ...state.roomSettings,
+      perkPick: updatePerkPick(getModeDefinition(mode), perkPick, update.perkPick),
+    }
   }
   notify()
 }
@@ -583,22 +634,16 @@ export function setHighlight(target: string | null): void {
 }
 
 /**
- * Step the highlight to its next mode: each resource in order, then released,
- * then round again — so one key (Tab) or one button reaches every selection. An
- * unrecognized current value steps to the first resource. No-op while the
- * highlight is locked.
+ * Step the highlight to its next mode (the Tab key): each resource in order,
+ * then released, then round again. An unrecognized current value steps to the
+ * first resource. No-op while the highlight is locked.
  */
 export function cycleHighlight(): void {
   if (!state.mode) return
   const modeDef = getModeDefinition(state.mode)
   if (!isHighlightActive(state.player, modeDef)) return
-  setHighlight(nextHighlight(modeDef, readHighlight(state.player)))
-}
-
-/** The mode after `current` in the highlight cycle (see {@link cycleHighlight}). */
-export function nextHighlight(modeDef: ModeDefinition, current: string | null): string | null {
   const cycle: (string | null)[] = [...modeDef.resources, null]
-  return cycle[(cycle.indexOf(current) + 1) % cycle.length]
+  setHighlight(cycle[(cycle.indexOf(readHighlight(state.player)) + 1) % cycle.length])
 }
 
 const upgradeMaps = new WeakMap<
@@ -624,6 +669,15 @@ export function upgradeBlockReason(
   return purchaseBlockReason(player, upgradeId, map, getModeDefinition(s.mode))
 }
 
+/**
+ * How many levels of `u` the player may hold right now: its authored limit plus
+ * the raises they own (`upgradeLimit`). Outside a round there is no mode to read
+ * raises from, so the authored limit stands.
+ */
+export function upgradeLevelLimit(s: Readonly<GameState>, u: UpgradeDefinition): number {
+  return s.mode ? upgradeLimit(s.player, getModeDefinition(s.mode), u) : u.purchaseLimit
+}
+
 /** Attempt to purchase an upgrade (optimistic). */
 export function doBuy(upgradeId: string): void {
   if (!canAct()) return
@@ -646,12 +700,8 @@ export function doBuy(upgradeId: string): void {
 export function doBuyGenerator(generatorId: string): void {
   if (!canAct() || !state.mode) return
   const modeDef = getModeDefinition(state.mode)
-  const def = modeDef.generators.find((g) => g.id === generatorId)
-  if (!def) return
-  if (!isGeneratorUnlocked(state.player, def, modeDef)) return
-  if (isPurchaseLocked(state.player, 'generator', generatorId)) return
-  const effectiveDef = resolveGeneratorDef(def, state.player, modeDef, 'buy')
-  if (!canAffordGenerator(state.player, effectiveDef)) return
+  // The server's own rule, so a predicted buy it would drop never happens here.
+  if (generatorBlockReason(state.player, generatorId, modeDef) !== null) return
   applyGeneratorPurchase(state.player, generatorId, modeDef)
   queueAction({ type: 'buy_generator', timestamp: Date.now(), generatorId })
   trackPredicted({ kind: 'buy_generator', generatorId })
@@ -664,15 +714,19 @@ export function doBuyGeneratorMax(generatorId: string): void {
   const modeDef = getModeDefinition(state.mode)
   const def = modeDef.generators.find((g) => g.id === generatorId)
   if (!def) return
-  if (!isGeneratorUnlocked(state.player, def, modeDef)) return
-  if (isPurchaseLocked(state.player, 'generator', generatorId)) return
+  if (generatorBlockReason(state.player, generatorId, modeDef) !== null) return
   const effectiveDef = resolveGeneratorDef(def, state.player, modeDef, 'buy')
 
-  const quantity = getMaxAffordableGeneratorCount(state.player, effectiveDef)
+  const quantity = getMaxAffordableGeneratorCount(
+    state.player,
+    effectiveDef,
+    generatorRoom(state.player, modeDef, def),
+  )
   if (quantity <= 0) return
 
   for (let i = 0; i < quantity; i += 1) {
-    if (!canAffordGenerator(state.player, effectiveDef)) break
+    // Each copy checked by the server's rule, which also re-reads the room.
+    if (generatorBlockReason(state.player, generatorId, modeDef) !== null) break
     applyGeneratorPurchase(state.player, generatorId, modeDef)
     queueAction({ type: 'buy_generator', timestamp: Date.now(), generatorId })
     trackPredicted({ kind: 'buy_generator', generatorId })
@@ -750,7 +804,7 @@ export function requestBot(): void {
  * never stuck on a dead match.
  */
 export function resignMatch(): void {
-  if (state.screen !== 'playing' && state.screen !== 'countdown') return
+  if (state.screen !== 'playing' && state.screen !== 'countdown' && state.screen !== 'perks') return
   if (state.resigning) return
   // Ship the clicks already queued so the server's final score includes them.
   flushBatch()
@@ -811,6 +865,7 @@ export function resetForMatch(): void {
   state.countdown = COUNTDOWN_SEC
   state.endData = null
   state.opponentName = ''
+  state.perkPick = null
   clearResign()
   roundStats.reset()
   resetRoom()
@@ -834,14 +889,65 @@ function resetRoom(): void {
  * handler and for the upgrade tree, which needs to know what was visible at
  * round start without having rendered then.
  */
-export function startingPlayer(modeDef: ModeDefinition): PlayerState {
-  return createInitialState(modeDef)
+export function startingPlayer(
+  modeDef: ModeDefinition,
+  perks: readonly string[] = [],
+): PlayerState {
+  return createInitialState(modeDef, perks)
+}
+
+/**
+ * Select or deselect an offered perk. Selecting past the pick count drops the
+ * oldest selection, so a one-perk pick just switches. No-op once confirmed.
+ */
+export function togglePerk(id: string): void {
+  const pick = state.perkPick
+  if (state.screen !== 'perks' || !pick || pick.confirmed) return
+  if (!pick.offer.includes(id)) return
+  if (pick.selected.includes(id)) {
+    pick.selected = pick.selected.filter((p) => p !== id)
+  } else {
+    pick.selected = [...pick.selected, id].slice(-pick.pick)
+  }
+  sendPerkSelect(pick.selected)
+  notify()
+}
+
+/** Send the selected perks, once exactly the pick count is selected. */
+export function confirmPerks(): void {
+  const pick = state.perkPick
+  if (state.screen !== 'perks' || !pick || pick.confirmed) return
+  if (pick.selected.length !== pick.pick) return
+  if (!sendPerkPick(pick.selected)) return // not connected
+  pick.confirmed = true
+  notify()
 }
 
 // ─── Private: message handlers ───────────────────────────────────────
 
+function handlePerkOffer(msg: PerkOfferMessage): void {
+  state.screen = 'perks'
+  state.matchId = msg.matchId
+  state.seatToken = msg.seatToken
+  state.mode = msg.mode
+  state.opponentName = msg.opponentName
+  state.vsBot = msg.vsBot
+  state.endData = null
+  state.perkPick = {
+    offer: msg.offer,
+    pick: msg.pick,
+    deadlineAt: Date.now() + msg.deadlineSec * 1000,
+    selected: [...msg.preselected],
+    confirmed: false,
+    opponentReady: false,
+  }
+  clearResign()
+  notify()
+}
+
 function handleRoundStart(msg: RoundStartMessage): void {
   state.screen = 'countdown'
+  state.perkPick = null
   state.matchId = msg.matchId
   state.seatToken = msg.seatToken
   state.mode = msg.config.mode
@@ -849,7 +955,7 @@ function handleRoundStart(msg: RoundStartMessage): void {
   const modeDef = getModeDefinition(msg.config.mode)
   state.upgrades = getAvailableUpgrades(modeDef, msg.config.goal)
   state.opponentName = msg.opponentName
-  state.player = startingPlayer(modeDef)
+  state.player = startingPlayer(modeDef, msg.perks)
   state.opponent = emptyOpponentView()
   state.opponentPurchaseFeed = []
   state.debuffs = []
@@ -941,7 +1047,7 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           const cost = getUpgradeNextCost(
             def,
             owned,
-            upgradeCostFactors(reconciled, action.upgradeId),
+            upgradeCostFactors(reconciled, modeDef, action.upgradeId),
           )
           for (const [currency, amount] of Object.entries(cost)) {
             reconciled.resources[currency] = (reconciled.resources[currency] ?? 0) - amount
@@ -964,11 +1070,9 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
         }
         case 'buy_generator': {
           if (!modeDef) break
-          const gdef = modeDef.generators.find((g) => g.id === action.generatorId)
-          if (!gdef) break
-          if (isPurchaseLocked(reconciled, 'generator', action.generatorId)) break
-          const effectiveGdef = resolveGeneratorDef(gdef, reconciled, modeDef, 'buy')
-          if (!canAffordGenerator(reconciled, effectiveGdef)) break
+          // The server's own rule, the limit included, so a replayed buy it
+          // would refuse is never re-applied on top of its snapshot.
+          if (generatorBlockReason(reconciled, action.generatorId, modeDef) !== null) break
           applyGeneratorPurchase(reconciled, action.generatorId, modeDef)
           break
         }
@@ -1006,8 +1110,9 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
 function handleRoundEnd(msg: RoundEndMessage): void {
   // A resign fallback may already have left the match (or a new one may be
   // underway); a late answer for that old match has nothing to end.
-  if (state.screen !== 'playing' && state.screen !== 'countdown') return
+  if (state.screen !== 'playing' && state.screen !== 'countdown' && state.screen !== 'perks') return
   if (msg.matchId !== undefined && msg.matchId !== state.matchId) return
+  state.perkPick = null
   clearResign()
   state.screen = 'ended'
   state.endData = msg
@@ -1083,7 +1188,18 @@ function showAttackEvents(
       // nothing — valuable intel about their intentions (warning), no shake
       // since you lost nothing.
       if (ev.direction === 'outgoing') {
-        spawnToast(`${name}: nothing to steal`, 'info', { icon })
+        // The victim had copies, but this player already holds as many as the
+        // generator's limit allows: say so, or "nothing to steal" misleads.
+        const full = (ev.noRoom ?? []).map(
+          (g) => `${getGeneratorIcon(flavor, g)} ${getGeneratorName(flavor, g)}`,
+        )
+        spawnToast(
+          full.length > 0
+            ? `${name}: no room for more ${full.join(', ')}`
+            : `${name}: nothing to steal`,
+          'info',
+          { icon },
+        )
       } else {
         spawnToast(`${name}: attack repelled`, 'warning', { icon })
       }
@@ -1262,6 +1378,9 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
     // Predicted (the activation opens the window) and replayed, so it must be
     // copied for the replay to push onto its own list.
     ...(s.activePacts ? { activePacts: [...s.activePacts] } : {}),
+    // Fixed for the round, and every held effect reads them: without them a
+    // prediction would price and produce as if the player had no perks.
+    ...(s.perks ? { perks: [...s.perks] } : {}),
     meta: structuredClone(s.meta),
   }
 }

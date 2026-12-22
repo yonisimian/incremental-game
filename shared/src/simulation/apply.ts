@@ -57,7 +57,11 @@ export type SimApplyResult =
  * log), and an attack or pact still preparing, open or cooling down.
  */
 type TransientBlockReason =
-  'unaffordable' | 'locked-by-attack' | 'already-preparing' | 'already-active' | 'cooling-down'
+  | 'unaffordable'
+  | 'locked-by-attack'
+  | 'already-preparing'
+  | 'already-active'
+  | 'cooling-down'
 
 const TRANSIENT_REASONS: ReadonlySet<string> = new Set<TransientBlockReason>([
   'unaffordable',

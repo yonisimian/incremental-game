@@ -22,7 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Static checks
-        run: pnpm verify
+        run: pnpm static-checks
 
       - name: Test
         run: pnpm test

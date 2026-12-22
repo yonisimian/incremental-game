@@ -136,7 +136,7 @@ describe('Match', () => {
   /** Create a bot match (pause is bot-only) and advance into the playing phase. */
   function enterPlayingVsBot() {
     const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', TIMED_GOAL, {
-      decide: () => [],
+      bot: { decide: () => [] },
     })
     m.start()
     vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
@@ -3071,6 +3071,71 @@ describe('Match', () => {
       })
       // The victim's side of the log carries no strikes of its own.
       expect(log.players[1].strikes).toEqual([])
+    })
+
+    it("logs the attacker's room under a limited generator, and tells them it blocked the steal", () => {
+      const base = getModeDefinition('idler')
+      // g0 capped at one copy; the fixture steals one.
+      const patched = withFixtureAttack({
+        kind: 'active',
+        prepareCost: { r0: { baseCost: 10 } },
+        prepareTimeSec: 1,
+        effects: [{ type: 'stealGenerator', generator: 'g0', count: 1 }],
+      })
+      const limited: ModeDefinition = {
+        ...patched,
+        generators: patched.generators.map((g) => (g.id === 'g0' ? { ...g, limit: 1 } : g)),
+        // Perk grants count against the cap, so drop the copies they hand out.
+        perks: patched.perks?.map((p) => ({ ...p, start: { ...p.start, generators: {} } })),
+      }
+      validateModeDefinition('idler', limited)
+      registerMode('idler', limited)
+      try {
+        const m = enterPlaying()
+        // Both at the cap: p2 has one to take, p1 no room to take it.
+        for (const p of ['p1', 'p2']) {
+          m.grantResourcesForTest(p, UNLOCK_FUNDS)
+          m.handleMessage(p, buyMsg('g1-g2', 1))
+          m.handleMessage(p, buyGenMsg('g0', 2))
+        }
+        m.handleMessage('p1', buyMsg('a-unlock', 3))
+        m.handleMessage('p1', buyMsg(FIXTURE_UNLOCK, 4))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        expect(latestUpdate(ws1).player.generators.g0).toBe(1)
+        expect(latestUpdate(ws2).player.generators.g0).toBe(1)
+
+        m.handleMessage('p1', activateMsg(FIXTURE_ATTACK, 5))
+        vi.advanceTimersByTime(1000 + BROADCAST_INTERVAL_MS)
+        expect(latestUpdate(ws1).player.generators.g0).toBe(1)
+        expect(latestUpdate(ws2).player.generators.g0).toBe(1)
+        const outgoing = sentOfType(ws1, 'STATE_UPDATE')
+          .flatMap((u) => u.attackEvents ?? [])
+          .filter((e) => e.direction === 'outgoing')
+        expect(outgoing).toEqual([
+          expect.objectContaining({ kind: 'none', attack: FIXTURE_ATTACK, noRoom: ['g0'] }),
+        ])
+        m.handleMessage('p1', quitMsg())
+
+        const [strike] = logOf(ws1).players[0].strikes
+        expect(strike).toMatchObject({ attack: FIXTURE_ATTACK, room: { g0: 0 } })
+      } finally {
+        registerMode('idler', base)
+      }
+    })
+
+    it('logs no room for an unlimited generator', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+      m.handleMessage('p1', buyMsg(attackPanel.id, 1))
+      m.handleMessage('p1', buyMsg(a0Unlock.id, 2))
+      m.grantResourcesForTest('p1', { r0: 2000 })
+      m.handleMessage('p1', activateMsg('a0', 3))
+      vi.advanceTimersByTime(
+        mode.attacks.find((a) => a.id === 'a0')!.prepareTimeSec! * 1000 + BROADCAST_INTERVAL_MS,
+      )
+      m.handleMessage('p1', quitMsg())
+      const [strike] = logOf(ws1).players[0].strikes
+      expect(strike).not.toHaveProperty('room')
     })
 
     it('logs a debuff reaching a player when it starts, and nothing while it holds', () => {

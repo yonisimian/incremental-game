@@ -31,6 +31,7 @@ import { isTimeEffectType, timedUpgradeIds } from '../time-bonus.js'
 import { getPrerequisiteUpgradeIds, validateUpgradePrerequisites } from '../prerequisites.js'
 import { validateUpgradeChoiceGroups } from '../upgrade-groups.js'
 import { getUpgradeNextCost, upgradeCostFactors } from '../upgrade-costs.js'
+import { isMaxed, validateUpgradeLimits } from '../upgrade-limit.js'
 import { anchorGeneratorCurves, collectGeneratorCostFactors } from '../generators.js'
 import {
   MIN_TARGET_SCORE,
@@ -44,6 +45,7 @@ import {
   applyEffect,
   effectHosts,
   forEachHeldEffectOutput,
+  forEachHeldEffectSource,
   isDynamicEffect,
   isEffectAllowedOn,
   isPartnerDirectedEffect,
@@ -85,6 +87,7 @@ const HOST_LABELS: Record<EffectHost, string> = {
   activeAttack: 'an active attack',
   passivePact: 'a passive pact',
   activePact: 'an active pact',
+  perk: 'a perk',
 }
 
 /**
@@ -159,6 +162,17 @@ function validateFlavor(id: string, def: ModeDefinition, f: ModeFlavor): void {
       throw new Error(`[${id}] ${where}: references unknown pact '${fp.id}'`)
   }
 
+  // Perks: a flavor entry for each, none for an unknown one
+  const flavorPerks = f.perks ?? []
+  for (const p of def.perks ?? []) {
+    if (!flavorPerks.some((fp) => fp.id === p.id))
+      throw new Error(`[${id}] ${where}: missing flavor for perk '${p.id}'`)
+  }
+  for (const fp of flavorPerks) {
+    if (!(def.perks ?? []).some((p) => p.id === fp.id))
+      throw new Error(`[${id}] ${where}: references unknown perk '${fp.id}'`)
+  }
+
   // Categories: a name for each, none for an unknown one
   const mechCategories = new Set((def.categories ?? []).map((c) => c.id))
   const flavorCategories = f.categories ?? []
@@ -228,8 +242,8 @@ interface SlotBudgetedSystem {
  *   than its base grant has — the round would open over budget, which no
  *   purchase can repair;
  * - every entity of a capped kind must fit the greatest limit a player could
- *   ever reach (the base plus every grant bought to its purchase limit), or
- *   it can never be held.
+ *   ever reach (the base plus every grant bought to its reachable level
+ *   limit, `upgradeLimits`), or it can never be held.
  *
  * A kind no grant names (on the mode or on any upgrade, owned or not) is
  * uncapped and needs no check.
@@ -237,6 +251,7 @@ interface SlotBudgetedSystem {
 function checkStartingSlotBudget(
   id: string,
   def: ModeDefinition,
+  upgradeLimits: ReadonlyMap<string, number>,
   system: SlotBudgetedSystem,
 ): void {
   for (const entity of system.entities.values()) {
@@ -297,7 +312,7 @@ function checkStartingSlotBudget(
       grantsOf(u.effects, 0) // still caps the kinds it names
       continue
     }
-    const grants = grantsOf(u.effects, u.purchaseLimit)
+    const grants = grantsOf(u.effects, upgradeLimits.get(u.id) ?? u.purchaseLimit)
     if (u.choiceGroup === undefined) {
       for (const [kind, value] of grants) add(reachableSlots, kind, value)
       continue
@@ -364,8 +379,12 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     }
   }
 
+  // `upgradeLimit` raises come first: the checks below that bound an upgrade's
+  // level read the greatest limit it could reach, not its authored one.
+  const upgradeLimits = validateUpgradeLimits(id, def)
+
   // Prerequisite expression validation
-  validateUpgradePrerequisites(def.upgrades)
+  validateUpgradePrerequisites(def.upgrades, upgradeLimits)
   validateUpgradeChoiceGroups(def.upgrades)
   validateCategories(id, def)
 
@@ -376,23 +395,37 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   if (def.highlightEnabled && !('highlight' in def.initialMeta))
     throw new Error(`[${id}] highlightEnabled is true but initialMeta has no 'highlight' key`)
 
-  // Referential integrity for generator-targeting effects: `generatorCost` and
-  // `generatorUnlock` both name a generator by id (the generic effect schema
-  // only checks it's a string), so a typo would otherwise be silently ignored
-  // at runtime. These are the effects that point at another mechanic, so the
-  // check is targeted by type.
-  const generatorIds = new Set(def.generators.map((g) => g.id))
+  // Referential integrity for generator-targeting effects: `generatorCost`,
+  // `generatorUnlock` and `generatorLimit` all name a generator by id (the
+  // generic effect schema only checks it's a string), so a typo would otherwise
+  // be silently ignored at runtime. These are the effects that point at another
+  // mechanic, so the check is targeted by type.
+  const generatorsById = new Map(def.generators.map((g) => [g.id, g]))
   const generatorHosts = [
     { where: 'mode', refs: def.effects },
     ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects })),
+    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects })),
   ]
   for (const { where, refs } of generatorHosts) {
     for (const ref of refs ?? []) {
-      if (ref.type !== 'generatorCost' && ref.type !== 'generatorUnlock') continue
+      if (
+        ref.type !== 'generatorCost' &&
+        ref.type !== 'generatorUnlock' &&
+        ref.type !== 'generatorLimit'
+      )
+        continue
       const target = ref.generator
-      if (typeof target === 'string' && !generatorIds.has(target))
+      if (typeof target !== 'string') continue
+      const gen = generatorsById.get(target)
+      if (!gen)
         throw new Error(
           `[${id}] ${where} ${ref.type} effect references unknown generator '${target}'`,
+        )
+      // Raising an unlimited generator's cap means nothing: the node would be
+      // bought and do nothing.
+      if (ref.type === 'generatorLimit' && gen.limit === undefined)
+        throw new Error(
+          `[${id}] ${where} generatorLimit raises generator '${target}', which has no limit`,
         )
     }
   }
@@ -413,6 +446,11 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     if (currencies.length !== 1)
       throw new Error(
         `[${id}] generator '${g.id}' must cost exactly one currency (has ${currencies.length})`,
+      )
+    // The tree schema covers files; this covers a mode built in code.
+    if (g.limit !== undefined && !(Number.isInteger(g.limit) && g.limit > 0))
+      throw new Error(
+        `[${id}] generator '${g.id}' has limit ${g.limit} — it must be a positive whole number of copies`,
       )
   }
 
@@ -543,7 +581,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
   for (const ref of def.effects ?? []) checkAttackStat('mode-level', ref, 1)
   for (const u of def.upgrades) {
-    for (const ref of u.effects ?? []) checkAttackStat(`upgrade '${u.id}'`, ref, u.purchaseLimit)
+    for (const ref of u.effects ?? [])
+      checkAttackStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
   }
 
   // `attackSlots` / `pactSlots`: a kind is capped once any grant names it,
@@ -556,7 +595,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   // every check here is: the validator sees refs, not outputs. A kind no grant
   // names is uncapped and needs no check; capping one kind but not the other
   // is legal.
-  checkStartingSlotBudget(id, def, {
+  checkStartingSlotBudget(id, def, upgradeLimits, {
     noun: 'attack',
     unlockType: 'unlockAttack',
     idField: 'attack',
@@ -564,7 +603,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     kindField: 'attackKind',
     entities: attacksById,
   })
-  checkStartingSlotBudget(id, def, {
+  checkStartingSlotBudget(id, def, upgradeLimits, {
     noun: 'pact',
     unlockType: 'unlockPact',
     idField: 'pact',
@@ -681,6 +720,9 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
   for (const a of def.attacks) {
     for (const ref of a.effects ?? []) checkBaseModifier(`attack '${a.id}'`, ref)
+  }
+  for (const p of def.perks ?? []) {
+    for (const ref of p.effects ?? []) checkBaseModifier(`perk '${p.id}'`, ref)
   }
 
   // Time-clock effects (`timeScaledModifier` / `timeFactorBoost` /
@@ -1049,7 +1091,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         throw new Error(
           `[${id}] attack '${attack.id}' carries a stealGenerator effect but is not active (steals resolve on a strike, which only active attacks have)`,
         )
-      if (typeof ref.generator === 'string' && !generatorIds.has(ref.generator))
+      if (typeof ref.generator === 'string' && !generatorsById.has(ref.generator))
         throw new Error(
           `[${id}] attack '${attack.id}' stealGenerator effect references unknown generator '${ref.generator}'`,
         )
@@ -1077,6 +1119,106 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
   for (const pact of def.pacts) {
     for (const ref of pact.effects ?? []) prepareEffect(ref)
+  }
+
+  validatePerks(id, def)
+}
+
+/**
+ * Perks: unique ids; each grants something at the start or holds an effect; a
+ * start grant names known resources, generators and upgrades (never a goal or
+ * coming-soon one); and every held effect is one a perk may carry. A player may
+ * hold every perk, so the grants summed over all of them must not take an
+ * upgrade past its `purchaseLimit` or a generator past its `limit`. Also checks
+ * that each `upgradeCost` effect, wherever it is authored, names a known
+ * category.
+ */
+function validatePerks(id: string, def: ModeDefinition): void {
+  const resources = new Set(def.resources)
+  const generators = new Map(def.generators.map((g) => [g.id, g]))
+  const upgrades = new Map(def.upgrades.map((u) => [u.id, u]))
+  const generatorTotals = new Map<string, number>()
+  const upgradeTotals = new Map<string, number>()
+  const seen = new Set<string>()
+  for (const perk of def.perks ?? []) {
+    const where = `[${id}] perk '${perk.id}'`
+    if (seen.has(perk.id)) throw new Error(`[${id}] duplicate perk id '${perk.id}'`)
+    seen.add(perk.id)
+    const { start, effects = [] } = perk
+    const grants = [
+      ...Object.keys(start?.resources ?? {}),
+      ...Object.keys(start?.generators ?? {}),
+      ...Object.keys(start?.upgrades ?? {}),
+    ]
+    if (grants.length === 0 && effects.length === 0)
+      throw new Error(`${where} grants nothing and holds no effect`)
+    for (const [key, amount] of Object.entries(start?.resources ?? {})) {
+      if (!resources.has(key)) throw new Error(`${where} grants unknown resource '${key}'`)
+      if (!(Number.isFinite(amount) && amount > 0))
+        throw new Error(`${where} grants ${amount} of '${key}' — it must be positive`)
+    }
+    const checkCount = (kind: string, key: string, count: number): void => {
+      if (!(Number.isInteger(count) && count > 0))
+        throw new Error(
+          `${where} grants ${count} of ${kind} '${key}' — it must be a positive whole number`,
+        )
+    }
+    for (const [key, count] of Object.entries(start?.generators ?? {})) {
+      if (!generators.has(key)) throw new Error(`${where} grants unknown generator '${key}'`)
+      checkCount('generator', key, count)
+      generatorTotals.set(key, (generatorTotals.get(key) ?? 0) + count)
+    }
+    for (const [key, count] of Object.entries(start?.upgrades ?? {})) {
+      const upgrade = upgrades.get(key)
+      if (!upgrade) throw new Error(`${where} grants unknown upgrade '${key}'`)
+      // A goal trophy only wins when bought, so a granted one could never be won.
+      if (upgrade.goalType !== undefined || upgrade.comingSoon)
+        throw new Error(`${where} grants '${key}', a goal or coming-soon upgrade`)
+      checkCount('upgrade', key, count)
+      upgradeTotals.set(key, (upgradeTotals.get(key) ?? 0) + count)
+    }
+    for (const ref of effects) {
+      if (isEffectAllowedOn(ref.type, 'perk')) {
+        prepareEffect(ref)
+        continue
+      }
+      throw new Error(
+        `${where} carries a '${ref.type}' effect, which only applies on ${effectHosts(ref.type)
+          .map((h) => HOST_LABELS[h])
+          .join(' / ')} — here it would silently do nothing`,
+      )
+    }
+  }
+  for (const [key, total] of generatorTotals) {
+    const limit = generators.get(key)?.limit
+    if (limit !== undefined && total > limit)
+      throw new Error(
+        `[${id}] perks grant ${total} of generator '${key}' between them, past its limit of ${limit}`,
+      )
+  }
+  for (const [key, total] of upgradeTotals) {
+    const upgrade = upgrades.get(key)
+    const level = (upgrade?.startOwned ? 1 : 0) + total
+    if (upgrade && level > upgrade.purchaseLimit)
+      throw new Error(
+        `[${id}] perks grant upgrade '${key}' up to level ${level} between them, past its limit of ${upgrade.purchaseLimit}`,
+      )
+  }
+
+  const categories = new Set((def.categories ?? []).map((c) => c.id))
+  const hosts = [
+    { where: 'the mode', refs: def.effects ?? [] },
+    ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects ?? [] })),
+    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+  ]
+  for (const { where, refs } of hosts) {
+    for (const ref of refs) {
+      if (ref.type !== 'upgradeCost') continue
+      if (typeof ref.category === 'string' && !categories.has(ref.category))
+        throw new Error(
+          `[${id}] ${where} upgradeCost effect names unknown category '${ref.category}'`,
+        )
+    }
   }
 }
 
@@ -1237,9 +1379,12 @@ export function getAvailableUpgrades(
 
 // ─── Initial State ───────────────────────────────────────────────────
 
-/** Create a fresh player state for a given mode. */
-export function createInitialState(mode: ModeDefinition): PlayerState {
-  return {
+/** Create a fresh player state for a given mode, holding the given perks (see `PerkDefinition`). */
+export function createInitialState(
+  mode: ModeDefinition,
+  perks: readonly string[] = [],
+): PlayerState {
+  const state: PlayerState = {
     score: 0,
     resources: { ...mode.initialResources },
     upgrades: Object.fromEntries(mode.upgrades.map((u) => [u.id, u.startOwned ? 1 : 0])),
@@ -1247,6 +1392,34 @@ export function createInitialState(mode: ModeDefinition): PlayerState {
     pendingAttacks: [],
     meta: structuredClone(mode.initialMeta),
   }
+  if (perks.length === 0) return state
+  // Each perk's start grant, once, on top of the mode's starting state. From
+  // here on they are ordinary holdings: spent, sold and stolen like any other.
+  // Granted resources are not score, the same as the mode's own starting ones.
+  state.perks = [...perks]
+  const held = perks.map((id) => {
+    const perk = mode.perks?.find((p) => p.id === id)
+    if (!perk) throw new Error(`unknown perk '${id}'`)
+    return perk.start ?? {}
+  })
+  // Upgrades before generators, so a granted cost-scaling upgrade sets the
+  // curve the granted generators start on rather than re-anchoring it.
+  const timed = timedUpgradeIds(mode)
+  for (const start of held) {
+    for (const [key, count] of Object.entries(start.upgrades ?? {})) {
+      for (let i = 0; i < count; i++) {
+        grantUpgradeLevel(state, key, mode)
+        recordPurchaseTime(state, key, timed.has(key))
+      }
+    }
+  }
+  for (const start of held) {
+    for (const [key, amount] of Object.entries(start.resources ?? {}))
+      state.resources[key] = (state.resources[key] ?? 0) + amount
+    for (const [key, count] of Object.entries(start.generators ?? {}))
+      state.generators[key] = (state.generators[key] ?? 0) + count
+  }
+  return state
 }
 
 // ─── Purchase Helpers ─────────────────────────────────────────────────
@@ -1254,11 +1427,6 @@ export function createInitialState(mode: ModeDefinition): PlayerState {
 /** Whether an upgrade can be purchased infinitely. */
 export function isUnlimited(upgrade: UpgradeDefinition): boolean {
   return upgrade.purchaseLimit === Infinity
-}
-
-/** Whether an upgrade has reached its purchase limit. */
-export function isMaxed(upgrade: UpgradeDefinition, ownedCount: number): boolean {
-  return ownedCount >= upgrade.purchaseLimit
 }
 
 // ─── Highlight ────────────────────────────────────────────────────────
@@ -1416,7 +1584,7 @@ function expandAggregateField(field: string, mode: ModeDefinition): readonly str
 }
 
 /**
- * Run the modifier pass: mode-level effects + owned upgrades, with
+ * Run the modifier pass: mode-level effects, owned upgrades and perks, with
  * generator-targeted modifiers held back in their own accumulators rather than
  * folded into resource rates. Shared by {@link collectModifiers} (which folds
  * them) and {@link collectGeneratorOutputs} (which reports them).
@@ -1499,20 +1667,12 @@ function collectRawModifiers(
     }
   }
 
-  // Mode-level effects — state-derived modifiers applied to every player.
-  for (const ref of mode.effects ?? []) {
-    routeEffect(applyEffect(ref, state, mode))
-  }
-
-  // Upgrade-level effects — per-upgrade bonuses (owned upgrades only). `owned`
-  // drives `baseModifier` compounding; state-derived effects ignore it.
-  for (const upgrade of mode.upgrades) {
-    const owned = state.upgrades[upgrade.id] ?? 0
-    if (owned <= 0) continue
-    for (const ref of upgrade.effects ?? []) {
-      routeEffect(applyEffect(ref, state, mode), owned)
-    }
-  }
+  // Every held source: the mode's own effects at level 1, then each owned
+  // upgrade's at its owned count, which drives `baseModifier` compounding
+  // (state-derived effects ignore it).
+  forEachHeldEffectSource(state, mode, (refs, owned) => {
+    for (const ref of refs) routeEffect(applyEffect(ref, state, mode), owned)
+  })
 
   // The highlight battery multiplies the highlighted resource on top of whatever
   // `highlightMultiplier` effects already gave it. Applied here rather than as a
@@ -2054,13 +2214,13 @@ export function applyPurchase(state: PlayerState, upgradeId: string, mode: ModeD
   const def = mode.upgrades.find((u) => u.id === upgradeId)
   if (!def) return
 
+  if (isMaxed(state, mode, def)) return
   const owned = state.upgrades[upgradeId] ?? 0
-  if (isMaxed(def, owned)) return
 
   // Deduct each currency in the cost map, at the price the player is actually
   // quoted (enemy cost inflation included — the same factors `purchaseBlockReason`
   // checked affordability against).
-  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, upgradeId))
+  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, mode, upgradeId))
   for (const [currency, amount] of Object.entries(cost)) {
     state.resources[currency] = (state.resources[currency] ?? 0) - amount
   }
@@ -2090,16 +2250,4 @@ export function grantUpgradeLevel(
   const before = touchesCost ? collectGeneratorCostFactors(state, mode, 'sell') : undefined
   state.upgrades[upgradeId] = (state.upgrades[upgradeId] ?? 0) + 1
   if (before) anchorGeneratorCurves(state, mode, before)
-}
-
-/**
- * Normalize upgrade counts in a loaded `PlayerState` to respect `purchaseLimit`.
- * Useful for migration when loading older save files.
- */
-export function normalizeUpgrades(state: PlayerState, mode: ModeDefinition): void {
-  for (const u of mode.upgrades) {
-    if (isUnlimited(u)) continue
-    const cur = state.upgrades[u.id] ?? 0
-    if (cur > u.purchaseLimit) state.upgrades[u.id] = u.purchaseLimit
-  }
 }

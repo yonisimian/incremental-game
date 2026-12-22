@@ -1,11 +1,11 @@
 import type { CostScope, ModeFlavor, UpgradeDefinition } from '@game/shared'
 import {
   getGeneratorIcon,
+  getModeDefinition,
   getGeneratorName,
   getResourceIcon,
   getUpgradeIcon,
   getUpgradeName,
-  isMaxed,
   isNeutralCostFactors,
   isPrerequisiteSatisfied,
   isUnlimited,
@@ -16,7 +16,7 @@ import {
   TIMER_CENTISECONDS_BELOW_SEC,
 } from '@game/shared'
 import type { GameState } from '../game.js'
-import { upgradeBlockReason } from '../game.js'
+import { upgradeBlockReason, upgradeLevelLimit } from '../game.js'
 import { formatNumber } from './format-number.js'
 import type { Countdown } from './format-number.js'
 
@@ -130,9 +130,9 @@ function costMapChangeMarker(
  *
  * Priced with the factors in force, so it matches what a buy will actually
  * charge, and marked (see {@link costChangeMarker}) when an opponent's
- * inflation actually raised it or a pact's discount actually lowered it —
- * otherwise a price off the tree's authored number reads as a bug rather than
- * as an attack or a treaty.
+ * inflation actually raised it, or a pact's or the player's own discount (a
+ * perk, an `upgradeCost` node) actually lowered it — otherwise a price off the
+ * tree's authored number reads as a bug.
  */
 export function formatUpgradeCost(
   state: Readonly<GameState>,
@@ -141,8 +141,10 @@ export function formatUpgradeCost(
 ): string {
   if (u.comingSoon) return COMING_SOON_LABEL
   const owned = state.player.upgrades[u.id] ?? 0
-  if (isMaxed(u, owned)) return 'Maxed'
-  const factors = upgradeCostFactors(state.player, u.id)
+  if (owned >= upgradeLevelLimit(state, u)) return 'Maxed'
+  const factors = state.mode
+    ? upgradeCostFactors(state.player, getModeDefinition(state.mode), u.id)
+    : NEUTRAL_COST_FACTORS
   const cost = getUpgradeNextCost(u, owned, factors)
   const countLabel = isUnlimited(u) && owned > 0 ? ` (×${owned})` : ''
   const mark = isNeutralCostFactors(factors)

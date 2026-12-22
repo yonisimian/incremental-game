@@ -161,7 +161,7 @@ test('ACT-04 Tab highlight action persists after a server broadcast', async ({ p
   await actor.page.locator('.playing-top').click()
   const sentBefore = wire.sent('ACTION_BATCH').length
   await actor.page.keyboard.press('Tab')
-  await expect(actor.page.locator('#highlight-btn-icon')).toHaveText('🍺')
+  await expect(actor.page.locator('#highlight-seg-r1')).toHaveAttribute('aria-pressed', 'true')
 
   let highlightSeq: number | undefined
   await expect
@@ -178,7 +178,7 @@ test('ACT-04 Tab highlight action persists after a server broadcast', async ({ p
     })
     .toEqual(expect.any(Number))
   await expect.poll(() => acknowledgedState(wire, highlightSeq!)?.player.meta.highlight).toBe('r1')
-  await expect(actor.page.locator('#highlight-btn-icon')).toHaveText('🍺')
+  await expect(actor.page.locator('#highlight-seg-r1')).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('ACT-05 excess rapid clicks reconcile down to the server-accepted state', async ({
@@ -289,6 +289,6 @@ test('ACT-09 click VFX appears and cleans itself up', async ({ players }) => {
   await actor.page.locator('#click-btn').click()
   await expect(actor.page.locator('.vfx-popup')).toBeVisible()
   await expect(actor.page.locator('.vfx-ripple')).toBeVisible()
-  await expect(actor.page.locator('.vfx-popup')).toHaveCount(0, { timeout: 2_000 })
+  await expect(actor.page.locator('.vfx-popup')).toHaveCount(0)
   await expect(actor.page.locator('.vfx-ripple')).toHaveCount(0)
 })

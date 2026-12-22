@@ -1,4 +1,4 @@
-import type { ModeDefinition, ModeFlavor } from './modes/types.js'
+import type { ModeDefinition, ModeFlavor, PerkFlavor } from './modes/types.js'
 
 // ─── Flavor resolution ───────────────────────────────────────────────
 
@@ -35,15 +35,16 @@ const attackDescCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const pactNameCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const pactIconCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const pactDescCache = new WeakMap<ModeFlavor, Map<string, string>>()
+const perkCache = new WeakMap<ModeFlavor, Map<string, PerkFlavor>>()
 const categoryNameCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const categoryIconCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const categoryColorCache = new WeakMap<ModeFlavor, Map<string, string>>()
 
-function getOrBuild<K extends object>(
-  wm: WeakMap<K, Map<string, string>>,
+function getOrBuild<K extends object, V = string>(
+  wm: WeakMap<K, Map<string, V>>,
   key: K,
-  build: () => Map<string, string>,
-): Map<string, string> {
+  build: () => Map<string, V>,
+): Map<string, V> {
   let m = wm.get(key)
   if (!m) {
     m = build()
@@ -251,4 +252,15 @@ export function getCategoryColor(flavor: ModeFlavor, id: string): string {
   const v = m.get(id)
   if (v === undefined) warnMissing('category color', id)
   return v ?? FALLBACK_CATEGORY_COLOR
+}
+
+/**
+ * Display data for a perk id within the given flavor: its name, icon and
+ * description. An unknown id falls back to the id as name and icon.
+ */
+export function getPerkFlavor(flavor: ModeFlavor, id: string): PerkFlavor {
+  const m = getOrBuild(perkCache, flavor, () => new Map((flavor.perks ?? []).map((p) => [p.id, p])))
+  const v = m.get(id)
+  if (v === undefined) warnMissing('perk', id)
+  return v ?? { id, name: id, icon: id, description: '' }
 }

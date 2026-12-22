@@ -7,8 +7,12 @@ import {
   resolveEffect,
 } from '@game/shared'
 import idlerTreeFile from '@game/shared/trees/idler.json'
-import { cloneTree } from '../src/dev/editor/model.js'
-import { describeParamIssue, effectFieldOptions } from '../src/dev/editor/effects-editor.js'
+import { cloneTree, walkPositioned } from '../src/dev/editor/model.js'
+import {
+  describeParamIssue,
+  effectFieldHint,
+  effectFieldOptions,
+} from '../src/dev/editor/effects-editor.js'
 import { defaultParamsForEffect, describeEffectSchema } from '../src/dev/editor/effect-schema.js'
 
 const idler = (): ReturnType<typeof parseTreeFile> => cloneTree(parseTreeFile(idlerTreeFile))
@@ -23,6 +27,26 @@ describe('effectFieldOptions', () => {
     const tree = idler()
     tree.resources.push('r7')
     expect(effectFieldOptions(tree, 'stealResource', 'resource')).toContain('r7')
+  })
+
+  it('offers only the upgrades with a level limit for an upgradeLimit upgrade', () => {
+    const tree = idler()
+    const nodes = walkPositioned(tree).map((p) => p.node)
+    const limited = nodes.filter((n) => n.purchaseLimit !== null).map((n) => n.id)
+    const unlimited = nodes.filter((n) => n.purchaseLimit === null).map((n) => n.id)
+    // The idler tree has both kinds, so the filter is actually exercised.
+    expect(limited.length).toBeGreaterThan(0)
+    expect(unlimited.length).toBeGreaterThan(0)
+    const options = effectFieldOptions(tree, 'upgradeLimit', 'upgrade')
+    expect(options).toEqual(limited)
+    // Giving a node a limit puts it in the list.
+    nodes.find((n) => n.id === unlimited[0])!.purchaseLimit = 3
+    expect(effectFieldOptions(tree, 'upgradeLimit', 'upgrade')).toContain(unlimited[0])
+  })
+
+  it('notes under an upgradeLimit upgrade that only limited upgrades are listed', () => {
+    expect(effectFieldHint('upgradeLimit', 'upgrade')).toMatch(/Only upgrades with a level limit/u)
+    expect(effectFieldHint('upgradeLimit', 'value')).toBeUndefined()
   })
 
   it('offers the tree’s attacks for an attackStat attack', () => {
@@ -94,6 +118,20 @@ describe('effectFieldOptions', () => {
     expect(lock.some((o) => o.value === `generator:${tree.generators[0].id}`)).toBe(true)
     // A pact's mirrored discount picks from the same list.
     expect(pairs('mirrorCostModifier')).toEqual(lock)
+  })
+
+  it('offers only the limited generators for a generatorLimit generator', () => {
+    const tree = idler()
+    expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([])
+    tree.generators[1].limit = 4
+    expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([tree.generators[1].id])
+  })
+
+  it('notes under a generatorLimit generator that unlimited generators are not listed', () => {
+    expect(effectFieldHint('generatorLimit', 'generator')).toMatch(
+      /without a limit are not listed/u,
+    )
+    expect(effectFieldHint('generatorCost', 'generator')).toBeUndefined()
   })
 
   it('leaves an unmapped effect/field pair as free text', () => {
@@ -198,7 +236,11 @@ describe('effect hosts', () => {
 
   it('offers every production effect on upgrades and the mode, and no offensive one', () => {
     const upgrade = typesFor('upgrade')
-    expect(upgrade).toEqual(typesFor('mode'))
+    // The upgrade-only effects: raising a limit on the mode would just be a
+    // different authored `purchaseLimit` or `limit`.
+    const upgradeOnly = ['upgradeLimit', 'generatorLimit']
+    expect(upgrade.filter((t) => !upgradeOnly.includes(t))).toEqual(typesFor('mode'))
+    for (const t of upgradeOnly) expect(upgrade).toContain(t)
     expect(upgrade).toContain('baseModifier')
     expect(upgrade).toContain('panelUnlock')
     // An attack *stat* is granted by an upgrade, not carried by the attack.

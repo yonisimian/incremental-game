@@ -24,6 +24,7 @@ import type {
   ResourceStealOutput,
 } from './effects/types.js'
 import { makeSlotBudget } from './slots.js'
+import { generatorRoom } from './generators.js'
 import type { ModeDefinition } from './modes/types.js'
 import type {
   ActiveDebuff,
@@ -446,12 +447,16 @@ export function dueAttacks(state: Readonly<PlayerState>, gameSec: number): Pendi
 
 /**
  * What a single strike did to the victim: moved `amount` of a resource, moved
- * `count` copies of a generator, or opened a debuff window of `durationSec`. A
- * union on `kind` rather than one shape with optional fields, so consumers (the
- * event feed, VFX) must branch instead of reading an absent field as
- * `undefined`.
+ * `count` copies of a generator, or opened a debuff window of `durationSec`, or
+ * a generator steal the attacker's cap blocked entirely (`no-room`). A union on
+ * `kind` rather than one shape with optional fields, so consumers (the event
+ * feed, VFX) must branch instead of reading an absent field as `undefined`.
  */
-export type AttackStrikeResult = ResourceStrikeResult | GeneratorStrikeResult | DebuffStrikeResult
+export type AttackStrikeResult =
+  | ResourceStrikeResult
+  | GeneratorStrikeResult
+  | DebuffStrikeResult
+  | NoRoomStrikeResult
 
 /** A resource theft: `amount` of `resource` moved. */
 export interface ResourceStrikeResult {
@@ -465,6 +470,16 @@ export interface GeneratorStrikeResult {
   readonly kind: 'generator'
   readonly generator: string
   readonly count: number
+}
+
+/**
+ * A generator steal that took nothing because the attacker already holds as
+ * many copies of `generator` as its limit allows, though the victim had some
+ * to take. Nothing moved; it is reported so the attacker learns why.
+ */
+export interface NoRoomStrikeResult {
+  readonly kind: 'no-room'
+  readonly generator: string
 }
 
 /** A debuff window opened: the attack's effects apply for `durationSec`. */
@@ -511,18 +526,21 @@ export function resourceStealAmount(out: ResourceStealOutput, held: number, powe
  * How many copies of a generator one steal takes from a victim owning `owned`,
  * at the attacker's `power` — {@link resourceStealAmount}'s generator twin.
  * Floored to a whole copy: half of three sawmills is one, and half of one is
- * none. A `power`-scaled flat count floors for the same reason.
+ * none. A `power`-scaled flat count floors for the same reason. Capped at what
+ * the victim owns and at the attacker's `room` under the generator's limit
+ * (`generatorRoom`; unlimited by default): what doesn't fit stays with the victim.
  */
 export function generatorStealCount(
   out: GeneratorStealOutput,
   owned: number,
   power: number,
+  room = Infinity,
 ): number {
   const requested =
     'count' in out
       ? Math.floor(out.count * power)
       : Math.floor(owned * Math.min(MAX_STEAL_FRACTION, out.fraction * power))
-  return Math.min(owned, Math.max(0, requested))
+  return Math.min(owned, room, Math.max(0, requested))
 }
 
 /**
@@ -580,7 +598,9 @@ export function attackSteals(
  *   1). The attacker is credited via `creditResource` with an *empty* score
  *   resource, so stolen resources never count toward score.
  * - `generatorSteal` — either `fraction × (victim's owned copies)`, floored to a
- *   whole copy, or a flat `count`; capped at what the victim owns. Copies simply
+ *   whole copy, or a flat `count`; capped at what the victim owns and at the
+ *   attacker's room under the generator's limit. A steal the room alone reduces
+ *   to nothing reports `no-room`. Copies simply
  *   change hands, so *both* cost curves move with them: the victim's next copy
  *   gets cheaper and the attacker's dearer, since price is a function of owned
  *   count. No unlock check on either side — the attacker keeps and produces from
@@ -611,8 +631,15 @@ export function resolveAttackStrike(
         results.push({ kind: 'resource', resource: out.resource, amount })
       } else if (out.kind === 'generatorSteal') {
         const owned = victim.generators[out.generator] ?? 0
-        const count = generatorStealCount(out, owned, power)
-        if (count <= 0) continue
+        const gen = mode.generators.find((g) => g.id === out.generator)
+        const room = gen ? generatorRoom(attacker, mode, gen) : Infinity
+        const count = generatorStealCount(out, owned, power, room)
+        if (count <= 0) {
+          // Only the cap stood in the way: the victim had copies to take.
+          if (room <= 0 && generatorStealCount(out, owned, power) > 0)
+            results.push({ kind: 'no-room', generator: out.generator })
+          continue
+        }
         victim.generators[out.generator] = owned - count
         attacker.generators[out.generator] = (attacker.generators[out.generator] ?? 0) + count
         results.push({ kind: 'generator', generator: out.generator, count })

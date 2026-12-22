@@ -70,7 +70,10 @@ function renderVisibleTree(state: Readonly<GameState>, newMatch = false) {
   const mode = getTreeVisibility()
   if (newMatch || mode !== seenMode) {
     const source = newMatch
-      ? { upgrades: state.upgrades, player: startingPlayer(getModeDefinition(state.mode!)) }
+      ? {
+          upgrades: state.upgrades,
+          player: startingPlayer(getModeDefinition(state.mode!), state.player.perks),
+        }
       : state
     seenIds = new Set(visibleUpgradeIds(source, mode))
     seenMode = mode

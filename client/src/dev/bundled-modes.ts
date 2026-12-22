@@ -1,18 +1,14 @@
 /**
- * Every mode's tree (and balance sidecar) bundled into the dev page at build
- * time. The dev panel runs fully offline, so instead of fetching trees from the
- * server like the live client, it globs `shared/trees/` — adding a tree file
- * adds it to the panel's tree picker, with no code change.
+ * Every mode's tree bundled into the dev page at build time. The dev panel runs
+ * fully offline, so instead of fetching trees from the server like the live
+ * client, it globs `shared/trees/` — adding a tree file adds it to the panel's
+ * tree picker, with no code change.
  */
 
 import { DEFAULT_MODE } from '@game/shared'
 import type { GameMode } from '@game/shared'
 
 const TREE_FILES = import.meta.glob<unknown>('../../../shared/trees/*.json', {
-  eager: true,
-  import: 'default',
-})
-const BALANCE_FILES = import.meta.glob<unknown>('../../../shared/balance/*.json', {
   eager: true,
   import: 'default',
 })
@@ -32,9 +28,6 @@ function byMode(files: Record<string, unknown>): ReadonlyMap<GameMode, unknown> 
 
 /** Raw tree file per mode, default mode first. */
 export const BUNDLED_TREES = byMode(TREE_FILES)
-
-/** Raw balance sidecar per mode; a mode without one is absent. */
-export const BUNDLED_BALANCES = byMode(BALANCE_FILES)
 
 /** A mode's raw bundled tree file. Throws for a mode with no tree file. */
 export function bundledTree(mode: GameMode): unknown {
