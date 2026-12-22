@@ -11,6 +11,7 @@ import {
   createInitialState,
   computePassiveRates,
   getAttackPrepareCost,
+  getGeneratorSellRefund,
   NEUTRAL_ATTACK_PARAMS,
   getModeDefinition,
   getUpgradeNextCost,
@@ -164,6 +165,14 @@ describe('Match', () => {
       type: 'ACTION_BATCH',
       seq,
       actions: [{ type: 'buy_generator', timestamp: Date.now(), generatorId }],
+    })
+  }
+
+  function sellGenMsg(generatorId: string, seq: number) {
+    return JSON.stringify({
+      type: 'ACTION_BATCH',
+      seq,
+      actions: [{ type: 'sell_generator', timestamp: Date.now(), generatorId }],
     })
   }
 
@@ -574,6 +583,53 @@ describe('Match', () => {
         m.handleMessage('p2', buyMsg('sh-unlock', 2))
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws2).player.upgrades['sh-unlock']).toBe(1)
+      } finally {
+        registerMode('idler', base)
+      }
+    })
+
+    it('cuts the victim’s generator sell refund, and only the victim’s', () => {
+      const base = getModeDefinition('idler')
+      const patched = withFixtureAttack({
+        kind: 'passive',
+        effects: [{ type: 'enemyRefundModifier', refundFactor: 0.5 }],
+      })
+      validateModeDefinition('idler', patched)
+      registerMode('idler', patched)
+      try {
+        const m = enterPlaying()
+        // Only p1 unlocks the fixture; both players then hold two g0 each.
+        m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+        m.handleMessage('p1', buyMsg('a-unlock', 1))
+        m.handleMessage('p1', buyMsg(FIXTURE_UNLOCK, 2))
+        for (const id of ['p1', 'p2']) {
+          m.grantResourcesForTest(id, { r0: 5000, r1: 100 })
+          m.handleMessage(id, buyMsg('g1-g2', 3))
+          m.handleMessage(id, buyGenMsg('g0', 4))
+          m.handleMessage(id, buyGenMsg('g0', 5))
+        }
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        expect(latestUpdate(ws2).player.incomingRefundFactor).toBe(0.5)
+        expect(latestUpdate(ws1).player.incomingRefundFactor).toBeUndefined()
+        expect(latestUpdate(ws1).player.generators.g0).toBe(2)
+        expect(latestUpdate(ws2).player.generators.g0).toBe(2)
+
+        // Both sell their second copy in the same tick: their own income is
+        // identical, so the gap between what each gained is the cut alone.
+        const g0 = patched.generators.find((g) => g.id === 'g0')!
+        const full = getGeneratorSellRefund(g0, 2, 1)
+        const cut = getGeneratorSellRefund(g0, 2, 0.5)
+        expect(cut).toBeLessThan(full)
+        const before1 = latestUpdate(ws1).player.resources.r1
+        const before2 = latestUpdate(ws2).player.resources.r1
+        m.handleMessage('p1', sellGenMsg('g0', 6))
+        m.handleMessage('p2', sellGenMsg('g0', 6))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        expect(latestUpdate(ws1).player.generators.g0).toBe(1)
+        expect(latestUpdate(ws2).player.generators.g0).toBe(1)
+        const gain1 = latestUpdate(ws1).player.resources.r1 - before1
+        const gain2 = latestUpdate(ws2).player.resources.r1 - before2
+        expect(gain1 - gain2).toBeCloseTo(full - cut, 6)
       } finally {
         registerMode('idler', base)
       }
@@ -1971,14 +2027,6 @@ describe('Match', () => {
         prepareTimeSec: 1,
         durationSec: WINDOW_SEC,
         effects: [{ type: 'enemyPurchaseLock', target: 'purchases' }],
-      })
-    }
-
-    function sellGenMsg(generatorId: string, seq: number) {
-      return JSON.stringify({
-        type: 'ACTION_BATCH',
-        seq,
-        actions: [{ type: 'sell_generator', timestamp: Date.now(), generatorId }],
       })
     }
 

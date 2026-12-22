@@ -313,6 +313,16 @@
           "target": "purchases"
         }
       ]
+    },
+    {
+      "id": "crooked-pawnbroker",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "enemyRefundModifier",
+          "refundFactor": 0.5
+        }
+      ]
     }
   ],
   "pacts": [
@@ -1007,6 +1017,12 @@
           "description": "Unlock Embargo: the enemy can buy nothing for 10s."
         },
         {
+          "id": "unlock-crooked-pawnbroker",
+          "name": "🪙 Crooked Pawnbroker",
+          "icon": "🪙",
+          "description": "Unlock Crooked Pawnbroker: a passive attack that halves the enemy's generator sell refund."
+        },
+        {
           "id": "pact-drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
@@ -1113,6 +1129,12 @@
           "name": "Embargo",
           "icon": "🚫",
           "description": "The enemy cannot buy upgrades or generators for 10s. Time it for when they are saving up."
+        },
+        {
+          "id": "crooked-pawnbroker",
+          "name": "Crooked Pawnbroker",
+          "icon": "🪙",
+          "description": "Passively halves what the enemy gets back for selling generators while unlocked."
         }
       ],
       "pacts": [
@@ -2950,6 +2972,29 @@
               "offset": {
                 "x": 48,
                 "y": 672
+              }
+            },
+            {
+              "id": "unlock-crooked-pawnbroker",
+              "cost": {
+                "r0": {
+                  "baseCost": 100
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "crooked-pawnbroker"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 768
               }
             }
           ]

@@ -209,7 +209,12 @@ describe('effect hosts', () => {
 
   // What the editor's "+ effect" picker offers per section (see EffectsHost).
   it('offers only offensive effects on attacks, steals on active ones only', () => {
-    expect(typesFor('passiveAttack')).toEqual(['enemyCostModifier', 'enemyProductionModifier'])
+    // The refund cut is passive-only: it has no debuff window to ride.
+    expect(typesFor('passiveAttack')).toEqual([
+      'enemyCostModifier',
+      'enemyProductionModifier',
+      'enemyRefundModifier',
+    ])
     // The debuff pair rides both kinds: always-on on a passive attack, a timed
     // window (`durationSec`) on an active one. The purchase lock
     // is active-only — a permanent embargo is a loss condition, not a

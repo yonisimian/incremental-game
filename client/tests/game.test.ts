@@ -1491,6 +1491,66 @@ describe('game.ts', () => {
     })
   })
 
+  // ── Idler: enemy refund cut ────────────────────────────────────────
+
+  describe('idler refund cut', () => {
+    /** Three g0 owned, no Ale, and the opponent's refund cut stamped at half. */
+    function snapshot(ackSeq = 0): StateUpdateMessage {
+      return makeStateUpdate({
+        ackSeq,
+        player: {
+          score: 0,
+          resources: { r0: 0, r1: 0 },
+          upgrades: { ...defaultUpgrades, 'g1-g2': 1 },
+          generators: { g0: 3 },
+          pendingAttacks: [],
+          incomingRefundFactor: 0.5,
+          meta: { highlight: 'r0', gameSec: 20 },
+        },
+      })
+    }
+
+    const g0 = idlerDef.generators.find((g) => g.id === 'g0')!
+
+    it('predicts the sell at the stamped cut — the figure the card quotes', async () => {
+      enterIdlerPlaying(game)
+      game.handleServerMessage(snapshot())
+      const shared = await import('@game/shared')
+      const full = shared.getGeneratorSellRefund(g0, 3, 1)
+      const cut = shared.getGeneratorSellRefund(g0, 3, 0.5)
+      expect(cut).toBeLessThan(full)
+
+      // The card quotes the cut refund, marked down.
+      const { generatorsPanel } = await import('../src/ui/panels/generators-panel.js')
+      const { formatNumber } = await import('../src/ui/format-number.js')
+      const { DISCOUNTED_COST_MARKER } = await import('../src/ui/helpers.js')
+      const container = { innerHTML: '' } as HTMLElement
+      generatorsPanel.render(container, game.getState())
+      const icon = shared.getResourceIcon(shared.getModeFlavor(idlerDef), 'r1')
+      expect(container.innerHTML).toContain(
+        `+${icon}${formatNumber(cut)} ${DISCOUNTED_COST_MARKER}`,
+      )
+
+      // And the optimistic sell credits exactly that.
+      game.doSellGenerator('g0')
+      expect(game.getState().player.generators.g0).toBe(2)
+      expect(game.getState().player.resources.r1).toBe(cut)
+    })
+
+    it('replays an unacknowledged sell at the cut the server applied', async () => {
+      enterIdlerPlaying(game)
+      game.handleServerMessage(snapshot())
+      game.doSellGenerator('g0')
+
+      // The server has not seen the sell (ackSeq 0): the replay must refund it
+      // off the snapshot's stamp, or the balance would jump until the ack.
+      game.handleServerMessage(snapshot(0))
+      const shared = await import('@game/shared')
+      expect(game.getState().player.generators.g0).toBe(2)
+      expect(game.getState().player.resources.r1).toBe(shared.getGeneratorSellRefund(g0, 3, 0.5))
+    })
+  })
+
   // ── Idler: pact bonuses on the wire ────────────────────────────────
 
   describe('idler pact bonuses', () => {

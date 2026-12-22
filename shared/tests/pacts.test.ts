@@ -960,7 +960,7 @@ describe('prices under a pact discount', () => {
     applyGeneratorPurchase(owner, 'g0', MODE)
     expect(before - owner.resources.r0).toBe(50)
     // The refund is the player's own price — a discount never inflates it.
-    expect(getGeneratorSellRefund(resolveGeneratorDef(G0, owner, MODE, 'sell'), 1)).toBe(50)
+    expect(getGeneratorSellRefund(resolveGeneratorDef(G0, owner, MODE, 'sell'), 1, 1)).toBe(50)
   })
 })
 

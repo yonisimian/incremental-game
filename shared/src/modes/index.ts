@@ -2134,6 +2134,36 @@ export function collectEnemyCostFactors(
 }
 
 /**
+ * Collect the *refund cut* a player's attacks currently inflict on the
+ * **opponent**: the factor the other player's generator sell refund is
+ * multiplied by, `1` when nothing is in force.
+ *
+ * The same {@link attacksInForce} walk as its siblings (`enemyRefundModifier`
+ * is passive-only, so in practice only the unlocked passive attacks
+ * contribute). Each cut is scaled by the attacker's `power` the way a
+ * multiplicative production debuff is ({@link scaleDebuffValue}: the distance
+ * from neutral, floored at `MIN_DEBUFF_FACTOR`), with no owned-count
+ * compounding, and several cuts multiply. The result is stamped onto the
+ * victim's {@link PlayerState.incomingRefundFactor} by the server.
+ */
+export function collectEnemyRefundFactor(
+  attacker: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): number {
+  let factor = 1
+  for (const attack of attacksInForce(attacker, mode)) {
+    const { power } = collectAttackParams(attacker, mode, attack.id)
+    for (const ref of attack.effects ?? []) {
+      for (const out of normalizeEffectOutputs(applyEffect(ref, attacker, mode))) {
+        if (!('kind' in out) || out.kind !== 'enemyRefund') continue
+        factor *= scaleDebuffValue('multiplicative', out.refundFactor, power)
+      }
+    }
+  }
+  return factor
+}
+
+/**
  * Resolve authored enemy debuffs against the player they land on, turning them
  * into modifiers the production pipeline can consume.
  *

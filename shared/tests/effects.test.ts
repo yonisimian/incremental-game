@@ -79,6 +79,7 @@ describe('effect registry', () => {
       'enemyCostModifier',
       'enemyProductionModifier',
       'enemyPurchaseLock',
+      'enemyRefundModifier',
       'generatorCost',
       'generatorLimit',
       'generatorUnlock',
