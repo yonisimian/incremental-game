@@ -1339,8 +1339,9 @@ export class Match {
     // prices the client is about to quote and predict against.
     this.syncCostFactors()
     const [p1, p2] = this.players
-    this.send(p1, this.stateUpdateFor(p1, p2))
-    this.send(p2, this.stateUpdateFor(p2, p1))
+    // Building an update drains events; an away player's are kept for their resume.
+    if (!p1.graceTimer) this.send(p1, this.stateUpdateFor(p1, p2))
+    if (!p2.graceTimer) this.send(p2, this.stateUpdateFor(p2, p1))
   }
 
   /**

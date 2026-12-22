@@ -122,6 +122,7 @@ describe('resume a match after reconnecting', () => {
     network = await import('../src/network.js')
     vi.mocked(network.sendResume).mockClear()
     vi.mocked(network.resetSeq).mockClear()
+    vi.mocked(network.sendQuit).mockClear()
     token = await import('../src/resume-token.js')
     game = await import('../src/game.js')
   })
@@ -241,6 +242,24 @@ describe('resume a match after reconnecting', () => {
       expect(game.getState().screen).toBe('ended')
       expect(game.getState().endData?.reason).toBe('quit')
       expect(token.loadResumeToken()).toBeNull()
+    })
+
+    it('gives the seat up and goes to the menu when no answer comes', () => {
+      token.saveResumeToken({ matchId: 'match-1', seatToken: 'seat-1' })
+      game.resumeMatch()
+      vi.advanceTimersByTime(game.RESUME_TIMEOUT_MS)
+      expect(game.getState().screen).toBe('lobby')
+      expect(network.sendQuit).toHaveBeenCalledOnce()
+      expect(token.loadResumeToken()).toBeNull()
+    })
+
+    it('stays in the match when the answer comes in time', () => {
+      token.saveResumeToken({ matchId: 'match-1', seatToken: 'seat-1' })
+      game.resumeMatch()
+      game.handleServerMessage(matchResumed())
+      vi.advanceTimersByTime(game.RESUME_TIMEOUT_MS)
+      expect(game.getState().screen).toBe('playing')
+      expect(network.sendQuit).not.toHaveBeenCalled()
     })
 
     it('falls back to the menu when the seat is gone', () => {

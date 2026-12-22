@@ -318,6 +318,9 @@ const pendingBatches: PendingBatch[] = []
  */
 export const RESIGN_TIMEOUT_MS = 3000
 let resignTimer: ReturnType<typeof setTimeout> | null = null
+/** How long to wait for the answer to a `RESUME`; a server that doesn't know the message never answers. */
+export const RESUME_TIMEOUT_MS = 5000
+let resumeTimer: ReturnType<typeof setTimeout> | null = null
 let onChange: StateChangeHandler = () => {}
 let onRoomJoinResolved: (() => void) | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
@@ -812,8 +815,19 @@ export function resumeMatch(): boolean {
   state.seatToken = token.seatToken
   state.screen = 'resuming'
   clearResign()
+  if (resumeTimer) clearTimeout(resumeTimer)
+  resumeTimer = setTimeout(abandonResume, RESUME_TIMEOUT_MS)
   notify()
   return true
+}
+
+/** No answer to the `RESUME`: give the seat up, in case a late answer took it, and go to the menu. */
+function abandonResume(): void {
+  resumeTimer = null
+  if (state.screen !== 'resuming') return
+  sendQuit()
+  resetForMatch()
+  spawnToast("Couldn't rejoin your match", 'warning')
 }
 
 /**

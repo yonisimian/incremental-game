@@ -1008,6 +1008,24 @@ describe('Match', () => {
       expect(latestUpdate(ws3).ackSeq).toBe(4)
     })
 
+    it('keeps the feed events of an away player for their resume', () => {
+      const m = enterLongRound()
+      m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+      m.handleMessage('p1', buyMsg('e-se-mr', 1))
+      m.handleMessage('p1', buyMsg('e-se-mr-ps', 2))
+      m.handleMessage('p1', buyMsg('e-se-p', 3))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      m.handleDisconnect('p1', ws1)
+
+      m.grantResourcesForTest('p2', UNLOCK_FUNDS)
+      m.handleMessage('p2', buyMsg('e-se-mr', 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 3)
+
+      const ws3 = createMockWs()
+      m.resume(m.getSeatTokens()[0], ws3)
+      expect(latestUpdate(ws3).opponent.purchases).toHaveLength(1)
+    })
+
     it('takes the seat from a live socket, whose later close is ignored', () => {
       const m = enterLongRound()
       const ws3 = createMockWs()
