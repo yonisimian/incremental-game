@@ -25,7 +25,13 @@ import { createPerksView } from './views/perks.js'
 import { createStartingEffectsView } from './views/starting-effects.js'
 
 type Section =
-  'resources' | 'generators' | 'attacks' | 'pacts' | 'perks' | 'starting-effects' | 'tree'
+  | 'resources'
+  | 'generators'
+  | 'attacks'
+  | 'pacts'
+  | 'perks'
+  | 'starting-effects'
+  | 'tree'
 
 const SECTIONS: readonly { id: Section; label: string }[] = [
   { id: 'resources', label: '💎 Resources' },

@@ -1,6 +1,6 @@
 # Perks
 
-## Status: WIP · `feat/perks` · [#212](https://github.com/yonisimian/incremental-game/pull/212)
+## Status: Done · 2026-12-22 · `feat/perks` · [#212](https://github.com/yonisimian/incremental-game/pull/212)
 
 Grown from the board card [Perks](../../trello/ideas/perks.md) in Ideas ([Trello](https://trello.com/c/MiFUcBO8)). This plan covers the first, straightforward perks and the flow to pick them. The card keeps the later idea of "bonuses to bonuses" (perks that amplify a type or class of upgrade), which needs upgrade types the game doesn't have yet.
 

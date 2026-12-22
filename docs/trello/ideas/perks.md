@@ -4,7 +4,7 @@ trello: https://trello.com/c/MiFUcBO8
 
 # Perks
 
-**Status (2026-12-19):** the first, straightforward perks (start grants and plain production or cost bonuses) and the pick-before-the-round flow moved to the plan [Perks](../../plans/wip/perks.md). What remains here is the "bonuses to bonuses" idea below.
+**Status (2026-12-19):** the first, straightforward perks (start grants and plain production or cost bonuses) and the pick-before-the-round flow moved to the plan [Perks](../../plans/done/66-perks.md). What remains here is the "bonuses to bonuses" idea below.
 
 It’s like a companion that we can choose before the round to take with us, each companion provides a different kind of bonus.
 

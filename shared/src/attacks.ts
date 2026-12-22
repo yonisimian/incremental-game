@@ -453,7 +453,10 @@ export function dueAttacks(state: Readonly<PlayerState>, gameSec: number): Pendi
  * feed, VFX) must branch instead of reading an absent field as `undefined`.
  */
 export type AttackStrikeResult =
-  ResourceStrikeResult | GeneratorStrikeResult | DebuffStrikeResult | NoRoomStrikeResult
+  | ResourceStrikeResult
+  | GeneratorStrikeResult
+  | DebuffStrikeResult
+  | NoRoomStrikeResult
 
 /** A resource theft: `amount` of `resource` moved. */
 export interface ResourceStrikeResult {

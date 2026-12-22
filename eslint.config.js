@@ -79,6 +79,6 @@ export default tseslint.config(
     },
   },
 
-  // ── Disable formatting rules (Prettier handles those) ─────────────
+  // ── Disable formatting rules (oxfmt handles those) ─────────────
   prettierConfig,
 )

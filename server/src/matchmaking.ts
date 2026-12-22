@@ -117,7 +117,8 @@ function cancelTtlTimer(room: Room): void {
 }
 
 type CreateRoomResult =
-  { ok: true; room: Room } | { ok: false; reason: 'room_limit' | 'already_in_room' }
+  | { ok: true; room: Room }
+  | { ok: false; reason: 'room_limit' | 'already_in_room' }
 
 /** Register a room and seat its players, then start its clock. */
 function openRoom(fields: Omit<Room, 'createdAt' | 'ttlTimer'>): Room {
@@ -192,7 +193,8 @@ export function reopenRoom(
 }
 
 type JoinRoomResult =
-  { ok: true; room: Room } | { ok: false; reason: 'full' | 'not_found' | 'already_in_room' }
+  | { ok: true; room: Room }
+  | { ok: false; reason: 'full' | 'not_found' | 'already_in_room' }
 
 /**
  * Join an existing room by code. A full room stays in the map, waiting for
@@ -216,7 +218,8 @@ export function joinRoom(player: QueuedPlayer, code: string): JoinRoomResult {
 }
 
 type StartRoomResult =
-  { ok: true; room: Room } | { ok: false; reason: 'not_in_room' | 'not_creator' | 'not_full' }
+  | { ok: true; room: Room }
+  | { ok: false; reason: 'not_in_room' | 'not_creator' | 'not_full' }
 
 /**
  * Start a full room's match. Only the creator may call this. The room is

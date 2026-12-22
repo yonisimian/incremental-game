@@ -60,7 +60,7 @@ The 9 categories, in arrow order:
 | `c5` | Highlight         | 🔎   | `sh-unlock`              |
 | `c6` | Attack            | 💥   | `a-unlock`               |
 | `c7` | Diplomacy         | 🌍   | `ir-unlock`              |
-| `c8` | Espionage         | 🕵   | `e-se-mr`                |
+| `c8` | Espionage         | 🕵    | `e-se-mr`                |
 
 ---
 
