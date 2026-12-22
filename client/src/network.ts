@@ -5,6 +5,7 @@ import type {
   QuickMatchMessage,
   PauseMessage,
   RematchMessage,
+  RoomBrowseMessage,
   RoomCreateMessage,
   RoomJoinMessage,
   RoomStartMessage,
@@ -12,6 +13,7 @@ import type {
   PerkPickSettings,
   PerkSelectMessage,
   RoomUpdateMessage,
+  RoomVisibility,
   UnpauseMessage,
   PlayerAction,
   ServerMessage,
@@ -154,10 +156,21 @@ export function sendRoomCreate(name: string): boolean {
   return true
 }
 
-/** Join an existing room by code. Returns false if not connected. */
-export function sendRoomJoin(code: string, name: string): boolean {
+/**
+ * Join an existing room by code; `fromBrowse` when it was picked from the
+ * browse list. Returns false if not connected.
+ */
+export function sendRoomJoin(code: string, name: string, fromBrowse = false): boolean {
   if (ws?.readyState !== WebSocket.OPEN) return false
-  const msg: RoomJoinMessage = { type: 'ROOM_JOIN', code, name }
+  const msg: RoomJoinMessage = { type: 'ROOM_JOIN', code, name, ...(fromBrowse && { fromBrowse }) }
+  ws.send(JSON.stringify(msg))
+  return true
+}
+
+/** Ask for the public rooms (answered by `ROOM_LIST`). Returns false if not connected. */
+export function sendRoomBrowse(): boolean {
+  if (ws?.readyState !== WebSocket.OPEN) return false
+  const msg: RoomBrowseMessage = { type: 'ROOM_BROWSE' }
   ws.send(JSON.stringify(msg))
   return true
 }
@@ -167,6 +180,7 @@ export function sendRoomUpdate(update: {
   mode?: GameMode
   goal?: GoalChoice
   perkPick?: Partial<PerkPickSettings>
+  visibility?: RoomVisibility
 }): void {
   if (ws?.readyState !== WebSocket.OPEN) return
   const msg: RoomUpdateMessage = { type: 'ROOM_UPDATE', ...update }

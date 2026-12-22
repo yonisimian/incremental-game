@@ -12,8 +12,10 @@ import {
   type PurchaseEvent,
   type PurchaseBlockReason,
   type AttackEvent,
+  type PublicRoom,
   type RoomSettings,
   type RoomErrorReason,
+  type RoomVisibility,
   type RoundEndMessage,
   type PerkOfferMessage,
   type PerkPickSettings,
@@ -71,6 +73,7 @@ import {
   resetSeq,
   sendQuickMatch,
   sendRematch,
+  sendRoomBrowse,
   sendRoomCreate,
   sendRoomJoin,
   sendRoomStart,
@@ -100,6 +103,7 @@ import { formatCountdown, formatDecimal, formatNumber } from './ui/format-number
 
 export type Screen =
   | 'lobby' // connected, choosing game mode
+  | 'browse' // listing the public rooms to join one
   | 'room' // in a room, waiting for opponent / adjusting settings
   | 'waiting' // in quick-match queue, looking for opponent
   | 'perks' // matched, picking perks before the round
@@ -203,6 +207,8 @@ export interface GameState {
   serverActiveRooms: number
   /** Last room error reason (shown as toast, cleared on next action). */
   roomError: RoomErrorReason | null
+  /** The public rooms (the `'browse'` screen); `null` until the first list arrives. */
+  publicRooms: PublicRoom[] | null
   /** The perk pick in progress (the `'perks'` screen); absent or `null` otherwise. */
   perkPick?: PerkPickState | null
 }
@@ -294,6 +300,7 @@ const state: GameState = {
   isRoomCreator: false,
   serverActiveRooms: 0,
   roomError: null,
+  publicRooms: null,
   perkPick: null,
 }
 
@@ -310,6 +317,9 @@ let resignTimer: ReturnType<typeof setTimeout> | null = null
 let onChange: StateChangeHandler = () => {}
 let onRoomJoinResolved: (() => void) | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
+/** How often the browse screen asks for the public rooms again. */
+export const BROWSE_POLL_MS = 3000
+let browseTimer: ReturnType<typeof setInterval> | null = null
 
 /**
  * Client-only: which resource the Space hotkey clicks. `null` falls back to the
@@ -449,11 +459,19 @@ export function handleServerMessage(msg: ServerMessage): void {
       break
     case 'ROOM_ERROR':
       state.roomError = msg.reason
-      // If the player was trying to join/create, stay on lobby
-      if (state.screen !== 'room') {
+      if (state.screen === 'browse') {
+        // A room picked from the list filled or closed: show why, drop it from the list.
+        sendRoomBrowse()
+      } else if (state.screen !== 'room') {
+        // If the player was trying to join/create, stay on lobby
         state.screen = 'lobby'
       }
       onRoomJoinResolved?.()
+      notify()
+      break
+    case 'ROOM_LIST':
+      if (state.screen !== 'browse') break // a late answer after leaving the screen
+      state.publicRooms = msg.rooms
       notify()
       break
     case 'SERVER_STATUS':
@@ -500,11 +518,65 @@ export function joinRoom(code: string): void {
   // Screen will change to 'room' when ROOM_JOINED arrives
 }
 
+/**
+ * Open the browse screen: ask for the public rooms now and every
+ * `BROWSE_POLL_MS` while it stays open. Polling, not a server push: one
+ * request/response and no subscriber state on the server, and the list is at
+ * most `MAX_ROOMS` long. A stale entry is caught by the join's `ROOM_ERROR`.
+ */
+export function browseRooms(): void {
+  if (state.screen !== 'lobby') return
+  if (!sendRoomBrowse()) return // not connected
+  state.roomError = null
+  state.publicRooms = null
+  state.screen = 'browse'
+  stopBrowsePoll()
+  browseTimer = setInterval(() => {
+    if (state.screen === 'browse') sendRoomBrowse()
+    else stopBrowsePoll()
+  }, BROWSE_POLL_MS)
+  notify()
+}
+
+/** Ask for the public rooms again (the browse screen's Refresh button). */
+export function refreshRooms(): void {
+  if (state.screen !== 'browse') return
+  state.roomError = null
+  sendRoomBrowse()
+  notify()
+}
+
+/** Back from the browse screen to the lobby. */
+export function leaveBrowse(): void {
+  if (state.screen !== 'browse') return
+  stopBrowsePoll()
+  state.screen = 'lobby'
+  state.publicRooms = null
+  state.roomError = null
+  notify()
+}
+
+/** Join a room picked from the browse list. */
+export function joinPublicRoom(code: string): void {
+  if (state.screen !== 'browse') return
+  if (!sendRoomJoin(code, state.playerName, true)) return // not connected
+  state.roomError = null
+  // Screen will change to 'room' when ROOM_JOINED arrives, or stay with an error.
+}
+
+function stopBrowsePoll(): void {
+  if (browseTimer) {
+    clearInterval(browseTimer)
+    browseTimer = null
+  }
+}
+
 /** Update room settings (creator only). Optimistically updates local state. */
 export function updateRoomSettings(update: {
   mode?: GameMode
   goal?: GoalChoice
   perkPick?: Partial<PerkPickSettings>
+  visibility?: RoomVisibility
 }): void {
   if (state.screen !== 'room') return
   if (!state.isRoomCreator) return
@@ -532,6 +604,9 @@ export function updateRoomSettings(update: {
       ...state.roomSettings,
       perkPick: updatePerkPick(getModeDefinition(mode), perkPick, update.perkPick),
     }
+  }
+  if (update.visibility !== undefined) {
+    state.roomSettings = { ...state.roomSettings, visibility: update.visibility }
   }
   notify()
 }
@@ -869,6 +944,8 @@ export function resetForMatch(): void {
 
 /** Clear room-related state. */
 function resetRoom(): void {
+  stopBrowsePoll()
+  state.publicRooms = null
   state.roomCode = null
   state.roomSettings = null
   state.roomPlayers = []

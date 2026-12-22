@@ -115,6 +115,37 @@ test('ROOM-05 HTML-like names remain text at every public DOM sink', async ({ pl
   await expect(joiner.page.locator('img')).toHaveCount(0)
 })
 
+test('ROOM-06 a host makes a room public and a second player joins it from Browse', async ({
+  players,
+}) => {
+  const host = await players.create('Browse-A')
+  const guest = await players.create('Browse-B')
+  await Promise.all([host.open(), guest.open()])
+  const code = await createRoom(host, { type: 'timed', durationSec: 75 })
+  const listed = guest.page.locator(`.browse-join-btn[data-code="${code}"]`)
+
+  // A new room is private: Browse doesn't list it.
+  await expect(host.page.locator('[data-visibility="private"]')).toHaveClass(/selected/u)
+  await guest.page.getByRole('button', { name: /Browse Rooms/u }).click()
+  await expect(guest.page.locator('#browse-loading')).toHaveCount(0)
+  await expect(listed).toHaveCount(0)
+
+  // Made public, it shows up on the guest's next poll with the host's settings.
+  await host.page.locator('[data-visibility="public"]').click()
+  await expect(host.page.locator('[data-visibility="public"]')).toHaveClass(/selected/u)
+  const row = guest.page.locator('.browse-room', { has: listed })
+  await expect(row).toContainText('Browse-A', { timeout: 10_000 })
+  await expect(row).toContainText('75s')
+
+  await listed.click()
+  await expect(guest.page.locator('#room-code')).toHaveText(code)
+  await expect(guest.page.locator('#room-waiting')).toBeVisible()
+  await expect(guest.page.locator('#visibility-value')).toContainText('Public')
+  await expect(host.page.locator('.player-slot-name')).toHaveText(['Browse-A', 'Browse-B'])
+  await startRoom(host)
+  await Promise.all([waitForPlaying(host), waitForPlaying(guest)])
+})
+
 test('QUEUE-01 four queued clients pair FIFO into isolated matches', async ({ players }) => {
   const names = ['FIFO-A', 'FIFO-B', 'FIFO-C', 'FIFO-D']
   const queued = await Promise.all(names.map(async (name) => players.create(name)))

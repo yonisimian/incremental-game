@@ -237,6 +237,85 @@ body {
   background: rgba(248, 113, 113, 0.08);
 }
 
+/* ─── Browse Rooms Screen ──────────────────────────────────────────── */
+
+.browse-screen h1 {
+  font-size: 2rem;
+}
+
+.browse-screen .quit-btn {
+  align-self: flex-start;
+}
+
+.browse-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.browse-title {
+  font-size: 1.2rem;
+}
+
+.browse-body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.browse-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.browse-room {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.browse-room-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.browse-room-host {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.browse-room-host.unnamed {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.browse-room-settings {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.browse-join-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 /* ─── Room Screen ──────────────────────────────────────────────────── */
 
 .room-screen h1 {
@@ -402,6 +481,11 @@ body {
   font-weight: 600;
 }
 
+.setting-hint {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
 .setting-input {
   width: 100%;
   padding: 0.5rem 0.75rem;
@@ -420,7 +504,8 @@ body {
 }
 
 .mode-chips,
-.goal-chips {
+.goal-chips,
+.visibility-chips {
   width: 100%;
   display: flex;
   gap: 0.5rem;
@@ -429,6 +514,7 @@ body {
 
 .mode-chip,
 .goal-chip,
+.visibility-chip,
 .perk-toggle {
   flex-grow: 1;
   padding: 0.4rem 0.8rem;
@@ -446,12 +532,14 @@ body {
 
 .mode-chip:hover,
 .goal-chip:hover,
+.visibility-chip:hover,
 .perk-toggle:hover {
   border-color: var(--accent);
 }
 
 .mode-chip.selected,
 .goal-chip.selected,
+.visibility-chip.selected,
 .perk-toggle.selected {
   border-color: var(--accent);
   background: rgba(56, 189, 248, 0.12);

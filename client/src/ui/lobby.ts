@@ -1,4 +1,4 @@
-import { quickMatch, createRoom, joinRoom, getState, setPlayerName } from '../game.js'
+import { quickMatch, createRoom, joinRoom, browseRooms, getState, setPlayerName } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
 import { openAbout } from './about-modal.js'
 import { openHowToPlay } from './how-to-play/index.js'
@@ -42,6 +42,11 @@ export function renderLobbyScreen(): void {
           <span class="btn-label">Create Room</span>
           <span class="btn-desc">Choose your settings, invite a friend</span>
         </button>
+        <button class="lobby-btn" id="browse-rooms-btn">
+          <span class="btn-icon">🔎</span>
+          <span class="btn-label">Browse Rooms</span>
+          <span class="btn-desc">Join a public room someone opened</span>
+        </button>
       </div>
       <div class="join-room-row">
         <input
@@ -76,6 +81,8 @@ export function renderLobbyScreen(): void {
     createRoom()
   })
 
+  document.getElementById('browse-rooms-btn')!.addEventListener('click', browseRooms)
+
   const codeInput = document.getElementById('room-code-input') as HTMLInputElement
   const joinBtn = document.getElementById('join-room-btn')!
 
@@ -98,7 +105,7 @@ export function renderLobbyScreen(): void {
   })
 }
 
-function errorMessage(reason: string): string {
+export function errorMessage(reason: string): string {
   switch (reason) {
     case 'full':
       return 'Room is full'

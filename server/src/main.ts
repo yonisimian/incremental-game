@@ -35,6 +35,7 @@ import {
   getRoomCount,
   getRoomByPlayerId,
   roomSettings,
+  listPublicRooms,
 } from './matchmaking.js'
 import type { Room, RoomSnapshot } from './matchmaking.js'
 import { Match, type MatchOptions } from './match.js'
@@ -247,9 +248,9 @@ wss.on('connection', (ws: WebSocket) => {
       const { pair, finished } = result
       // A room match goes back to its room for the host to start again; a
       // quick match replays its settings straight away.
-      if (finished.roomCode !== null) {
-        const { roomCode: code, mode, goal, perkPick, lastPerks } = finished
-        reopenRoomForRematch(pair, { code, mode, goal, perkPick, lastPerks })
+      if (finished.room !== null) {
+        const { mode, goal, perkPick, lastPerks } = finished
+        reopenRoomForRematch(pair, { ...finished.room, mode, goal, perkPick, lastPerks })
         return
       }
       startMatch(
@@ -299,7 +300,9 @@ wss.on('connection', (ws: WebSocket) => {
       if (!code) return
       removeFromRematchQueue(data.id) // starting something else gives up a rematch
 
-      const result = joinRoom({ id: data.id, ws, name }, code)
+      const result = joinRoom({ id: data.id, ws, name }, code, {
+        fromBrowse: msg.fromBrowse === true,
+      })
       if (!result.ok) {
         send(ws, { type: 'ROOM_ERROR', reason: result.reason })
         return
@@ -316,6 +319,12 @@ wss.on('connection', (ws: WebSocket) => {
         result.room.players.filter((p) => p.id !== data.id),
         { type: 'ROOM_PLAYER_JOINED', name },
       )
+      return
+    }
+
+    // ── ROOM_BROWSE ──────────────────────────────────────────────
+    if (msg.type === 'ROOM_BROWSE') {
+      send(ws, { type: 'ROOM_LIST', rooms: listPublicRooms() })
       return
     }
 
@@ -346,6 +355,7 @@ wss.on('connection', (ws: WebSocket) => {
         mode: isAvailableMode(msg.mode) ? msg.mode : undefined,
         goal: msg.goal,
         perkPick: msg.perkPick,
+        visibility: msg.visibility,
       })
       if (!result.ok) return
 
@@ -454,14 +464,14 @@ function startBotMatch(
  * Register a match, wire up cleanup, and start it. `fromRoom` is the room a
  * room match was started from, so a rematch can reopen it.
  */
-function startMatch(match: Match, fromRoom?: Pick<Room, 'code' | 'goal'>): void {
+function startMatch(match: Match, fromRoom?: Pick<Room, 'code' | 'goal' | 'visibility'>): void {
   // Plain data only, so neither the room nor the match outlives its rematch window.
   const finished: Omit<FinishedMatch, 'lastPerks'> = {
     mode: match.mode,
     goal: fromRoom?.goal ?? match.goal,
     perkPick: match.perkPick,
     quickPick: match.quickPick,
-    roomCode: fromRoom?.code ?? null,
+    room: fromRoom ? { code: fromRoom.code, visibility: fromRoom.visibility } : null,
     seatTokens: match.getSeatTokens(),
   }
   for (const pid of match.getPlayerIds()) {

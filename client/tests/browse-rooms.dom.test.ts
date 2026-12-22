@@ -1,0 +1,202 @@
+// @vitest-environment happy-dom
+//
+// Browse rooms: the lobby button that opens it, the list of public rooms with
+// what a player needs to choose one, Join, the empty and error states, and the
+// host's Private / Public picker in the room. DOM tier because each failure is
+// a rendered node or a click not reaching its handler; the polling and the
+// join error flow are in game.test.ts, the listing rules in matchmaking.test.ts.
+
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getModeDefinition, getModeFlavor } from '@game/shared'
+import type { PublicRoom, RoomErrorReason, RoomSettings } from '@game/shared'
+import type { GameState } from '../src/game.js'
+
+const browseRooms = vi.fn()
+const joinPublicRoom = vi.fn()
+const leaveBrowse = vi.fn()
+const refreshRooms = vi.fn()
+const updateRoomSettings = vi.fn()
+
+vi.mock('../src/game.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/game.js')>()),
+  quickMatch: vi.fn(),
+  createRoom: vi.fn(),
+  joinRoom: vi.fn(),
+  browseRooms,
+  joinPublicRoom,
+  leaveBrowse,
+  refreshRooms,
+  updateRoomSettings,
+  getState: () => ({ playerName: '', roomError: null }),
+  setPlayerName: vi.fn(),
+}))
+
+let renderLobbyScreen: (typeof import('../src/ui/lobby.js'))['renderLobbyScreen']
+let renderBrowseScreen: (typeof import('../src/ui/browse.js'))['renderBrowseScreen']
+let updateBrowseScreen: (typeof import('../src/ui/browse.js'))['updateBrowseScreen']
+let renderRoomScreen: (typeof import('../src/ui/screens.js'))['renderRoomScreen']
+let updateRoomScreen: (typeof import('../src/ui/screens.js'))['updateRoomScreen']
+
+beforeAll(async () => {
+  // `ui/helpers.ts` resolves `#app` at import time, so it must exist first.
+  document.body.innerHTML = '<div id="app"></div>'
+  ;({ renderLobbyScreen } = await import('../src/ui/lobby.js'))
+  ;({ renderBrowseScreen, updateBrowseScreen } = await import('../src/ui/browse.js'))
+  ;({ renderRoomScreen, updateRoomScreen } = await import('../src/ui/screens.js'))
+})
+
+beforeEach(() => {
+  vi.clearAllMocks()
+})
+
+const timed = () => getModeDefinition('idler').goals.find((g) => g.type === 'timed')!
+
+function settings(overrides: Partial<RoomSettings> = {}): RoomSettings {
+  return {
+    mode: 'idler',
+    goal: { ...timed(), durationSec: 90 },
+    perkPick: { on: true, pick: 1, offered: 3 },
+    visibility: 'public',
+    ...overrides,
+  }
+}
+
+function browseState(
+  publicRooms: PublicRoom[] | null,
+  roomError: RoomErrorReason | null = null,
+): GameState {
+  return { publicRooms, roomError } as unknown as GameState
+}
+
+const rows = () => [...document.querySelectorAll<HTMLElement>('.browse-room')]
+const joinBtn = (code: string) =>
+  document.querySelector<HTMLButtonElement>(`.browse-join-btn[data-code="${code}"]`)!
+
+describe('lobby (DOM)', () => {
+  it('opens Browse rooms from its button', () => {
+    renderLobbyScreen()
+    document.getElementById('browse-rooms-btn')!.click()
+    expect(browseRooms).toHaveBeenCalledOnce()
+  })
+})
+
+describe('browse rooms screen (DOM)', () => {
+  it('shows a spinner until the first list arrives', () => {
+    renderBrowseScreen(browseState(null))
+    expect(document.getElementById('browse-loading')).not.toBeNull()
+    expect(rows()).toHaveLength(0)
+  })
+
+  it('lists each room with its host, mode, goal and perks', () => {
+    renderBrowseScreen(
+      browseState([
+        { code: 'AAAAAA', host: 'Alice', settings: settings() },
+        {
+          code: 'BBBBBB',
+          host: '',
+          settings: settings({ perkPick: { on: false, pick: 1, offered: 3 } }),
+        },
+      ]),
+    )
+    const [alice, unnamed] = rows()
+    const modeName = getModeFlavor(getModeDefinition('idler')).displayName
+    expect(alice.querySelector('.browse-room-host')!.textContent).toBe('Alice')
+    const details = alice.querySelector('.browse-room-settings')!.textContent
+    expect(details).toContain(modeName)
+    expect(details).toContain(timed().label)
+    expect(details).toContain('90s')
+    expect(details).toContain('Perks: Pick 1 of 3')
+    expect(unnamed.querySelector('.browse-room-host')!.textContent).toBe('Unnamed host')
+    expect(unnamed.querySelector('.browse-room-settings')!.textContent).toContain('Perks: Off')
+  })
+
+  it('keeps a host name as text', () => {
+    renderBrowseScreen(browseState([{ code: 'AAAAAA', host: '<img src=x>', settings: settings() }]))
+    expect(document.querySelector('.browse-room-host')!.textContent).toBe('<img src=x>')
+    expect(document.querySelector('.browse-room img')).toBeNull()
+  })
+
+  it('joins the clicked room, and disables its button until the answer', () => {
+    renderBrowseScreen(
+      browseState([
+        { code: 'AAAAAA', host: 'Alice', settings: settings() },
+        { code: 'BBBBBB', host: 'Bob', settings: settings() },
+      ]),
+    )
+    joinBtn('BBBBBB').click()
+    expect(joinPublicRoom).toHaveBeenCalledExactlyOnceWith('BBBBBB')
+    expect(joinBtn('BBBBBB').disabled).toBe(true)
+    expect(joinBtn('AAAAAA').disabled).toBe(false)
+  })
+
+  it('still joins after the list refreshes under it', () => {
+    renderBrowseScreen(browseState([]))
+    updateBrowseScreen(browseState([{ code: 'CCCCCC', host: 'Cat', settings: settings() }]))
+    joinBtn('CCCCCC').click()
+    expect(joinPublicRoom).toHaveBeenCalledExactlyOnceWith('CCCCCC')
+  })
+
+  it('says so when there are no public rooms', () => {
+    renderBrowseScreen(browseState([]))
+    expect(document.getElementById('browse-empty')!.textContent).toMatch(/No public rooms/u)
+  })
+
+  it('explains a join that lost its room', () => {
+    renderBrowseScreen(browseState([], 'full'))
+    expect(document.getElementById('browse-error')!.textContent).toMatch(/just filled up/u)
+    updateBrowseScreen(browseState([], 'not_found'))
+    expect(document.getElementById('browse-error')!.textContent).toMatch(/no longer open/u)
+  })
+
+  it('leaves an unchanged list alone on a poll', () => {
+    const state = browseState([{ code: 'AAAAAA', host: 'Alice', settings: settings() }])
+    renderBrowseScreen(state)
+    joinBtn('AAAAAA').click()
+    updateBrowseScreen(browseState([{ code: 'AAAAAA', host: 'Alice', settings: settings() }]))
+    // Same list: the row (and its pending, disabled button) is the same node.
+    expect(joinBtn('AAAAAA').disabled).toBe(true)
+  })
+
+  it('wires Back and Refresh', () => {
+    renderBrowseScreen(browseState([]))
+    document.getElementById('browse-refresh-btn')!.click()
+    document.getElementById('browse-back-btn')!.click()
+    expect(refreshRooms).toHaveBeenCalledOnce()
+    expect(leaveBrowse).toHaveBeenCalledOnce()
+  })
+})
+
+describe('room visibility (DOM)', () => {
+  function roomState(visibility: RoomSettings['visibility'], isRoomCreator = true): GameState {
+    return {
+      roomCode: 'ABC123',
+      roomSettings: settings({ visibility }),
+      roomPlayers: ['Me'],
+      isRoomCreator,
+    } as unknown as GameState
+  }
+
+  const chip = (v: string) =>
+    document.querySelector<HTMLButtonElement>(`.visibility-chip[data-visibility="${v}"]`)!
+
+  it('shows the host a new room as private, and switches it public on a click', () => {
+    renderRoomScreen(roomState('private'))
+    expect(chip('private').classList.contains('selected')).toBe(true)
+    expect(chip('public').getAttribute('aria-pressed')).toBe('false')
+    chip('public').click()
+    expect(updateRoomSettings).toHaveBeenCalledExactlyOnceWith({ visibility: 'public' })
+  })
+
+  it('redraws the picker when the visibility changes', () => {
+    renderRoomScreen(roomState('private'))
+    updateRoomScreen(roomState('public'))
+    expect(chip('public').classList.contains('selected')).toBe(true)
+    expect(document.getElementById('visibility-hint')!.textContent).toMatch(/Browse rooms/u)
+  })
+
+  it('shows the guest the visibility without a picker', () => {
+    renderRoomScreen(roomState('public', false))
+    expect(document.getElementById('visibility-chips')).toBeNull()
+    expect(document.getElementById('visibility-value')!.textContent).toMatch(/Public/u)
+  })
+})

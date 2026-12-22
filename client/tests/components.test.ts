@@ -60,6 +60,7 @@ function makeIdlerState(playerOverrides: Partial<GameState['player']> = {}): Gam
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 
