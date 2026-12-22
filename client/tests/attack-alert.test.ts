@@ -71,6 +71,7 @@ const roundStart: RoundStartMessage = {
   opponentName: '',
   vsBot: false,
   serverTime: Date.now(),
+  perks: [],
 }
 
 /** A snapshot at `gameSec` carrying `incomingAttacks` (absent when omitted). */

@@ -36,4 +36,8 @@ function apply(p: GeneratorCostParams): GeneratorCostOutput {
   }
 }
 
-export const generatorCost: EffectDef<GeneratorCostParams> = { schema, apply }
+export const generatorCost: EffectDef<GeneratorCostParams> = {
+  schema,
+  apply,
+  hosts: ['mode', 'upgrade', 'perk'],
+}

@@ -908,7 +908,7 @@ describe('pactCostFactors (the stamped read)', () => {
 describe('prices under a pact discount', () => {
   it('quotes and charges the discounted integer for an upgrade', () => {
     const owner = stamped(player({ signed: ['p-research'] }), player({ upgrades: { 'u-flat': 1 } }))
-    const quoted = getUpgradeNextCost(U_FLAT, 0, upgradeCostFactors(owner, 'u-flat')).r0
+    const quoted = getUpgradeNextCost(U_FLAT, 0, upgradeCostFactors(owner, MODE, 'u-flat')).r0
     expect(quoted).toBe(75)
     const before = owner.resources.r0
     applyPurchase(owner, 'u-flat', MODE)
@@ -934,11 +934,13 @@ describe('prices under a pact discount', () => {
     expect(owner.incomingCostFactors).toEqual([{ scope: 'upgrade', costFactor: 1.25 }])
     // The partner is ahead on `u-flat` and on the attack's unlock node.
     expect(owner.pactCostFactors?.map((f) => f.id)).toEqual(['u-flat', 'arm-a-tariff'])
-    const factors = upgradeCostFactors(owner, 'u-flat')
+    const factors = upgradeCostFactors(owner, MODE, 'u-flat')
     expect(factors.costFactor).toBeCloseTo(0.9375)
     expect(getUpgradeNextCost(U_FLAT, 0, factors)).toEqual({ r0: 94 })
     // The un-mirrored upgrade still pays the full tariff.
-    expect(getUpgradeNextCost(U_EXPO, 0, upgradeCostFactors(owner, 'u-expo'))).toEqual({ r0: 125 })
+    expect(getUpgradeNextCost(U_EXPO, 0, upgradeCostFactors(owner, MODE, 'u-expo'))).toEqual({
+      r0: 125,
+    })
   })
 
   it('folds into the generator buy map and stays out of the sell map', () => {

@@ -34,4 +34,8 @@ function apply(p: BaseModifierParams): BaseModifierOutput {
   return { kind: 'baseModifier', stage: p.stage, field: p.field, value: p.value }
 }
 
-export const baseModifier: EffectDef<BaseModifierParams> = { schema, apply }
+export const baseModifier: EffectDef<BaseModifierParams> = {
+  schema,
+  apply,
+  hosts: ['mode', 'upgrade', 'perk'],
+}

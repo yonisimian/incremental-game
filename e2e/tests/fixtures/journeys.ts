@@ -8,12 +8,37 @@ export type GoalSetup =
   | { readonly type: 'buy-upgrade' }
   | { readonly type: 'random' }
 
-export async function createRoom(player: GamePlayer, goal?: GoalSetup): Promise<string> {
+/**
+ * Create a room. Rooms default to perks off here, so a journey starts every
+ * player from the same state; a test of the perk pick turns them on (the room's
+ * own default, pick 1 of 3).
+ */
+export async function createRoom(
+  player: GamePlayer,
+  goal?: GoalSetup,
+  perks = false,
+): Promise<string> {
   await player.page.getByRole('button', { name: /Create Room/u }).click()
   const code = player.page.locator('#room-code')
   await expect(code).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/u)
   if (goal) await configureGoal(player.page, goal)
+  await setPerks(player.page, perks)
   return (await code.textContent())!
+}
+
+/** Turn the room's perk pick on or off with the creator's toggle. */
+async function setPerks(page: Page, on: boolean): Promise<void> {
+  const toggle = page.locator('#perk-toggle')
+  if ((await toggle.getAttribute('aria-pressed')) !== String(on)) await toggle.click()
+  await expect(toggle).toHaveAttribute('aria-pressed', String(on))
+}
+
+/** On the perk pick screen, confirm the preselected perks, else take the first offered. */
+export async function pickPerks(page: Page): Promise<void> {
+  const confirm = page.locator('#perk-confirm-btn')
+  const cards = page.locator('#perk-cards .perk-card')
+  for (let i = 0; !(await confirm.isEnabled()); i++) await cards.nth(i).click()
+  await confirm.click()
 }
 
 export async function configureGoal(page: Page, goal: GoalSetup): Promise<void> {
@@ -42,8 +67,17 @@ export async function startRoom(creator: GamePlayer): Promise<void> {
   await creator.page.locator('#room-start-btn').click()
 }
 
+/**
+ * Wait for the round. A match with a perk pick (every quick match on a mode
+ * with perks) stops on the pick screen first; confirm a pick there unless the
+ * test already has, which locks the cards until the round starts.
+ */
 export async function waitForPlaying(player: GamePlayer, timeout = 12_000): Promise<void> {
-  await expect(player.page.locator('.playing-screen')).toBeVisible({ timeout })
+  const playing = player.page.locator('.playing-screen')
+  const pickable = player.page.locator('#perk-cards .perk-card:enabled').first()
+  await expect(playing.or(pickable)).toBeVisible({ timeout })
+  if (await pickable.isVisible()) await pickPerks(player.page)
+  await expect(playing).toBeVisible({ timeout })
 }
 
 export async function waitForEnded(player: GamePlayer, timeout = 20_000): Promise<void> {

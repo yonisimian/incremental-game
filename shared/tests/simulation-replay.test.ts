@@ -349,3 +349,46 @@ describe('strategy format — recorded sections', () => {
     ])
   })
 })
+
+// ─── Perks ───────────────────────────────────────────────────────────
+
+describe('simulate — perks', () => {
+  // `rich` starts with the 10 r0 that g0 costs; `fast` doubles passive r0.
+  const perked: ModeDefinition = {
+    ...mode,
+    perks: [
+      { id: 'rich', start: { resources: { r0: 10 } } },
+      {
+        id: 'fast',
+        effects: [{ type: 'baseModifier', stage: 'multiplicative', field: 'r0', value: 2 }],
+      },
+    ],
+  }
+  const buyG0 = [{ kind: 'buy_generator' as const, generatorId: 'g0' }]
+
+  it('starts the run with the perks’ grants and effects', () => {
+    expect(fireTime(run(strat(buyG0), 'asap', perked), 'gen:g0')).toBe(5)
+    expect(fireTime(run(strat(buyG0, { perks: ['rich'] }), 'asap', perked), 'gen:g0')).toBe(0)
+    expect(fireTime(run(strat(buyG0, { perks: ['fast'] }), 'asap', perked), 'gen:g0')).toBe(2.5)
+  })
+
+  it('carries a seat’s perks from the match log', () => {
+    const log = makeLog()
+    log.players[0].perks = ['rich']
+    expect(matchLogToStrategy(log, 0).perks).toEqual(['rich'])
+    expect(matchLogToStrategy(log, 1).perks).toBeUndefined()
+  })
+
+  it('round-trips perks through the save format, right after the mode', () => {
+    const strategy = strat(buyG0, { perks: ['rich', 'fast'] })
+    const json = serializeStrategy(strategy)
+    expect(Object.keys(JSON.parse(json))).toEqual(['version', 'name', 'mode', 'perks', 'actions'])
+    expect(parseStrategy(JSON.parse(json))).toEqual(strategy)
+  })
+
+  it('reports unknown and repeated perks against the mode', () => {
+    expect(
+      validateStrategyForMode(strat([], { perks: ['rich', 'ghost', 'rich'] }), perked),
+    ).toEqual(['perks: unknown perk "ghost"', 'perks: "rich" listed twice'])
+  })
+})

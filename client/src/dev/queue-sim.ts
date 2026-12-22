@@ -49,6 +49,8 @@ import {
   modeDefOf,
   moveAction,
   pactOptions,
+  perkOptions,
+  setStrategyPerk,
   resourceOptions,
   upgradeOptions,
 } from './queue-model.js'
@@ -116,6 +118,7 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
 
   const listEl = pane.querySelector<HTMLDivElement>('#q-list')!
   const nameInput = pane.querySelector<HTMLInputElement>('#q-name')!
+  const perksEl = pane.querySelector<HTMLDivElement>('#q-perks')!
   const tableBody = pane.querySelector<HTMLTableSectionElement>('#q-rows')!
   const kindSelect = pane.querySelector<HTMLSelectElement>('#q-kind')!
   const paramsEl = pane.querySelector<HTMLDivElement>('#q-params')!
@@ -222,8 +225,33 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
     })
   }
 
+  /** One checkbox per perk the mode defines; none (and no row) without perks. */
+  function renderPerks(): void {
+    const options = perkOptions(mode)
+    perksEl.replaceChildren()
+    perksEl.classList.toggle('hidden', options.length === 0)
+    if (options.length === 0) return
+    const title = document.createElement('span')
+    title.textContent = 'Perks'
+    perksEl.append(title)
+    const held = new Set(current().perks)
+    for (const option of options) {
+      const label = document.createElement('label')
+      const cb = document.createElement('input')
+      cb.type = 'checkbox'
+      cb.checked = held.has(option.value)
+      cb.dataset.perk = option.value
+      cb.addEventListener('change', () => {
+        setStrategyPerk(current(), mode, option.value, cb.checked)
+      })
+      label.append(cb, ` ${option.label}`)
+      perksEl.append(label)
+    }
+  }
+
   function renderEditor(): void {
     nameInput.value = current().name
+    renderPerks()
     tableBody.innerHTML = ''
     const actions = current().actions
     actions.forEach((action, i) => {
@@ -1008,6 +1036,7 @@ function layout(): string {
       </aside>
       <div class="q-editor">
         <label class="q-name-label">Name <input id="q-name" type="text" /></label>
+        <div class="q-perks" id="q-perks"></div>
         <table class="q-table">
           <thead>
             <tr><th>#</th><th>Kind</th><th>Target</th><th>Params</th><th></th></tr>

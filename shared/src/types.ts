@@ -112,6 +112,30 @@ export interface UpgradeDefinition {
   readonly effects?: readonly EffectRef[]
 }
 
+/**
+ * What a perk grants once, on top of the mode's starting state: extra
+ * resources, generator copies and owned upgrade levels. Applied by
+ * `createInitialState`; after that they are ordinary holdings.
+ */
+export interface PerkStart {
+  readonly resources?: Readonly<Record<string, number>>
+  readonly generators?: Readonly<Record<string, number>>
+  readonly upgrades?: Readonly<Record<string, number>>
+}
+
+/**
+ * A perk: a bonus a player picks before the round and holds for all of it.
+ * `start` is granted once at round start; `effects` are held for the whole
+ * round, as if the perk were an upgrade owned at level 1 (only effects allowed
+ * on the `'perk'` host). At least one of the two. Display data lives in
+ * `PerkFlavor`.
+ */
+export interface PerkDefinition {
+  readonly id: string
+  readonly start?: PerkStart
+  readonly effects?: readonly EffectRef[]
+}
+
 /** Static definition of a generator building (repeatable, scaling cost). */
 export interface GeneratorDefinition {
   readonly id: string
@@ -285,6 +309,11 @@ export interface PlayerState {
   generatorCostBases?: Record<string, number>
   /** Active attacks that have been paid for and are waiting out their preparation. */
   pendingAttacks: PendingAttack[]
+  /**
+   * The perks this player picked before the round (see `PerkDefinition`),
+   * fixed for the whole round. Absent = none.
+   */
+  perks?: readonly string[]
   /**
    * Cost inflation the opponent's unlocked passive attacks currently inflict on
    * this player, stamped by the server (see `collectEnemyCostFactors`). Absent

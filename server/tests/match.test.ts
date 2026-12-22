@@ -136,7 +136,7 @@ describe('Match', () => {
   /** Create a bot match (pause is bot-only) and advance into the playing phase. */
   function enterPlayingVsBot() {
     const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', TIMED_GOAL, {
-      decide: () => [],
+      bot: { decide: () => [] },
     })
     m.start()
     vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
@@ -3085,6 +3085,8 @@ describe('Match', () => {
       const limited: ModeDefinition = {
         ...patched,
         generators: patched.generators.map((g) => (g.id === 'g0' ? { ...g, limit: 1 } : g)),
+        // Perk grants count against the cap, so drop the copies they hand out.
+        perks: patched.perks?.map((p) => ({ ...p, start: { ...p.start, generators: {} } })),
       }
       validateModeDefinition('idler', limited)
       registerMode('idler', limited)

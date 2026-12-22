@@ -78,6 +78,7 @@ export function toModeDefinition(tree: TreeFile, name = 'tree'): ModeDefinition 
     // upgrade's and attack's `effects`. Assigned only when non-empty so the
     // result stays minimal.
     ...(tree.startingEffects.length > 0 ? { effects: tree.startingEffects } : {}),
+    ...(tree.perks.length > 0 ? { perks: tree.perks } : {}),
   }
   validateModeDefinition(name, def)
   return def

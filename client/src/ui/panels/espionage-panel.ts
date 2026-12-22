@@ -1,13 +1,15 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { formatNumber } from '../format-number.js'
-import { describePurchaseTarget, formatPercentChange, formatTime } from '../helpers.js'
+import { describePurchaseTarget, escapeAttr, formatPercentChange, formatTime } from '../helpers.js'
 import { countdownSpan, counterAttr } from '../counters.js'
 import {
   enemyDataKeysFor,
   ENEMY_DATA_CPS_KEY,
   ENEMY_DATA_PURCHASES_KEY,
+  ENEMY_DATA_PERKS_KEY,
   getModeDefinition,
+  getPerkFlavor,
   getModeFlavor,
   getGeneratorIcon,
   getGeneratorName,
@@ -228,6 +230,33 @@ function renderActivity(state: Readonly<GameState>): string {
 }
 
 /**
+ * The perks the opponent took before the round, unlocked via
+ * `accessEnemyData: perks` — the only way to learn them, since the pick screen
+ * shows that the opponent is ready but never what they chose.
+ */
+function renderPerks(state: Readonly<GameState>, flavor: ModeFlavor): string {
+  const perks = state.opponent.perks ?? []
+  const body =
+    perks.length === 0
+      ? `<p class="espionage-feed-empty">No perks.</p>`
+      : `<table class="espionage-table"><tbody>${perks
+          .map((id) => {
+            const perk = getPerkFlavor(flavor, id)
+            return `
+              <tr>
+                <td class="espionage-res-name">${escapeAttr(perk.icon)} ${escapeAttr(perk.name)}</td>
+              </tr>`
+          })
+          .join('')}</tbody></table>`
+  return `
+    <section class="espionage-section">
+      <h3 class="espionage-heading">Enemy Perks</h3>
+      ${body}
+    </section>
+  `
+}
+
+/**
  * The feed row's text for one purchase, gated by how much intel the viewer has
  * unlocked. The server only sends the fields each tier permits, so we render the
  * most specific form the event carries:
@@ -295,6 +324,7 @@ function renderEspionage(state: Readonly<GameState>): string {
     .filter((r) => r.amount || r.rate)
   const cps = hasEnemyDataAccess(state.player, modeDef, ENEMY_DATA_CPS_KEY)
   const purchases = hasEnemyDataAccess(state.player, modeDef, ENEMY_DATA_PURCHASES_KEY)
+  const perks = hasEnemyDataAccess(state.player, modeDef, ENEMY_DATA_PERKS_KEY)
   // Stockpiles and per-second rates are projected by the server into the
   // redacted opponent view — only the keys this viewer has unlocked are present
   // (the opponent's full state is never sent), so we read them directly.
@@ -302,10 +332,10 @@ function renderEspionage(state: Readonly<GameState>): string {
   // Incoming attacks are not intel — they're reported whether or not any
   // espionage is researched, so they lead, and they survive the locked state.
   const incoming = renderIncomingDebuffs(state, flavor)
-  if (rows.length === 0 && !cps && !purchases) return `${incoming}${renderLocked()}`
+  if (rows.length === 0 && !cps && !purchases && !perks) return `${incoming}${renderLocked()}`
   const resources =
     rows.length > 0 ? renderResources(state, flavor, rows, state.opponent.rates) : ''
-  return `${incoming}${resources}${cps ? renderActivity(state) : ''}${purchases ? renderPurchases(state, flavor) : ''}`
+  return `${incoming}${resources}${cps ? renderActivity(state) : ''}${perks ? renderPerks(state, flavor) : ''}${purchases ? renderPurchases(state, flavor) : ''}`
 }
 
 // ─── Espionage Panel ─────────────────────────────────────────────────

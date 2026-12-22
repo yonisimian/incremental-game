@@ -65,6 +65,7 @@ const roundStart: RoundStartMessage = {
   opponentName: '',
   vsBot: false,
   serverTime: Date.now(),
+  perks: [],
 }
 
 function stateUpdate(attackEvents: AttackEvent[]): StateUpdateMessage {

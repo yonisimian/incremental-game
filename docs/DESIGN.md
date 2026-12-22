@@ -708,7 +708,7 @@ Every ability that affects currency falls into exactly one **effect type**:
 | **Upgrade tree** | Direct | During match | Purchasable bonuses with dependency edges. Can be generate, transmute, or sabotage. |
 | **Tiers** | Direct | During match | Passive auto-generators bought with currency. Each tier produces more than the last. Always generate-type. |
 | **Ability cards** | Direct | Pre-match + match | Chosen before the match from a limited hand. Activatable during the round. Can be any effect type. |
-| **Perks** | Meta | Pre-match | Passive amplifiers chosen before the match. Multiply or enhance other systems rather than producing currency. |
+| **Perks** | Meta | Pre-match | Picked before the match from one offer shared by both players. A perk grants something once at the start (resources, generators, upgrade levels) and/or holds effects all round, like an upgrade owned at level 1. The opponent's perks stay hidden unless spied on. |
 | **Prestige** | Meta | Mid-match | Voluntary currency reset in exchange for permanent multipliers for the rest of the round. |
 
 **Direct** systems produce, convert, or destroy currency. **Meta** systems amplify direct systems.
@@ -749,7 +749,7 @@ base income
   │
   ├─► ability cards (varies)     generate / transmute / sabotage
   │
-  ├─► perks (multiplicative)     ×1.1 to specific types or classes
+  ├─► perks (varies)             held like an upgrade owned at level 1
   │
   ├─► prestige (multiplicative)  ×P global multiplier
   │
@@ -785,8 +785,8 @@ Phase 5 ─ Sabotage abilities
 Phase 6 ─ Prestige
            └─ Mid-match reset. Needs enough content that resetting is a real trade.
 
-Phase 7 ─ Perks
-           └─ Multiplicative meta-layer. The things they multiply must exist first.
+Phase 7 ✅ Perks
+           └─ Pre-match pick from a shared offer. Start grants and held effects.
 
 Phase 8 ─ Card classes (randomizers, rhythmicals)
            └─ Flavor and variety. Perks can now target specific classes.

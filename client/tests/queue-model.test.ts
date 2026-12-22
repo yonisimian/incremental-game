@@ -8,7 +8,9 @@ import {
   generatorOptions,
   makeEmptyStrategy,
   moveAction,
+  perkOptions,
   resourceOptions,
+  setStrategyPerk,
   upgradeOptions,
 } from '../src/dev/queue-model.js'
 import type { Strategy } from '../src/dev/strategies.js'
@@ -177,5 +179,40 @@ describe('enumerationToQueue', () => {
       ],
     }
     expect(enumerationToQueue(legacy, 'idler').actions).toEqual([{ kind: 'buy', upgradeId: 'u0' }])
+  })
+})
+
+describe('strategy perks', () => {
+  const perked: ModeDefinition = {
+    ...mode,
+    perks: [
+      { id: 'rich', start: { resources: { r0: 10 } } },
+      { id: 'fast', start: { resources: { r1: 5 } } },
+    ],
+    flavors: mode.flavors.map((f) => ({
+      ...f,
+      perks: [
+        { id: 'rich', name: 'Rich', icon: '💰', description: '' },
+        { id: 'fast', name: 'Fast', icon: '⚡', description: '' },
+      ],
+    })),
+  }
+
+  it('offers one option per perk, in tree order, and none without perks', () => {
+    expect(perkOptions(perked)).toEqual([
+      { value: 'rich', label: '💰 Rich' },
+      { value: 'fast', label: '⚡ Fast' },
+    ])
+    expect(perkOptions(mode)).toEqual([])
+  })
+
+  it('keeps the selection in tree order, and drops the field when emptied', () => {
+    const strategy = makeEmptyStrategy('s', 'idler')
+    setStrategyPerk(strategy, perked, 'fast', true)
+    setStrategyPerk(strategy, perked, 'rich', true)
+    expect(strategy.perks).toEqual(['rich', 'fast'])
+    setStrategyPerk(strategy, perked, 'rich', false)
+    setStrategyPerk(strategy, perked, 'fast', false)
+    expect('perks' in strategy).toBe(false)
   })
 })

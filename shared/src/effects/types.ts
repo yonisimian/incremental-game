@@ -10,6 +10,18 @@ import type { BatteryBandSide } from './seed/battery-band.js'
 import type { AttackStat, AttackStatOp } from './seed/attack-stat.js'
 
 /**
+ * Output of the `upgradeCost` effect: every upgrade in `category` costs
+ * `costFactor` times its price. Consumed by `upgradeCostFactors`.
+ */
+export interface UpgradeCostOutput {
+  readonly kind: 'upgradeCost'
+  /** The category whose upgrades get cheaper (matches `UpgradeDefinition.category`). */
+  readonly category: string
+  /** Multiplies the price at every level (e.g. `0.75` = 25% cheaper). */
+  readonly costFactor: number
+}
+
+/**
  * A reduction to a generator's cost curve, emitted by a cost-track effect.
  *
  * Unlike a {@link Modifier} (which feeds the production pipeline), this output
@@ -536,6 +548,7 @@ export type EffectOutput =
   | Modifier
   | BaseModifierOutput
   | GeneratorCostOutput
+  | UpgradeCostOutput
   | PanelUnlockOutput
   | GeneratorUnlockOutput
   | SystemUnlockOutput
@@ -597,6 +610,13 @@ export type EffectHost =
   | 'activeAttack'
   | 'passivePact'
   | 'activePact'
+  /**
+   * A perk, held all round at level 1. Opt-in: only effects whose collector
+   * walks `forEachHeldEffectSource` (static production and cost bonuses) list
+   * it, since an unlock, slot or time effect on a perk would be read by code
+   * that never looks at perks.
+   */
+  | 'perk'
 
 /**
  * A registered effect: a zod schema describing its params, plus how to turn

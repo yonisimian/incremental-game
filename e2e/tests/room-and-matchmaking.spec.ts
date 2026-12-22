@@ -7,6 +7,7 @@ import {
   startBotMatch,
   startRoom,
   startRoomMatch,
+  waitForEnded,
   waitForPlaying,
 } from './fixtures/journeys.js'
 import { WireObserver } from './fixtures/wire-observer.js'
@@ -53,7 +54,7 @@ test('ROOM-03 creator configures all goals and exact settings reach both players
   await expect(creator.page.locator('[data-goal-type="buy-upgrade"]')).toHaveClass(/selected/u)
   await configureGoal(creator.page, { type: 'random' })
   await expect(creator.page.locator('[data-goal-type="random"]')).toHaveClass(/selected/u)
-  await expect(creator.page.locator('#room-settings input')).toHaveCount(0)
+  await expect(creator.page.locator('#goal-target-input, #goal-duration-input')).toHaveCount(0)
   await configureGoal(creator.page, { type: 'target-score', target: 5 })
   await expect(creator.page.locator('#goal-target-input')).toHaveValue('10')
 
@@ -177,4 +178,139 @@ test('BOT-02 bot request preserves exact room settings', async ({ players }) => 
 
   await expect(player.page.locator('#player-bar-score')).toContainText('/ 500')
   await expect(player.page.locator('#pause-btn')).toBeVisible()
+})
+
+test('PERK-01 a room pick offers both the same perks and starts each with their own', async ({
+  players,
+}) => {
+  const creator = await players.create('Perk-A')
+  const joiner = await players.create('Perk-B')
+  await Promise.all([creator.open(), joiner.open()])
+  const code = await createRoom(creator, { type: 'timed', durationSec: 30 }, true)
+  await joinRoom(joiner, code)
+  await expect(joiner.page.locator('#perk-pick-value')).toHaveText('Pick 1 of 3')
+  await startRoom(creator)
+
+  await expect(creator.page.locator('.perks-screen')).toBeVisible()
+  await expect(joiner.page.locator('.perks-screen')).toBeVisible()
+  const offerOf = async (player: typeof creator) =>
+    player.page
+      .locator('#perk-cards .perk-card')
+      .evaluateAll((cards) => cards.map((card) => (card as HTMLElement).dataset.perk))
+  const offer = await offerOf(creator)
+  expect(offer).toHaveLength(3)
+  expect(await offerOf(joiner)).toEqual(offer)
+
+  // Confirm waits for a selection; the opponent learns only that you're ready.
+  await expect(creator.page.locator('#perk-confirm-btn')).toBeDisabled()
+  await creator.page.locator(`[data-perk="${offer[0]}"]`).click()
+  await creator.page.locator('#perk-confirm-btn').click()
+  await expect(creator.page.locator('#perk-status')).toHaveText('Waiting for your opponent…')
+  await expect(joiner.page.locator('#perk-status')).toHaveText('Your opponent is ready')
+  await joiner.page.locator(`[data-perk="${offer[1]}"]`).click()
+  await joiner.page.locator('#perk-confirm-btn').click()
+
+  await Promise.all([waitForPlaying(creator), waitForPlaying(joiner)])
+  await expect(creator.page.locator(`#perk-row [data-perk="${offer[0]}"]`)).toBeVisible()
+  await expect(creator.page.locator(`#perk-row [data-perk="${offer[1]}"]`)).toHaveCount(0)
+  await expect(joiner.page.locator(`#perk-row [data-perk="${offer[1]}"]`)).toBeVisible()
+})
+
+test('PERK-02 a quick match against the bot waits on the human pick', async ({ players }) => {
+  const player = await players.create('Perk-Bot')
+  const wire = new WireObserver(player.page)
+  await player.open()
+  await player.page.getByRole('button', { name: /Quick Match/u }).click()
+  await player.page.locator('#bot-btn').click()
+
+  await expect(player.page.locator('.perks-screen')).toBeVisible()
+  // The bot answers its offer at once.
+  await expect(player.page.locator('#perk-status')).toHaveText('Your opponent is ready')
+  expect(wire.received('ROUND_START')).toHaveLength(0)
+  // A quick match opens with a random perk selected: Confirm keeps it.
+  const offer = wire.received('PERK_OFFER').at(-1) as { offer: string[]; preselected: string[] }
+  expect(offer.preselected).toHaveLength(1)
+  await expect(player.page.locator(`[data-perk="${offer.preselected[0]}"]`)).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await player.page.locator('#perk-confirm-btn').click()
+  await waitForPlaying(player)
+  const perks = (wire.received('ROUND_START').at(-1) as { perks?: string[] }).perks
+  expect(perks).toEqual(offer.preselected)
+})
+
+test('PERK-03 the host sets the perk pick and the joiner sees it, clamped', async ({ players }) => {
+  const creator = await players.create('Perk-Host')
+  const joiner = await players.create('Perk-Guest')
+  await Promise.all([creator.open(), joiner.open()])
+  const code = await createRoom(creator, undefined, true)
+  await joinRoom(joiner, code)
+  const shown = joiner.page.locator('#perk-pick-value')
+  const commit = async (id: string, value: string): Promise<void> => {
+    const input = creator.page.locator(id)
+    await input.fill(value)
+    await input.dispatchEvent('change')
+  }
+
+  await commit('#perk-offered-input', '5')
+  await expect(shown).toHaveText('Pick 1 of 5')
+  await commit('#perk-pick-input', '2')
+  await expect(shown).toHaveText('Pick 2 of 5')
+  // A pick above the offer keeps every offered perk.
+  await commit('#perk-pick-input', '9')
+  await expect(creator.page.locator('#perk-pick-input')).toHaveValue('5')
+  await expect(shown).toHaveText('Pick 5 of 5')
+  // Lowering the offer pulls the pick down with it.
+  await commit('#perk-offered-input', '3')
+  await expect(shown).toHaveText('Pick 3 of 3')
+
+  await creator.page.locator('#perk-toggle').click()
+  await expect(shown).toHaveText('Off')
+  await expect(creator.page.locator('#perk-pick-input')).toBeDisabled()
+})
+
+test('PERK-04 a rematch offers the same perks, each player’s last pick selected', async ({
+  players,
+}) => {
+  const creator = await players.create('Again-A')
+  const joiner = await players.create('Again-B')
+  const creatorWire = new WireObserver(creator.page)
+  const joinerWire = new WireObserver(joiner.page)
+  const lastOffer = (wire: WireObserver) =>
+    wire.received('PERK_OFFER').at(-1) as { offer: string[]; preselected: string[] }
+  await Promise.all([creator.open(), joiner.open()])
+  const code = await createRoom(creator, { type: 'timed', durationSec: 60 }, true)
+  await joinRoom(joiner, code)
+  await startRoom(creator)
+  await expect(joiner.page.locator('.perks-screen')).toBeVisible()
+  const offer = lastOffer(joinerWire).offer
+  await creator.page.locator(`[data-perk="${offer[0]}"]`).click()
+  await creator.page.locator('#perk-confirm-btn').click()
+  await joiner.page.locator(`[data-perk="${offer[1]}"]`).click()
+  await joiner.page.locator('#perk-confirm-btn').click()
+  await Promise.all([waitForPlaying(creator), waitForPlaying(joiner)])
+  await resign(creator.page)
+  await Promise.all([waitForEnded(creator), waitForEnded(joiner)])
+
+  await creator.page.locator('#rematch-btn').click()
+  await joiner.page.locator('#rematch-btn').click()
+  await startRoom(creator)
+  await expect(creator.page.locator('.perks-screen')).toBeVisible()
+  await expect(joiner.page.locator('.perks-screen')).toBeVisible()
+  expect(lastOffer(creatorWire)).toMatchObject({ offer, preselected: [offer[0]] })
+  expect(lastOffer(joinerWire)).toMatchObject({ offer, preselected: [offer[1]] })
+  await expect(joiner.page.locator(`[data-perk="${offer[1]}"]`)).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await Promise.all([waitForPlaying(creator), waitForPlaying(joiner)])
+  await resign(creator.page)
+  await Promise.all([waitForEnded(creator), waitForEnded(joiner)])
+
+  // The guest takes the bot instead and sits first now, still on their own pick.
+  await joiner.page.locator('#rematch-btn').click()
+  await joiner.page.locator('#bot-btn').click()
+  await expect(joiner.page.locator('.perks-screen')).toBeVisible()
+  expect(lastOffer(joinerWire)).toMatchObject({ offer, preselected: [offer[1]] })
 })

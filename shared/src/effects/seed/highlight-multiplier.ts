@@ -42,4 +42,8 @@ function apply(
   }
 }
 
-export const highlightMultiplier: EffectDef<HighlightMultiplierParams> = { schema, apply }
+export const highlightMultiplier: EffectDef<HighlightMultiplierParams> = {
+  schema,
+  apply,
+  hosts: ['mode', 'upgrade', 'perk'],
+}
