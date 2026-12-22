@@ -2113,6 +2113,33 @@ kbd {
   color: var(--accent);
 }
 
+/* An attack's or active pact's prepare time, duration and cooldown, always shown. */
+.timing-chips {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.1rem;
+}
+
+.timing-chip {
+  padding: 0 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--text-muted, var(--text));
+}
+
+/* An upgrade moved this timing off the authored value — the stat line's accent. */
+.timing-chip--changed {
+  border-color: var(--accent);
+  font-weight: 600;
+  color: var(--accent);
+}
+
 .attack-status--preparing {
   color: var(--gold);
 }

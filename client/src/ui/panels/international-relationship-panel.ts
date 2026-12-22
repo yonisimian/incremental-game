@@ -31,7 +31,8 @@ import { countdownSpan } from '../counters.js'
 import { patchChildren } from '../patch-dom.js'
 import { pactDiscountTexts, pactWorthText } from '../pact-worth.js'
 import { pactLifecycle } from '../lifecycle.js'
-import { renderSlotCostBadge, renderSlotsBadge } from '../components.js'
+import { renderSlotCostBadge, renderSlotsBadge, renderTimingChips } from '../components.js'
+import type { TimingChip } from '../components.js'
 
 /** Cache of last rendered HTML to avoid unnecessary DOM churn on update(). */
 let prevHtml = ''
@@ -128,9 +129,22 @@ function renderPactCost(
 }
 
 /**
+ * An active pact's timings as chips, the attack card's way: how long its
+ * window stays open, and how long it rests after (only for a pact that rests).
+ * No upgrade moves either, so neither is ever marked as changed.
+ */
+function renderPactTimings(pact: PactDefinition): string {
+  const chips: TimingChip[] = []
+  if (pact.durationSec !== undefined) chips.push({ kind: 'duration', sec: pact.durationSec })
+  if (pact.cooldownSec !== undefined) chips.push({ kind: 'cooldown', sec: pact.cooldownSec })
+  return renderTimingChips(chips)
+}
+
+/**
  * One active-pact card: a button with the attack card's lifecycle — active
  * (window open: countdown plus what it is worth now), cooling down (the rest
- * after it), blocked, short of the cost, or the price. A click activates it.
+ * after it), blocked, short of the cost, or the price — with its timing chips
+ * last. A click activates it.
  */
 function renderActiveCard(
   state: Readonly<GameState>,
@@ -162,6 +176,7 @@ function renderActiveCard(
         ${desc ? `<span class="pact-desc">${desc}</span>` : ''}
         ${status}
         ${sharedWindowLines(state, modeDef, pact, 'Enemy’s treaty active for {}s')}
+        ${renderPactTimings(pact)}
       </button>
     </li>
   `

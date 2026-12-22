@@ -29,10 +29,11 @@ import type {
   ModeDefinition,
   ModeFlavor,
 } from '@game/shared'
-import { formatDecimal, formatMultiplier, formatNumber } from '../format-number.js'
+import { formatMultiplier, formatNumber } from '../format-number.js'
 import { countdownSpan } from '../counters.js'
 import { patchChildren } from '../patch-dom.js'
-import { renderSlotCostBadge, renderSlotsBadge } from '../components.js'
+import { renderSlotCostBadge, renderSlotsBadge, renderTimingChips } from '../components.js'
+import type { TimingChip } from '../components.js'
 import { formatCostSum } from '../helpers.js'
 import { attackLifecycle } from '../lifecycle.js'
 
@@ -80,43 +81,51 @@ function renderShortfall(
 }
 
 /**
- * The attack's *current* numbers, where owned `attackStat` upgrades have moved
- * them off the authored ones.
+ * The attack's power, where owned `attackStat` upgrades have moved it off the
+ * authored `1`.
  *
  * The authored description keeps describing the attack's shape ("Steal 10% of the
- * enemy's wood"); this line carries what the multipliers make of it, so a card
+ * enemy's wood"); this line carries what the multiplier makes of it, so a card
  * can't read as though the upgrade did nothing. `prepareCost` is deliberately
- * absent — the cost row above already quotes the discounted price, so repeating
- * it as a factor would say the same thing twice.
+ * absent — the cost row above already quotes the discounted price — and so are
+ * the timings, which the chips below quote (see `renderTimings`).
  *
- * The delay is reported as **resolved seconds**, not as a factor: an `offset`
- * stat shifts it in seconds, which no multiplier can express, and the number a
- * player acts on is the wait itself. The debuff window (`durationSec`) and the
- * cooldown (`cooldownSec`) are reported the same way, for the same reason.
- *
- * Only `power` is shown for a **passive** attack. A passive attack is never
- * activated, so it has neither a prepare cost nor a prepare delay
- * (`validateModeDefinition` forbids it from declaring either, and forbids an
- * `attackStat` from moving either on it).
+ * This is the only stat a **passive** attack shows: it is never activated, so
+ * it has neither a prepare cost nor any timing (`validateModeDefinition` forbids
+ * it from declaring one, and forbids an `attackStat` from moving one on it).
  */
-function renderStats(def: AttackDefinition, params: AttackParams): string {
-  const parts: string[] = []
-  if (params.power !== 1) parts.push(`Power ×${formatMultiplier(params.power)}`)
-  if (def.kind === 'active') {
-    const authored = def.prepareTimeSec ?? 0
-    const resolved = getAttackPrepareTimeSec(def, params)
-    if (resolved !== authored) parts.push(`Prep ${formatDecimal(resolved, 1)}s`)
-    if (def.durationSec !== undefined) {
-      const window = getAttackDurationSec(def, params)
-      if (window !== def.durationSec) parts.push(`Lasts ${formatDecimal(window, 1)}s`)
-    }
-    if (def.cooldownSec !== undefined) {
-      const rest = getAttackCooldownSec(def, params)
-      if (rest !== def.cooldownSec) parts.push(`Cooldown ${formatDecimal(rest, 1)}s`)
-    }
-  }
-  if (parts.length === 0) return ''
-  return `<span class="attack-stats">${parts.join(' · ')}</span>`
+function renderStats(params: AttackParams): string {
+  if (params.power === 1) return ''
+  return `<span class="attack-stats">Power ×${formatMultiplier(params.power)}</span>`
+}
+
+/**
+ * An active attack's timings as chips: the prepare delay, the debuff window
+ * (only for an attack that opens one) and the cooldown (only for an attack that
+ * rests), at the seconds owned `attackStat` upgrades resolve them to — an
+ * `offset` stat shifts them in seconds, which no factor could say. A timing an
+ * upgrade moved is marked as changed. An instant strike (no delay, authored or
+ * resolved) quotes no prepare time.
+ */
+function renderTimings(def: AttackDefinition, params: AttackParams): string {
+  const chips: TimingChip[] = []
+  const prepare = getAttackPrepareTimeSec(def, params)
+  const authoredPrepare = def.prepareTimeSec ?? 0
+  if (prepare > 0 || authoredPrepare > 0)
+    chips.push({ kind: 'prepare', sec: prepare, baseSec: authoredPrepare })
+  if (def.durationSec !== undefined)
+    chips.push({
+      kind: 'duration',
+      sec: getAttackDurationSec(def, params),
+      baseSec: def.durationSec,
+    })
+  if (def.cooldownSec !== undefined)
+    chips.push({
+      kind: 'cooldown',
+      sec: getAttackCooldownSec(def, params),
+      baseSec: def.cooldownSec,
+    })
+  return renderTimingChips(chips)
 }
 
 /** The attack's slot-cost badge (see `renderSlotCostBadge`). */
@@ -140,7 +149,9 @@ function blockLabel(reason: AttackBlockReason): string {
  * One active-attack card: a clickable button showing cost, state, or countdown.
  * The status line has five states, checked in lifecycle order — preparing
  * (strike pending), active (debuff window open), cooling down (the rest after
- * the attack finished), blocked, or the price.
+ * the attack finished), blocked, or the price. Below it, the attack's timings
+ * always show as chips, so its prepare time, window and rest can be weighed
+ * before paying — the live countdown above says where in them it is.
  */
 function renderActiveAttack(
   state: Readonly<GameState>,
@@ -172,7 +183,8 @@ function renderActiveAttack(
         <span class="attack-name">${getAttackName(flavor, id)}${renderSlotCost(modeDef, def)}</span>
         ${desc ? `<span class="attack-desc">${desc}</span>` : ''}
         ${status}
-        ${renderStats(def, params)}
+        ${renderStats(params)}
+        ${renderTimings(def, params)}
       </button>
     </li>
   `
@@ -180,7 +192,7 @@ function renderActiveAttack(
 
 /**
  * One passive-attack card: always-on, so shown as a non-interactive info card.
- * A passive attack has no cost or delay to quote, but its debuff is scaled by
+ * A passive attack has no cost or timing to quote, but its debuff is scaled by
  * `power` just like a strike is — so the derived line belongs here too, carrying
  * that one stat.
  */
@@ -199,7 +211,7 @@ function renderPassiveAttack(
         <span class="attack-icon">${getAttackIcon(flavor, id)}</span>
         <span class="attack-name">${getAttackName(flavor, id)}${renderSlotCost(modeDef, def)}</span>
         ${desc ? `<span class="attack-desc">${desc}</span>` : ''}
-        ${renderStats(def, collectAttackParams(state.player, modeDef, id))}
+        ${renderStats(collectAttackParams(state.player, modeDef, id))}
       </button>
     </li>
   `
