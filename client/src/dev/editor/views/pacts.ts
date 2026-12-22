@@ -8,9 +8,10 @@
  * effects are elsewhere, with its `source` / `field` as catalog dropdowns.
  *
  * `active` pacts additionally expose an activation cost (currency rows, like an
- * attack's prepare cost), how long the window stays open, and an optional
- * cooldown after it; the model clears all three on a switch to passive, as
- * the attacks view does for prepare data.
+ * attack's prepare cost), an optional preparation before the window opens,
+ * how long the window stays open, and an optional cooldown after it; the model
+ * clears them all on a switch to passive, as the attacks view does for prepare
+ * data.
  */
 
 import {
@@ -30,6 +31,7 @@ import {
   setPactFlavor,
   setPactKind,
   setPactMutual,
+  setPactPrepareTime,
   setPactSlotCost,
   type AttackCostRow,
   type PactRow,
@@ -180,8 +182,17 @@ function buildRow(ctx: EditorContext, row: PactRow, render: () => void): HTMLEle
     slotCostField,
   )
 
-  // ── Activation (active pacts only): how long the window stays open, and the rest after ──
+  // ── Activation (active pacts only): the wait before the window, its length, and the rest after ──
   if (row.kind === 'active') {
+    // Blank (0) means "no preparation": the window opens on activation.
+    const prepareTime = numberInput(
+      ctx,
+      row.prepareTimeSec,
+      (n) => {
+        setPactPrepareTime(tree, row.id, n)
+      },
+      { step: '0.5' },
+    )
     const duration = numberInput(
       ctx,
       row.durationSec ?? 0,
@@ -199,7 +210,11 @@ function buildRow(ctx: EditorContext, row: PactRow, render: () => void): HTMLEle
       },
       { step: '0.5' },
     )
-    fields.append(labeled('Duration /s', duration), labeled('Cooldown /s', cooldown))
+    fields.append(
+      labeled('Prepare time /s', prepareTime),
+      labeled('Duration /s', duration),
+      labeled('Cooldown /s', cooldown),
+    )
   }
   card.append(fields)
 

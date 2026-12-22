@@ -285,7 +285,9 @@ describe('relations panel', () => {
 
     it('counts the open window down with what it is worth, disabled', () => {
       registerMode('idler', withDrums())
-      const state = signerState(1000, { activePacts: [{ pact: DRUMS, expiresAtSec: 17.4 }] })
+      const state = signerState(1000, {
+        activePacts: [{ pact: DRUMS, opensAtSec: 0, expiresAtSec: 17.4 }],
+      })
       state.pactBonuses = [
         { pact: DRUMS, modifiers: [{ stage: 'multiplicative', field: 'clickIncome', value: 2 }] },
       ]
@@ -308,7 +310,7 @@ describe('relations panel', () => {
 
     it('shows the enemy’s gift window as a shared treaty, with its countdown and rate', () => {
       registerMode('idler', withDrums())
-      const window = { pact: DRUMS, expiresAtSec: 17.4 }
+      const window = { pact: DRUMS, opensAtSec: 0, expiresAtSec: 17.4 }
       const receiving = makeState({ shared: [DRUMS], windows: [window], autoClicks: 3 })
       receiving.player.meta.gameSec = 10
       const html = render(receiving)
@@ -326,7 +328,7 @@ describe('relations panel', () => {
       // Both signed Drum Accord; only the enemy's window is open, gifting 3 clicks/s.
       const state = signerState(1000)
       state.opponentPacts = [DRUMS]
-      state.opponentPactWindows = [{ pact: DRUMS, expiresAtSec: 17.4 }]
+      state.opponentPactWindows = [{ pact: DRUMS, opensAtSec: 0, expiresAtSec: 17.4 }]
       state.incomingAutoClicksPerSec = 3
       const html = render(state)
       // No duplicate shared card: the viewer's own card carries the window.

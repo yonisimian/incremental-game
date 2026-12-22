@@ -535,7 +535,8 @@ describe('game.ts', () => {
     const SIGN = 'sign-p-accord'
 
     /**
-     * Re-register the idler with one active pact (300 r0, 15s, 45s rest) and the
+     * Re-register the idler with one active pact (300 r0, 2s to prepare, 15s,
+     * 45s rest) and the
      * upgrade that signs it, on the module instance `game.ts` reads from.
      */
     async function withActivePact(): Promise<void> {
@@ -549,6 +550,7 @@ describe('game.ts', () => {
             id: PACT,
             kind: 'active',
             activationCost: { r0: { baseCost: 300 } },
+            prepareTimeSec: 2,
             durationSec: 15,
             cooldownSec: 45,
             effects: [
@@ -594,7 +596,7 @@ describe('game.ts', () => {
       })
     }
 
-    it('predicts the activation: pays, opens the window, stamps the rest, queues the action', async () => {
+    it('predicts the activation: pays, schedules the window, stamps the rest, queues the action', async () => {
       await withActivePact()
       enterIdlerPlaying(game)
       game.handleServerMessage(signerSnapshot())
@@ -605,8 +607,9 @@ describe('game.ts', () => {
 
       const p = game.getState().player
       expect(p.resources.r0).toBe(700)
-      expect(p.activePacts).toEqual([{ pact: PACT, expiresAtSec: 20 }])
-      expect(p.cooldowns).toEqual([{ kind: 'pact', id: PACT, untilSec: 65 }])
+      // Signed at 5: preparing until 7, open until 22, resting until 67.
+      expect(p.activePacts).toEqual([{ pact: PACT, opensAtSec: 7, expiresAtSec: 22 }])
+      expect(p.cooldowns).toEqual([{ kind: 'pact', id: PACT, untilSec: 67 }])
       expect(vi.mocked(queueAction)).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'activate_pact', pactId: PACT }),
       )
@@ -632,7 +635,7 @@ describe('game.ts', () => {
 
     it('keeps the enemy’s gift windows and the incoming click rate from each snapshot', () => {
       enterIdlerPlaying(game)
-      const window = { pact: 'p-accord', expiresAtSec: 20 }
+      const window = { pact: 'p-accord', opensAtSec: 0, expiresAtSec: 20 }
       game.handleServerMessage(
         makeStateUpdate({
           opponent: {
@@ -661,7 +664,9 @@ describe('game.ts', () => {
 
       // Not yet acked: the window must survive reconciliation, paid once.
       game.handleServerMessage(signerSnapshot())
-      expect(game.getState().player.activePacts).toEqual([{ pact: PACT, expiresAtSec: 20 }])
+      expect(game.getState().player.activePacts).toEqual([
+        { pact: PACT, opensAtSec: 7, expiresAtSec: 22 },
+      ])
       expect(game.getState().player.resources.r0).toBe(700)
 
       // A snapshot that can no longer afford it: the replay is refused.
@@ -1562,7 +1567,7 @@ describe('game.ts', () => {
               upgrades: { 'sc-unlock': 1 },
               generators: {},
               pendingAttacks: [],
-              activePacts: [{ pact: 'p3', expiresAtSec: 12 }],
+              activePacts: [{ pact: 'p3', opensAtSec: 0, expiresAtSec: 12 }],
               meta: { highlight: 'r0', gameSec: 10 },
             },
             pactBonuses: [
@@ -1575,7 +1580,7 @@ describe('game.ts', () => {
                 ? {}
                 : {
                     pacts: ['p3'],
-                    pactWindows: [{ pact: 'p3', expiresAtSec: opponentWindowSec }],
+                    pactWindows: [{ pact: 'p3', opensAtSec: 0, expiresAtSec: opponentWindowSec }],
                   }),
             },
           })

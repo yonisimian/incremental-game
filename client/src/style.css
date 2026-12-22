@@ -2394,6 +2394,16 @@ kbd {
   font-weight: 600;
 }
 
+/* Signed; the window has not opened yet. */
+.pact-status--preparing {
+  color: var(--gold);
+}
+
+.pact-btn.preparing {
+  border-color: var(--gold);
+  opacity: 1;
+}
+
 /* The window is open. */
 .pact-status--active {
   color: var(--success);

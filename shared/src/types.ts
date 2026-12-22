@@ -243,8 +243,9 @@ export type PactKind = 'active' | 'passive'
  * the owner draws *from the opponent*: a discount on what the enemy already
  * bought (`mirrorCostModifier`), a production bonus scaled by an enemy stat
  * (`mirrorStatModifier`). An `active` pact is *activated* for its
- * `activationCost`: its effects are in force for `durationSec` game seconds
- * (`PlayerState.activePacts`), then it rests for `cooldownSec`.
+ * `activationCost`: after an optional `prepareTimeSec` its effects are in
+ * force for `durationSec` game seconds (`PlayerState.activePacts`), then it
+ * rests for `cooldownSec`.
  * Display data lives in `PactFlavor`. `kind` groups pacts into separate blocks
  * in the panel.
  */
@@ -271,9 +272,16 @@ export interface PactDefinition {
    */
   readonly activationCost?: Readonly<Record<string, CostEntry>>
   /**
-   * Game seconds the pact stays in force after activation — its window opens
-   * on the activating tick (there is no preparation). Required on an active
-   * pact that carries effects; forbidden on a passive one.
+   * Game seconds between activation and the window opening — the pact twin of
+   * an attack's `prepareTimeSec`, frozen with the round like every timing.
+   * Absent or `0` opens the window on the activating tick. Active pacts only;
+   * forbidden on a passive one.
+   */
+  readonly prepareTimeSec?: number
+  /**
+   * Game seconds the pact stays in force once its window opens (after
+   * `prepareTimeSec`). Required on an active pact that carries effects;
+   * forbidden on a passive one.
    */
   readonly durationSec?: number
   /**
@@ -380,11 +388,12 @@ export interface PlayerState {
    */
   cooldowns?: Cooldown[]
   /**
-   * Windows of this player's *activated* active pacts that are still open
-   * (see `applyPactActivation`). Absent when none. Unlike `activeDebuffs` this
-   * **is predicted** client-side: the activation opens the window on the spot,
-   * with no strike in between, so the client can push it exactly as the
-   * server will. Judged at read time; the server's sweep is hygiene.
+   * Windows of this player's *activated* active pacts that have not closed yet
+   * — still preparing, or open (see `applyPactActivation`). Absent when none.
+   * Unlike `activeDebuffs` this **is predicted** client-side: the activation
+   * stamps both ends of the window on the spot, with no strike in between, so
+   * the client can push it exactly as the server will. Judged at read time;
+   * the server's sweep is hygiene.
    */
   activePacts?: ActivePact[]
   /** Mode-specific metadata (e.g., idler highlight). */
@@ -404,10 +413,16 @@ export interface ActiveDebuff {
   readonly expiresAtSec: number
 }
 
-/** An open window of an activated active pact, on the signer's state. */
+/**
+ * The window of an activated active pact, on the signer's state: preparing
+ * while `meta.gameSec < opensAtSec`, in force from `opensAtSec` until
+ * `expiresAtSec`.
+ */
 export interface ActivePact {
   /** Pact id (matches {@link PactDefinition.id}). */
   readonly pact: string
+  /** The signer's `meta.gameSec` value at which the window opens (the end of preparation). */
+  readonly opensAtSec: number
   /** The signer's `meta.gameSec` value at which the window closes. */
   readonly expiresAtSec: number
 }

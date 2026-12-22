@@ -128,9 +128,10 @@ function renderPactCost(
 }
 
 /**
- * One active-pact card: a button with the attack card's lifecycle — active
- * (window open: countdown plus what it is worth now), cooling down (the rest
- * after it), blocked, short of the cost, or the price. A click activates it.
+ * One active-pact card: a button with the attack card's lifecycle — preparing
+ * (countdown to the window opening), active (window open: countdown plus what
+ * it is worth now), cooling down (the rest after it), blocked, short of the
+ * cost, or the price. A click activates it.
  */
 function renderActiveCard(
   state: Readonly<GameState>,
@@ -150,13 +151,13 @@ function renderActiveCard(
   const phase = life?.phase
   // Class names spelled out per phase (not built from it) so lint:css sees them.
   const status = life
-    ? `<span class="pact-status ${phase === 'active' ? 'pact-status--active' : 'pact-status--cooling'}">${countdownSpan(life, gameSec)}</span>${worthList}`
+    ? `<span class="pact-status ${phase === 'preparing' ? 'pact-status--preparing' : phase === 'active' ? 'pact-status--active' : 'pact-status--cooling'}">${countdownSpan(life, gameSec)}</span>${worthList}`
     : reason === 'no-effects'
       ? `<span class="pact-status pact-status--blocked">No effect yet</span>`
       : renderPactCost(state.player.resources, flavor, pact, reason === 'unaffordable')
   return `
     <li class="pact-item" data-pact="${id}">
-      <button class="pact-btn${phase === 'active' ? ' active' : phase === 'cooling' ? ' cooling' : ''}" type="button"${reason !== null ? ' disabled' : ''}>
+      <button class="pact-btn${phase === 'preparing' ? ' preparing' : phase === 'active' ? ' active' : phase === 'cooling' ? ' cooling' : ''}" type="button"${reason !== null ? ' disabled' : ''}>
         <span class="pact-icon">${getPactIcon(flavor, id)}</span>
         <span class="pact-name">${getPactName(flavor, id)}${renderSlotCost(modeDef, pact)}${pact.mutual ? ' <span class="pact-mutual">🤝 mutual</span>' : ''}</span>
         ${desc ? `<span class="pact-desc">${desc}</span>` : ''}
