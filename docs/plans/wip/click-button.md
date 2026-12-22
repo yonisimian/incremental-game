@@ -2,36 +2,35 @@
 
 ## Status: WIP · `feat/click-button` · [#219](https://github.com/yonisimian/incremental-game/pull/219)
 
-Split out of [Highlight UI](../done/65-highlight-ui.md), which keeps the two click cards. This plan joins them into one split key that reads like the highlight switch under it.
-
-A first version put one big click button next to a stack of small resource buttons, sized to line up with a round highlight button. The highlight became a segmented switch before that landed, so the stack lined up with nothing and the panel had three visual languages. It was dropped for the split key.
+Split out of [Highlight UI](../done/65-highlight-ui.md), which keeps the two click cards. This plan turns them into one click button, built like the highlight row under it.
 
 ## The idea
 
+The two click cards become one row, built like the highlight row under it:
+
 ```text
-CLICKING                       Z
-┌──────────────┬──────────────┐
-│ ⎵     🪵     │      🍺      │   ← one raised key, a face per resource;
-│     WOOD     │      ALE     │     the lit face is what Space clicks
-└──────────────┴──────────────┘
-HIGHLIGHT                    Tab
-( 🪵 Wood ×2 | 🍺 Ale | Off )
+ ╭────╮ ┌──────────────────────────┐
+ │ 🪵 │ │            🪵            │  ← resource buttons (chosen one lit), click button
+ │ 🍺 │ │           Wood           │
+ ╰────╯ └──────────────────────────┘
+ ╭────╮
+ │ 🪵 │  ×2  ▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱  🪔     ← highlight row
+ ╰────╯
 ```
 
-- **One key, a face per resource.** The click cards' raised look moves to the key as a whole, and the faces are flat parts of it, split by a seam. A click on a face clicks that resource, so the mouse never needs a separate step to choose.
-- **The lit face is the Space target.** It is tinted and carries the `Space` hint; the other faces' icons are dimmed, as in the highlight switch. Clicking a face also makes it the target, so the mouse and the keyboard agree. `Z` still cycles the target, and its hint sits on the key's top edge, above the switch's `Tab`.
-- **Feedback.** The whole key sinks and pulses on a click; the ripple and the popup come from the face that was clicked.
-- With a single resource the key has one face.
+- **The click button** fills the row and clicks the chosen resource, showing its icon and name. It keeps the click cards' raised look, the `Space` hint and the click effects.
+- **The resource buttons** are a small stack on its left, one per resource, as wide as the highlight button so the two rows line up. The chosen one is lit and the others dimmed. Choosing is the same client-only click target that Z already cycles, so the mouse and the key agree; the stack carries the `Z` hint.
+- With a single resource there is nothing to choose, so the stack is left out.
 
 ## Files
 
-- [game.ts](../../../client/src/game.ts): `setClickTarget(resource)`, which `cycleClickTarget` (Z) now goes through; the pulse anchors to the key, the ripple and popup to the clicked face.
-- [play-panel.ts](../../../client/src/ui/panels/play-panel.ts): the click slot renders the key; a face calls `setClickTarget` and `doClick` with its resource, and the target face is repainted in place.
-- [style.css](../../../client/src/style.css): `.click-card` becomes the key and gains `.click-face`; `.click-cards` goes.
-- e2e: ACT-02 also clicks a face after `Z` and checks the next Space goes to that face's resource.
+- [game.ts](../../../client/src/game.ts): `setClickTarget(resource)`, which `cycleClickTarget` (Z) now goes through; the click effects anchor to the one click button.
+- [play-panel.ts](../../../client/src/ui/panels/play-panel.ts): the click slot renders the row; the button calls `doClick()`, the resource buttons `setClickTarget`.
+- [style.css](../../../client/src/style.css): the row and the resource buttons; `.click-cards` goes.
+- e2e: `#click-btn-r0` becomes `#click-btn` (the default target is Wood); ACT-02 also chooses with a resource button.
 
 ## Tests
 
 - Unit: `setClickTarget` chooses directly and ignores an unknown resource or a locked click.
-- DOM: one face per resource inside the key; the target face is lit and follows a new target in place; a face clicks its resource and becomes the target.
-- e2e: ACT-02 checks the wire resources for a face click, `Z`, Space, a face click and Space.
+- DOM: the resource buttons sit left of the click button; the button shows the chosen resource and follows a new one in place; the button clicks and the resource buttons choose.
+- e2e: ACT-02 checks a click after choosing Wood with its resource button.

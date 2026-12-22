@@ -1,11 +1,12 @@
 // @vitest-environment happy-dom
 //
 // The Play panel's layout and its two rows, on the real idler mode: the click
-// key always sits above the highlight row whichever unlocks first. The click
-// key has a face per resource, and the face Space clicks is lit. The highlight
-// row is a segmented switch (one segment per resource, then Off, which becomes
-// 🪔 Charge once the lantern is unlocked) with the lantern meter under it. DOM
-// tier because the order and the rows are about the rendered panel.
+// row always sits above the highlight row whichever unlocks first. The click
+// row is one click button for the chosen resource, with a small button per
+// resource on its left to choose it. The highlight row is a segmented switch
+// (one segment per resource, then Off, which becomes 🪔 Charge once the lantern
+// is unlocked) with the lantern meter under it. DOM tier because the order and
+// the rows are about the rendered panel.
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Modifier } from '@game/shared'
@@ -215,41 +216,45 @@ describe('highlight row', () => {
   })
 })
 
-describe('click key', () => {
-  const face = (key: string): HTMLButtonElement =>
-    document.getElementById(`click-btn-${key}`) as HTMLButtonElement
-  /** Which faces are lit, by resource. */
-  const lit = (): string[] =>
-    [...container.querySelectorAll('.click-face.target')].map((el) =>
-      el.id.replace('click-btn-', ''),
-    )
+describe('click row', () => {
+  const clickButton = (): HTMLButtonElement =>
+    document.getElementById('click-btn') as HTMLButtonElement
+  const pick = (key: string): HTMLButtonElement =>
+    document.getElementById(`click-pick-${key}`) as HTMLButtonElement
 
-  it('puts a face per resource inside one key, with the Z hint', () => {
+  it('puts a small button per resource left of the click button', () => {
     render(makeState([CLICK]))
-    const key = document.getElementById('click-card')!
-    expect([...key.querySelectorAll('.click-face-emoji')].map((el) => el.textContent)).toEqual([
-      '🪵',
-      '🍺',
-    ])
-    expect(key.querySelector('.click-card-hotkey')!.textContent).toBe('Z')
+    const row = document.getElementById('click-row')!
+    expect([...row.children].map((el) => el.className)).toEqual(['click-picker', 'click-card'])
+    const picks = [...row.querySelectorAll('.click-pick')].map((el) => el.textContent)
+    expect(picks).toEqual(['🪵', '🍺'])
   })
 
-  it('lights the Space target and follows a new one in place', () => {
+  it('shows the chosen resource on the click button and marks its small button', () => {
     render(makeState([CLICK]))
-    expect(lit()).toEqual(['r0'])
-    expect(face('r0').getAttribute('aria-keyshortcuts')).toBe('Space')
-    const before = face('r1')
+    expect(document.getElementById('click-btn-icon')!.textContent).toBe('🪵')
+    expect(document.getElementById('click-btn-name')!.textContent).toBe('Wood')
+    expect(pick('r0').getAttribute('aria-pressed')).toBe('true')
+    expect(pick('r1').classList.contains('selected')).toBe(false)
+  })
+
+  it('follows a new target in place', () => {
+    render(makeState([CLICK]))
+    const before = clickButton()
     clickTarget = 'r1'
     update(makeState([CLICK]))
-    expect(face('r1')).toBe(before)
-    expect(lit()).toEqual(['r1'])
-    expect(face('r0').hasAttribute('aria-keyshortcuts')).toBe(false)
+    expect(clickButton()).toBe(before)
+    expect(document.getElementById('click-btn-icon')!.textContent).toBe('🍺')
+    expect(document.getElementById('click-btn-name')!.textContent).toBe('Ale')
+    expect(pick('r1').classList.contains('selected')).toBe(true)
+    expect(pick('r0').getAttribute('aria-pressed')).toBe('false')
   })
 
-  it('makes a clicked face the target and clicks its resource', () => {
+  it('clicks the chosen resource and chooses with the small buttons', () => {
     render(makeState([CLICK]))
-    face('r1').click()
+    clickButton().click()
+    expect(doClick).toHaveBeenCalledExactlyOnceWith()
+    pick('r1').click()
     expect(setClickTarget).toHaveBeenCalledExactlyOnceWith('r1')
-    expect(doClick).toHaveBeenCalledExactlyOnceWith('r1')
   })
 })

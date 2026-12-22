@@ -14,7 +14,7 @@ test('MOB-01 touch controls operate a real bot match', async ({ players }) => {
   await startBotMatch(player, { type: 'target-score', target: 500 })
 
   await openPanel(player.page, 0)
-  await player.page.locator('#click-btn-r0').tap()
+  await player.page.locator('#click-btn').tap()
   await expect(player.page.locator('#player-bar-score')).not.toContainText('0 / 500')
 })
 
