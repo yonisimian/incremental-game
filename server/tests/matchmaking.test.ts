@@ -102,6 +102,7 @@ describe('rooms', () => {
       mode: 'idler' as const,
       goal: RANDOM_GOAL,
       perkPick: { on: false, pick: 1, offered: 1 },
+      perks: null,
     }
 
     it('seats both players back in a room with the old code, host seat and settings', () => {
@@ -149,6 +150,30 @@ describe('rooms', () => {
       const res = startRoom('p1')
       expect(res.ok).toBe(true)
       expect(getRoomCount()).toBe(0)
+    })
+
+    describe('the last match’s perks', () => {
+      const perks = { offer: ['a', 'b', 'c'], picks: [['a'], ['c']] as [string[], string[]] }
+      const withPerks = { ...snapshot, perkPick: { on: true, pick: 1, offered: 3 }, perks }
+
+      it('are kept for the next start, and through a settings no-op', () => {
+        reopenRoom(player('p1'), player('p2'), withPerks, noop)
+        updateRoomSettings('p1', { mode: 'idler', perkPick: { pick: 1 } })
+        const res = startRoom('p1')
+        expect(res.ok && res.room.lastPerks).toEqual(perks)
+      })
+
+      it('are dropped when the perk pick changes', () => {
+        reopenRoom(player('p1'), player('p2'), withPerks, noop)
+        updateRoomSettings('p1', { perkPick: { offered: 4 } })
+        expect(getRoomByPlayerId('p1')!.lastPerks).toBeNull()
+      })
+
+      it('are dropped when a player leaves', () => {
+        reopenRoom(player('p1'), player('p2'), withPerks, noop)
+        leaveRoom('p2')
+        expect(getRoomByPlayerId('p1')!.lastPerks).toBeNull()
+      })
     })
   })
 

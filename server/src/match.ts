@@ -175,6 +175,12 @@ interface LoggedPurchase extends PurchaseEvent {
  */
 type MatchPhase = 'drafting' | 'countdown' | 'playing' | 'ended'
 
+/** A finished perk pick: the shared offer and each seat's perks, in seat order. */
+export interface PerkDraft {
+  offer: string[]
+  picks: [string[], string[]]
+}
+
 /** `Omit` over each member of a union, so the discriminant survives. */
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never
 
@@ -224,6 +230,8 @@ export class Match {
   readonly perkPick: PerkPickSettings
   /** A quick match: each player starts the pick with a random one selected, on a shorter clock. */
   readonly quickPick: boolean
+  /** The draft a rematch offers again, each seat's last pick preselected. */
+  private readonly lastPerks: PerkDraft | null
   /** The perks offered to both players; empty when the match offers none. */
   private perkOffer: string[] = []
   /** Each seat's confirmed perks, `null` until it picks. */
@@ -266,6 +274,7 @@ export class Match {
     bot?: BotStrategy,
     perkPick: PerkPickSettings = PERKS_OFF,
     quickPick = false,
+    lastPerks: PerkDraft | null = null,
   ) {
     this.id = randomUUID()
     this.mode = mode
@@ -273,6 +282,7 @@ export class Match {
     this.modeDef = getModeDefinition(mode)
     this.perkPick = clampPerkPick(this.modeDef, perkPick)
     this.quickPick = quickPick
+    this.lastPerks = lastPerks
     this.initialSec = this.goal.type === 'timed' ? this.goal.durationSec : this.goal.safetyCapSec
     this.timeLeftSec = this.initialSec
     this.availableUpgrades = getAvailableUpgrades(this.modeDef, this.goal)
@@ -295,6 +305,14 @@ export class Match {
   /** Get both seat tokens, in seat order (player 1 first). */
   getSeatTokens(): readonly [string, string] {
     return this.seatTokens
+  }
+
+  /** The offer and both seats' perks, once both are set; `null` if the match had no pick. */
+  getPerkDraft(): PerkDraft | null {
+    const [one, two] = this.perkPicks
+    return this.perkOffer.length > 0 && one && two
+      ? { offer: this.perkOffer, picks: [one, two] }
+      : null
   }
 
   /**
@@ -327,9 +345,12 @@ export class Match {
       return
     }
     this.phase = 'drafting'
-    this.perkOffer = drawPerkOffer(this.modeDef, offered)
     const { pick } = this.perkPick
-    this.perkDefaults = [randomPerkPick(this.perkOffer, pick), randomPerkPick(this.perkOffer, pick)]
+    this.perkOffer = this.lastPerks?.offer ?? drawPerkOffer(this.modeDef, offered)
+    this.perkDefaults = this.lastPerks?.picks ?? [
+      randomPerkPick(this.perkOffer, pick),
+      randomPerkPick(this.perkOffer, pick),
+    ]
     if (pick === offered) {
       this.finishDrafting()
       return
@@ -345,7 +366,7 @@ export class Match {
         vsBot: this.bot !== null,
         offer: this.perkOffer,
         pick,
-        preselected: this.quickPick ? this.perkDefaults[i] : [],
+        preselected: this.quickPick || this.lastPerks ? this.perkDefaults[i] : [],
         deadlineSec,
       })
     }

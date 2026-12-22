@@ -177,6 +177,42 @@ describe('perk pick', () => {
     expect(roundStart(ws2).perks).toEqual(two.preselected)
   })
 
+  it('hands a rematch the same offer, each seat’s last pick preselected and kept', () => {
+    const first = startMatch()
+    const [a, b, c] = offerOf(ws1).offer
+    expect(first.getPerkDraft()).toBeNull()
+    first.handleMessage('p1', pickMsg([a, b]))
+    first.handleMessage('p2', pickMsg([c, a]))
+    const draft = first.getPerkDraft()!
+    expect(draft).toEqual({
+      offer: [a, b, c],
+      picks: [
+        [a, b],
+        [c, a],
+      ],
+    })
+
+    ws1 = createMockWs()
+    ws2 = createMockWs()
+    const rematch = new Match(
+      { id: 'p1', ws: ws1 },
+      { id: 'p2', ws: ws2 },
+      'idler',
+      TIMED,
+      undefined,
+      TWO_OF_THREE,
+      false,
+      draft,
+    )
+    rematch.start()
+    expect(offerOf(ws1)).toMatchObject({ offer: [a, b, c], preselected: [a, b] })
+    expect(offerOf(ws2)).toMatchObject({ offer: [a, b, c], preselected: [c, a] })
+    rematch.handleMessage('p1', pickMsg([b, c]))
+    vi.advanceTimersByTime(PERK_PICK_SEC * 1000)
+    expect(roundStart(ws1).perks).toEqual([b, c])
+    expect(roundStart(ws2).perks).toEqual([c, a])
+  })
+
   it('starts each player with their perks’ grants', () => {
     const m = startMatch(ONE_OF_ALL)
     m.handleMessage('p1', pickMsg(['p-rich']))

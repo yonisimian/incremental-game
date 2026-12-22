@@ -37,7 +37,7 @@ import {
   roomSettings,
 } from './matchmaking.js'
 import type { Room, RoomSnapshot } from './matchmaking.js'
-import { Match } from './match.js'
+import { Match, type PerkDraft } from './match.js'
 import {
   getPendingRematch,
   recordFinishedMatch,
@@ -250,8 +250,8 @@ wss.on('connection', (ws: WebSocket) => {
       // A room match goes back to its room for the host to start again; a
       // quick match replays its settings straight away.
       if (finished.roomCode !== null) {
-        const { roomCode: code, mode, goal, perkPick } = finished
-        reopenRoomForRematch(pair, { code, mode, goal, perkPick })
+        const { roomCode: code, mode, goal, perkPick, perks } = finished
+        reopenRoomForRematch(pair, { code, mode, goal, perkPick, perks })
         return
       }
       startMatch(
@@ -263,6 +263,7 @@ wss.on('connection', (ws: WebSocket) => {
           undefined,
           finished.perkPick,
           finished.quickPick,
+          finished.perks,
         ),
       )
       return
@@ -335,6 +336,8 @@ wss.on('connection', (ws: WebSocket) => {
           resolveGoal(room.mode, room.goal),
           undefined,
           room.perkPick,
+          false,
+          room.lastPerks,
         ),
         room,
       )
@@ -370,13 +373,16 @@ wss.on('connection', (ws: WebSocket) => {
       const pending = getPendingRematch(data.id)
       if (pending) {
         removeFromRematchQueue(data.id)
-        const { mode, goal, perkPick, quickPick } = pending.finished
+        const { mode, goal, perkPick, quickPick, perks, seatTokens } = pending.finished
+        // The human sits first against the bot, so their old seat's pick goes first.
+        const seat = seatTokens.indexOf(pending.entry.seatToken)
         startBotMatch(
           { id: data.id, ws, name: pending.entry.name },
           mode,
           goal,
           perkPick,
           quickPick,
+          perks && { offer: perks.offer, picks: [perks.picks[seat], perks.picks[1 - seat]] },
         )
         return
       }
@@ -438,12 +444,13 @@ function startBotMatch(
   goal: GoalChoice,
   perkPick?: PerkPickSettings,
   quickPick = false,
+  lastPerks: PerkDraft | null = null,
 ): void {
   const modeDef = getModeDefinition(mode)
   const played = resolveGoal(mode, goal)
   const bot = createBot(mode, modeDef, getAvailableUpgrades(modeDef, played))
   const botPlayer = { id: `bot-${randomUUID()}`, ws: null, name: 'Bot' }
-  startMatch(new Match(human, botPlayer, mode, played, bot, perkPick, quickPick))
+  startMatch(new Match(human, botPlayer, mode, played, bot, perkPick, quickPick, lastPerks))
 }
 
 /**
@@ -452,7 +459,7 @@ function startBotMatch(
  */
 function startMatch(match: Match, fromRoom?: Pick<Room, 'code' | 'goal'>): void {
   // Plain data only, so neither the room nor the match outlives its rematch window.
-  const finished: FinishedMatch = {
+  const finished: Omit<FinishedMatch, 'perks'> = {
     mode: match.mode,
     goal: fromRoom?.goal ?? match.goal,
     perkPick: match.perkPick,
@@ -467,7 +474,7 @@ function startMatch(match: Match, fromRoom?: Pick<Room, 'code' | 'goal'>): void 
     for (const pid of match.getPlayerIds()) {
       playerMatches.delete(pid)
     }
-    recordFinishedMatch(match.id, finished, (waiting) => {
+    recordFinishedMatch(match.id, { ...finished, perks: match.getPerkDraft() }, (waiting) => {
       send(waiting.ws, { type: 'ROOM_ERROR', reason: 'rematch_expired' })
     })
   })

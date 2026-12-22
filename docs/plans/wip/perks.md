@@ -47,6 +47,7 @@ The first seven perks:
 - **A 20-second deadline, then an automatic pick.** A player who hasn't confirmed when time runs out gets random perks from their offer, so an idle player can't hold the round. A disconnect during the pick ends the match the same way a disconnect in the countdown does.
 - **The opponent's perks are hidden; espionage reveals them.** A new intel key, `perks`, for the existing `accessEnemyData` effect. The server sends the opponent's perks only to a player holding it, like every other intel key, and a new Espionage node grants it.
 - **Quick match: a choice, preselected.** Quick match is meant to be quick, and the pick is part of the game, so a quick match always offers pick 1 of 3 with a random perk already selected and Confirm enabled, on a 10-second deadline. A player who doesn't care confirms at once (or lets time run out and keeps the preselection); one who does can switch. The round starts as soon as both confirm. The bot takes its own preselection at once. A rematch keeps the settings; a room rematch lets the host change them again.
+- **A rematch replays the offer.** A rematch is "same conditions, who's better?", so it offers the same perks again, each player's last pick preselected (and kept at the deadline). The pick stays open: the loser adapting is why they asked. A room drops the old offer once the host changes the mode or the perk pick, or a player leaves. A player who falls back to the bot keeps their own pick.
 
 ## Approach
 
@@ -135,7 +136,9 @@ The seven perks in [idler.json](../../../shared/trees/idler.json), with values t
   - the bot picks at once;
   - the log records the perks;
   - the opponent's perks reach a player only with the `perks` intel;
-  - a room's perk pick change is clamped and reaches the match, a mode switch re-clamps it, and a rematch keeps it.
+  - a room's perk pick change is clamped and reaches the match, a mode switch re-clamps it, and a rematch keeps it;
+  - a rematch's match replays the offer with each seat's last pick preselected and kept at the deadline; a room drops it on a settings change or a leave, not on a no-op.
+- **e2e:** PERK-04, a room rematch offers the same perks with each player's own pick selected, and so does the guest's fallback to the bot.
 - **Client DOM:**
   - the pick screen lets you select at most `pick` cards, confirm sends `PERK_PICK`, and the opponent-ready state shows;
   - the lobby toggle and counts send `ROOM_UPDATE`, clamped to their ranges, and the joiner sees the pick as text.

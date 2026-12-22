@@ -13,6 +13,7 @@ import {
   sanitizeGoalChoice,
   updatePerkPick,
 } from '@game/shared'
+import type { PerkDraft } from './match.js'
 import { realTimeDelay } from './runtime-config.js'
 
 // ─── Types ───────────────────────────────────────────────────────────
@@ -31,6 +32,8 @@ export interface Room {
   goal: GoalChoice
   /** How the match picks perks, held to what the mode allows. */
   perkPick: PerkPickSettings
+  /** The last match's perks, offered again until the mode, the perk pick or a player changes. */
+  lastPerks: PerkDraft | null
   createdAt: number
   ttlTimer: ReturnType<typeof setTimeout> | null
   /** Callback invoked when the TTL timer fires. Set at creation time. */
@@ -140,6 +143,7 @@ export function createRoom(player: QueuedPlayer, onExpire: (room: Room) => void)
     mode: DEFAULT_MODE,
     goal: getDefaultGoal(DEFAULT_MODE),
     perkPick: clampPerkPick(getModeDefinition(DEFAULT_MODE), DEFAULT_PERK_PICK),
+    lastPerks: null,
     onExpire,
   })
   console.info(`[room] created ${room.code} by ${player.id}`)
@@ -152,6 +156,7 @@ export interface RoomSnapshot {
   mode: GameMode
   goal: GoalChoice
   perkPick: PerkPickSettings
+  perks: PerkDraft | null
 }
 
 /**
@@ -179,6 +184,7 @@ export function reopenRoom(
     mode: snapshot.mode,
     goal: snapshot.goal,
     perkPick: snapshot.perkPick,
+    lastPerks: snapshot.perks,
     onExpire,
   })
   console.info(`[room] reopened ${room.code} for a rematch`)
@@ -248,6 +254,7 @@ export function updateRoomSettings(
   const room = rooms.get(code)
   if (!room) return { ok: false }
   if (room.creatorId !== playerId) return { ok: false }
+  const { mode, perkPick } = room
 
   // Validate mode
   if (update.mode !== undefined) {
@@ -270,6 +277,16 @@ export function updateRoomSettings(
   // Bad fields are ignored, like an unknown goal; numbers are clamped.
   if (update.perkPick !== undefined) {
     room.perkPick = updatePerkPick(getModeDefinition(room.mode), room.perkPick, update.perkPick)
+  }
+
+  const next = room.perkPick
+  if (
+    room.mode !== mode ||
+    next.on !== perkPick.on ||
+    next.pick !== perkPick.pick ||
+    next.offered !== perkPick.offered
+  ) {
+    room.lastPerks = null
   }
 
   return { ok: true, settings: roomSettings(room) }
@@ -302,6 +319,7 @@ export function leaveRoom(playerId: string): LeaveRoomResult {
   const leaverName = room.players.find((p) => p.id === playerId)?.name ?? 'Player'
   room.players = room.players.filter((p) => p.id !== playerId)
   playerRooms.delete(playerId)
+  room.lastPerks = null
 
   if (room.players.length === 0) {
     destroyRoom(code)
