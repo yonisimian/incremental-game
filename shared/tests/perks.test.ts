@@ -6,6 +6,7 @@ import type { ModeDefinition } from '../src/modes/types.js'
 import type { EffectRef, PerkDefinition, UpgradeDefinition } from '../src/types.js'
 import { collectModifiers, createInitialState, validateModeDefinition } from '../src/modes/index.js'
 import { forEachHeldEffectSource } from '../src/effects/index.js'
+import { readPurchaseTimes } from '../src/game-clock.js'
 import { computeClickIncome, computePassiveRates } from '../src/modifiers/pipeline.js'
 import { upgradeCostFactors } from '../src/upgrade-costs.js'
 
@@ -132,6 +133,11 @@ describe('createInitialState — perks', () => {
     expect(state.upgrades['unlock-gen']).toBe(1)
   })
 
+  it('dates a granted upgrade at the round start, like a purchase', () => {
+    const state = createInitialState(mode, ['workshop'])
+    expect(readPurchaseTimes(state, 'unlock-gen')).toEqual([0])
+  })
+
   it('stacks the grants of several perks', () => {
     const state = createInitialState(mode, ['rich', 'workshop'])
     expect(state.resources.r0).toBe(250)
@@ -249,6 +255,29 @@ describe('validateModeDefinition — perks', () => {
     [{ upgrades: { levels: 4 } }, /past its limit of 3/],
   ])('rejects the start grant %o', (start, message) => {
     expect(bad([{ id: 'x', start }])).toThrow(message)
+  })
+
+  it('rejects upgrade grants that pass the limit only between several perks', () => {
+    const two = { upgrades: { levels: 2 } }
+    expect(
+      bad([
+        { id: 'a', start: two },
+        { id: 'b', start: two },
+      ]),
+    ).toThrow(/level 4 between them, past its limit of 3/)
+  })
+
+  it('rejects generator grants past the generator’s limit, summed over every perk', () => {
+    const perks = makeMode({
+      perks: [
+        { id: 'a', start: { generators: { g0: 1 } } },
+        { id: 'b', start: { generators: { g0: 2 } } },
+      ],
+    })
+    const limited = { ...perks, generators: [{ ...perks.generators[0], limit: 2 }] }
+    expect(() => {
+      validateModeDefinition('t', limited)
+    }).toThrow(/3 of generator 'g0' between them, past its limit of 2/)
   })
 
   it('rejects an effect a perk cannot carry', () => {

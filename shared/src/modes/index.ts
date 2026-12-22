@@ -1126,15 +1126,18 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
 
 /**
  * Perks: unique ids; each grants something at the start or holds an effect; a
- * start grant names known resources, generators and upgrades, without taking an
- * upgrade past its `purchaseLimit`; and every held effect is one a perk may
- * carry. Also checks that each `upgradeCost` effect, wherever it is authored,
- * names a known category.
+ * start grant names known resources, generators and upgrades; and every held
+ * effect is one a perk may carry. A player may hold every perk, so the grants
+ * summed over all of them must not take an upgrade past its `purchaseLimit` or
+ * a generator past its `limit`. Also checks that each `upgradeCost` effect,
+ * wherever it is authored, names a known category.
  */
 function validatePerks(id: string, def: ModeDefinition): void {
   const resources = new Set(def.resources)
-  const generators = new Set(def.generators.map((g) => g.id))
+  const generators = new Map(def.generators.map((g) => [g.id, g]))
   const upgrades = new Map(def.upgrades.map((u) => [u.id, u]))
+  const generatorTotals = new Map<string, number>()
+  const upgradeTotals = new Map<string, number>()
   const seen = new Set<string>()
   for (const perk of def.perks ?? []) {
     const where = `[${id}] perk '${perk.id}'`
@@ -1162,16 +1165,12 @@ function validatePerks(id: string, def: ModeDefinition): void {
     for (const [key, count] of Object.entries(start?.generators ?? {})) {
       if (!generators.has(key)) throw new Error(`${where} grants unknown generator '${key}'`)
       checkCount('generator', key, count)
+      generatorTotals.set(key, (generatorTotals.get(key) ?? 0) + count)
     }
     for (const [key, count] of Object.entries(start?.upgrades ?? {})) {
-      const upgrade = upgrades.get(key)
-      if (!upgrade) throw new Error(`${where} grants unknown upgrade '${key}'`)
+      if (!upgrades.has(key)) throw new Error(`${where} grants unknown upgrade '${key}'`)
       checkCount('upgrade', key, count)
-      const level = (upgrade.startOwned ? 1 : 0) + count
-      if (level > upgrade.purchaseLimit)
-        throw new Error(
-          `${where} grants upgrade '${key}' up to level ${level}, past its limit of ${upgrade.purchaseLimit}`,
-        )
+      upgradeTotals.set(key, (upgradeTotals.get(key) ?? 0) + count)
     }
     for (const ref of effects) {
       if (isEffectAllowedOn(ref.type, 'perk')) {
@@ -1184,6 +1183,21 @@ function validatePerks(id: string, def: ModeDefinition): void {
           .join(' / ')} — here it would silently do nothing`,
       )
     }
+  }
+  for (const [key, total] of generatorTotals) {
+    const limit = generators.get(key)?.limit
+    if (limit !== undefined && total > limit)
+      throw new Error(
+        `[${id}] perks grant ${total} of generator '${key}' between them, past its limit of ${limit}`,
+      )
+  }
+  for (const [key, total] of upgradeTotals) {
+    const upgrade = upgrades.get(key)
+    const level = (upgrade?.startOwned ? 1 : 0) + total
+    if (upgrade && level > upgrade.purchaseLimit)
+      throw new Error(
+        `[${id}] perks grant upgrade '${key}' up to level ${level} between them, past its limit of ${upgrade.purchaseLimit}`,
+      )
   }
 
   const categories = new Set((def.categories ?? []).map((c) => c.id))
@@ -1378,15 +1392,27 @@ export function createInitialState(
   // here on they are ordinary holdings: spent, sold and stolen like any other.
   // Granted resources are not score, the same as the mode's own starting ones.
   state.perks = [...perks]
-  for (const id of perks) {
+  const held = perks.map((id) => {
     const perk = mode.perks?.find((p) => p.id === id)
     if (!perk) throw new Error(`unknown perk '${id}'`)
-    for (const [key, amount] of Object.entries(perk.start?.resources ?? {}))
+    return perk.start ?? {}
+  })
+  // Upgrades before generators, so a granted cost-scaling upgrade sets the
+  // curve the granted generators start on rather than re-anchoring it.
+  const timed = timedUpgradeIds(mode)
+  for (const start of held) {
+    for (const [key, count] of Object.entries(start.upgrades ?? {})) {
+      for (let i = 0; i < count; i++) {
+        grantUpgradeLevel(state, key, mode)
+        recordPurchaseTime(state, key, timed.has(key))
+      }
+    }
+  }
+  for (const start of held) {
+    for (const [key, amount] of Object.entries(start.resources ?? {}))
       state.resources[key] = (state.resources[key] ?? 0) + amount
-    for (const [key, count] of Object.entries(perk.start?.generators ?? {}))
+    for (const [key, count] of Object.entries(start.generators ?? {}))
       state.generators[key] = (state.generators[key] ?? 0) + count
-    for (const [key, count] of Object.entries(perk.start?.upgrades ?? {}))
-      state.upgrades[key] = (state.upgrades[key] ?? 0) + count
   }
   return state
 }
@@ -1553,7 +1579,7 @@ function expandAggregateField(field: string, mode: ModeDefinition): readonly str
 }
 
 /**
- * Run the modifier pass: mode-level effects + owned upgrades, with
+ * Run the modifier pass: mode-level effects, owned upgrades and perks, with
  * generator-targeted modifiers held back in their own accumulators rather than
  * folded into resource rates. Shared by {@link collectModifiers} (which folds
  * them) and {@link collectGeneratorOutputs} (which reports them).

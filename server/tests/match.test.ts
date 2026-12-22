@@ -3085,6 +3085,8 @@ describe('Match', () => {
       const limited: ModeDefinition = {
         ...patched,
         generators: patched.generators.map((g) => (g.id === 'g0' ? { ...g, limit: 1 } : g)),
+        // Perk grants count against the cap, so drop the copies they hand out.
+        perks: patched.perks?.map((p) => ({ ...p, start: { ...p.start, generators: {} } })),
       }
       validateModeDefinition('idler', limited)
       registerMode('idler', limited)
