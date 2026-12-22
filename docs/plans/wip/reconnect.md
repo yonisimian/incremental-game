@@ -1,6 +1,6 @@
 # Reconnect to a running match
 
-## Status: WIP · `feat/reconnect` · PR pending
+## Status: WIP · `feat/reconnect` · [#229](https://github.com/yonisimian/incremental-game/pull/229)
 
 Grown from the board card "Lost connection" in Open Questions ([Trello](https://trello.com/c/oVi9YKzo)): reloading the page mid-match, or a phone suspending the tab, ended the match. The card is deleted with this change.
 
