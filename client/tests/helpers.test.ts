@@ -51,7 +51,6 @@ function makeState(overrides: Partial<GameState['player']> = {}): GameState {
     paused: false,
     resigning: false,
     vsBot: false,
-    opponentAway: false,
     matchId: 'test-match',
     seatToken: null,
     upgrades: [],

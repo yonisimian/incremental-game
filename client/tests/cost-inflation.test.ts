@@ -72,7 +72,6 @@ function makeState(incoming?: EnemyCostFactor[], discounts?: PactCostFactor[]): 
     paused: false,
     resigning: false,
     vsBot: false,
-    opponentAway: false,
     matchId: null,
     seatToken: null,
     upgrades: modeDef.upgrades,

@@ -690,7 +690,7 @@ describe('Bot', () => {
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
 
-      m.handleDisconnect('human')
+      m.handleDisconnect('human', ws1)
       expect(onEnd).not.toHaveBeenCalled() // the seat is held for the grace
       vi.advanceTimersByTime(RECONNECT_GRACE_SEC * 1000)
 

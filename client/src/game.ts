@@ -182,11 +182,6 @@ export interface GameState {
   resigning: boolean
   /** Whether the current match is against a bot. */
   vsBot: boolean
-  /**
-   * The opponent's connection is down and the server is holding their seat
-   * (see `OPPONENT_CONNECTION`); they forfeit if the grace runs out. Reset per match.
-   */
-  opponentAway: boolean
   /** Current match ID. */
   matchId: string | null
   /** This player's seat token for the current match, echoed in a rematch. */
@@ -291,7 +286,6 @@ const state: GameState = {
   paused: false,
   resigning: false,
   vsBot: false,
-  opponentAway: false,
   matchId: null,
   seatToken: null,
   upgrades: [],
@@ -318,9 +312,8 @@ const pendingBatches: PendingBatch[] = []
  */
 export const RESIGN_TIMEOUT_MS = 3000
 let resignTimer: ReturnType<typeof setTimeout> | null = null
-/** How long to wait for the answer to a `RESUME`; a server that doesn't know the message never answers. */
-export const RESUME_TIMEOUT_MS = 5000
-let resumeTimer: ReturnType<typeof setTimeout> | null = null
+/** The match whose round this page has set up, so a resume into it keeps what the page built. */
+let roundOnPage: string | null = null
 let onChange: StateChangeHandler = () => {}
 let onRoomJoinResolved: (() => void) | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
@@ -815,19 +808,8 @@ export function resumeMatch(): boolean {
   state.seatToken = token.seatToken
   state.screen = 'resuming'
   clearResign()
-  if (resumeTimer) clearTimeout(resumeTimer)
-  resumeTimer = setTimeout(abandonResume, RESUME_TIMEOUT_MS)
   notify()
   return true
-}
-
-/** No answer to the `RESUME`: give the seat up, in case a late answer took it, and go to the menu. */
-function abandonResume(): void {
-  resumeTimer = null
-  if (state.screen !== 'resuming') return
-  sendQuit()
-  resetForMatch()
-  spawnToast("Couldn't rejoin your match", 'warning')
 }
 
 /**
@@ -927,6 +909,7 @@ export function resetForMatch(): void {
   state.endData = null
   state.opponentName = ''
   state.perkPick = null
+  roundOnPage = null
   clearOpponentAway()
   clearResumeToken()
   clearResign()
@@ -1030,8 +1013,7 @@ function handleRoundStart(msg: RoundStartMessage): void {
  */
 function handleMatchResumed(msg: MatchResumedMessage): void {
   if (state.screen !== 'resuming') return
-  const samePage = state.mode === msg.config.mode && state.upgrades.length > 0
-  if (!samePage) {
+  if (roundOnPage !== msg.matchId) {
     enterRound(msg)
     recorderRoundStart(msg.config.mode, state.timeLeft)
   }
@@ -1057,33 +1039,49 @@ function handleMatchResumed(msg: MatchResumedMessage): void {
  */
 function handleOpponentConnection(msg: OpponentConnectionMessage): void {
   clearOpponentAway()
-  const name = state.opponentName.trim() || 'Your opponent'
   if (msg.connected) {
-    spawnToast(`${name} reconnected`, 'success', { icon: '🔌' })
+    spawnToast(`${opponentLabel()} reconnected`, 'success', { icon: '🔌' })
   } else {
-    state.opponentAway = true
-    const graceSec = msg.graceSec ?? 0
-    const countdown =
-      state.screen === 'playing'
-        ? {
-            template: `${name} disconnected — forfeits in {}s`,
-            untilSec: readGameSec(state.player) + graceSec,
-          }
-        : undefined
-    const text = countdown
-      ? formatCountdown(countdown, readGameSec(state.player))
-      : `${name} disconnected — waiting for them to come back`
-    opponentAwayToast = spawnToast(text, 'warning', { icon: '🔌', sticky: true, countdown })
+    opponentAwayUntilMs = Date.now() + (msg.graceSec ?? 0) * 1000
+    showOpponentAway()
   }
   notify()
 }
 
+function opponentLabel(): string {
+  return state.opponentName.trim() || 'Your opponent'
+}
+
+/** When the away opponent forfeits (`Date.now()` ms); `null` while they are connected. */
+let opponentAwayUntilMs: number | null = null
 /** The sticky "opponent disconnected" toast, while it is up. */
 let opponentAwayToast: ToastHandle | null = null
 
+/**
+ * (Re)draw the sticky "opponent disconnected" toast. Its forfeit countdown
+ * runs on the round clock, so before play starts it only says they are away.
+ */
+function showOpponentAway(): void {
+  if (opponentAwayUntilMs === null) return
+  opponentAwayToast?.dismiss()
+  const name = opponentLabel()
+  const nowSec = readGameSec(state.player)
+  const countdown =
+    state.screen === 'playing'
+      ? {
+          template: `${name} disconnected — forfeits in {}s`,
+          untilSec: nowSec + Math.max(0, opponentAwayUntilMs - Date.now()) / 1000,
+        }
+      : undefined
+  const text = countdown
+    ? formatCountdown(countdown, nowSec)
+    : `${name} disconnected — waiting for them to come back`
+  opponentAwayToast = spawnToast(text, 'warning', { icon: '🔌', sticky: true, countdown })
+}
+
 /** Forget the opponent's disconnect and take its toast down. */
 function clearOpponentAway(): void {
-  state.opponentAway = false
+  opponentAwayUntilMs = null
   opponentAwayToast?.dismiss()
   opponentAwayToast = null
 }
@@ -1096,6 +1094,7 @@ function clearOpponentAway(): void {
 function enterRound(msg: RoundStartMessage | MatchResumedMessage): void {
   state.perkPick = null
   state.matchId = msg.matchId
+  roundOnPage = msg.matchId
   state.seatToken = msg.seatToken
   saveResumeToken({ matchId: msg.matchId, seatToken: msg.seatToken })
   state.mode = msg.config.mode
@@ -1304,6 +1303,7 @@ function startCountdown(): void {
     if (state.countdown <= 0) {
       state.screen = 'playing'
       stopCountdown()
+      showOpponentAway()
     }
     notify()
   }, 1000)

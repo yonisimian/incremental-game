@@ -107,7 +107,6 @@ function makeState(wood: number, stats: Record<string, number> = {}): GameState 
     paused: false,
     resigning: false,
     vsBot: false,
-    opponentAway: false,
     matchId: 'test-match',
     seatToken: null,
     upgrades: modeDef.upgrades,

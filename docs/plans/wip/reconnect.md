@@ -16,10 +16,9 @@ A closed socket forfeited at once (`Match.handleDisconnect`, with a TODO for a g
   - during the perk pick: `PERK_OFFER` again, with their selection (or confirmed pick) and the time left, then `PERK_READY` if the opponent already picked;
   - during the countdown or the round: `MATCH_RESUMED` (what `ROUND_START` carries, plus `ackSeq` and the countdown left) and a `STATE_UPDATE` at once;
   - after the round (it ended while they were away): `MATCH_RESUMED` and their `ROUND_END`, so even a reloaded page can draw the end screen. Ended matches stay findable for one grace after they end.
-  - An unknown token, the bot's seat, or a seat that already forfeited gets `RESUME_FAILED`, and the client goes back to the menu.
-  - No answer within `RESUME_TIMEOUT_MS` (5 s; a server that predates `RESUME` ignores it): the client sends `QUIT`, in case a late answer gave it the seat, and goes back to the menu, so the rejoining screen can't trap the tab.
+  - An unknown token, the bot's seat, or a seat that already forfeited gets `RESUME_FAILED`, and the client goes back to the menu. There is no client-side timeout: a give-up `QUIT` after a late answer would forfeit the seat it just took back.
 - **Sequence numbers.** The client drops whatever it predicted but never got acknowledged and numbers its next batches from the server's `ackSeq`, so the first snapshot after a resume can't prune new predictions.
-- **The opponent is told.** `OPPONENT_CONNECTION { connected: false, graceSec }` when the other player drops, `{ connected: true }` when they come back. The client shows a sticky warning toast ("Rival disconnected — forfeits in 23.4s", counted down on the round clock) and a short "reconnected" toast; the perk screen's status line says the opponent disconnected. A resuming player is told if their opponent is still away. A bot needs nothing.
+- **The opponent is told.** `OPPONENT_CONNECTION { connected: false, graceSec }` when the other player drops, `{ connected: true }` when they come back. The client shows a sticky warning toast ("Rival disconnected — forfeits in 23.4s", counted down on the round clock; before play starts it only says they are away, and gains the countdown when play starts) and a short "reconnected" toast. A resuming player is told if their opponent is still away. A bot needs nothing.
 - **A second tab.** A duplicated tab copies `sessionStorage`, so it can resume the same seat. The newest connection wins: the server closes the old socket with `SEAT_REPLACED_CLOSE_CODE` (4000), and that tab gives the match up instead of taking the seat back.
 
 ## Files
@@ -28,7 +27,7 @@ A closed socket forfeited at once (`Match.handleDisconnect`, with a TODO for a g
 - `shared/src/messages.ts`: `RESUME`, `MATCH_RESUMED`, `RESUME_FAILED`, `OPPONENT_CONNECTION`, `PERK_OFFER.confirmed`, `SEAT_REPLACED_CLOSE_CODE`.
 - `server/src/match.ts`: grace timers in `handleDisconnect`, `resume()`, the kept `ROUND_END`s, `stateUpdateFor` (the per-player half of the broadcast, also used by a resume).
 - `server/src/main.ts`: `matchesById`, the `RESUME` route, re-identifying the connection.
-- `client/src/resume-token.ts` (new), `client/src/network.ts` (`sendResume`, `resetSeq(to)`, the seat-replaced close), `client/src/game.ts` (`resumeMatch`, the resumed round, the opponent notice), `client/src/main.ts`, `client/src/ui/` (the resuming screen, the perk status line).
+- `client/src/resume-token.ts` (new), `client/src/network.ts` (`sendResume`, `resetSeq(to)`, the seat-replaced close), `client/src/game.ts` (`resumeMatch`, the resumed round, the opponent notice), `client/src/main.ts`, `client/src/ui/` (the resuming screen).
 - `client/src/ui/privacy-modal.ts`: the tab keeps a random key for its match.
 
 ## Tests

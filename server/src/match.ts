@@ -594,11 +594,10 @@ export class Match {
    * {@link resume} by then. `ws` is the socket that closed: a socket that no
    * longer holds the seat (one a resume replaced) is ignored.
    */
-  handleDisconnect(playerId: string, ws?: WebSocket): void {
+  handleDisconnect(playerId: string, ws: WebSocket): void {
     if (this.phase === 'ended') return
     const player = this.players.find((p) => p.id === playerId)
-    if (!player || player.ws === null) return
-    if (ws && player.ws !== ws) return
+    if (player?.ws !== ws) return
 
     player.ws = null
     const graceMs = realTimeDelay(RECONNECT_GRACE_SEC * 1000)

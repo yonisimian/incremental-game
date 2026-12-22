@@ -81,8 +81,7 @@ export function updatePerksScreen(state: Readonly<GameState>): void {
   }
 
   const status = document.getElementById('perk-status')
-  if (status)
-    status.textContent = state.opponentAway ? 'Your opponent disconnected' : statusText(pick)
+  if (status) status.textContent = statusText(pick)
   syncResignButton(state)
 }
 

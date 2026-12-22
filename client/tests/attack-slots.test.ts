@@ -99,7 +99,6 @@ function makeState(mode: ModeDefinition, owned: Record<string, number>): GameSta
     paused: false,
     resigning: false,
     vsBot: false,
-    opponentAway: false,
     matchId: 'test-match',
     seatToken: null,
     upgrades: mode.upgrades,

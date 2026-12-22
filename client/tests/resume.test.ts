@@ -29,6 +29,20 @@ vi.mock('../src/network.js', () => ({
   sendResume: vi.fn(() => true),
 }))
 
+const { spawnToast, dismiss } = vi.hoisted(() => {
+  const dismiss = vi.fn()
+  return {
+    dismiss,
+    spawnToast: vi.fn((_text: string, _tone: string, _opts?: { countdown?: unknown }) => ({
+      dismiss,
+    })),
+  }
+})
+vi.mock('../src/ui/vfx/index.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/ui/vfx/index.js')>()),
+  spawnToast,
+}))
+
 /** A `sessionStorage` stand-in: the node test environment has none. */
 function fakeStorage(): Storage {
   const items = new Map<string, string>()
@@ -123,6 +137,8 @@ describe('resume a match after reconnecting', () => {
     vi.mocked(network.sendResume).mockClear()
     vi.mocked(network.resetSeq).mockClear()
     vi.mocked(network.sendQuit).mockClear()
+    spawnToast.mockClear()
+    dismiss.mockClear()
     token = await import('../src/resume-token.js')
     game = await import('../src/game.js')
   })
@@ -244,24 +260,6 @@ describe('resume a match after reconnecting', () => {
       expect(token.loadResumeToken()).toBeNull()
     })
 
-    it('gives the seat up and goes to the menu when no answer comes', () => {
-      token.saveResumeToken({ matchId: 'match-1', seatToken: 'seat-1' })
-      game.resumeMatch()
-      vi.advanceTimersByTime(game.RESUME_TIMEOUT_MS)
-      expect(game.getState().screen).toBe('lobby')
-      expect(network.sendQuit).toHaveBeenCalledOnce()
-      expect(token.loadResumeToken()).toBeNull()
-    })
-
-    it('stays in the match when the answer comes in time', () => {
-      token.saveResumeToken({ matchId: 'match-1', seatToken: 'seat-1' })
-      game.resumeMatch()
-      game.handleServerMessage(matchResumed())
-      vi.advanceTimersByTime(game.RESUME_TIMEOUT_MS)
-      expect(game.getState().screen).toBe('playing')
-      expect(network.sendQuit).not.toHaveBeenCalled()
-    })
-
     it('falls back to the menu when the seat is gone', () => {
       token.saveResumeToken({ matchId: 'match-1', seatToken: 'seat-1' })
       game.resumeMatch()
@@ -280,21 +278,35 @@ describe('resume a match after reconnecting', () => {
   })
 
   describe("the opponent's connection", () => {
-    it('marks the opponent away until they come back', () => {
+    it('puts up a sticky countdown until they come back', () => {
       game.handleServerMessage(roundStart())
       vi.advanceTimersByTime(1000)
       game.handleServerMessage({ type: 'OPPONENT_CONNECTION', connected: false, graceSec: 30 })
-      expect(game.getState().opponentAway).toBe(true)
+      const [text, , opts] = spawnToast.mock.calls[0]
+      expect(text).toMatch(/^Rival disconnected — forfeits in/u)
+      expect(opts).toMatchObject({ sticky: true })
+      expect(opts?.countdown).toBeDefined()
       game.handleServerMessage({ type: 'OPPONENT_CONNECTION', connected: true })
-      expect(game.getState().opponentAway).toBe(false)
+      expect(dismiss).toHaveBeenCalledOnce()
+      expect(spawnToast.mock.calls[1][0]).toBe('Rival reconnected')
     })
 
-    it('forgets it when the round ends', () => {
+    it('takes the notice down when the round ends', () => {
       game.handleServerMessage(roundStart())
       vi.advanceTimersByTime(1000)
       game.handleServerMessage({ type: 'OPPONENT_CONNECTION', connected: false, graceSec: 30 })
       game.handleServerMessage(roundEnd())
-      expect(game.getState().opponentAway).toBe(false)
+      expect(dismiss).toHaveBeenCalledOnce()
+    })
+
+    it('starts the countdown once play starts when they dropped before it', () => {
+      game.handleServerMessage(roundStart())
+      game.handleServerMessage({ type: 'OPPONENT_CONNECTION', connected: false, graceSec: 30 })
+      expect(spawnToast.mock.calls[0][0]).toBe('Rival disconnected — waiting for them to come back')
+      vi.advanceTimersByTime(1000)
+      expect(game.getState().screen).toBe('playing')
+      expect(dismiss).toHaveBeenCalledOnce()
+      expect(spawnToast.mock.calls[1][2]?.countdown).toBeDefined()
     })
   })
 })
