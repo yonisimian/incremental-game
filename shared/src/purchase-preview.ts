@@ -14,6 +14,7 @@
  */
 
 import { recordPurchaseTime } from './game-clock.js'
+import { readHighlight } from './highlight.js'
 import { generatorCostCurrency, getGeneratorBulkCost, resolveGeneratorDef } from './generators.js'
 import { computeClickIncome, computeIncome, computePassiveRates } from './modifiers/pipeline.js'
 import type { Modifier } from './modifiers/types.js'
@@ -70,7 +71,12 @@ export const PREVIEW_COST_COPIES = 10
 export interface PurchasePreview {
   /** Per resource, in mode order; only resources whose production moved. */
   readonly resources: Readonly<Record<string, ResourceChange>>
-  /** Per-click income, when clicks are enabled and it moved. */
+  /**
+   * Per-click income on the highlighted resource (a plain click while nothing
+   * is), when clicks are enabled and it moved. The highlighted resource is the
+   * one click a highlight on clicks scales, so buying that switch, or anything
+   * it multiplies, shows here.
+   */
   readonly click?: StatChange
   /**
    * The price of the next {@link PREVIEW_COST_COPIES} copies, per generator
@@ -210,8 +216,15 @@ export function previewPurchase(
   const generatorCosts = costChanges(state, after, mode)
   const preview = { resources, ...(generatorCosts ? { generatorCosts } : {}) }
   if (!mode.clicksEnabled) return preview
-  const clickBefore = computeClickIncome([...collectModifiers(state, mode), ...external(state)])
-  const clickAfter = computeClickIncome([...collectModifiers(after, mode), ...external(after)])
+  const clickOn = readHighlight(state) ?? undefined
+  const clickBefore = computeClickIncome(
+    [...collectModifiers(state, mode), ...external(state)],
+    clickOn,
+  )
+  const clickAfter = computeClickIncome(
+    [...collectModifiers(after, mode), ...external(after)],
+    clickOn,
+  )
   return changed(clickBefore, clickAfter)
     ? { ...preview, click: { before: clickBefore, after: clickAfter } }
     : preview

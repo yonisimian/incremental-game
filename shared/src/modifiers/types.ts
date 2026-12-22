@@ -31,6 +31,36 @@ export const ALL_GENERATORS_FIELD = 'allGenerators'
  */
 export const INCOMING_CLICK_INCOME_FIELD = 'clickIncome:incoming'
 
+/**
+ * Sentinel `field` for **whatever the highlight boosts right now**: the
+ * highlighted resource's production, or — once the player holds a
+ * `highlightOnClicks` upgrade — their clicks on it. Never authored: the
+ * `highlightMultiplier` effect emits it, and `collectModifiers` resolves it
+ * against the player's state (`getHighlightTarget`), so the pure pipeline never
+ * sees it.
+ */
+export const HIGHLIGHTED_FIELD = 'highlighted'
+
+/** Prefix of a per-resource click field — see {@link clickIncomeOnField}. */
+const CLICK_INCOME_ON_PREFIX = 'clickIncome@'
+
+/**
+ * Pipeline `field` scaling the player's own click power **only on clicks that
+ * credit `resource`** (e.g. `clickIncome@r1`). Never authored: it is where the
+ * highlight lands once it moves onto clicks. `computeClickIncome` folds it into
+ * the own layer when asked for a click on that resource, and ignores it otherwise.
+ */
+export function clickIncomeOnField(resource: string): string {
+  return `${CLICK_INCOME_ON_PREFIX}${resource}`
+}
+
+/** The resource a {@link clickIncomeOnField} names, or `null` for any other field. */
+export function clickIncomeOnResource(field: string): string | null {
+  return field.startsWith(CLICK_INCOME_ON_PREFIX)
+    ? field.slice(CLICK_INCOME_ON_PREFIX.length)
+    : null
+}
+
 /** A single declarative modifier — pure data, serializable. */
 export interface Modifier {
   readonly stage: ModifierStage
@@ -38,6 +68,9 @@ export interface Modifier {
    * The production field to target, interpreted by the pipeline:
    *  - `clickIncome` — the standalone click income track (the player's own).
    *  - {@link INCOMING_CLICK_INCOME_FIELD} — an enemy debuff on that track.
+   *  - {@link clickIncomeOnField} (`clickIncome@rK`) — the player's own click
+   *    power, but only on clicks that credit `rK` (where a highlight moved onto
+   *    clicks lands).
    *  - `bK` (e.g. `b0`) — the **base producer** of the K-th declared resource
    *    (native floor + `b`-targeted upgrades); isolated so a base boost never
    *    leaks into generator output.
@@ -50,6 +83,8 @@ export interface Modifier {
    *    at once; expanded to one per-resource modifier by `collectModifiers`.
    *  - {@link ALL_GENERATORS_FIELD} — every declared generator's output at once;
    *    expanded across the per-generator accumulators by `collectModifiers`.
+   *  - {@link HIGHLIGHTED_FIELD} — whatever the highlight boosts; resolved by
+   *    `collectModifiers`.
    */
   readonly field: string
   /**

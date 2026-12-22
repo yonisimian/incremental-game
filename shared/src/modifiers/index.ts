@@ -8,6 +8,9 @@ export type {
 export {
   ALL_GENERATORS_FIELD,
   ALL_RESOURCES_FIELD,
+  clickIncomeOnField,
+  clickIncomeOnResource,
+  HIGHLIGHTED_FIELD,
   INCOMING_CLICK_INCOME_FIELD,
   MODIFIER_STAGES,
 } from './types.js'

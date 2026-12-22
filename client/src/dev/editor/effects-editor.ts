@@ -679,7 +679,10 @@ export interface EffectGroup {
 export const EFFECT_GROUPS: readonly EffectGroup[] = [
   { label: 'Production', types: ['baseModifier', 'relativeModifier', 'enemyProductionModifier'] },
   { label: 'Upgrades', types: ['upgradeCost'] },
-  { label: 'Highlight', types: ['highlightMultiplier', 'batteryStat', 'batteryBand'] },
+  {
+    label: 'Highlight',
+    types: ['highlightMultiplier', 'highlightOnClicks', 'batteryStat', 'batteryBand'],
+  },
   {
     label: 'Generators',
     types: [

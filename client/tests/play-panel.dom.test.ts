@@ -202,3 +202,43 @@ describe('highlight row', () => {
     expect(document.getElementById('battery-bar')).toBeNull()
   })
 })
+
+describe('highlight on clicks (👆 Guiding Hand)', () => {
+  const HAND = 'sh-clicks'
+
+  /** The visible click-card badges, by resource. */
+  const cardBadges = (): Record<string, string> =>
+    Object.fromEntries(
+      [...container.querySelectorAll<HTMLElement>('.click-card-mult')]
+        .filter((el) => !el.hidden)
+        .map((el) => [el.closest('.click-card')!.id.replace('click-btn-', ''), el.textContent]),
+    )
+
+  it('shows no card badge while the highlight boosts production', () => {
+    render(makeState([CLICK, HIGHLIGHT], 'r0'))
+    expect(cardBadges()).toEqual({})
+    expect(mults()).toEqual(['×2'])
+  })
+
+  it('marks the held segment 👆 and badges the highlighted click card', () => {
+    render(makeState([CLICK, HIGHLIGHT, HAND], 'r0'))
+    expect(mults()).toEqual(['×2 👆'])
+    expect(cardBadges()).toEqual({ r0: '×2' })
+  })
+
+  it('moves the badge with the highlight, and drops it while released', () => {
+    render(makeState([CLICK, HIGHLIGHT, HAND], 'r0'))
+    update(makeState([CLICK, HIGHLIGHT, HAND], 'r1'))
+    expect(cardBadges()).toEqual({ r1: '×2' })
+    update(makeState([CLICK, HIGHLIGHT, HAND], null))
+    expect(cardBadges()).toEqual({})
+  })
+
+  it('marks a badge an incoming highlight debuff holds down', () => {
+    const debuff: Modifier = { stage: 'multiplicative', field: 'highlightFactor', value: 0.5 }
+    render(makeState([CLICK, HIGHLIGHT, HAND], 'r0', [debuff]))
+    const badge = container.querySelector<HTMLElement>('#click-btn-r0 .click-card-mult')!
+    expect(badge.textContent).toBe('×1.5')
+    expect(badge.classList.contains('debuffed')).toBe(true)
+  })
+})

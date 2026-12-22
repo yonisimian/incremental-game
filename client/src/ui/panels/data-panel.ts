@@ -57,7 +57,9 @@ import {
   computeRateBreakdown,
   debuffedHighlightFactor,
   getHighlightMultiplier,
+  getHighlightTarget,
   isHighlightBatteryActive,
+  isHighlightOnClicks,
   readBatteryCharge,
   readHighlight,
   ATTACKS_SUFFERED_META_KEY,
@@ -872,6 +874,10 @@ function renderSkeleton(
             <span class="data-stat-label">Per click</span>
             <span class="data-stat-value" id="data-click-income">—</span>
           </div>
+          <div class="data-stat" id="data-click-hl-row" hidden>
+            <span class="data-stat-label" id="data-click-hl-label">Per highlighted click</span>
+            <span class="data-stat-value" id="data-click-hl-income">—</span>
+          </div>
           <div class="data-stat">
             <span class="data-stat-label">Peak CPS</span>
             <span class="data-stat-value" id="data-click-peak">—</span>
@@ -950,6 +956,10 @@ function renderSkeleton(
           <div class="data-stat">
             <span class="data-stat-label">Multiplier</span>
             <span class="data-stat-value" id="data-hl-mult">—</span>
+          </div>
+          <div class="data-stat">
+            <span class="data-stat-label">Boosts</span>
+            <span class="data-stat-value" id="data-hl-target">—</span>
           </div>
         </div>
         ${battery}
@@ -1042,19 +1052,34 @@ function updateNumbers(state: Readonly<GameState>): void {
     const ownModifiers = collectModifiers(state.player, modeDef)
     // The un-debuffed figure keeps the pact bonuses in: they are this player's
     // to enjoy, so the before/after pair below isolates what the enemy takes.
-    const baseClick = computeClickIncome([...ownModifiers, ...bonuses])
-    const clickIncome = computeClickIncome([...ownModifiers, ...debuffs, ...bonuses])
     const fmt = (n: number) => formatNumber(n, Number.isInteger(n) ? 0 : 1)
-    const clickEl = document.getElementById('data-click-income')
-    if (clickEl) {
-      // While an enemy debuff is dragging the figure below its un-debuffed
-      // worth, show the debuffed value in red with the base value alongside in
-      // parentheses; otherwise just the plain figure.
-      if (clickIncome !== baseClick) {
-        clickEl.innerHTML = `<span class="data-value-debuffed">${fmt(clickIncome)}</span> <span class="data-value-base">(${fmt(baseClick)})</span>`
+    // One click's worth on `resource` (a plain click when omitted). While an
+    // enemy debuff is dragging the figure below its un-debuffed worth, show the
+    // debuffed value in red with the base value alongside in parentheses;
+    // otherwise just the plain figure.
+    const showClickIncome = (id: string, resource?: string): void => {
+      const el = document.getElementById(id)
+      if (!el) return
+      const base = computeClickIncome([...ownModifiers, ...bonuses], resource)
+      const income = computeClickIncome([...ownModifiers, ...debuffs, ...bonuses], resource)
+      if (income !== base) {
+        el.innerHTML = `<span class="data-value-debuffed">${fmt(income)}</span> <span class="data-value-base">(${fmt(base)})</span>`
       } else {
-        clickEl.textContent = fmt(clickIncome)
+        el.textContent = fmt(income)
       }
+    }
+    showClickIncome('data-click-income')
+    // While the highlight boosts clicks, clicks on the highlighted resource pay
+    // differently from the plain figure above: show them in a row of their own.
+    const highlighted = isHighlightOnClicks(state.player, modeDef)
+      ? readHighlight(state.player)
+      : null
+    const hlRow = document.getElementById('data-click-hl-row')
+    if (hlRow) hlRow.hidden = highlighted === null
+    if (highlighted !== null) {
+      const flavor = getModeFlavor(modeDef)
+      setText('data-click-hl-label', `Per ${getResourceIcon(flavor, highlighted)} click`)
+      showClickIncome('data-click-hl-income', highlighted)
     }
     setText('data-click-peak', formatNumber(roundStats.peakCps, 1))
     setText('data-click-avg', formatNumber(roundStats.averageCps(state.player), 1))
@@ -1092,6 +1117,9 @@ function updateNumbers(state: Readonly<GameState>): void {
         multEl.textContent = `×${formatMultiplier(mult)}`
       }
     }
+    // Where the bonus lands: the held resource's production, or clicks on it.
+    const target = getHighlightTarget(state.player, modeDef)
+    setText('data-hl-target', target === null ? '—' : modifierTargetLabel(target, modeDef, flavor))
     updateBattery(state, modeDef)
     for (const r of modeDef.resources) {
       setText(`data-hl-dwell-${r}`, `${formatNumber(roundStats.dwellByResource[r] ?? 0, 1)}s`)

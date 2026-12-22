@@ -1,5 +1,5 @@
 import type { LayerAccumulator, Modifier, ModifierContext, ResourceLayers } from './types.js'
-import { INCOMING_CLICK_INCOME_FIELD } from './types.js'
+import { clickIncomeOnField, INCOMING_CLICK_INCOME_FIELD } from './types.js'
 import type { PlayerState } from '../types.js'
 import { advanceGameSec } from '../game-clock.js'
 import { MAX_RESOURCE } from '../game-config.js'
@@ -43,10 +43,15 @@ function resolveField(
  * — layers are NOT yet combined into a rate (see {@link finalizeRate}).
  * Per-generator output is assumed already folded into resource-id (`global`-layer)
  * modifiers by `collectModifiers`, so this never sees a generator-id `field`.
+ *
+ * `clickResource` names the resource a click credits: modifiers on its
+ * per-resource click field ({@link clickIncomeOnField}) join the own click layer.
+ * Without it (or for another resource's field) they are ignored.
  */
 export function computeIncome(
   modifiers: readonly Modifier[],
   resources: readonly string[] = [],
+  clickResource?: string,
 ): ModifierContext {
   const ctx: ModifierContext = {
     clickIncome: { own: { add: 0, mult: 1 }, incoming: { add: 0, mult: 1 } },
@@ -54,12 +59,13 @@ export function computeIncome(
   }
   // Seed every declared resource so each key is always present downstream.
   for (const key of resources) ctx.resources[key] = freshLayers()
+  const ownClickOnField = clickResource === undefined ? null : clickIncomeOnField(clickResource)
 
   for (const m of modifiers) {
     // The click track: own and incoming modifiers land in separate accumulators,
     // composed once by `computeClickIncome`, so array order never matters.
     const clickLayer =
-      m.field === 'clickIncome'
+      m.field === 'clickIncome' || m.field === ownClickOnField
         ? ctx.clickIncome.own
         : m.field === INCOMING_CLICK_INCOME_FIELD
           ? ctx.clickIncome.incoming
@@ -124,6 +130,10 @@ export function creditResource(
  * Compute the income from a single click:
  * `own.add · own.mult · incoming.mult + incoming.add` (see `ClickLayers`).
  *
+ * `resource` is what the click credits: bonuses scoped to clicks on it (a
+ * highlight moved onto clicks, {@link clickIncomeOnField}) join its own layer.
+ * Omitted, the figure is a plain click — one on no highlighted resource.
+ *
  * The player's own click power is built first; an incoming multiplier scales it
  * and an incoming flat drain comes off last, unscaled — so a `−2` debuff always
  * costs exactly 2, and the result doesn't depend on modifier order.
@@ -133,8 +143,8 @@ export function creditResource(
  * *drained* by a click — the floor keeps the figure the UI and the sim read equal
  * to the credit actually applied.
  */
-export function computeClickIncome(modifiers: readonly Modifier[]): number {
-  const { own, incoming } = computeIncome(modifiers).clickIncome
+export function computeClickIncome(modifiers: readonly Modifier[], resource?: string): number {
+  const { own, incoming } = computeIncome(modifiers, [], resource).clickIncome
   return Math.max(0, saturateRate(own.add * own.mult * incoming.mult + incoming.add))
 }
 

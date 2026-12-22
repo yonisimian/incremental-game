@@ -229,6 +229,25 @@ describe('previewPurchase', () => {
     expect(p.resources).toEqual({})
   })
 
+  it('shows moving the highlight onto clicks: production down, the highlighted click up', () => {
+    const u0 = makeUpgrade('u0', [{ type: 'highlightOnClicks' }])
+    const mode = makeMode({
+      clicksEnabled: true,
+      highlightEnabled: true,
+      initialMeta: { highlight: 'r0' },
+      effects: [
+        BASE_10,
+        { type: 'baseModifier', stage: 'additive', field: 'clickIncome', value: 1 },
+        { type: 'highlightMultiplier', multiplier: 2 },
+      ],
+      upgrades: [u0],
+    })
+    const state = makeState({ meta: { highlight: 'r0' } })
+    const p = previewPurchase(state, mode, { kind: 'upgrade', id: 'u0' })
+    expect(p.click).toEqual({ before: 1, after: 2 })
+    expect(p.resources.r0.total).toEqual({ before: 20, after: 10 })
+  })
+
   it('previews empty for an upgrade with no production effect', () => {
     const u0 = makeUpgrade('u0', [{ type: 'panelUnlock', panel: 'generators' }])
     const mode = makeMode({ clicksEnabled: true, effects: [BASE_10], upgrades: [u0] })

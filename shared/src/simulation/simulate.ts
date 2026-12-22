@@ -478,7 +478,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       const res = modeDef.resources.includes(bucket.resource)
         ? bucket.resource
         : modeDef.scoreResource
-      const income = computeClickIncome(incomeModifiers())
+      const income = computeClickIncome(incomeModifiers(), res)
       creditResource(state, res, income * bucket.count, modeDef.scoreResource)
       lastClickResource = res
     }
@@ -518,8 +518,9 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     // 1b) clicks gifted by the opponent's pacts, priced with the same modifiers
     // and landing where the player last clicked (`Match.applyAutoClicks`).
     if (autoClicksPerSec > 0 && isClickUnlocked(state, modeDef)) {
-      const gift = computeClickIncome(modifiers) * autoClicksPerSec * tickSec
-      creditResource(state, lastClickResource ?? modeDef.scoreResource, gift, modeDef.scoreResource)
+      const target = lastClickResource ?? modeDef.scoreResource
+      const gift = computeClickIncome(modifiers, target) * autoClicksPerSec * tickSec
+      creditResource(state, target, gift, modeDef.scoreResource)
     }
 
     // 2) background clicking at the current policy rate
@@ -529,12 +530,12 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       // `relativeModifier` sourced from `meta:peakCps` sees it (matches server).
       const prevPeak = (state.meta.peakCps as number | undefined) ?? 0
       state.meta.peakCps = Math.max(prevPeak, cps)
-      const clickIncome = computeClickIncome(incomeModifiers())
-      const gain = clickIncome * cps * tickSec
       const res =
         clickResource && modeDef.resources.includes(clickResource)
           ? clickResource
           : modeDef.scoreResource
+      const clickIncome = computeClickIncome(incomeModifiers(), res)
+      const gain = clickIncome * cps * tickSec
       creditResource(state, res, gain, modeDef.scoreResource)
       lastClickResource = res
     }
