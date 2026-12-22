@@ -68,8 +68,8 @@ export async function startRoom(creator: GamePlayer): Promise<void> {
 }
 
 /**
- * Wait for the round. A match with a perk pick (quick match uses the mode's
- * default preset) stops on the pick screen first; take the first perks offered.
+ * Wait for the round. A match with a perk pick (a quick match rolls one at
+ * random) stops on the pick screen first; take the first perks offered.
  */
 export async function waitForPlaying(player: GamePlayer, timeout = 12_000): Promise<void> {
   const playing = player.page.locator('.playing-screen')
