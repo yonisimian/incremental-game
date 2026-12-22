@@ -20,7 +20,7 @@
     "test:e2e:mobile": "pnpm build:e2e && pnpm --dir e2e exec playwright test --config=playwright.config.ts --project=mobile-chromium",
     "test:e2e:debug": "pnpm build:e2e && pnpm --dir e2e exec playwright test --config=playwright.config.ts --project=chromium --ui",
     "typecheck": "pnpm --filter @game/shared build && tsc --noEmit -p shared/tsconfig.json && tsc --noEmit -p server/tsconfig.json && tsc --noEmit -p client/tsconfig.json && tsc --noEmit -p e2e/tsconfig.json",
-    "lint": "eslint .",
+    "lint": "eslint . --cache --cache-strategy content --cache-location node_modules/.cache/eslint/",
     "lint:fix": "eslint . --fix",
     "lint:md": "markdownlint-cli2 \"**/*.md\" && pnpm lint:links",
     "lint:md:fix": "markdownlint-cli2 --fix \"**/*.md\"",
