@@ -102,6 +102,16 @@ const DEBUFF_EFFECT_TYPES: ReadonlySet<string> = new Set([
   'enemyPurchaseLock',
 ])
 
+/**
+ * The active-attack effect types with no magnitude for the attacker's `power`
+ * to scale: a purchase lock (its lever is `duration`) and a highlight shift (a
+ * move has no size).
+ */
+const SIZELESS_EFFECT_TYPES: ReadonlySet<string> = new Set([
+  'enemyPurchaseLock',
+  'shiftEnemyHighlight',
+])
+
 /** The debuff effect types as they read in an authoring error message. */
 const DEBUFF_EFFECT_NAMES = [...DEBUFF_EFFECT_TYPES].join(' / ')
 
@@ -551,15 +561,16 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] ${where} attackStat moves 'cooldown' on attack '${target}', which has no cooldown to move`,
       )
-    // A purchase lock has no magnitude, so `power` has nothing to scale on an
-    // attack whose effects are all locks — `duration` is that attack's lever.
-    // An attack with *any* other effect keeps `power` legal, since a raid that
-    // steals and locks still has a steal to scale.
+    // A purchase lock or a highlight shift has no magnitude, so `power` has
+    // nothing to scale on an attack whose effects are all of those —
+    // `duration` is a lock's lever. An attack with *any* other effect keeps
+    // `power` legal, since a raid that steals and locks still has a steal to
+    // scale.
     const effects = attack.effects ?? []
-    const lockOnly = effects.length > 0 && effects.every((e) => e.type === 'enemyPurchaseLock')
-    if (ref.stat === 'power' && lockOnly)
+    const sizeless = effects.length > 0 && effects.every((e) => SIZELESS_EFFECT_TYPES.has(e.type))
+    if (ref.stat === 'power' && sizeless)
       throw new Error(
-        `[${id}] ${where} attackStat moves 'power' on attack '${target}', whose only effects are purchase locks — a lock has no magnitude to scale (use 'duration')`,
+        `[${id}] ${where} attackStat moves 'power' on attack '${target}', whose only effects are purchase locks or highlight shifts — neither has a magnitude to scale`,
       )
     // An offset at least as deep as the authored delay floors it to zero at a
     // single copy, so every later copy is bought and does nothing — the absolute

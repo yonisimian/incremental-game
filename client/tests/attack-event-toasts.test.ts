@@ -19,6 +19,8 @@ import {
   getModeFlavor,
   getPactIcon,
   getPactName,
+  getResourceIcon,
+  getResourceName,
 } from '@game/shared'
 import idlerTreeFile from '@game/shared/trees/idler.json'
 
@@ -166,6 +168,57 @@ describe('debuff attack events → toasts', () => {
     )
     expect(text).not.toContain('nothing to steal')
     expect(tone).toBe('info')
+  })
+
+  it('tells the attacker where the enemy highlight went', () => {
+    const flavor = getModeFlavor(getModeDefinition('idler'))
+    game.handleServerMessage(
+      stateUpdate([
+        {
+          attack: 'misdirection',
+          direction: 'outgoing',
+          kind: 'highlight',
+          from: 'r0',
+          to: 'r1',
+          t: 5,
+        },
+      ]),
+    )
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    const [text, tone] = spawnToast.mock.calls[0]
+    expect(text).toContain(
+      `enemy highlight moved to ${getResourceIcon(flavor, 'r1')} ${getResourceName(flavor, 'r1')}`,
+    )
+    expect(tone).toBe('success')
+    expect(shakeScreen).not.toHaveBeenCalled()
+  })
+
+  it('tells the victim their highlight moved, with a light shake', () => {
+    game.handleServerMessage(
+      stateUpdate([
+        {
+          attack: 'misdirection',
+          direction: 'incoming',
+          kind: 'highlight',
+          from: null,
+          to: 'r0',
+          t: 5,
+        },
+      ]),
+    )
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    const [text, tone] = spawnToast.mock.calls[0]
+    expect(text).toContain('your highlight moved to')
+    expect(tone).toBe('danger')
+    expect(shakeScreen).toHaveBeenCalledWith('light')
+  })
+
+  it('tells the attacker a highlight shift had no effect, not that nothing was stolen', () => {
+    game.handleServerMessage(
+      stateUpdate([{ attack: 'misdirection', direction: 'outgoing', kind: 'none', t: 5 }]),
+    )
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    expect(spawnToast.mock.calls[0][0]).toContain('no effect')
   })
 })
 

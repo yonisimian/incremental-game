@@ -313,6 +313,22 @@
           "target": "purchases"
         }
       ]
+    },
+    {
+      "id": "misdirection",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 150
+        }
+      },
+      "prepareTimeSec": 2,
+      "cooldownSec": 15,
+      "effects": [
+        {
+          "type": "shiftEnemyHighlight"
+        }
+      ]
     }
   ],
   "pacts": [
@@ -1007,6 +1023,12 @@
           "description": "Unlock Embargo: the enemy can buy nothing for 10s."
         },
         {
+          "id": "unlock-misdirection",
+          "name": "🔀 Misdirection",
+          "icon": "🔀",
+          "description": "Unlock Misdirection: a cheap strike that moves the enemy's highlight."
+        },
+        {
           "id": "pact-drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
@@ -1113,6 +1135,12 @@
           "name": "Embargo",
           "icon": "🚫",
           "description": "The enemy cannot buy upgrades or generators for 10s. Time it for when they are saving up."
+        },
+        {
+          "id": "misdirection",
+          "name": "Misdirection",
+          "icon": "🔀",
+          "description": "Moves the enemy's highlight to their next resource, or lights one up if nothing is highlighted, burning their lantern's oil. They can switch straight back."
         }
       ],
       "pacts": [
@@ -2950,6 +2978,29 @@
               "offset": {
                 "x": 48,
                 "y": 672
+              }
+            },
+            {
+              "id": "unlock-misdirection",
+              "cost": {
+                "r0": {
+                  "baseCost": 60
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "misdirection"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 768
               }
             }
           ]

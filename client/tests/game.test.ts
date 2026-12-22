@@ -874,6 +874,72 @@ describe('game.ts', () => {
     })
   })
 
+  // ── A strike that moves the highlight ────────────────────────────
+
+  describe('highlight moved by an enemy strike', () => {
+    const highlightPlayer = (highlight: string | null) => ({
+      score: 5,
+      resources: { r0: 5, r1: 5 },
+      upgrades: { 'sh-unlock': 1 },
+      generators: {},
+      pendingAttacks: [],
+      meta: { highlight },
+    })
+    const moved = (from: string | null, to: string) =>
+      [
+        { attack: 'misdirection', direction: 'incoming', kind: 'highlight', from, to, t: 5 },
+      ] as const
+
+    it("adopts the server's moved highlight once the player's own switch is acked", () => {
+      enterIdlerPlaying(game)
+      game.handleServerMessage(makeStateUpdate({ player: highlightPlayer('r0') }))
+
+      // The player's switch (batch 1) reached the server before the strike,
+      // which then moved the highlight on: the acked switch must not be
+      // replayed over the server's answer.
+      game.setHighlight('r1')
+      game.handleServerMessage(
+        makeStateUpdate({
+          ackSeq: 1,
+          player: highlightPlayer('r0'),
+          attackEvents: [...moved('r1', 'r0')],
+        }),
+      )
+      expect(game.getState().player.meta.highlight).toBe('r0')
+      expect(game.getConfirmedHighlight()).toBe('r0')
+    })
+
+    it('keeps a switch the player made after the strike, until the server acks it', () => {
+      enterIdlerPlaying(game)
+      game.handleServerMessage(makeStateUpdate({ player: highlightPlayer('r1') }))
+
+      // The strike moves the highlight r1 → r0.
+      game.handleServerMessage(
+        makeStateUpdate({
+          ackSeq: 0,
+          player: highlightPlayer('r0'),
+          attackEvents: [...moved('r1', 'r0')],
+        }),
+      )
+      expect(game.getState().player.meta.highlight).toBe('r0')
+
+      // The player switches straight back (batch 1, not yet acked)…
+      game.setHighlight('r1')
+      expect(game.getState().player.meta.highlight).toBe('r1')
+
+      // …so a snapshot from before the server saw it must not flicker the
+      // highlight back to where the strike left it.
+      game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: highlightPlayer('r0') }))
+      expect(game.getState().player.meta.highlight).toBe('r1')
+      expect(game.getConfirmedHighlight()).toBe('r0')
+
+      // Once acked, the server's state carries it and nothing is replayed.
+      game.handleServerMessage(makeStateUpdate({ ackSeq: 1, player: highlightPlayer('r1') }))
+      expect(game.getState().player.meta.highlight).toBe('r1')
+      expect(game.getConfirmedHighlight()).toBe('r1')
+    })
+  })
+
   // ── ROUND_END ────────────────────────────────────────────────────
 
   describe('ROUND_END', () => {

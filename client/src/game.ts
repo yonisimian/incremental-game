@@ -54,6 +54,7 @@ import {
   applyHighlightSelection,
   isValidAttackActivation,
   applyAttackActivation,
+  attackSteals,
   applyPactActivation,
   isValidPactActivation,
   getModeFlavor,
@@ -62,6 +63,7 @@ import {
   getPactIcon,
   getPactName,
   getResourceIcon,
+  getResourceName,
   getGeneratorIcon,
   getGeneratorName,
 } from '@game/shared'
@@ -1185,10 +1187,16 @@ function showAttackEvents(
         const full = (ev.noRoom ?? []).map(
           (g) => `${getGeneratorIcon(flavor, g)} ${getGeneratorName(flavor, g)}`,
         )
+        // An attack that steals nothing (a highlight shift) missed because
+        // there was nothing to act on, not nothing to take.
+        const def = modeDef.attacks.find((a) => a.id === ev.attack)
+        const steals = def ? attackSteals(def, state.player, modeDef).length > 0 : true
         spawnToast(
           full.length > 0
             ? `${name}: no room for more ${full.join(', ')}`
-            : `${name}: nothing to steal`,
+            : steals
+              ? `${name}: nothing to steal`
+              : `${name}: no effect`,
           'info',
           { icon },
         )
@@ -1208,6 +1216,18 @@ function showAttackEvents(
       } else {
         spawnToast(`${name}: debuffed for ${span}`, 'danger', { icon })
         shakeScreen('medium')
+      }
+      continue
+    }
+    if (ev.kind === 'highlight') {
+      // The highlight moved. The snapshot already shows where; the toast says
+      // why. Incoming is a nudge, not a loss: one keypress puts it back.
+      const to = `${getResourceIcon(flavor, ev.to)} ${getResourceName(flavor, ev.to)}`
+      if (ev.direction === 'outgoing') {
+        spawnToast(`${name}: enemy highlight moved to ${to}`, 'success', { icon })
+      } else {
+        spawnToast(`${name}: your highlight moved to ${to}`, 'danger', { icon })
+        shakeScreen('light')
       }
       continue
     }

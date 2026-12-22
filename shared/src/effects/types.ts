@@ -525,6 +525,17 @@ interface GeneratorStealFlat extends GeneratorStealBase {
 }
 
 /**
+ * An instantaneous move of the victim's *highlight*, emitted by the
+ * `shiftEnemyHighlight` effect on an active attack. Carries no parameters: the
+ * rule (the next resource in mode order, from nothing to the first) lives in
+ * `shiftHighlight`, and `resolveAttackStrike` applies it when the strike lands.
+ * A one-shot change, not a window — the victim may switch straight back.
+ */
+export interface HighlightShiftOutput {
+  readonly kind: 'highlightShift'
+}
+
+/**
  * What an effect's `apply` can emit: a production {@link Modifier}, a
  * {@link BaseModifierOutput}, a {@link GeneratorCostOutput}, one of the unlock
  * outputs ({@link PanelUnlockOutput}, {@link GeneratorUnlockOutput}, {@link
@@ -532,9 +543,9 @@ interface GeneratorStealFlat extends GeneratorStealBase {
  * {@link EnemyDataAccessOutput}, an {@link EnemyModifierOutput}, an
  * {@link EnemyCostOutput}, an {@link EnemyPurchaseLockOutput}, a pact's
  * {@link MirrorCostOutput} or {@link MirrorModifierOutput}, one of the
- * steal outputs ({@link ResourceStealOutput}, {@link GeneratorStealOutput}), an
- * {@link AttackStatOutput}, an {@link AttackSlotsOutput}, an
- * {@link AttackAlertOutput}, or one of the time-clock outputs
+ * steal outputs ({@link ResourceStealOutput}, {@link GeneratorStealOutput}), a
+ * {@link HighlightShiftOutput}, an {@link AttackStatOutput}, an
+ * {@link AttackSlotsOutput}, an {@link AttackAlertOutput}, or one of the time-clock outputs
  * ({@link TimeFactorBoostOutput}, {@link TimeRetroactiveOutput}).
  * Each is routed to a different subsystem
  * (`collectModifiers` / `collectGeneratorCostFactors` / the unlock gates /
@@ -572,6 +583,7 @@ export type EffectOutput =
   | BatteryStatOutput
   | BatteryBandOutput
   | GeneratorStealOutput
+  | HighlightShiftOutput
   | TimeFactorBoostOutput
   | TimeRetroactiveOutput
 
@@ -590,8 +602,8 @@ export type EffectOutput =
  *   debuff output, `enemyPurchaseLock`, declares itself active-only: a
  *   permanent embargo is a loss condition, not a debuff.
  * - `activeAttack` — an active attack's `effects`: resolved when the strike
- *   lands. The steal outputs (`resourceSteal`, `generatorSteal`) move something
- *   once (`resolveAttackStrike`); the debuff outputs (`enemyModifier`,
+ *   lands. The steal outputs (`resourceSteal`, `generatorSteal`) and
+ *   `highlightShift` act once (`resolveAttackStrike`); the debuff outputs (`enemyModifier`,
  *   `enemyCost`, `enemyPurchaseLock`) open a window of the attack's
  *   `durationSec`, during which their collectors gather them.
  * - `passivePact` — a passive pact's `effects`: continuous while unlocked, a

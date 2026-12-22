@@ -1068,7 +1068,9 @@ export class Match {
               ? { kind: result.kind, resource: result.resource, amount: result.amount }
               : result.kind === 'generator'
                 ? { kind: result.kind, generator: result.generator, count: result.count }
-                : { kind: result.kind, durationSec: result.durationSec }
+                : result.kind === 'highlight'
+                  ? { kind: result.kind, from: result.from, to: result.to }
+                  : { kind: result.kind, durationSec: result.durationSec }
           attacker.attackEvents.push({
             attack: pending.attack,
             direction: 'outgoing',

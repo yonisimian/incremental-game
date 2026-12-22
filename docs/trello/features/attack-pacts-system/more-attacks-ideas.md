@@ -12,5 +12,5 @@ trello: https://trello.com/c/ZQFVY7XM
 
 ## Active Attacks
 
-- [ ] Active attack: An simple and cheap attack to change the highlight of the enemy
+- [x] Active attack: An simple and cheap attack to change the highlight of the enemy
 - [ ] Active attack: Throw a captcha at the enemy

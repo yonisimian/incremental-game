@@ -12,7 +12,8 @@ import { readGameSec } from './game-clock.js'
 import { cooldownUntilSec, startCooldown } from './cooldowns.js'
 import { isCostAffordable } from './upgrade-costs.js'
 import { creditResource } from './modifiers/pipeline.js'
-import { isAttackUnlocked, unlockedAttacks } from './modes/index.js'
+import { applyHighlightSelection, isAttackUnlocked, unlockedAttacks } from './modes/index.js'
+import { readHighlight } from './highlight.js'
 import { applyEffect, forEachHeldEffectOutput, normalizeEffectOutputs } from './effects/registry.js'
 import { ATTACK_STATS } from './effects/seed/attack-stat.js'
 import type { AttackStat } from './effects/seed/attack-stat.js'
@@ -447,14 +448,16 @@ export function dueAttacks(state: Readonly<PlayerState>, gameSec: number): Pendi
 
 /**
  * What a single strike did to the victim: moved `amount` of a resource, moved
- * `count` copies of a generator, or opened a debuff window of `durationSec`, or
- * a generator steal the attacker's cap blocked entirely (`no-room`). A union on
- * `kind` rather than one shape with optional fields, so consumers (the event
- * feed, VFX) must branch instead of reading an absent field as `undefined`.
+ * `count` copies of a generator, moved their highlight, or opened a debuff
+ * window of `durationSec`, or a generator steal the attacker's cap blocked
+ * entirely (`no-room`). A union on `kind` rather than one shape with optional
+ * fields, so consumers (the event feed, VFX) must branch instead of reading an
+ * absent field as `undefined`.
  */
 export type AttackStrikeResult =
   | ResourceStrikeResult
   | GeneratorStrikeResult
+  | HighlightStrikeResult
   | DebuffStrikeResult
   | NoRoomStrikeResult
 
@@ -470,6 +473,13 @@ export interface GeneratorStrikeResult {
   readonly kind: 'generator'
   readonly generator: string
   readonly count: number
+}
+
+/** A highlight shift: the victim's highlight moved from `from` (`null` = none) to `to`. */
+export interface HighlightStrikeResult {
+  readonly kind: 'highlight'
+  readonly from: string | null
+  readonly to: string
 }
 
 /**
@@ -565,6 +575,49 @@ export function attackSteals(
 }
 
 /**
+ * Move `victim`'s highlight one step, as a `shiftEnemyHighlight` strike does:
+ * to the next resource in the mode's order (wrapping round), or to the first
+ * resource when nothing is highlighted. Never to "nothing" — a release would
+ * *help* a victim charging the highlight battery, so the shift always lands on
+ * a resource, and against a charging battery it starts the drain.
+ *
+ * Goes through `applyHighlightSelection`, the mechanic's one validator, so a
+ * victim whose highlight is still locked is left alone. Returns what moved, or
+ * `null` when nothing did (locked, or a one-resource mode with nothing to move
+ * to). Mutates `victim`. Deterministic, so a replay re-applies it from the
+ * replayed player's own highlight with no log of its own.
+ */
+export function shiftHighlight(
+  victim: PlayerState,
+  mode: ModeDefinition,
+): HighlightStrikeResult | null {
+  const from = readHighlight(victim)
+  const { resources } = mode
+  const at = from === null ? -1 : resources.indexOf(from)
+  const to = resources[(at + 1) % resources.length]
+  if (to === from) return null
+  if (!applyHighlightSelection(victim, mode, to)) return null
+  return { kind: 'highlight', from, to }
+}
+
+/**
+ * Whether an attack's strike shifts the victim's highlight (carries a
+ * `highlightShift` output, evaluated against `attacker`). What a replay of an
+ * incoming strike checks to re-apply {@link shiftHighlight}.
+ */
+export function attackShiftsHighlight(
+  def: AttackDefinition,
+  attacker: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): boolean {
+  return (def.effects ?? []).some((ref) =>
+    normalizeEffectOutputs(applyEffect(ref, attacker, mode)).some(
+      (out) => 'kind' in out && out.kind === 'highlightShift',
+    ),
+  )
+}
+
+/**
  * Resolve an active attack's strike: move whatever its steal effects name from
  * `victim` to `attacker`, and open a debuff window if it carries any debuff
  * effect. Mutates both states in place and returns what happened (for event
@@ -606,6 +659,9 @@ export function attackSteals(
  *   count. No unlock check on either side — the attacker keeps and produces from
  *   a generator they never unlocked (`collectModifiers` reads owned counts, not
  *   gates), though buying more still requires the unlock.
+ * - `highlightShift` — the victim's highlight moves one step
+ *   ({@link shiftHighlight}). Not scaled by `power`: a move has no size. A
+ *   victim with the highlight still locked is left alone and reports nothing.
  */
 export function resolveAttackStrike(
   attacker: PlayerState,
@@ -643,6 +699,9 @@ export function resolveAttackStrike(
         victim.generators[out.generator] = owned - count
         attacker.generators[out.generator] = (attacker.generators[out.generator] ?? 0) + count
         results.push({ kind: 'generator', generator: out.generator, count })
+      } else if (out.kind === 'highlightShift') {
+        const moved = shiftHighlight(victim, mode)
+        if (moved) results.push(moved)
       }
     }
   }
