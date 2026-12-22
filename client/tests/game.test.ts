@@ -1765,4 +1765,46 @@ describe('game.ts', () => {
       expect(game.getClickTarget(idlerDef)).toBe('r0') // back to the default
     })
   })
+
+  // ── Auto-click target (where a partner's pact clicks land) ─────────
+
+  describe('auto-click target', () => {
+    beforeEach(() => {
+      enterIdlerPlaying(game)
+      game.handleServerMessage(
+        makeStateUpdate({
+          player: {
+            score: 0,
+            resources: { r0: 0, r1: 0 },
+            upgrades: { 'sc-unlock': 1 },
+            generators: {},
+            pendingAttacks: [],
+            meta: {},
+          },
+        }),
+      )
+    })
+
+    it('is the score resource before the first click', () => {
+      expect(game.getAutoClickTarget(idlerDef)).toBe('r0')
+    })
+
+    it('follows the resource last clicked, not the Space target', () => {
+      game.doClick('r1')
+      expect(game.getAutoClickTarget(idlerDef)).toBe('r1')
+      game.cycleClickTarget() // Space now targets r1; nothing clicked
+      game.doClick('r0')
+      expect(game.getAutoClickTarget(idlerDef)).toBe('r0')
+    })
+
+    it('resets to the score resource when a new round starts', () => {
+      game.doClick('r1')
+      game.handleServerMessage(makeRoundStart())
+      expect(game.getAutoClickTarget(idlerDef)).toBe('r0')
+    })
+
+    it('predicts one click at the income a real click would pay', () => {
+      expect(game.predictClickIncome()).toBe(1)
+    })
+  })
 })

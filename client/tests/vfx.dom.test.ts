@@ -3,7 +3,7 @@
 /**
  * Unit coverage for the rest of the VFX module
  * ([../src/ui/vfx/index.ts](../src/ui/vfx/index.ts)): click popup/ripple, button
- * pulse, purchase flash, score bump, and screen shake.
+ * pulse, a pact's automatic click, purchase flash, score bump, and screen shake.
  *
  * Two assertion shapes, both structural and deterministic under happy-dom + the
  * harness animate shim:
@@ -22,6 +22,7 @@ import {
   flashPurchase,
   pulseClickButton,
   shakeScreen,
+  spawnAutoClick,
   spawnClickPopup,
   spawnClickRipple,
 } from '../src/ui/vfx/index.js'
@@ -137,6 +138,46 @@ describe('vfx (DOM)', () => {
       expect(() => {
         pulseClickButton()
       }).not.toThrow()
+    })
+  })
+
+  describe('automatic click', () => {
+    it('plays the auto-styled popup and ripple and presses the card', () => {
+      const card = mountClickCard()
+      const press = vi.spyOn(card, 'animate')
+
+      spawnAutoClick(3)
+
+      expect(getLayer().querySelector('.vfx-popup.vfx-popup--auto')?.textContent).toBe('+3')
+      expect(getLayer().querySelector('.vfx-ripple.vfx-ripple--auto')).not.toBeNull()
+      expect(press).toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(1000)
+      expect(getLayer().children).toHaveLength(0)
+    })
+
+    it('never uses the real click classes alone', () => {
+      mountClickCard()
+      spawnAutoClick(3)
+      for (const el of getLayer().children) expect(el.className).toMatch(/--auto/)
+    })
+
+    it('no-ops when there is no click card (another panel is open)', () => {
+      spawnAutoClick(3)
+      expect(getLayer().children).toHaveLength(0)
+    })
+
+    it('keeps only the popup under reduced motion', () => {
+      const card = mountClickCard()
+      const press = vi.spyOn(card, 'animate')
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
+
+      spawnAutoClick(3)
+
+      vi.unstubAllGlobals()
+      expect(getLayer().querySelector('.vfx-popup--auto')).not.toBeNull()
+      expect(getLayer().querySelector('.vfx-ripple')).toBeNull()
+      expect(press).not.toHaveBeenCalled()
     })
   })
 

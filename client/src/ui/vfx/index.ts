@@ -36,6 +36,15 @@ let flyingPopups = 0
  * the click's income goes; otherwise it drifts up and fades out.
  */
 export function spawnClickPopup(income: number, anchorId?: string, targetId?: string): void {
+  spawnPopup(income, anchorId, targetId, false)
+}
+
+function spawnPopup(
+  income: number,
+  anchorId: string | undefined,
+  targetId: string | undefined,
+  auto: boolean,
+): void {
   if (!hasDom()) return
   const btn = resolveClickButton(anchorId)
   if (!btn) return
@@ -43,6 +52,7 @@ export function spawnClickPopup(income: number, anchorId?: string, targetId?: st
   const rect = btn.getBoundingClientRect()
   const el = document.createElement('span')
   el.className = 'vfx-popup'
+  if (auto) el.classList.add('vfx-popup--auto')
   // Show up to 2 decimals for fractional gains (avoids float noise like
   // 7.260000000000002), but keep whole-number gains clean ("+1", not "+1.00").
   const isWhole = Math.abs(income - Math.round(income)) < 1e-9
@@ -105,6 +115,10 @@ function flyPopupTo(el: HTMLElement, target: HTMLElement): void {
  * Expanding ring ripple from the center of the click button.
  */
 export function spawnClickRipple(anchorId?: string): void {
+  spawnRipple(anchorId, false)
+}
+
+function spawnRipple(anchorId: string | undefined, auto: boolean): void {
   if (!hasDom()) return
   const btn = resolveClickButton(anchorId)
   if (!btn) return
@@ -112,6 +126,7 @@ export function spawnClickRipple(anchorId?: string): void {
   const rect = btn.getBoundingClientRect()
   const el = document.createElement('div')
   el.className = 'vfx-ripple'
+  if (auto) el.classList.add('vfx-ripple--auto')
 
   const size = rect.width
   el.style.width = `${size}px`
@@ -162,6 +177,36 @@ export function pulseClickButton(anchorId?: string): void {
       { transform: 'translateY(0) scale(1)', boxShadow: `${depth}, 0 0 0px var(--accent)` },
     ],
     { duration: 250, easing: 'ease-out' },
+  )
+}
+
+// ─── Automatic Click ─────────────────────────────────────────────────
+
+/**
+ * One automatic click a partner's pact made for the player: the real click's
+ * popup and ripple, smaller and in the pacts' green (dashed ring, no glow),
+ * plus a shallow press of the card, so it reads as a click the player did not
+ * make. The popup still flies into `targetId`, showing where the income lands.
+ * Like a real click's effects it needs a click card to anchor to, so it shows
+ * only on the Play panel. Under reduced motion only the popup remains: these
+ * fire on their own, several a second, so the press and ripple would be motion
+ * nobody asked for.
+ */
+export function spawnAutoClick(income: number, anchorId?: string, targetId?: string): void {
+  if (!hasDom()) return
+  const btn = resolveClickButton(anchorId)
+  if (!btn) return
+
+  spawnPopup(income, anchorId, targetId, true)
+  if (prefersReducedMotion()) return
+  spawnRipple(anchorId, true)
+  btn.animate(
+    [
+      { transform: 'translateY(0) scale(1)' },
+      { transform: 'translateY(1px) scale(0.96)', offset: 0.3 },
+      { transform: 'translateY(0) scale(1)' },
+    ],
+    { duration: 200, easing: 'ease-out' },
   )
 }
 

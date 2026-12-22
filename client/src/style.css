@@ -3043,6 +3043,20 @@ kbd {
   will-change: transform, opacity;
 }
 
+/* An automatic click from a partner's pact: the same popup and ripple, smaller
+   and in the pacts' green, so it doesn't read as the player's own click. */
+.vfx-popup--auto {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--success);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.vfx-ripple--auto {
+  border: 2px dashed var(--success);
+  box-shadow: none;
+}
+
 /* ─── Theme Scaffolding ─────────────────────────────────────────────── */
 /* Scoped per-theme overrides. Add theme-specific rules here. */
 .theme-medieval {

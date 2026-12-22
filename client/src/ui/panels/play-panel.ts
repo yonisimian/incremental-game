@@ -16,6 +16,7 @@ import {
 } from '@game/shared'
 import type { ModeDefinition } from '@game/shared'
 import { BATTERY_BAR_ID, renderBatteryBar, syncBatteryBar } from './battery-bar.js'
+import { syncAutoClickVfx } from './auto-click-vfx.js'
 
 // ─── Play Panel ────────────────────────────────────────────────
 //
@@ -228,5 +229,7 @@ export const playPanel: Panel = {
     syncHighlightRow(highlightSlot, state, modeDef)
     // Re-anchors the extrapolation from this snapshot and (re)starts its rAF loop.
     syncBatteryBar(state)
+    // A partner's auto-click pact plays its clicks on the cards.
+    syncAutoClickVfx(state)
   },
 }
