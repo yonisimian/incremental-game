@@ -672,7 +672,7 @@ incremental-game/
 - [x] **Visibility**: full visibility — both players see each other's complete state.
 - [ ] **Upgrade balance**: ongoing — see [BALANCE.md](BALANCE.md) for the balancing framework. <!-- same directory -->
 - [ ] **Mobile UX**: current design is responsive but untested on devices. Needs real-device testing.
-- [x] **Reconnection mid-round**: the server holds a dropped player's seat for a grace period (`RECONNECT_GRACE_SEC`) while the round runs on, and the tab resumes the match with its seat token; past the grace they forfeit. See [the reconnect plan](plans/wip/reconnect.md).
+- [x] **Reconnection mid-round**: the server holds a dropped player's seat for a grace period (`RECONNECT_GRACE_SEC`) while the round runs on, and the tab resumes the match with its seat token; past the grace they forfeit. See [the reconnect plan](plans/done/67-reconnect.md).
 
 ---
 
