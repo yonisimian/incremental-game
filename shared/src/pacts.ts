@@ -461,6 +461,13 @@ export function isValidPactActivation(
  * window for `durationSec`, and — the window's end being known now — stamp its
  * cooldown to lift `cooldownSec` after that. Mutates `state`; callers validate
  * first (`isValidPactActivation`). Never touches `score`.
+ *
+ * The window is paid in whole income ticks: the server activates between
+ * ticks, when the game clock sits on a tick boundary, and resolves the pacts in
+ * force at the start of each tick on the signer's clock, for both players at
+ * once. So a window covers exactly `ceil(durationSec / tickSec)` ticks for
+ * the signer and, if it reaches them, the partner — a 1s window is four 0.25s
+ * ticks, never three or five (Harvest Festival relies on this).
  */
 export function applyPactActivation(
   state: PlayerState,

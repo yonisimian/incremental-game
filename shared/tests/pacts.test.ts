@@ -8,6 +8,10 @@ import {
   activePactExpiresAtSec,
   applyGeneratorPurchase,
   applyPactActivation,
+  applyPassiveTick,
+  collectModifiers,
+  computeClickIncome,
+  computePassiveRates,
   pactWindowOpenedAtSec,
   applyPurchase,
   collectEnemyCostFactors,
@@ -37,12 +41,14 @@ import {
   pactsInForce,
   purchaseBlockReason,
   readEnemyStat,
+  readGameSec,
   registerEffect,
   resolveEnemyDebuffs,
   resolveGeneratorDef,
   sharedPacts,
   sharedPactWindows,
   sweepPactWindows,
+  TICK_INTERVAL_MS,
   upgradeCostFactors,
   validateModeDefinition,
 } from '../src/index.js'
@@ -50,6 +56,7 @@ import type {
   AttackDefinition,
   GeneratorDefinition,
   ModeDefinition,
+  Modifier,
   PactDefinition,
   PartnerSnapshot,
   PlayerState,
@@ -1101,7 +1108,10 @@ describe('the idler’s authored pacts', () => {
       ],
     })
     for (const p of idler.pacts) expect(p.effects?.length ?? 0).toBeGreaterThan(0)
-    expect(idler.pacts.filter((p) => p.kind === 'active').map((p) => p.id)).toEqual(['drum-accord'])
+    expect(idler.pacts.filter((p) => p.kind === 'active').map((p) => p.id)).toEqual([
+      'drum-accord',
+      'harvest-festival',
+    ])
     expect(pact('p1').mutual).toBe(true)
   })
 
@@ -1131,6 +1141,126 @@ describe('the idler’s authored pacts', () => {
       u.effects?.some((e) => e.type === 'unlockPact' && e.pact === 'drum-accord'),
     )!
     expect(node.prerequisites).toEqual({ type: 'upgrade', id: 'ir-unlock' })
+  })
+
+  describe('Harvest Festival', () => {
+    const FESTIVAL = 'harvest-festival'
+    const boost: Modifier[] = [
+      { stage: 'multiplicative', field: 'r0', value: 100 },
+      { stage: 'multiplicative', field: 'r1', value: 100 },
+    ]
+
+    /** A player holding the festival, with `wood` to pay for it, at game second `gameSec`. */
+    function holder(gameSec: number, wood = 10_000): PlayerState {
+      const state = createInitialState(idler)
+      const node = idler.upgrades.find((u) =>
+        u.effects?.some((e) => e.type === 'unlockPact' && e.pact === FESTIVAL),
+      )!
+      state.upgrades[node.id] = 1
+      state.resources.r0 = wood
+      state.meta.gameSec = gameSec
+      return state
+    }
+
+    /**
+     * One server tick for both players, in the server's order: resolve the
+     * pacts in force before either clock moves, pay both incomes, then sweep.
+     * Returns whether each side was paid a bonus this tick.
+     */
+    function tick(a: PlayerState, b: PlayerState): [boolean, boolean] {
+      const tickSec = TICK_INTERVAL_MS / 1000
+      const bonusA = collectPactBonuses(a, { state: b, rates: {} }, idler)
+      const bonusB = collectPactBonuses(b, { state: a, rates: {} }, idler)
+      applyPassiveTick(
+        a,
+        idler.resources,
+        idler.scoreResource,
+        [...collectModifiers(a, idler), ...pactModifiers(bonusA)],
+        tickSec,
+      )
+      applyPassiveTick(
+        b,
+        idler.resources,
+        idler.scoreResource,
+        [...collectModifiers(b, idler), ...pactModifiers(bonusB)],
+        tickSec,
+      )
+      sweepPactWindows(a, readGameSec(a))
+      sweepPactWindows(b, readGameSec(b))
+      return [bonusA.length > 0, bonusB.length > 0]
+    }
+
+    it('authors a mutual ×100 on both resources for 1s, resting 90s', () => {
+      expect(pact(FESTIVAL)).toMatchObject({
+        kind: 'active',
+        mutual: true,
+        activationCost: { r0: { baseCost: 1500 } },
+        durationSec: 1,
+        cooldownSec: 90,
+      })
+      const node = idler.upgrades.find((u) =>
+        u.effects?.some((e) => e.type === 'unlockPact' && e.pact === FESTIVAL),
+      )!
+      expect(node.prerequisites).toEqual({ type: 'upgrade', id: 'ir-unlock' })
+    })
+
+    it('multiplies both players’ production ×100 while the window is open', () => {
+      const signer = holder(10)
+      const partner = createInitialState(idler)
+      partner.meta.gameSec = 10
+      applyPactActivation(signer, FESTIVAL, idler)
+      const worth = [{ pact: FESTIVAL, modifiers: boost }]
+      expect(collectPactBonuses(signer, { state: partner, rates: {} }, idler)).toEqual(worth)
+      expect(collectPactBonuses(partner, { state: signer, rates: {} }, idler)).toEqual(worth)
+
+      const base = computePassiveRates(collectModifiers(partner, idler), idler.resources)
+      const boosted = computePassiveRates(
+        [...collectModifiers(partner, idler), ...pactModifiers(worth)],
+        idler.resources,
+      )
+      for (const r of idler.resources) expect(boosted[r]).toBeCloseTo(base[r] * 100)
+      // Production only: a click is worth what it was.
+      expect(
+        computeClickIncome([...collectModifiers(partner, idler), ...pactModifiers(worth)]),
+      ).toBe(computeClickIncome(collectModifiers(partner, idler)))
+    })
+
+    it('pays both sides exactly four 0.25s ticks — one second — at ×100', () => {
+      const signer = holder(10)
+      const partner = createInitialState(idler)
+      partner.meta.gameSec = 10
+      // Production per second without the pact, for both (same initial state).
+      const rate = computePassiveRates(collectModifiers(partner, idler), idler.resources)
+      expect(rate.r0).toBeGreaterThan(0)
+      applyPactActivation(signer, FESTIVAL, idler)
+      const woodBefore = [signer.resources.r0, partner.resources.r0]
+
+      const paid: [boolean, boolean][] = []
+      for (let i = 0; i < 6; i++) paid.push(tick(signer, partner))
+      expect(paid).toEqual([
+        [true, true],
+        [true, true],
+        [true, true],
+        [true, true],
+        [false, false],
+        [false, false],
+      ])
+      expect(signer).not.toHaveProperty('activePacts')
+      // 4 ticks × 0.25s × 100 = 100s of production, plus the 2 plain ticks after.
+      const expected = rate.r0 * (100 + 0.5)
+      expect(signer.resources.r0 - woodBefore[0]).toBeCloseTo(expected)
+      expect(partner.resources.r0 - woodBefore[1]).toBeCloseTo(expected)
+    })
+
+    it('refuses a second festival while it rests', () => {
+      const signer = holder(10)
+      applyPactActivation(signer, FESTIVAL, idler)
+      signer.meta.gameSec = 50
+      sweepPactWindows(signer, 50)
+      expect(pactBlockReason(signer, FESTIVAL, idler)).toBe('cooling-down')
+      signer.meta.gameSec = 101
+      expect(pactBlockReason(signer, FESTIVAL, idler)).toBeNull()
+    })
   })
 
   it('pays +2 click income per level of sh-mf-hp the partner owns, both ways', () => {
