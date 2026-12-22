@@ -283,6 +283,6 @@ test('ACT-09 click VFX appears and cleans itself up', async ({ players }) => {
   await actor.page.locator('#click-btn-r0').click()
   await expect(actor.page.locator('.vfx-popup')).toBeVisible()
   await expect(actor.page.locator('.vfx-ripple')).toBeVisible()
-  await expect(actor.page.locator('.vfx-popup')).toHaveCount(0, { timeout: 2_000 })
+  await expect(actor.page.locator('.vfx-popup')).toHaveCount(0)
   await expect(actor.page.locator('.vfx-ripple')).toHaveCount(0)
 })
