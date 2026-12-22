@@ -27,7 +27,7 @@ import type {
   PactKind,
 } from '@game/shared'
 import { formatDecimal, formatNumber } from '../format-number.js'
-import { countdownSpan } from '../counters.js'
+import { counterAttr, countdownSpan, coversAttr } from '../counters.js'
 import { patchChildren } from '../patch-dom.js'
 import { pactDiscountTexts, pactWorthText } from '../pact-worth.js'
 import { pactLifecycle } from '../lifecycle.js'
@@ -106,7 +106,8 @@ function renderCard(
 /**
  * An active pact's activation cost with resource icons; or, when the player
  * is short, `held/needed` per currency so the shortfall shows — the attack
- * card's two cost states.
+ * card's two cost states, held amounts climbing every frame and covered
+ * currencies marked `data-met` alike.
  */
 function renderPactCost(
   resources: Readonly<Record<string, number>>,
@@ -119,9 +120,9 @@ function renderPactCost(
   const parts = entries
     .map(([res, amt]) => {
       const icon = getResourceIcon(flavor, res)
-      return short
-        ? `${formatNumber(resources[res] ?? 0)}/${formatNumber(amt)} ${icon}`
-        : `${formatNumber(amt)} ${icon}`
+      if (!short) return `${formatNumber(amt)} ${icon}`
+      const held = resources[res] ?? 0
+      return `<span class="pact-cost-part"${coversAttr(res, amt, held)}><span${counterAttr('own', res)}>${formatNumber(held)}</span>/${formatNumber(amt)} ${icon}</span>`
     })
     .join(' + ')
   return `<span class="pact-status${short ? ' pact-status--blocked' : ''}">${parts}</span>`
