@@ -23,7 +23,7 @@ pnpm --filter @game/shared exec vitest -t "name"                    # single tes
 
 pnpm typecheck           # builds shared, then tsc --noEmit across all three packages
 pnpm lint                # eslint (also: lint:fix, lint:md, lint:css, lint:exports)
-pnpm format              # prettier write (format:check for CI)
+pnpm format              # oxfmt write (format:check for CI)
 ```
 
 The client has a **DOM test tier**: files named `*.dom.test.ts` opt into happy-dom with `// @vitest-environment happy-dom` on line 1 and run under the normal `pnpm --filter client test`. Pick a tier with the "lowest tier that can fail truthfully" rule — see [.github/instructions/testing.instructions.md](.github/instructions/testing.instructions.md).
@@ -83,4 +83,4 @@ Vanilla DOM, no framework. [client/src/game.ts](client/src/game.ts) = local stat
 
 - `COUNTDOWN_SEC` in [shared/src/game-config.ts](shared/src/game-config.ts) is temporarily `0` for dev; restore to `3` before publishing.
 - ESLint enforces `eqeqeq`, `prefer-template`, `no-floating-promises`, and `no-console` (warn; `warn`/`error`/`info` allowed) in non-test code. Test and script files relax these.
-- Markdown: don't hard-wrap prose. Write each paragraph or list item as one line, so it reads the same in plain text, rendered views and diffs. Prettier enforces this (`proseWrap: never`).
+- Markdown: don't hard-wrap prose. Write each paragraph or list item as one line, so it reads the same in plain text, rendered views and diffs. oxfmt enforces this (`proseWrap: never`).

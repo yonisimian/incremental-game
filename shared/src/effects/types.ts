@@ -591,7 +591,12 @@ export type EffectOutput =
  *   `partnerAutoClick` (`collectPartnerAutoClicks`).
  */
 export type EffectHost =
-  'mode' | 'upgrade' | 'passiveAttack' | 'activeAttack' | 'passivePact' | 'activePact'
+  | 'mode'
+  | 'upgrade'
+  | 'passiveAttack'
+  | 'activeAttack'
+  | 'passivePact'
+  | 'activePact'
 
 /**
  * A registered effect: a zod schema describing its params, plus how to turn

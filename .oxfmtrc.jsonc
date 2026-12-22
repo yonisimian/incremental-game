@@ -1,0 +1,14 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "singleQuote": true,
+  "semi": false,
+  "sortPackageJson": false,
+  "overrides": [{ "files": ["*.md"], "options": { "proseWrap": "never" } }],
+  "ignorePatterns": [
+    "dist",
+    "node_modules",
+    "pnpm-lock.yaml",
+    // The tree files' format is owned by `serializeTree` (the dev-page tree editor's export).
+    "shared/trees",
+  ],
+}

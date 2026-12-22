@@ -30,8 +30,8 @@
     "lint:exports": "knip",
     "static-checks": "pnpm typecheck && pnpm format:check && pnpm lint && pnpm lint:css && pnpm lint:instructions && pnpm lint:md",
     "static-checks:timed": "tsx scripts/static-checks-timed.ts",
-    "format": "prettier --write .",
-    "format:check": "prettier --check .",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
     "deps:check": "pnpm outdated -r",
     "deps:update": "pnpm update -r",
     "prepare": "simple-git-hooks"
@@ -44,7 +44,7 @@
     "knip": "~6.49.0",
     "lint-staged": "^17.7.1",
     "markdownlint-cli2": "^0.24.2",
-    "prettier": "^3.10.3",
+    "oxfmt": "^0.84.0",
     "simple-git-hooks": "^2.14.0",
     "tsx": "^4.23.16",
     "typescript": "~6.0.3",
@@ -64,7 +64,7 @@
     "pre-push": "pnpm static-checks:timed"
   },
   "lint-staged": {
-    "*.{ts,js,json,jsonc,yml,yaml,md,css,html}": "prettier --write",
+    "*.{ts,js,json,jsonc,yml,yaml,md,css,html}": "oxfmt --no-error-on-unmatched-pattern",
     "*.ts": "eslint --fix",
     "*.md": "markdownlint-cli2 --fix"
   }

@@ -51,8 +51,8 @@ docs/     Design documents and references
 | `pnpm lint`              | ESLint                                         |
 | `pnpm lint:md`           | Markdown lint                                  |
 | `pnpm lint:exports`      | Knip — unused exports                          |
-| `pnpm format`            | Prettier (write)                               |
-| `pnpm format:check`      | Prettier (check only)                          |
+| `pnpm format`            | oxfmt (write)                                  |
+| `pnpm format:check`      | oxfmt (check only)                             |
 | **Dev Panel**            |                                                |
 | `/dev.html`              | Balance analysis panel (run `pnpm dev:client`) |
 
@@ -66,7 +66,7 @@ docs/     Design documents and references
 
 1. **Setup** — clone, `corepack enable`, `pnpm install`. Pre-commit hooks install automatically via `simple-git-hooks`.
 2. **Branching** — development happens on `main` (small team, fast iteration).
-3. **Code quality** — pre-commit runs Prettier, ESLint, and markdownlint automatically. CI runs typecheck + lint + format check + tests on every push.
+3. **Code quality** — pre-commit runs oxfmt, ESLint, and markdownlint automatically. CI runs typecheck + lint + format check + tests on every push.
 4. **Tests** — add tests at the lowest useful layer. Run `pnpm test`; use the explicit E2E commands for browser/process boundaries. Browser setup is documented in [e2e/README.md](e2e/README.md).
 5. **Commits** — use [conventional commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `refactor:`).
 
