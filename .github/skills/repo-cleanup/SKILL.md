@@ -35,7 +35,7 @@ The goal is a smaller codebase that's easier for the next person to change. This
 
    ```bash
    pnpm --filter @game/shared build && pnpm --filter client build && pnpm --filter server build
-   pnpm test && pnpm verify
+   pnpm test && pnpm static-checks
    cd e2e && npx playwright test --project=chromium <specs covering the change>
    ```
 

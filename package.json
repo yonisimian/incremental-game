@@ -28,7 +28,8 @@
     "lint:css": "tsx scripts/lint-css.ts",
     "lint:instructions": "tsx scripts/lint-instructions.ts",
     "lint:exports": "knip",
-    "verify": "pnpm typecheck && pnpm format:check && pnpm lint && pnpm lint:css && pnpm lint:instructions && pnpm lint:md",
+    "static-checks": "pnpm typecheck && pnpm format:check && pnpm lint && pnpm lint:css && pnpm lint:instructions && pnpm lint:md",
+    "static-checks:timed": "tsx scripts/static-checks-timed.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "deps:check": "pnpm outdated -r",
@@ -60,7 +61,7 @@
   "packageManager": "pnpm@10.28.1",
   "simple-git-hooks": {
     "pre-commit": "npx lint-staged && npx knip --include exports,types",
-    "pre-push": "pnpm verify"
+    "pre-push": "pnpm static-checks:timed"
   },
   "lint-staged": {
     "*.{ts,js,json,jsonc,yml,yaml,md,css,html}": "prettier --write",
