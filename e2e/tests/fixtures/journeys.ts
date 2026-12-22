@@ -69,13 +69,14 @@ export async function startRoom(creator: GamePlayer): Promise<void> {
 
 /**
  * Wait for the round. A match with a perk pick (every quick match on a mode
- * with perks) stops on the pick screen first; confirm a pick there.
+ * with perks) stops on the pick screen first; confirm a pick there unless the
+ * test already has, which locks the cards until the round starts.
  */
 export async function waitForPlaying(player: GamePlayer, timeout = 12_000): Promise<void> {
   const playing = player.page.locator('.playing-screen')
-  const perks = player.page.locator('.perks-screen')
-  await expect(playing.or(perks)).toBeVisible({ timeout })
-  if (await perks.isVisible()) await pickPerks(player.page)
+  const pickable = player.page.locator('#perk-cards .perk-card:enabled').first()
+  await expect(playing.or(pickable)).toBeVisible({ timeout })
+  if (await pickable.isVisible()) await pickPerks(player.page)
   await expect(playing).toBeVisible({ timeout })
 }
 
