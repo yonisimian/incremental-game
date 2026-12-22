@@ -3,7 +3,7 @@
  * not part of the mode: the tree says *what* perks exist; these settings say
  * whether a match uses them, how many of the tree's perks are offered, and how
  * many each player keeps. A room's host sets them in the lobby; a quick match
- * plays {@link DEFAULT_PERK_PICK}, with a random pick already selected.
+ * plays {@link QUICK_PERK_PICK}, with a random pick already selected.
  */
 
 import type { ModeDefinition } from './modes/types.js'
@@ -24,8 +24,11 @@ export interface PerkPickSettings {
   offered: number
 }
 
-/** What a new room starts on and every quick match plays (clamped to the mode). */
+/** What a new room starts on (clamped to the room's mode). */
 export const DEFAULT_PERK_PICK: PerkPickSettings = { on: true, pick: 1, offered: 3 }
+
+/** What every quick match plays (clamped to its mode; off when the mode has no perks). */
+export const QUICK_PERK_PICK: PerkPickSettings = { on: true, pick: 1, offered: 3 }
 
 /** No perk pick: what a match plays with when nothing says otherwise. */
 export const PERKS_OFF: PerkPickSettings = { on: false, pick: 1, offered: 1 }

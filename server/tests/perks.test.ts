@@ -10,8 +10,8 @@ import type { ModeDefinition, PerkDefinition, PerkPickSettings } from '@game/sha
 import {
   BROADCAST_INTERVAL_MS,
   COUNTDOWN_SEC,
-  DEFAULT_PERK_PICK,
   PERK_PICK_SEC,
+  QUICK_PERK_PICK,
   QUICK_PERK_PICK_SEC,
   getModeDefinition,
   registerMode,
@@ -162,7 +162,7 @@ describe('perk pick', () => {
   })
 
   it('preselects a random pick in a quick match, kept when time runs out', () => {
-    const m = startMatch(DEFAULT_PERK_PICK, true)
+    const m = startMatch(QUICK_PERK_PICK, true)
     const one = offerOf(ws1)
     const two = offerOf(ws2)
     expect(one.deadlineSec).toBe(QUICK_PERK_PICK_SEC)
@@ -177,7 +177,7 @@ describe('perk pick', () => {
   })
 
   it('keeps an unconfirmed selection at the deadline, not the preselection', () => {
-    const m = startMatch(DEFAULT_PERK_PICK, true)
+    const m = startMatch(QUICK_PERK_PICK, true)
     const one = offerOf(ws1)
     const other = one.offer.find((id) => id !== one.preselected[0])!
     m.handleMessage('p1', selectMsg([other]))

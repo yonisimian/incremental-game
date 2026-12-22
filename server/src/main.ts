@@ -10,7 +10,7 @@ import {
   getAvailableModes,
   isAvailableMode,
   resolveGoal,
-  DEFAULT_PERK_PICK,
+  QUICK_PERK_PICK,
 } from '@game/shared'
 import type {
   ClientMessage,
@@ -162,7 +162,7 @@ function rollRandomSettings(): { mode: GameMode; goal: Goal; perkPick: PerkPickS
   return {
     mode,
     goal: resolveGoal(mode, RANDOM_GOAL),
-    perkPick: DEFAULT_PERK_PICK,
+    perkPick: QUICK_PERK_PICK,
   }
 }
 

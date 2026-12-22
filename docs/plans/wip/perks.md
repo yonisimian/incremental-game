@@ -73,7 +73,7 @@ The first seven perks:
 
 ### 3. Pick settings ([perk-pick.ts](../../../shared/src/perk-pick.ts))
 
-- `PerkPickSettings { on, pick, offered }`, `clampPerkPick` (holds it to the mode), `updatePerkPick` (applies an untrusted partial update from a client), `perkOfferSize` (0 = no pick screen) and `DEFAULT_PERK_PICK` (a new room's and every quick match's) with `QUICK_PERK_PICK_SEC`, beside the offer and pick helpers.
+- `PerkPickSettings { on, pick, offered }`, `clampPerkPick` (holds it to the mode), `updatePerkPick` (applies an untrusted partial update from a client), `perkOfferSize` (0 = no pick screen) `DEFAULT_PERK_PICK` (a new room's) and `QUICK_PERK_PICK` (every quick match's) with `QUICK_PERK_PICK_SEC`, beside the offer and pick helpers.
 
 ### 4. Server
 
@@ -85,7 +85,7 @@ The first seven perks:
   - When both have picked (or at the deadline), it builds both initial states with their perks and sends `ROUND_START`.
 - `ROUND_START` carries the player's own perks. The opponent's perks go in the opponent view of `STATE_UPDATE`, only while the player holds the `perks` intel.
 - Rooms: `RoomSettings.perkPick`. `ROOM_UPDATE` sends any of its fields; the server ignores fields of the wrong type and clamps the rest. A mode change re-clamps it, and a rematch keeps it.
-- Quick match and the bot from the queue: `DEFAULT_PERK_PICK`, preselected, on the shorter deadline. A `Match` given none plays without perks. The bot answers its own offer at once.
+- Quick match and the bot from the queue: `QUICK_PERK_PICK`, preselected, on the shorter deadline. A `Match` given none plays without perks. The bot answers its own offer at once.
 - Match log: each player's perks, so a replay starts from the same state.
 
 ### 5. Client
