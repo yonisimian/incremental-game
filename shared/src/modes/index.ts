@@ -726,10 +726,11 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   // Time-clock effects (`timeScaledModifier` / `timeFactorBoost` /
-  // `timeRetroactive`) all name a `clock` — the upgrade whose purchase starts the
-  // timer. It's an upgrade id the generic schema only checks is a string, and a
-  // typo would leave the clock permanently unstarted (a payout that never
-  // activates, a boost nobody reads), so validate it against the tree. The
+  // `timeRetroactive` / `highlightSurge`) all name a `clock` — the upgrade
+  // whose purchase starts the timer. It's an upgrade id the generic schema
+  // only checks is a string, and a typo would leave the clock permanently
+  // unstarted (a payout that never activates, a boost nobody reads), so
+  // validate it against the tree. The
   // payout's `field` goes through the same production catalog as `baseModifier`.
   const upgradeIds = new Set(def.upgrades.map((u) => u.id))
   const checkTimeEffect = (where: string, ref: EffectRef): void => {
@@ -1457,7 +1458,8 @@ export function applyHighlightSelection(
  * The multiplicative bonus currently applied to the highlighted resource:
  * `highlightMultiplier` effects — mode-level (always on) and owned upgrades
  * (compounding `multiplier ^ owned`, matching `collectModifiers`) — times the
- * highlight battery's current factor.
+ * highlight battery's current factor, times every open `highlightSurge` window
+ * (a raw modifier, so applied verbatim).
  *
  * Returns `1` when nothing boosts the highlight, and also while nothing is
  * highlighted, since the effects go inactive with no resource to land on.
@@ -1473,6 +1475,9 @@ export function getHighlightMultiplier(state: Readonly<PlayerState>, mode: ModeD
     if ('kind' in out && out.kind === 'baseModifier' && out.stage === 'multiplicative') {
       mult *= out.value ** owned
     }
+  })
+  forEachHeldEffectOutput(state, mode, 'highlightSurge', (out) => {
+    if (!('kind' in out) && out.stage === 'multiplicative') mult *= out.value
   })
   return mult
 }
@@ -1980,7 +1985,8 @@ export const HIGHLIGHT_DEBUFF_FLOOR = 1
  * its **bonus**, not the whole factor.
  *
  * `factor` is the composite F (`getHighlightMultiplier`: battery × every
- * `highlightMultiplier`). The highlight-factor debuffs fold as
+ * `highlightMultiplier` × any open `highlightSurge`). The highlight-factor
+ * debuffs fold as
  *
  *   F' = max(1, 1 + (F − 1)·∏vₘ + Σvₐ)
  *

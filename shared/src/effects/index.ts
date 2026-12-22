@@ -16,6 +16,7 @@ import { generatorLimit } from './seed/generator-limit.js'
 import { upgradeCost } from './seed/upgrade-cost.js'
 import { generatorUnlock } from './seed/generator-unlock.js'
 import { highlightMultiplier } from './seed/highlight-multiplier.js'
+import { highlightSurge } from './seed/highlight-surge.js'
 import { lowerTierBoost } from './seed/lower-tier-boost.js'
 import { mirrorCostModifier } from './seed/mirror-cost-modifier.js'
 import { mirrorStatModifier } from './seed/mirror-stat-modifier.js'
@@ -37,6 +38,7 @@ import { upgradeLimit } from './seed/upgrade-limit.js'
 // Register seed effects exactly once, at module load.
 registerEffect('baseModifier', baseModifier)
 registerEffect('highlightMultiplier', highlightMultiplier)
+registerEffect('highlightSurge', highlightSurge)
 registerEffect('lowerTierBoost', lowerTierBoost)
 registerEffect('dominantGenerator', dominantGenerator)
 registerEffect('balancedGenerators', balancedGenerators)
@@ -116,6 +118,7 @@ export {
 } from './registry.js'
 export type { BaseModifierParams } from './seed/base-modifier.js'
 export type { HighlightMultiplierParams } from './seed/highlight-multiplier.js'
+export type { HighlightSurgeParams } from './seed/highlight-surge.js'
 export type { LowerTierBoostParams } from './seed/lower-tier-boost.js'
 export type { DominantGeneratorParams } from './seed/dominant-generator.js'
 export type { BalancedGeneratorsParams } from './seed/balanced-generators.js'

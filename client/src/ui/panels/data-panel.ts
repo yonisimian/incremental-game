@@ -24,6 +24,7 @@ import {
   type PactKind,
   type PlayerState,
   type ResourceRateBreakdown,
+  activeHighlightSurges,
   attackBlockReason,
   attackLimit,
   attackSlotsHeld,
@@ -952,6 +953,10 @@ function renderSkeleton(
             <span class="data-stat-value" id="data-hl-mult">—</span>
           </div>
         </div>
+        <div id="data-surge" hidden>
+          <p class="data-subhead">🎇 Surging</p>
+          <div class="data-bonus-list" id="data-surge-list"></div>
+        </div>
         ${battery}
         <p class="data-subhead">Time highlighted</p>
         <div class="data-stat-grid">${dwellRows}</div>`,
@@ -1092,6 +1097,7 @@ function updateNumbers(state: Readonly<GameState>): void {
         multEl.textContent = `×${formatMultiplier(mult)}`
       }
     }
+    updateSurges(state, modeDef)
     updateBattery(state, modeDef)
     for (const r of modeDef.resources) {
       setText(`data-hl-dwell-${r}`, `${formatNumber(roundStats.dwellByResource[r] ?? 0, 1)}s`)
@@ -1109,6 +1115,27 @@ function updateNumbers(state: Readonly<GameState>): void {
 
   updateAttacks(state, modeDef)
   updatePacts(state, modeDef)
+}
+
+/**
+ * List the open surge windows (a bought Flare) under the highlight, each with
+ * its factor and a live countdown, or hide the block while none is open. The
+ * multiplier above already includes them while a resource is held.
+ */
+function updateSurges(state: Readonly<GameState>, modeDef: ModeDefinition): void {
+  const flavor = getModeFlavor(modeDef)
+  const gameSec = readGameSec(state.player)
+  const rows = activeHighlightSurges(state.player, modeDef)
+    .map(
+      (surge) => `
+        <div class="data-bonus-row">
+          <span class="data-bonus-name">${getUpgradeName(flavor, surge.clock)}</span>
+          <span class="data-bonus-value">${countdownSpan({ template: `×${formatMultiplier(surge.factor)} for {}s`, untilSec: surge.endsAtSec }, gameSec)}</span>
+        </div>`,
+    )
+    .join('')
+  setHidden('data-surge', rows === '')
+  setListHtml('data-surge-list', rows)
 }
 
 /**

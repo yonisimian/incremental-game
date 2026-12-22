@@ -975,6 +975,24 @@ body {
   border-color: var(--danger);
 }
 
+/* An open surge window (Flare) under the switch: its factor and countdown. Dim
+   while released, when the factor lands nowhere but the timer still runs. */
+.highlight-surge {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.highlight-surge.idle {
+  opacity: 0.55;
+}
+
 /* Keyboard-hint badge (Space / Tab / Z) */
 kbd {
   font-size: 0.55rem;
