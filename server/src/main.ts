@@ -76,7 +76,6 @@ const httpServer = createServer((req, res) => {
     res.end(modeList)
     return
   }
-  // Each mode's tree.
   const treeMatch = /^\/trees\/([a-z0-9-]+)\.json$/u.exec(req.url ?? '/')
   if (treeMatch) {
     const raw = rawTrees.get(treeMatch[1])

@@ -14,8 +14,7 @@ import type { GameMode } from '@game/shared'
 const MODE_ID_PATTERN = /^[a-z0-9-]+$/u
 
 const require = createRequire(import.meta.url)
-const SHARED_DIR = dirname(require.resolve('@game/shared/package.json'))
-const TREES_DIR = join(SHARED_DIR, 'trees')
+const TREES_DIR = join(dirname(require.resolve('@game/shared/package.json')), 'trees')
 
 /**
  * Read, validate, and register every tree file. Returns each mode's raw bytes

@@ -10,14 +10,6 @@ import type { BatteryBandSide } from './seed/battery-band.js'
 import type { AttackStat, AttackStatOp } from './seed/attack-stat.js'
 
 /**
- * A reduction to a generator's cost curve, emitted by a cost-track effect.
- *
- * Unlike a {@link Modifier} (which feeds the production pipeline), this output
- * is consumed by `collectGeneratorCostFactors` to reshape a generator's
- * `baseCost` / `costScaling`. Both factors default to `1` (no change) when
- * omitted and compound with the owning upgrade's owned count.
- */
-/**
  * Output of the `upgradeCost` effect: every upgrade in `category` costs
  * `costFactor` times its price. Consumed by `upgradeCostFactors`.
  */
@@ -29,6 +21,14 @@ export interface UpgradeCostOutput {
   readonly costFactor: number
 }
 
+/**
+ * A reduction to a generator's cost curve, emitted by a cost-track effect.
+ *
+ * Unlike a {@link Modifier} (which feeds the production pipeline), this output
+ * is consumed by `collectGeneratorCostFactors` to reshape a generator's
+ * `baseCost` / `costScaling`. Both factors default to `1` (no change) when
+ * omitted and compound with the owning upgrade's owned count.
+ */
 export interface GeneratorCostOutput {
   readonly kind: 'generatorCost'
   /** Which generator this reduction applies to (matches `GeneratorDefinition.id`). */
