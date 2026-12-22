@@ -525,7 +525,7 @@ incremental-game/
 │           ├── mode-ui.ts       ← derives panel configuration from ModeDefinition
 │           ├── panels.ts        ← panel registry + tab-grid management
 │           ├── panels/          ← per-panel implementations
-│           │   ├── play-panel.ts       ← click button + resource picker, then the highlight switch + lantern meter
+│           │   ├── play-panel.ts       ← click key (a face per resource), then the highlight switch + lantern meter
 │           │   ├── generators-panel.ts ← generator purchase cards
 │           │   └── upgrade-tree-panel.ts ← pan/zoom tree viewport
 │           ├── lobby.ts         ← lobby: Quick Match / Create Room / Join Room

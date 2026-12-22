@@ -1,14 +1,14 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import {
-  CLICK_BUTTON_ID,
+  CLICK_CARD_ID,
+  clickFaceId,
   doClick,
   getClickTarget,
   setClickTarget,
   setHighlight,
 } from '../../game.js'
 import { formatMultiplier } from '../format-number.js'
-import { escapeAttr } from '../helpers.js'
 import {
   debuffedHighlightFactor,
   getHighlightMultiplier,
@@ -26,11 +26,10 @@ import { BATTERY_BAR_ID, renderBatteryBar, syncBatteryBar } from './battery-bar.
 
 // ─── Play Panel ────────────────────────────────────────────────
 //
-// Two fixed slots, in order: the click row (the resource buttons and the click
-// button), then the highlight row (a segmented switch with the lantern meter
-// under it), each under a small title. Each slot fills when its gate opens and
-// empties when it closes, so what unlocks first never changes where anything
-// sits.
+// Two fixed slots, in order: the click key (a face per resource), then the
+// highlight row (a segmented switch with the lantern meter under it), each
+// under a small title. Each slot fills when its gate opens and empties when it
+// closes, so what unlocks first never changes where anything sits.
 
 const CLICK_SLOT_ID = 'play-click-slot'
 const CLICK_ROW_ID = 'click-row'
@@ -41,58 +40,48 @@ const OFF_SEGMENT_ID = 'highlight-seg-off'
 const segmentId = (key: string): string => `highlight-seg-${key}`
 
 /**
- * The click row under its title, or '' while clicking is locked: one click button for the
- * chosen resource, and to its left a small button per resource that chooses it.
- * Space clicks and Z cycles the choice; with one resource there is nothing to
- * choose, so the small buttons are left out.
+ * The click key under its title, or '' while clicking is locked: one raised key
+ * with a face per resource. A face clicks its resource and becomes the Space
+ * target; {@link syncClickKey} lights the target face. Z cycles the target, so
+ * its hint shows only when there is more than one face.
  */
-function renderClickRow(state: Readonly<GameState>): string {
+function renderClickKey(state: Readonly<GameState>): string {
   const modeDef = getModeDefinition(state.mode!)
   if (!isClickUnlocked(state.player, modeDef)) return ''
   const flavor = getModeFlavor(modeDef)
-  const target = getClickTarget(modeDef)
 
-  const picks = modeDef.resources
-    .map((key) => {
-      const name = getResourceName(flavor, key)
-      const selected = key === target
-      return `<button type="button" class="click-pick${selected ? ' selected' : ''}" id="click-pick-${key}" aria-pressed="${selected}" aria-label="${escapeAttr(name)}" title="${escapeAttr(`Click for ${name}`)}">${getResourceIcon(flavor, key)}</button>`
-    })
+  const faces = modeDef.resources
+    .map(
+      (key) => `
+        <button type="button" class="click-face" id="${clickFaceId(key)}">
+          <kbd class="click-face-hotkey" aria-hidden="true">Space</kbd>
+          <span class="click-face-emoji" aria-hidden="true">${getResourceIcon(flavor, key)}</span>
+          <span class="sr-only">Click for </span><span class="click-face-name">${getResourceName(flavor, key)}</span>
+        </button>`,
+    )
     .join('')
-  const picker =
-    modeDef.resources.length > 1
-      ? `<div class="click-picker" role="group" aria-label="Resource to click">${picks}<kbd class="click-picker-hotkey" aria-hidden="true">Z</kbd></div>`
-      : ''
+  const cycleHint =
+    modeDef.resources.length > 1 ? '<kbd class="click-card-hotkey" aria-hidden="true">Z</kbd>' : ''
 
   return `
     <h3 class="play-slot-title">Clicking</h3>
     <div class="click-row" id="${CLICK_ROW_ID}">
-      ${picker}
-      <button type="button" class="click-card" id="${CLICK_BUTTON_ID}">
-        <kbd class="click-card-hotkey" aria-hidden="true">Space</kbd>
-        <span class="click-card-emoji" id="click-btn-icon" aria-hidden="true">${getResourceIcon(flavor, target)}</span>
-        <span class="sr-only">Click for </span><span class="click-card-name" id="click-btn-name">${getResourceName(flavor, target)}</span>
-      </button>
+      <div class="click-card" id="${CLICK_CARD_ID}" role="group" aria-label="Click">
+        ${cycleHint}${faces}
+      </div>
     </div>
   `
 }
 
-/** Repaint the click row for the current target: the button's icon and name, and which small button is on. */
-function syncClickRow(modeDef: ModeDefinition): void {
-  if (!document.getElementById(CLICK_ROW_ID)) return
-  const flavor = getModeFlavor(modeDef)
+/** Light the face that Space clicks. */
+function syncClickKey(modeDef: ModeDefinition): void {
   const target = getClickTarget(modeDef)
-  const icon = document.getElementById('click-btn-icon')
-  const iconText = getResourceIcon(flavor, target)
-  if (icon && icon.textContent !== iconText) icon.textContent = iconText
-  const name = document.getElementById('click-btn-name')
-  const nameText = getResourceName(flavor, target)
-  if (name && name.textContent !== nameText) name.textContent = nameText
   for (const key of modeDef.resources) {
-    const pick = document.getElementById(`click-pick-${key}`)
-    if (!pick) continue
-    pick.classList.toggle('selected', key === target)
-    pick.setAttribute('aria-pressed', String(key === target))
+    const face = document.getElementById(clickFaceId(key))
+    if (!face) continue
+    face.classList.toggle('target', key === target)
+    if (key === target) face.setAttribute('aria-keyshortcuts', 'Space')
+    else face.removeAttribute('aria-keyshortcuts')
   }
 }
 
@@ -182,7 +171,7 @@ function renderPlayContent(state: Readonly<GameState>): string {
   // matches `:empty` and takes no room.
   return `
     <div class="play-content" id="play-content">
-      <div class="play-slot" id="${CLICK_SLOT_ID}">${renderClickRow(state)}</div>
+      <div class="play-slot" id="${CLICK_SLOT_ID}">${renderClickKey(state)}</div>
       <div class="play-slot" id="${HIGHLIGHT_SLOT_ID}">${renderHighlightRow(state)}</div>
     </div>
   `
@@ -201,14 +190,12 @@ function bindHighlightSwitch(modeDef: ModeDefinition): void {
   bindSegment(OFF_SEGMENT_ID, null)
 }
 
-/** Attach the click row's listeners, if the row is in the DOM. */
-function bindClickRow(modeDef: ModeDefinition): void {
-  document.getElementById(CLICK_BUTTON_ID)?.addEventListener('click', () => {
-    doClick()
-  })
+/** Attach the click key's listeners, if the key is in the DOM. */
+function bindClickKey(modeDef: ModeDefinition): void {
   for (const key of modeDef.resources) {
-    document.getElementById(`click-pick-${key}`)?.addEventListener('click', () => {
+    document.getElementById(clickFaceId(key))?.addEventListener('click', () => {
       setClickTarget(key)
+      doClick(key)
     })
   }
 }
@@ -231,13 +218,15 @@ export const playPanel: Panel = {
 
   render(container, state) {
     container.innerHTML = renderPlayContent(state)
-    syncHighlightRow(container, state, getModeDefinition(state.mode!))
+    const modeDef = getModeDefinition(state.mode!)
+    syncClickKey(modeDef)
+    syncHighlightRow(container, state, modeDef)
   },
 
   bind(state) {
     const modeDef = getModeDefinition(state.mode!)
     bindHighlightSwitch(modeDef)
-    bindClickRow(modeDef)
+    bindClickKey(modeDef)
   },
 
   update(state) {
@@ -246,10 +235,10 @@ export const playPanel: Panel = {
     const highlightSlot = document.getElementById(HIGHLIGHT_SLOT_ID)
     if (!clickSlot || !highlightSlot) return
 
-    // Click row: present only while clicking is unlocked.
-    if (syncSlot(clickSlot, isClickUnlocked(state.player, modeDef), () => renderClickRow(state)))
-      bindClickRow(modeDef)
-    syncClickRow(modeDef)
+    // Click key: present only while clicking is unlocked.
+    if (syncSlot(clickSlot, isClickUnlocked(state.player, modeDef), () => renderClickKey(state)))
+      bindClickKey(modeDef)
+    syncClickKey(modeDef)
 
     // Highlight row: present only while highlighting is unlocked; the meter
     // inside it follows the battery's own gate.
