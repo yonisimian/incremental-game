@@ -96,6 +96,36 @@ describe('perk pick', () => {
     expect(roundStart(ws1)).toBeUndefined()
   })
 
+  it('hands a player resuming during the pick the offer, their selection and the clock', () => {
+    const m = startMatch()
+    const [a, b, c] = offerOf(ws1).offer
+    m.handleMessage('p1', selectMsg([b]))
+    m.handleMessage('p2', pickMsg([c, a]))
+    m.handleDisconnect('p1', ws1)
+    expect(sentOfType(ws2, 'OPPONENT_CONNECTION')[0].connected).toBe(false)
+    vi.advanceTimersByTime(5000)
+
+    const ws3 = createMockWs()
+    expect(m.resume(offerOf(ws1).seatToken, ws3).kind).toBe('resumed')
+    const again = offerOf(ws3)
+    expect(again.offer).toEqual(offerOf(ws1).offer)
+    expect(again.preselected).toEqual([b])
+    expect(again.confirmed).toBeUndefined()
+    expect(again.deadlineSec).toBe(PERK_PICK_SEC - 5)
+    expect(sentOfType(ws3, 'PERK_READY')).toHaveLength(1)
+
+    // The other seat, already confirmed, gets its pick back as confirmed.
+    m.handleDisconnect('p2', ws2)
+    const ws4 = createMockWs()
+    m.resume(offerOf(ws2).seatToken, ws4)
+    expect(offerOf(ws4)).toMatchObject({ preselected: [c, a], confirmed: true })
+    expect(sentOfType(ws4, 'PERK_READY')).toHaveLength(0)
+
+    m.handleMessage('p1', pickMsg([b, c]))
+    expect(roundStart(ws3).perks).toEqual([b, c])
+    expect(roundStart(ws4).perks).toEqual([c, a])
+  })
+
   it('starts the countdown once both have picked, each with their own perks', () => {
     const m = startMatch()
     const [a, b, c] = offerOf(ws1).offer

@@ -79,6 +79,17 @@ export function renderWaitingScreen(): void {
   document.getElementById('bot-btn')!.addEventListener('click', requestBot)
 }
 
+/** Reconnected mid-match: waiting for the server to hand the seat back. */
+export function renderResumingScreen(): void {
+  app.innerHTML = `
+    <div class="screen waiting-screen">
+      <h1>incremen<span class="brand-t">T</span>al</h1>
+      <p class="status-text">Rejoining your match…</p>
+      <div class="spinner"></div>
+    </div>
+  `
+}
+
 export function renderCountdownScreen(state: Readonly<GameState>): void {
   app.innerHTML = `
     <div class="screen countdown-screen">
