@@ -102,7 +102,7 @@ describe('rooms', () => {
       mode: 'idler' as const,
       goal: RANDOM_GOAL,
       perkPick: { on: false, pick: 1, offered: 1 },
-      perks: null,
+      lastPerks: null,
     }
 
     it('seats both players back in a room with the old code, host seat and settings', () => {
@@ -154,7 +154,11 @@ describe('rooms', () => {
 
     describe('the last match’s perks', () => {
       const perks = { offer: ['a', 'b', 'c'], picks: [['a'], ['c']] as [string[], string[]] }
-      const withPerks = { ...snapshot, perkPick: { on: true, pick: 1, offered: 3 }, perks }
+      const withPerks = {
+        ...snapshot,
+        perkPick: { on: true, pick: 1, offered: 3 },
+        lastPerks: perks,
+      }
 
       it('are kept for the next start, and through a settings no-op', () => {
         reopenRoom(player('p1'), player('p2'), withPerks, noop)

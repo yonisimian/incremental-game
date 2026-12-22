@@ -12,7 +12,7 @@ const ROOM_MATCH: FinishedMatch = {
   goal: RANDOM_GOAL,
   perkPick: { on: false, pick: 1, offered: 1 },
   quickPick: false,
-  perks: null,
+  lastPerks: null,
   roomCode: 'ABCDEF',
   seatTokens: SEATS,
 }
@@ -71,7 +71,7 @@ describe('rematch', () => {
       goal: getDefaultGoal('idler'),
       perkPick: { on: true, pick: 1, offered: 3 },
       quickPick: true,
-      perks: { offer: ['a', 'b', 'c'], picks: [['a'], ['c']] },
+      lastPerks: { offer: ['a', 'b', 'c'], picks: [['a'], ['c']] },
       roomCode: null,
       seatTokens: SEATS,
     }

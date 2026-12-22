@@ -77,7 +77,7 @@ The first seven perks:
 
 ### 4. Server
 
-- `Match` gains a `'drafting'` phase before `'countdown'`.
+- `Match` gains a `'picking'` phase before `'countdown'`.
   - `start()` sends each player `PERK_OFFER { offer, pick, preselected, deadlineSec }`, with the seat token, so a player can resign during the pick.
   - It accepts one `PERK_PICK { perks }` per player, which must be `pick` distinct ids from their own offer; anything else is ignored.
   - Until a player confirms, it keeps their latest `PERK_SELECT { perks }` (up to `pick` distinct ids from the offer), and tops it up at random at the deadline.
@@ -151,7 +151,7 @@ The seven perks in [idler.json](../../../shared/trees/idler.json), with values t
 2. `forEachHeldEffectSource`, and moving the existing scans onto it (no behavior change, existing tests stay green).
 3. `createInitialState` with perks; the `upgradeCost` effect.
 4. Pick settings: clamping, updates and the quick-match pick.
-5. Server drafting phase, messages, rooms, bot and log.
+5. Server pick phase, messages, rooms, bot and log.
 6. Client pick screen, lobby perks row and in-round perk row.
 7. Simulator and editor.
 8. The `perks` intel key and its Espionage node.

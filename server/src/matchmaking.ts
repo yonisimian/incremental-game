@@ -13,7 +13,7 @@ import {
   sanitizeGoalChoice,
   updatePerkPick,
 } from '@game/shared'
-import type { PerkDraft } from './match.js'
+import type { PerkPickResult } from './match.js'
 import { realTimeDelay } from './runtime-config.js'
 
 // ─── Types ───────────────────────────────────────────────────────────
@@ -33,7 +33,7 @@ export interface Room {
   /** How the match picks perks, held to what the mode allows. */
   perkPick: PerkPickSettings
   /** The last match's perks, offered again until the mode, the perk pick or a player changes. */
-  lastPerks: PerkDraft | null
+  lastPerks: PerkPickResult | null
   createdAt: number
   ttlTimer: ReturnType<typeof setTimeout> | null
   /** Callback invoked when the TTL timer fires. Set at creation time. */
@@ -156,7 +156,7 @@ export interface RoomSnapshot {
   mode: GameMode
   goal: GoalChoice
   perkPick: PerkPickSettings
-  perks: PerkDraft | null
+  lastPerks: PerkPickResult | null
 }
 
 /**
@@ -184,7 +184,7 @@ export function reopenRoom(
     mode: snapshot.mode,
     goal: snapshot.goal,
     perkPick: snapshot.perkPick,
-    lastPerks: snapshot.perks,
+    lastPerks: snapshot.lastPerks,
     onExpire,
   })
   console.info(`[room] reopened ${room.code} for a rematch`)

@@ -171,15 +171,27 @@ interface LoggedPurchase extends PurchaseEvent {
 }
 
 /**
- * `drafting`: players pick perks (only when the match's perk pick is on);
+ * `picking`: players pick perks (only when the match's perk pick is on);
  * `countdown`: the 3-2-1 after `ROUND_START`; then the round; then over.
  */
-type MatchPhase = 'drafting' | 'countdown' | 'playing' | 'ended'
+type MatchPhase = 'picking' | 'countdown' | 'playing' | 'ended'
 
 /** A finished perk pick: the shared offer and each seat's perks, in seat order. */
-export interface PerkDraft {
+export interface PerkPickResult {
   offer: string[]
   picks: [string[], string[]]
+}
+
+/** What a match plays with beyond its players, mode and goal. */
+export interface MatchOptions {
+  /** Drives the second seat; absent = two humans. */
+  bot?: BotStrategy
+  /** How the match picks perks; absent = no perks. */
+  perkPick?: PerkPickSettings
+  /** A quick match: each player starts the pick with a random one selected, on a shorter clock. */
+  quickPick?: boolean
+  /** The last match's pick: a rematch offers it again, each seat's pick preselected. */
+  lastPerks?: PerkPickResult | null
 }
 
 /** `Omit` over each member of a union, so the discriminant survives. */
@@ -229,10 +241,10 @@ export class Match {
   private readonly bot: BotStrategy | null
   /** How this match picks perks (see `perk-pick.ts`). */
   readonly perkPick: PerkPickSettings
-  /** A quick match: each player starts the pick with a random one selected, on a shorter clock. */
+  /** See {@link MatchOptions.quickPick}. */
   readonly quickPick: boolean
-  /** The draft a rematch offers again, each seat's last pick preselected. */
-  private readonly lastPerks: PerkDraft | null
+  /** See {@link MatchOptions.lastPerks}. */
+  private readonly lastPerks: PerkPickResult | null
   /** The perks offered to both players; empty when the match offers none. */
   private perkOffer: string[] = []
   /** Each seat's confirmed perks, `null` until it picks. */
@@ -272,10 +284,7 @@ export class Match {
     p2: { id: string; ws: WebSocket | null; name?: string },
     mode: GameMode,
     goal?: Goal,
-    bot?: BotStrategy,
-    perkPick: PerkPickSettings = PERKS_OFF,
-    quickPick = false,
-    lastPerks: PerkDraft | null = null,
+    { bot, perkPick = PERKS_OFF, quickPick = false, lastPerks = null }: MatchOptions = {},
   ) {
     this.id = randomUUID()
     this.mode = mode
@@ -309,7 +318,7 @@ export class Match {
   }
 
   /** The offer and both seats' perks, once both are set; `null` if the match had no pick. */
-  getPerkDraft(): PerkDraft | null {
+  getPerkPickResult(): PerkPickResult | null {
     const [one, two] = this.perkPicks
     return this.perkOffer.length > 0 && one && two
       ? { offer: this.perkOffer, picks: [one, two] }
@@ -345,14 +354,14 @@ export class Match {
       this.beginCountdown()
       return
     }
-    this.phase = 'drafting'
+    this.phase = 'picking'
     const { pick } = this.perkPick
     this.perkOffer = this.lastPerks?.offer ?? drawPerkOffer(this.modeDef, offered)
     const random = (): string[] => completePerkPick(this.perkOffer, pick, [])
     this.perkSelections =
       this.lastPerks?.picks ?? (this.quickPick ? [random(), random()] : [[], []])
     if (pick === offered) {
-      this.finishDrafting()
+      this.finishPerkPick()
       return
     }
     const deadlineSec = this.quickPick ? QUICK_PERK_PICK_SEC : PERK_PICK_SEC
@@ -372,7 +381,7 @@ export class Match {
     }
     this.perkTimer = setTimeout(
       () => {
-        this.finishDrafting()
+        this.finishPerkPick()
       },
       realTimeDelay(deadlineSec * 1000),
     )
@@ -383,7 +392,7 @@ export class Match {
 
   /** A player's `PERK_SELECT`: their selection so far, kept until they confirm. */
   private handlePerkSelect(player: MatchPlayer, perks: unknown): void {
-    if (this.phase !== 'drafting' || !Array.isArray(perks)) return
+    if (this.phase !== 'picking' || !Array.isArray(perks)) return
     if (!isPerkSelection(this.perkOffer, this.perkPick.pick, perks)) return
     const seat = this.players[0] === player ? 0 : 1
     if (this.perkPicks[seat] === null) this.perkSelections[seat] = perks
@@ -391,7 +400,7 @@ export class Match {
 
   /** A player's `PERK_PICK`: kept if it is their first valid one. */
   private handlePerkPick(player: MatchPlayer, perks: unknown): void {
-    if (this.phase !== 'drafting' || !Array.isArray(perks)) return
+    if (this.phase !== 'picking' || !Array.isArray(perks)) return
     if (!isValidPerkPick(this.perkOffer, this.perkPick.pick, perks)) return
     this.acceptPerkPick(this.players[0] === player ? 0 : 1, perks)
   }
@@ -401,15 +410,15 @@ export class Match {
     if (this.perkPicks[seat] !== null) return
     this.perkPicks[seat] = perks
     this.send(this.players[1 - seat], { type: 'PERK_READY' })
-    if (this.perkPicks[0] !== null && this.perkPicks[1] !== null) this.finishDrafting()
+    if (this.perkPicks[0] !== null && this.perkPicks[1] !== null) this.finishPerkPick()
   }
 
   /**
    * End the pick: each seat that didn't confirm keeps its selection, topped up
    * at random; each player's starting state is built with theirs, then the countdown.
    */
-  private finishDrafting(): void {
-    if (this.phase !== 'drafting') return
+  private finishPerkPick(): void {
+    if (this.phase !== 'picking') return
     if (this.perkTimer) clearTimeout(this.perkTimer)
     this.perkTimer = null
     for (const seat of [0, 1] as const) {

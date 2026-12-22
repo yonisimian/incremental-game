@@ -73,9 +73,7 @@ describe('perk pick', () => {
       { id: 'p2', ws: ws2, name: 'Two' },
       'idler',
       TIMED,
-      undefined,
-      perkPick,
-      quickPick,
+      { perkPick, quickPick },
     )
     m.start()
     return m
@@ -208,11 +206,11 @@ describe('perk pick', () => {
   it('hands a rematch the same offer, each seat’s last pick preselected and kept', () => {
     const first = startMatch()
     const [a, b, c] = offerOf(ws1).offer
-    expect(first.getPerkDraft()).toBeNull()
+    expect(first.getPerkPickResult()).toBeNull()
     first.handleMessage('p1', pickMsg([a, b]))
     first.handleMessage('p2', pickMsg([c, a]))
-    const draft = first.getPerkDraft()!
-    expect(draft).toEqual({
+    const last = first.getPerkPickResult()!
+    expect(last).toEqual({
       offer: [a, b, c],
       picks: [
         [a, b],
@@ -222,16 +220,10 @@ describe('perk pick', () => {
 
     ws1 = createMockWs()
     ws2 = createMockWs()
-    const rematch = new Match(
-      { id: 'p1', ws: ws1 },
-      { id: 'p2', ws: ws2 },
-      'idler',
-      TIMED,
-      undefined,
-      TWO_OF_THREE,
-      false,
-      draft,
-    )
+    const rematch = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', TIMED, {
+      perkPick: TWO_OF_THREE,
+      lastPerks: last,
+    })
     rematch.start()
     expect(offerOf(ws1)).toMatchObject({ offer: [a, b, c], preselected: [a, b] })
     expect(offerOf(ws2)).toMatchObject({ offer: [a, b, c], preselected: [c, a] })
@@ -284,14 +276,10 @@ describe('perk pick', () => {
   })
 
   it('lets the bot pick at once, so the round starts on the human’s pick', () => {
-    const m = new Match(
-      { id: 'p1', ws: ws1 },
-      { id: 'bot', ws: null },
-      'idler',
-      TIMED,
-      { decide: () => [] },
-      TWO_OF_THREE,
-    )
+    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', TIMED, {
+      bot: { decide: () => [] },
+      perkPick: TWO_OF_THREE,
+    })
     m.start()
     expect(sentOfType(ws1, 'PERK_READY')).toHaveLength(1)
     const [a, b] = offerOf(ws1).offer

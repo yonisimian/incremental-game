@@ -41,7 +41,7 @@ describe('match log replay', () => {
   function playRound(): MatchLog {
     const mode = getModeDefinition('idler')
     const bot = createBot('idler', mode, getAvailableUpgrades(mode, GOAL))
-    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', GOAL, bot)
+    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', GOAL, { bot })
     m.start()
     vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
 
