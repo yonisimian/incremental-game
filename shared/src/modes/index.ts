@@ -1127,11 +1127,11 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
 /**
  * Perks: unique ids; each grants something at the start or holds an effect; a
  * start grant names known resources, generators and upgrades (never a goal or
- * coming-soon one); and every held
- * effect is one a perk may carry. A player may hold every perk, so the grants
- * summed over all of them must not take an upgrade past its `purchaseLimit` or
- * a generator past its `limit`. Also checks that each `upgradeCost` effect,
- * wherever it is authored, names a known category.
+ * coming-soon one); and every held effect is one a perk may carry. A player may
+ * hold every perk, so the grants summed over all of them must not take an
+ * upgrade past its `purchaseLimit` or a generator past its `limit`. Also checks
+ * that each `upgradeCost` effect, wherever it is authored, names a known
+ * category.
  */
 function validatePerks(id: string, def: ModeDefinition): void {
   const resources = new Set(def.resources)
