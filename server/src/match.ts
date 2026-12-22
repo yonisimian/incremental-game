@@ -63,6 +63,8 @@ import {
   generatorRoom,
   collectAttackParams,
   readGameSec,
+  recordResourceSample,
+  revertReachSec,
 } from '@game/shared'
 import type {
   ClientMessage,
@@ -82,6 +84,7 @@ import type {
   PurchaseEvent,
   AttackEvent,
   PlayerState,
+  ResourceSample,
   RoundEndReason,
   ServerMessage,
   UpgradeDefinition,
@@ -162,6 +165,14 @@ interface MatchPlayer {
    * the first click; the score resource stands in until then.
    */
   lastClickResource?: string
+  /**
+   * This player's recent stockpile, oldest first, for the opponent's rewind
+   * attacks (`revertResources`) to read when they land. Sampled once per tick
+   * by {@link Match.recordResourceHistory} — only while the opponent could reach
+   * back at all — and trimmed to the furthest back they can, so it stays a few
+   * seconds of ticks long.
+   */
+  resourceHistory: ResourceSample[]
 }
 
 /** A purchase log entry: the wire {@link PurchaseEvent} plus its server-internal seq. */
@@ -573,6 +584,7 @@ export class Match {
       attackEvents: [],
       pactBonuses: [],
       incomingAutoClicksPerSec: 0,
+      resourceHistory: [],
     }
   }
 
@@ -583,6 +595,10 @@ export class Match {
     // never drift away from the authoritative round-end check, and so a system
     // wall-clock step can't make it jump.
     this.endAtMs = performance.now() + realTimeDelay(this.timeLeftSec * 1000)
+
+    // The starting amounts, before any action: what a rewind reaching back
+    // further than the round has run lands on.
+    this.recordResourceHistory()
 
     // Tick: compute passive income, run bot, update timer, and end the round when
     // its time expires. Deriving the round end from the same `endAtMs` anchor that
@@ -605,6 +621,7 @@ export class Match {
       // reached — this tick's strikes, then the actions that arrived after it —
       // is in, and nothing of this tick yet.
       this.recordSamples()
+      this.recordResourceHistory()
       this.syncPactBonuses()
       this.recordInbound()
       for (let i = 0; i < this.players.length; i++) {
@@ -688,6 +705,28 @@ export class Match {
     for (let i = 0; i < this.players.length; i++) {
       const state = this.players[i].state
       this.recorder.sample(i as Seat, readGameSec(state), state)
+    }
+  }
+
+  /**
+   * Sample each player's stockpile into their {@link MatchPlayer.resourceHistory},
+   * kept as far back as the *opponent's* rewinds reach at their current
+   * `power` (see `revertReachSec`). Nothing is kept when they reach nowhere —
+   * the mode has no rewind — so a mode without one pays nothing for it.
+   *
+   * Called at the start of the tick, beside {@link recordSamples}, so a sample
+   * at round time `t` holds everything that happened at `t`: that tick's
+   * strikes and the actions that arrived after it. A `power` raised mid-round
+   * lengthens what is kept from then on; until the history has grown that far,
+   * a rewind reads its oldest sample.
+   */
+  private recordResourceHistory(): void {
+    for (let i = 0; i < this.players.length; i++) {
+      const player = this.players[i]
+      const keepSec = revertReachSec(this.players[1 - i].state, this.modeDef)
+      if (keepSec <= 0) continue
+      const { state } = player
+      recordResourceSample(player.resourceHistory, readGameSec(state), state.resources, keepSec)
     }
   }
 
@@ -977,7 +1016,8 @@ export class Match {
    * Land every active attack whose preparation has elapsed this tick. For each
    * player, drain the pending strikes due at their current `meta.gameSec`,
    * resolve them against the opponent (moving the stolen resources / generator
-   * copies, opening a debuff window), and buffer an `outgoing`/`incoming` event
+   * copies, rewinding their stockpile from their `resourceHistory`, opening a
+   * debuff window), and buffer an `outgoing`/`incoming` event
    * pair per result for the next broadcast.
    *
    * Also sweeps expired debuff windows off `activeDebuffs`. The collectors
@@ -1022,7 +1062,13 @@ export class Match {
           const left = gen ? generatorRoom(attacker.state, this.modeDef, gen) : Infinity
           if (left !== Infinity) room[steal.generator] = left
         }
-        const results = resolveAttackStrike(attacker.state, victim.state, def, this.modeDef)
+        const results = resolveAttackStrike(
+          attacker.state,
+          victim.state,
+          def,
+          this.modeDef,
+          victim.resourceHistory,
+        )
         this.recorder.strike(i as Seat, {
           t: gameSec,
           attack: pending.attack,
@@ -1068,7 +1114,9 @@ export class Match {
               ? { kind: result.kind, resource: result.resource, amount: result.amount }
               : result.kind === 'generator'
                 ? { kind: result.kind, generator: result.generator, count: result.count }
-                : { kind: result.kind, durationSec: result.durationSec }
+                : result.kind === 'revert'
+                  ? { kind: result.kind, lookbackSec: result.lookbackSec, lost: { ...result.lost } }
+                  : { kind: result.kind, durationSec: result.durationSec }
           attacker.attackEvents.push({
             attack: pending.attack,
             direction: 'outgoing',

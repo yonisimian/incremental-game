@@ -91,6 +91,7 @@ describe('effect registry', () => {
       'panelUnlock',
       'partnerAutoClick',
       'relativeModifier',
+      'revertResources',
       'stealGenerator',
       'stealResource',
       'systemUnlock',

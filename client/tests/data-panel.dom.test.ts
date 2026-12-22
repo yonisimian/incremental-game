@@ -193,9 +193,40 @@ describe('data panel — attacks section', () => {
     expect(details[1]).toMatch(/^1 strike · stole 120 /)
   })
 
+  it("reports what a rewind's strikes took", () => {
+    const unlock = getModeDefinition('idler').upgrades.find((u) =>
+      u.effects?.some((e) => e.type === 'unlockAttack' && e.attack === 'rewind'),
+    )!
+    roundStats.recordAttackEvents([
+      {
+        attack: 'rewind',
+        direction: 'outgoing',
+        kind: 'revert',
+        lookbackSec: 10,
+        lost: { r0: 300 },
+        t: 12,
+      },
+    ])
+    const row = firstRow(
+      render(withUpgrades({ 'a-unlock': 1, [unlock.id]: 1 }, 14)),
+      'data-atk-list',
+    )
+    const details = [...row.querySelectorAll('.data-item-detail')].map((d) => d.textContent)
+    expect(details[1]).toMatch(/^1 strike · rewound away 300 /)
+  })
+
   it('reports incoming totals and the debuffs and locks on the player now', () => {
     roundStats.recordAttackEvents([
       { attack: 'a1', direction: 'incoming', kind: 'resource', resource: 'r1', amount: 40, t: 3 },
+      // A rewind's loss counts as lost too.
+      {
+        attack: 'rewind',
+        direction: 'incoming',
+        kind: 'revert',
+        lookbackSec: 10,
+        lost: { r1: 2 },
+        t: 4,
+      },
     ])
     const state = withUpgrades({ 'a-unlock': 1 }, 5, {
       meta: { attacksSuffered: 2 },
@@ -204,7 +235,7 @@ describe('data panel — attacks section', () => {
     state.debuffs = [{ stage: 'multiplicative', field: 'clickIncome', value: 0.5 }]
     const el = render(state)
     expect(el.querySelector('#data-atk-in-strikes')?.textContent).toBe('2')
-    expect(el.querySelector('#data-atk-in-lost-r1')?.textContent).toBe('40')
+    expect(el.querySelector('#data-atk-in-lost-r1')?.textContent).toBe('42')
     expect(el.querySelector('#data-atk-in-lost-r0')?.textContent).toBe('0')
     const now = el.querySelector('#data-atk-now')!.textContent.replace(/\s+/g, ' ')
     expect(now).toContain('per click ×0.5')
