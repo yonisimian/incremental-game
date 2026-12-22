@@ -17,15 +17,20 @@
 
 import { MAX_CPS, TICK_INTERVAL_MS, MAX_RESOURCE } from '../game-config.js'
 import {
+  attackReverts,
   attackSteals,
   dueAttacks,
   generatorStealCount,
   resolveAttackStrike,
+  resourceRevertLosses,
   resourceStealAmount,
+  revertLookbackSec,
   sweepDebuffWindows,
 } from '../attacks.js'
 import { sweepCooldowns } from '../cooldowns.js'
 import { readGameSec } from '../game-clock.js'
+import { recordResourceSample } from '../resource-history.js'
+import type { ResourceSample } from '../resource-history.js'
 import type { LoggedStrike } from '../match-log.js'
 import {
   collectModifiers,
@@ -230,6 +235,25 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
   const landed = new Map<string, number>()
 
   /**
+   * This player's recent stockpile, for the opponent's recorded rewinds to read
+   * — sampled as the server samples it, and kept as far back as the furthest
+   * of those rewinds reaches at its logged power. Nothing is kept when none of
+   * the incoming strikes rewinds.
+   */
+  const history: ResourceSample[] = []
+  let historyKeepSec = 0
+  for (const strike of incomingStrikes) {
+    const def = modeDef.attacks.find((a) => a.id === strike.attack)
+    for (const out of def ? attackReverts(def, state, modeDef) : []) {
+      historyKeepSec = Math.max(historyKeepSec, revertLookbackSec(out, strike.power))
+    }
+  }
+  const sampleHistory = (): void => {
+    if (historyKeepSec <= 0) return
+    recordResourceSample(history, readGameSec(state), state.resources, historyKeepSec)
+  }
+
+  /**
    * Everything that prices this player's income: their own modifiers, then the
    * opponent's debuffs and the pact bonuses in force, resolved against this
    * state — the order `Match.incomeModifiersFor` builds on the server.
@@ -381,7 +405,9 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
    * so each strike lands on a stand-in holding what the real victim held at the
    * real strike (its logged outcome) — sized by *this* run's attack power, and
    * resolved by the server's own `resolveAttackStrike`, which also opens the
-   * debuff window and starts the cooldown on this player.
+   * debuff window and starts the cooldown on this player. A rewind finds no
+   * history on the stand-in and takes nothing: what it takes only matters to
+   * the opponent, who isn't simulated.
    */
   const landOwnStrikes = (timeSec: number): void => {
     const due = dueAttacks(state, readGameSec(state))
@@ -417,6 +443,13 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       state.meta[ATTACKS_SUFFERED_META_KEY] =
         ((state.meta[ATTACKS_SUFFERED_META_KEY] as number | undefined) ?? 0) + 1
       const def = modeDef.attacks.find((a) => a.id === strike.attack)
+      // A rewind reads this player's own history, which the replay keeps.
+      for (const revert of def ? attackReverts(def, state, modeDef) : []) {
+        const lost = resourceRevertLosses(revert, state.resources, history, timeSec, strike.power)
+        for (const [resource, amount] of Object.entries(lost)) {
+          state.resources[resource] = (state.resources[resource] ?? 0) - amount
+        }
+      }
       // A steal effect doesn't read its holder's state, so evaluating the
       // attack's effects against this player yields the attacker's steals.
       for (const steal of def ? attackSteals(def, state, modeDef) : []) {
@@ -502,12 +535,19 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     processCursor(timeSec)
   }
 
+  // The starting amounts, as the server seeds them before any action.
+  sampleHistory()
+
   // Apply everything doable at t=0 (leading highlight/click-rate, waits already
   // satisfied, buys affordable from the starting resources) before any income.
   atTime(0)
 
   for (let tick = 0; tick < totalTicks; tick++) {
     const timeSec = (tick + 1) * tickSec
+
+    // 0) this player's stockpile as the last instant left it, as the server
+    // samples it at the start of its tick.
+    sampleHistory()
 
     // 1) passive + generator income. The battery advances first: its charge
     // feeds the modifiers collected next (see `advanceHighlightBattery`).

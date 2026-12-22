@@ -244,6 +244,40 @@ describe('simulate — incoming', () => {
     expect(at(run(s), 10).score).toBeCloseTo(50, 9)
   })
 
+  it("rewinds this run's own stockpile for an incoming rewind, at the logged power", () => {
+    const REWIND = 'rewind'
+    const withRewind: ModeDefinition = {
+      ...mode,
+      attacks: [
+        ...mode.attacks,
+        {
+          id: REWIND,
+          kind: 'active',
+          prepareTimeSec: 1,
+          prepareCost: { r0: { baseCost: 1 } },
+          effects: [{ type: 'revertResources', seconds: 4 }],
+        },
+      ],
+      flavors: mode.flavors.map((f) => ({
+        ...f,
+        attacks: [...f.attacks, { id: REWIND, name: 'Rewind', icon: '⏪', description: '' }],
+      })),
+    }
+    const rewindAt = (power: number) =>
+      strat([], {
+        incoming: {
+          strikes: [{ t: 10, attack: REWIND, power, held: { resources: {}, generators: {} } }],
+          inbound: [],
+        },
+      })
+    // 2 r0/s: 20 held at 10s goes back to the 12 held at 6s; score keeps all 20.
+    const result = run(rewindAt(1), 'timestamps', withRewind)
+    expect(at(result, 10).resources.r0).toBeCloseTo(12, 9)
+    expect(at(result, 10).score).toBeCloseTo(20, 9)
+    // Power 2 reaches back 8s, to the 4 held at 2s.
+    expect(at(run(rewindAt(2), 'timestamps', withRewind), 10).resources.r0).toBeCloseTo(4, 9)
+  })
+
   it('lands every incoming strike, even one that takes nothing', () => {
     // Each still counts as an attack suffered, which gates defensive nodes.
     const s = strat([], {

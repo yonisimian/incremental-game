@@ -1188,7 +1188,7 @@ function showAttackEvents(
         spawnToast(
           full.length > 0
             ? `${name}: no room for more ${full.join(', ')}`
-            : `${name}: nothing to steal`,
+            : `${name}: ${rewindsStockpile(modeDef, ev.attack) ? 'nothing to rewind' : 'nothing to steal'}`,
           'info',
           { icon },
         )
@@ -1211,6 +1211,22 @@ function showAttackEvents(
       }
       continue
     }
+    if (ev.kind === 'revert') {
+      // A rewind took the stockpile back: say how far, and what it cost the
+      // victim ("50 🪵, 20 🍺"), in the mode's resource order.
+      const span = `${formatDecimal(ev.lookbackSec, 1)}s`
+      const lost = modeDef.resources
+        .filter((r) => (ev.lost[r] ?? 0) > 0)
+        .map((r) => `${formatNumber(ev.lost[r])} ${getResourceIcon(flavor, r)}`)
+        .join(', ')
+      if (ev.direction === 'outgoing') {
+        spawnToast(`${name}: enemy rewound ${span}, lost ${lost}`, 'success', { icon })
+      } else {
+        spawnToast(`${name}: rewound ${span}, lost ${lost}`, 'danger', { icon })
+        shakeScreen('medium')
+      }
+      continue
+    }
     // A resource theft reads as a quantity ("50 🪵"); a generator theft as a
     // count of copies ("×2 🪚 Sawmill"), since the loss is production, not stock.
     const what =
@@ -1224,6 +1240,12 @@ function showAttackEvents(
       shakeScreen('medium')
     }
   }
+}
+
+/** Whether attack `id` rewinds the victim's stockpile rather than stealing from it. */
+function rewindsStockpile(modeDef: ModeDefinition, id: string): boolean {
+  const def = modeDef.attacks.find((a) => a.id === id)
+  return def?.effects?.some((ref) => ref.type === 'revertResources') ?? false
 }
 
 /** A warning's identity across broadcasts: the strike's landing time plus what it names. */

@@ -456,6 +456,8 @@ function attackTallyLine(
   ]
   const stolen = haulParts(tally, modeDef, flavor)
   if (stolen.length > 0) parts.push(`stole ${stolen.join(', ')}`)
+  const rewound = haulParts({ resources: tally.rewound, generators: {} }, modeDef, flavor)
+  if (rewound.length > 0) parts.push(`rewound away ${rewound.join(', ')}`)
   const debuffSec = roundStats.outgoingDebuffSec(attackId, readGameSec(state.player))
   if (debuffSec > 0) parts.push(`debuffed ${formatSec(debuffSec)}`)
   return parts.join(' · ')
@@ -619,7 +621,9 @@ function updateAttacks(state: Readonly<GameState>, modeDef: ModeDefinition): voi
   setText('data-atk-in-strikes', formatNumber(readAttacksSuffered(player)))
   setText('data-atk-in-gens', formatNumber(sumCounts(incoming.generators)))
   for (const r of modeDef.resources) {
-    setText(`data-atk-in-lost-${r}`, formatNumber(incoming.resources[r] ?? 0))
+    // Stolen or rewound away, it is gone all the same.
+    const lost = (incoming.resources[r] ?? 0) + (incoming.rewound[r] ?? 0)
+    setText(`data-atk-in-lost-${r}`, formatNumber(lost))
   }
   setText('data-atk-in-debuff', formatSec(roundStats.incomingDebuffSec(readGameSec(player))))
   setListHtml('data-atk-now', renderIncomingNow(state, modeDef, flavor))

@@ -313,6 +313,26 @@
           "target": "purchases"
         }
       ]
+    },
+    {
+      "id": "rewind",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 500
+        },
+        "r1": {
+          "baseCost": 25
+        }
+      },
+      "prepareTimeSec": 6,
+      "cooldownSec": 20,
+      "effects": [
+        {
+          "type": "revertResources",
+          "seconds": 10
+        }
+      ]
     }
   ],
   "pacts": [
@@ -1011,6 +1031,12 @@
           "name": "Drum Accord",
           "icon": "🥁",
           "description": "Unlock the Drum Accord pact."
+        },
+        {
+          "id": "unlock-rewind",
+          "name": "⏪ Rewind",
+          "icon": "⏪",
+          "description": "Unlock Rewind: the enemy's stockpile goes back to what it held 10s earlier."
         }
       ],
       "generators": [
@@ -1113,6 +1139,12 @@
           "name": "Embargo",
           "icon": "🚫",
           "description": "The enemy cannot buy upgrades or generators for 10s. Time it for when they are saving up."
+        },
+        {
+          "id": "rewind",
+          "name": "Rewind",
+          "icon": "⏪",
+          "description": "Rewind the enemy's stockpile to what it held 10s before the strike: what they gained since is lost, but nothing they spent comes back. (does not affect score)"
         }
       ],
       "pacts": [
@@ -2950,6 +2982,32 @@
               "offset": {
                 "x": 48,
                 "y": 672
+              }
+            },
+            {
+              "id": "unlock-rewind",
+              "cost": {
+                "r0": {
+                  "baseCost": 150
+                },
+                "r1": {
+                  "baseCost": 50
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "rewind"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 768
               }
             }
           ]
