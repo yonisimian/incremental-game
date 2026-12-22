@@ -277,6 +277,7 @@ export function renameNode(tree: TreeFile, oldId: string, newId: string): boolea
     if (isTimeEffectType(ref.type) && ref.clock === oldId) ref.clock = newId
     renameEntityKey(ref, 'upgrade', oldId, newId)
   }
+  renamePerkGrantKey(tree, 'upgrades', oldId, newId)
   return true
 }
 
@@ -358,6 +359,9 @@ function pruneDanglingUpgradeRefs(tree: TreeFile, removed: ReadonlySet<string>):
   for (const pact of tree.pacts) {
     if (pact.effects) pact.effects = pact.effects.filter((ref) => !dangling(ref))
   }
+  for (const perk of tree.perks) {
+    if (perk.effects) perk.effects = perk.effects.filter((ref) => !dangling(ref))
+  }
 }
 
 /**
@@ -390,6 +394,8 @@ export function removeNode(tree: TreeFile, id: string): string[] {
     const removedSet = new Set(removed)
     pruneFlavors(tree, removedSet)
     pruneReferences(tree, removedSet)
+    for (const perk of tree.perks)
+      for (const id of removed) setPerkGrant(tree, perk.id, 'upgrades', id, 0)
   }
   return removed
 }
@@ -554,6 +560,10 @@ export function removeCategory(tree: TreeFile, id: string): MutationResult {
   if (!category) return { ok: false, reason: `No category '${id}'` }
   if (category.upgrades.length > 0) return { ok: false, reason: 'Move or delete its nodes first' }
   if (tree.categories.length === 1) return { ok: false, reason: 'A tree needs one category' }
+  for (const ref of allEffectRefs(tree)) {
+    if (ref.type === 'upgradeCost' && ref.category === id)
+      return { ok: false, reason: 'An upgradeCost effect discounts it' }
+  }
   tree.categories = tree.categories.filter((c) => c.id !== id)
   for (const flavor of tree.flavors) {
     flavor.categories = flavor.categories.filter((c) => c.id !== id)
@@ -642,7 +652,7 @@ type EffectRefMut = { type: string } & Record<string, unknown>
 /**
  * Every effect ref in the tree, mutable in place: the mode-level
  * `tree.startingEffects`, every upgrade's `effects`, every attack's `effects`,
- * **and** every pact's `effects`. All four are validated by the runtime, so a
+ * every pact's `effects` **and** every perk's `effects`. All five are validated by the runtime, so a
  * cascade that misses any location would let an export fail (e.g. an attack's
  * `enemyProductionModifier.field` or a pact's `mirrorStatModifier.source` left
  * dangling after a resource rename).
@@ -657,6 +667,9 @@ function* allEffectRefs(tree: TreeFile): Generator<EffectRefMut> {
   }
   for (const pact of tree.pacts) {
     for (const ref of pact.effects ?? []) yield ref
+  }
+  for (const perk of tree.perks) {
+    for (const ref of perk.effects ?? []) yield ref
   }
 }
 
@@ -792,6 +805,9 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
   for (const p of tree.pacts) {
     if (p.activationCost && key in p.activationCost) refs.push(`pact '${p.id}' activation cost`)
   }
+  for (const p of tree.perks) {
+    if (p.start?.resources && key in p.start.resources) refs.push(`perk '${p.id}' start`)
+  }
   for (const ref of allEffectRefs(tree)) {
     if (ref.type === 'relativeModifier') {
       if (ref.source === `${RESOURCE_SOURCE_PREFIX}${key}`) refs.push('a relativeModifier source')
@@ -902,6 +918,7 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
       ref.field = newKey
     }
   }
+  renamePerkGrantKey(tree, 'resources', oldKey, newKey)
   for (const f of tree.flavors) {
     for (const r of f.resources) if (r.key === oldKey) r.key = newKey
   }
@@ -1028,6 +1045,9 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
       if (keyed) refs.push(keyed)
     }
   }
+  for (const p of tree.perks) {
+    if (p.start?.generators && id in p.start.generators) refs.push(`perk '${p.id}' start`)
+  }
   return refs
 }
 
@@ -1060,6 +1080,7 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
       renameEntityKey(ref, 'generator', oldId, newId)
     }
   }
+  renamePerkGrantKey(tree, 'generators', oldId, newId)
   return true
 }
 
@@ -1751,4 +1772,202 @@ export function setPactFlavor(
   entry.name = values.name
   entry.icon = values.icon
   entry.description = values.description
+}
+
+// ─── Perks ───────────────────────────────────────────────────────────
+
+/** Default icon for a new perk, before the author picks one. */
+const DEFAULT_PERK_ICON = '✨'
+
+/** What a perk can hand out at round start: resources, generators or upgrade levels. */
+export type PerkGrantKind = 'resources' | 'generators' | 'upgrades'
+
+/** One start grant: a resource amount, a generator count or an upgrade level. */
+export interface PerkGrantRow {
+  readonly key: string
+  readonly count: number
+}
+
+/** An editable perk row: id, start grants, and primary-flavor display. */
+export interface PerkRow {
+  readonly id: string
+  readonly name: string
+  readonly icon: string
+  readonly description: string
+  readonly grants: Readonly<Record<PerkGrantKind, readonly PerkGrantRow[]>>
+}
+
+/** The next free `perkN` id. */
+function uniquePerkId(tree: TreeFile): string {
+  const used = new Set(tree.perks.map((p) => p.id))
+  let n = 0
+  while (used.has(`perk${n}`)) n++
+  return `perk${n}`
+}
+
+/** Perk rows for the editor (primary flavor joined, in declaration order). */
+export function listPerks(tree: TreeFile): PerkRow[] {
+  const flavor = new Map((tree.flavors[0]?.perks ?? []).map((p) => [p.id, p]))
+  const rows = (counts: Readonly<Record<string, number>> | undefined): PerkGrantRow[] =>
+    Object.entries(counts ?? {}).map(([key, count]) => ({ key, count }))
+  return tree.perks.map((p) => {
+    const f = flavor.get(p.id)
+    return {
+      id: p.id,
+      name: f?.name ?? p.id,
+      icon: f?.icon ?? DEFAULT_PERK_ICON,
+      description: f?.description ?? '',
+      grants: {
+        resources: rows(p.start?.resources),
+        generators: rows(p.start?.generators),
+        upgrades: rows(p.start?.upgrades),
+      },
+    }
+  })
+}
+
+/**
+ * Append a new perk with a unique id and a default flavor entry in every
+ * flavor. It starts empty, which the runtime refuses (a perk must grant or
+ * carry something), so the author gives it a grant or an effect next.
+ */
+export function addPerk(tree: TreeFile): string {
+  const id = uniquePerkId(tree)
+  tree.perks.push({ id })
+  for (const f of tree.flavors) {
+    f.perks.push({ id, name: id, icon: DEFAULT_PERK_ICON, description: '' })
+  }
+  return id
+}
+
+/**
+ * Rename perk `oldId → newId` and each flavor's entry. Nothing in the tree
+ * names a perk, and the lobby's perk pick only counts them. Fails (no mutation) when the new id is blank, in use, or the old id is absent.
+ */
+export function renamePerk(tree: TreeFile, oldId: string, newId: string): boolean {
+  if (oldId === newId) return true
+  if (newId === '' || tree.perks.some((p) => p.id === newId)) return false
+  const perk = tree.perks.find((p) => p.id === oldId)
+  if (!perk) return false
+  perk.id = newId
+  for (const f of tree.flavors) {
+    for (const fp of f.perks) if (fp.id === oldId) fp.id = newId
+  }
+  return true
+}
+
+/**
+ * Remove perk `id` and its flavor entries. Never blocked: a room offering more
+ * perks than are left is clamped to what the mode has.
+ */
+export function removePerk(tree: TreeFile, id: string): MutationResult {
+  if (!tree.perks.some((p) => p.id === id)) return { ok: false, reason: `unknown perk '${id}'` }
+  tree.perks = tree.perks.filter((p) => p.id !== id)
+  for (const f of tree.flavors) {
+    f.perks = f.perks.filter((fp) => fp.id !== id)
+  }
+  return { ok: true }
+}
+
+/** Upsert the primary flavor's display data for perk `id`. No-op if absent. */
+export function setPerkFlavor(
+  tree: TreeFile,
+  id: string,
+  values: { name: string; icon: string; description: string },
+): void {
+  const entry = tree.flavors[0]?.perks.find((p) => p.id === id)
+  if (!entry) return
+  entry.name = values.name
+  entry.icon = values.icon
+  entry.description = values.description
+}
+
+/** Perk `id`'s effects (empty when none or unknown). */
+export function perkEffects(tree: TreeFile, id: string): EffectRefMut[] {
+  return tree.perks.find((p) => p.id === id)?.effects ?? []
+}
+
+/** Replace perk `id`'s effects (clearing the field when empty). Unknown id is a no-op. */
+export function setPerkEffects(tree: TreeFile, id: string, effects: EffectRefMut[]): void {
+  const perk = tree.perks.find((p) => p.id === id)
+  if (!perk) return
+  if (effects.length > 0) perk.effects = effects
+  else delete perk.effects
+}
+
+/**
+ * Set how much of `key` perk `id` grants at round start. Zero or less drops the
+ * grant, and an emptied record (and then an emptied `start`) goes with it, so
+ * the file never carries a grant of nothing. Unknown perk is a no-op.
+ */
+export function setPerkGrant(
+  tree: TreeFile,
+  id: string,
+  kind: PerkGrantKind,
+  key: string,
+  count: number,
+): void {
+  const perk = tree.perks.find((p) => p.id === id)
+  if (!perk) return
+  const counts = { ...perk.start?.[kind] }
+  if (count > 0) counts[key] = count
+  else Reflect.deleteProperty(counts, key)
+  const start = { ...perk.start }
+  if (Object.keys(counts).length > 0) start[kind] = counts
+  else Reflect.deleteProperty(start, kind)
+  if (Object.keys(start).length > 0) perk.start = start
+  else delete perk.start
+}
+
+/** What a grant of `kind` may name in this tree, in authoring order. */
+export function perkGrantKeys(tree: TreeFile, kind: PerkGrantKind): string[] {
+  if (kind === 'resources') return [...tree.resources]
+  if (kind === 'generators') return tree.generators.map((g) => g.id)
+  return collectIds(tree)
+}
+
+/**
+ * Grant one more thing of `kind` on perk `id`: the first key it doesn't grant
+ * yet, at 1. Returns that key, or `null` when everything is already granted.
+ */
+export function addPerkGrant(tree: TreeFile, id: string, kind: PerkGrantKind): string | null {
+  const perk = tree.perks.find((p) => p.id === id)
+  if (!perk) return null
+  const held = perk.start?.[kind] ?? {}
+  const key = perkGrantKeys(tree, kind).find((k) => !(k in held))
+  if (key === undefined) return null
+  setPerkGrant(tree, id, kind, key, 1)
+  return key
+}
+
+/**
+ * Point perk `id`'s grant of `oldKey` at `newKey`, keeping the amount and its
+ * place. Fails when the perk already grants `newKey`.
+ */
+export function setPerkGrantKey(
+  tree: TreeFile,
+  id: string,
+  kind: PerkGrantKind,
+  oldKey: string,
+  newKey: string,
+): boolean {
+  const perk = tree.perks.find((p) => p.id === id)
+  const counts = perk?.start?.[kind]
+  if (!perk?.start || !counts || !(oldKey in counts)) return false
+  if (oldKey === newKey) return true
+  if (newKey in counts) return false
+  perk.start[kind] = Object.fromEntries(
+    Object.entries(counts).map(([k, v]) => [k === oldKey ? newKey : k, v]),
+  )
+  return true
+}
+
+/** Follow a resource / generator / upgrade rename into every perk's start grants. */
+function renamePerkGrantKey(
+  tree: TreeFile,
+  kind: PerkGrantKind,
+  oldKey: string,
+  newKey: string,
+): void {
+  for (const perk of tree.perks) setPerkGrantKey(tree, perk.id, kind, oldKey, newKey)
 }

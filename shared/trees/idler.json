@@ -393,6 +393,95 @@
       ]
     }
   ],
+  "perks": [
+    {
+      "id": "head-start",
+      "start": {
+        "resources": {
+          "r0": 200,
+          "r1": 50
+        }
+      }
+    },
+    {
+      "id": "workshop",
+      "start": {
+        "generators": {
+          "g0": 3
+        },
+        "upgrades": {
+          "g1-g2": 1
+        }
+      }
+    },
+    {
+      "id": "spotlight",
+      "start": {
+        "upgrades": {
+          "sh-unlock": 1
+        }
+      }
+    },
+    {
+      "id": "strong-arm",
+      "effects": [
+        {
+          "type": "baseModifier",
+          "stage": "multiplicative",
+          "field": "clickIncome",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "well-oiled",
+      "effects": [
+        {
+          "type": "baseModifier",
+          "stage": "multiplicative",
+          "field": "allGenerators",
+          "value": 1.25
+        }
+      ]
+    },
+    {
+      "id": "deep-roots",
+      "effects": [
+        {
+          "type": "baseModifier",
+          "stage": "multiplicative",
+          "field": "b0",
+          "value": 1.5
+        },
+        {
+          "type": "baseModifier",
+          "stage": "multiplicative",
+          "field": "b1",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "specialist-generators",
+      "effects": [
+        {
+          "type": "upgradeCost",
+          "category": "c3",
+          "costFactor": 0.75
+        }
+      ]
+    },
+    {
+      "id": "specialist-click",
+      "effects": [
+        {
+          "type": "upgradeCost",
+          "category": "c4",
+          "costFactor": 0.75
+        }
+      ]
+    }
+  ],
   "goals": [
     {
       "type": "buy-upgrade",
@@ -736,6 +825,12 @@
           "name": "🕵 Better Spy",
           "icon": "🕵",
           "description": "See the enemy's 🪵 per second."
+        },
+        {
+          "id": "e-se-pk",
+          "name": "🕵 Dossier",
+          "icon": "🕵",
+          "description": "See which perks the enemy took."
         },
         {
           "id": "e-se-sr",
@@ -1106,6 +1201,56 @@
           "name": "Espionage",
           "icon": "🕵",
           "color": "#94a3b8"
+        }
+      ],
+      "perks": [
+        {
+          "id": "head-start",
+          "name": "Head start",
+          "icon": "🎒",
+          "description": "Start with 200 more 🪵 and 50 more 🍺."
+        },
+        {
+          "id": "workshop",
+          "name": "Workshop",
+          "icon": "🏭",
+          "description": "Start with ⚙️ First Generation bought and 3 🪓 Woodcutters."
+        },
+        {
+          "id": "spotlight",
+          "name": "Spotlight",
+          "icon": "🔦",
+          "description": "Start with 🔎 Highlight bought."
+        },
+        {
+          "id": "strong-arm",
+          "name": "Strong arm",
+          "icon": "💪",
+          "description": "Clicks earn 50% more."
+        },
+        {
+          "id": "well-oiled",
+          "name": "Well oiled",
+          "icon": "🛢️",
+          "description": "Generators produce 25% more."
+        },
+        {
+          "id": "deep-roots",
+          "name": "Deep roots",
+          "icon": "🌱",
+          "description": "Base 🪵 and 🍺 production is 50% higher."
+        },
+        {
+          "id": "specialist-generators",
+          "name": "Generator specialist",
+          "icon": "🔧",
+          "description": "Generator upgrades cost 25% less."
+        },
+        {
+          "id": "specialist-click",
+          "name": "Click specialist",
+          "icon": "🖱️",
+          "description": "Click upgrades cost 25% less."
         }
       ]
     }
@@ -2983,6 +3128,29 @@
             "y": 1872
           },
           "children": [
+            {
+              "id": "e-se-pk",
+              "cost": {
+                "r0": {
+                  "baseCost": 25
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "e-se-mr"
+              },
+              "effects": [
+                {
+                  "type": "accessEnemyData",
+                  "data": "perks"
+                }
+              ],
+              "offset": {
+                "x": -96,
+                "y": 96
+              }
+            },
             {
               "id": "e-se-sr",
               "cost": {

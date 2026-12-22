@@ -38,6 +38,7 @@ function minimalTree(): TreeFile {
     generators: [],
     attacks: [],
     pacts: [],
+    perks: [],
     goals: [{ type: 'timed', label: 'Timed', durationSec: 60 }],
     flavors: [
       {
@@ -52,6 +53,7 @@ function minimalTree(): TreeFile {
         attacks: [],
         pacts: [],
         categories: [{ id: 'c0', name: 'C0', icon: '📁', color: '#808080' }],
+        perks: [],
       },
     ],
     categories: [{ id: 'c0', upgrades: [] }],
@@ -624,5 +626,36 @@ describe('tree codec — pacts', () => {
 
   it('rejects a non-boolean mutual', () => {
     expect(() => parseTreeFile(treeWithPact({ mutual: 'yes' }))).toThrow()
+  })
+})
+
+// ─── Perks ───────────────────────────────────────────────────────────
+
+describe('tree codec — perks', () => {
+  function treeWithPerk(perk: Record<string, unknown>): unknown {
+    const tree = minimalTree()
+    return {
+      ...tree,
+      perks: [perk],
+      flavors: [{ ...tree.flavors[0], perks: [flavorFor('p0')] }],
+    }
+  }
+
+  it('defaults to no perks', () => {
+    expect(toModeDefinition(minimalTree())).not.toHaveProperty('perks')
+  })
+
+  it('carries perks into the mode and round-trips them', () => {
+    const input = treeWithPerk({ id: 'p0', start: { resources: { r0: 10 } } })
+    const tree = parseTreeFile(input)
+    expect(toModeDefinition(tree).perks).toEqual([{ id: 'p0', start: { resources: { r0: 10 } } }])
+    expect(parseTreeFile(JSON.parse(serializeTree(tree)) as unknown)).toEqual(tree)
+  })
+
+  it('rejects an unknown field and a non-positive grant', () => {
+    expect(() => parseTreeFile(treeWithPerk({ id: 'p0', bogus: 1 }))).toThrow()
+    expect(() =>
+      parseTreeFile(treeWithPerk({ id: 'p0', start: { generators: { g0: 0 } } })),
+    ).toThrow()
   })
 })

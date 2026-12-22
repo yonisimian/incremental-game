@@ -45,4 +45,8 @@ function apply(p: BatteryBandParams): BatteryBandOutput {
   return { kind: 'batteryBand', band: p.band, threshold: p.threshold, bonus: p.bonus }
 }
 
-export const batteryBand: EffectDef<BatteryBandParams> = { schema, apply }
+export const batteryBand: EffectDef<BatteryBandParams> = {
+  schema,
+  apply,
+  hosts: ['mode', 'upgrade', 'perk'],
+}

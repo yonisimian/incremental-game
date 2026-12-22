@@ -48,4 +48,8 @@ function apply(p: BatteryStatParams): BatteryStatOutput {
   return { kind: 'batteryStat', stat: p.stat, op: p.op, value: p.value }
 }
 
-export const batteryStat: EffectDef<BatteryStatParams> = { schema, apply }
+export const batteryStat: EffectDef<BatteryStatParams> = {
+  schema,
+  apply,
+  hosts: ['mode', 'upgrade', 'perk'],
+}

@@ -9,6 +9,9 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { getModeDefinition } from '@game/shared'
 import type { GameState } from '../src/game.js'
 
+/** The room's perk pick: off, so these lobby tests see no perk row. */
+const OFF = { on: false, pick: 1, offered: 1 }
+
 const startRoomMatch = vi.fn()
 
 vi.mock('../src/game.js', () => ({
@@ -32,7 +35,7 @@ beforeAll(async () => {
 function roomState(roomPlayers: string[], isRoomCreator = true): GameState {
   return {
     roomCode: 'ABC123',
-    roomSettings: { mode: 'idler', goal: getModeDefinition('idler').goals[0] },
+    roomSettings: { mode: 'idler', goal: getModeDefinition('idler').goals[0], perkPick: OFF },
     roomPlayers,
     isRoomCreator,
   } as unknown as GameState

@@ -100,7 +100,8 @@ export type EffectFieldOption = string | { readonly value: string; readonly labe
  * text input. The effect schema (`z.string()`) carries no enum, so id-referencing
  * fields are mapped here — a UI-only concern: `generatorCost`'s `generator` picks
  * from the tree's generators (`generatorLimit`'s from the limited ones),
- * `panelUnlock`'s `panel` from the known panels, and
+ * `upgradeCost`'s `category` from its categories, `panelUnlock`'s `panel` from
+ * the known panels, and
  * `unlockAttack`'s and `attackStat`'s `attack` from the tree's attacks, and
  * `accessEnemyData`'s `data` from the tree's resource keys (stockpile) plus a
  * `:rate` variant per resource (per-second production) and the non-resource
@@ -207,6 +208,9 @@ export function effectFieldOptions(
   if (effectType === 'generatorLimit' && fieldKey === 'generator') {
     // Only a generator with a limit can have it raised (boot rejects the rest).
     return tree.generators.filter((g) => g.limit !== undefined).map((g) => g.id)
+  }
+  if (effectType === 'upgradeCost' && fieldKey === 'category') {
+    return tree.categories.map((c) => c.id)
   }
   if (effectType === 'panelUnlock' && fieldKey === 'panel') {
     return ALL_PANELS.map((p) => p.id)
@@ -674,6 +678,7 @@ export interface EffectGroup {
  */
 export const EFFECT_GROUPS: readonly EffectGroup[] = [
   { label: 'Production', types: ['baseModifier', 'relativeModifier', 'enemyProductionModifier'] },
+  { label: 'Upgrades', types: ['upgradeCost'] },
   { label: 'Highlight', types: ['highlightMultiplier', 'batteryStat', 'batteryBand'] },
   {
     label: 'Generators',

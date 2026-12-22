@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test.js'
-import { startRoomMatch, waitForEnded } from './fixtures/journeys.js'
+import { startRoomMatch, waitForEnded, waitForPlaying } from './fixtures/journeys.js'
 import { WireObserver } from './fixtures/wire-observer.js'
 
 test('NET-01 failed health probe shows waking then reconnects', async ({ players, gameServer }) => {
@@ -110,8 +110,7 @@ test('NET-05 disconnected queue entry cannot ghost-pair later players', async ({
   await first.page.getByRole('button', { name: /Quick Match/u }).click()
   await expect(first.page.locator('.waiting-screen')).toBeVisible()
   await second.page.getByRole('button', { name: /Quick Match/u }).click()
-  await expect(first.page.locator('.playing-screen')).toBeVisible({ timeout: 12_000 })
-  await expect(second.page.locator('.playing-screen')).toBeVisible({ timeout: 12_000 })
+  await Promise.all([waitForPlaying(first), waitForPlaying(second)])
   expect((firstWire.received('ROUND_START').at(-1) as { opponentName?: string }).opponentName).toBe(
     'Live-B',
   )

@@ -1,5 +1,5 @@
 import type { ModeDefinition } from '../modes/types.js'
-import type { EffectRef, PlayerState } from '../types.js'
+import type { EffectRef, PerkDefinition, PlayerState, UpgradeDefinition } from '../types.js'
 import type { EffectDef, EffectHost, EffectOutput } from './types.js'
 
 const registry = new Map<string, EffectDef<unknown>>()
@@ -123,10 +123,82 @@ export function normalizeEffectOutputs(
   return 'stage' in out || 'kind' in out ? [out] : out
 }
 
+/** Perk id → definition, built once per mode (read on every held-effect walk). */
+const perkByIdCache = new WeakMap<ModeDefinition, ReadonlyMap<string, PerkDefinition>>()
+
+function perkById(mode: ModeDefinition): ReadonlyMap<string, PerkDefinition> {
+  let index = perkByIdCache.get(mode)
+  if (!index) {
+    index = new Map((mode.perks ?? []).map((p) => [p.id, p]))
+    perkByIdCache.set(mode, index)
+  }
+  return index
+}
+
+/** The effect lists in a mode that hold at least one ref of a given type. */
+interface TypeHolders {
+  readonly refs: ReadonlySet<readonly EffectRef[]>
+  readonly upgrades: readonly UpgradeDefinition[]
+}
+
+const holdersCache = new WeakMap<ModeDefinition, Map<string, TypeHolders>>()
+
+/** Built once per mode and type, so a typed walk skips every source without one. */
+function holdersOf(mode: ModeDefinition, type: string): TypeHolders {
+  let byType = holdersCache.get(mode)
+  if (!byType) {
+    byType = new Map()
+    holdersCache.set(mode, byType)
+  }
+  let holders = byType.get(type)
+  if (!holders) {
+    const refs = new Set<readonly EffectRef[]>()
+    for (const list of [
+      mode.effects,
+      ...[...mode.upgrades, ...(mode.perks ?? [])].map((s) => s.effects),
+    ]) {
+      if (list?.some((r) => r.type === type)) refs.add(list)
+    }
+    const upgrades = mode.upgrades.filter((u) => u.effects !== undefined && refs.has(u.effects))
+    holders = { refs, upgrades }
+    byType.set(type, holders)
+  }
+  return holders
+}
+
 /**
- * Visit every output of the `type` effects a player holds: the mode's own effects
- * (at `owned = 1`), then each owned upgrade's (at its owned count). Refs of any
- * other type are skipped without running them.
+ * Visit every source of effects a player holds, with the level it is held at:
+ * the mode's own effects (at `owned = 1`), each owned upgrade's (at its owned
+ * count), then each of the player's perks (at 1). The one walk every
+ * held-effect collector shares, so a new kind of source is added here rather
+ * than to each of them. With `type`, only sources holding a ref of it are visited.
+ */
+export function forEachHeldEffectSource(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+  visit: (refs: readonly EffectRef[], owned: number) => void,
+  type?: string,
+): void {
+  const holders = type === undefined ? undefined : holdersOf(mode, type)
+  const held = (refs: readonly EffectRef[] | undefined): refs is readonly EffectRef[] =>
+    refs !== undefined && (!holders || holders.refs.has(refs))
+  if (held(mode.effects)) visit(mode.effects, 1)
+  for (const upgrade of holders?.upgrades ?? mode.upgrades) {
+    const owned = state.upgrades[upgrade.id] ?? 0
+    if (owned > 0 && held(upgrade.effects)) visit(upgrade.effects, owned)
+  }
+  if (!state.perks) return
+  const perks = perkById(mode)
+  for (const id of state.perks) {
+    const effects = perks.get(id)?.effects
+    if (held(effects)) visit(effects, 1)
+  }
+}
+
+/**
+ * Visit every output of the `type` effects a player holds (see
+ * {@link forEachHeldEffectSource}). Refs of any other type are skipped without
+ * running them.
  */
 export function forEachHeldEffectOutput(
   state: Readonly<PlayerState>,
@@ -134,15 +206,15 @@ export function forEachHeldEffectOutput(
   type: string,
   visit: (out: EffectOutput, owned: number) => void,
 ): void {
-  const scan = (refs: readonly EffectRef[] | undefined, owned: number): void => {
-    for (const ref of refs ?? []) {
-      if (ref.type !== type) continue
-      for (const out of normalizeEffectOutputs(applyEffect(ref, state, mode))) visit(out, owned)
-    }
-  }
-  scan(mode.effects, 1)
-  for (const upgrade of mode.upgrades) {
-    const owned = state.upgrades[upgrade.id] ?? 0
-    if (owned > 0) scan(upgrade.effects, owned)
-  }
+  forEachHeldEffectSource(
+    state,
+    mode,
+    (refs, owned) => {
+      for (const ref of refs) {
+        if (ref.type !== type) continue
+        for (const out of normalizeEffectOutputs(applyEffect(ref, state, mode))) visit(out, owned)
+      }
+    },
+    type,
+  )
 }

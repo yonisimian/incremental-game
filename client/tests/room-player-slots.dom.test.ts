@@ -19,6 +19,9 @@ vi.mock('../src/game.js', () => ({
 }))
 vi.mock('../src/network.js', () => ({ connect: vi.fn() }))
 
+/** The room's perk pick: off, so these lobby tests see no perk row. */
+const OFF = { on: false, pick: 1, offered: 1 }
+
 let renderRoomScreen: (typeof import('../src/ui/screens.js'))['renderRoomScreen']
 let updateRoomScreen: (typeof import('../src/ui/screens.js'))['updateRoomScreen']
 
@@ -31,7 +34,7 @@ beforeAll(async () => {
 function roomState(roomPlayers: string[], isRoomCreator = true): GameState {
   return {
     roomCode: 'ABC123',
-    roomSettings: { mode: 'idler', goal: getModeDefinition('idler').goals[0] },
+    roomSettings: { mode: 'idler', goal: getModeDefinition('idler').goals[0], perkPick: OFF },
     roomPlayers,
     isRoomCreator,
   } as unknown as GameState

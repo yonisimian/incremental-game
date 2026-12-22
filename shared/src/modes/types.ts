@@ -4,6 +4,7 @@ import type {
   Goal,
   GeneratorDefinition,
   PactDefinition,
+  PerkDefinition,
   UpgradeDefinition,
 } from '../types.js'
 
@@ -67,6 +68,16 @@ export interface PactFlavor {
   readonly description: string
 }
 
+/** Display metadata for a single perk. */
+export interface PerkFlavor {
+  /** Perk id (matches PerkDefinition.id). */
+  readonly id: string
+  readonly name: string
+  readonly icon: string
+  /** What the perk does, shown on its card in the pick screen. */
+  readonly description: string
+}
+
 /** Display metadata for an upgrade category. */
 export interface CategoryFlavor {
   /** Category id (matches CategoryDefinition.id). */
@@ -103,6 +114,8 @@ export interface ModeFlavor {
   readonly pacts: readonly PactFlavor[]
   /** Category display data, when the mode has categories. */
   readonly categories?: readonly CategoryFlavor[]
+  /** Perk display data. Absent = the mode has no perks. */
+  readonly perks?: readonly PerkFlavor[]
 }
 
 /** A group of upgrades, drawn as one island on the tree map. */
@@ -143,6 +156,8 @@ export interface ModeDefinition {
   readonly attacks: readonly AttackDefinition[]
   /** Pacts available in this mode (may be empty). Unlock-gated; see `pacts.ts`. */
   readonly pacts: readonly PactDefinition[]
+  /** Perks a player may pick before the round (see `PerkDefinition`). Absent = none. */
+  readonly perks?: readonly PerkDefinition[]
   /**
    * Declarative effects applied to every player in this mode — the bonuses a
    * round starts with (a flat base rate is a `baseModifier` ref here, applied

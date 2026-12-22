@@ -1,4 +1,4 @@
-import type { GameMode, Goal, GoalChoice } from '@game/shared'
+import type { GameMode, Goal, GoalChoice, PerkPickSettings, RoomSettings } from '@game/shared'
 import {
   getModeDefinition,
   getModeFlavor,
@@ -106,23 +106,27 @@ export function updateCountdown(state: Readonly<GameState>): void {
 // opponent joining) must not blow away an in-progress edit and steal focus.
 let lastSettingsSig: string | null = null
 
-/** Identifies everything the settings block renders from (role + mode + goal). */
-function settingsSignature(isCreator: boolean, mode: GameMode, goal: GoalChoice): string {
+/** Identifies everything the settings block renders from (role + mode + goal + perks). */
+function settingsSignature(isCreator: boolean, settings: RoomSettings): string {
+  const { mode, goal, perkPick } = settings
   const tunable =
     goal.type === 'target-score' ? goal.target : goal.type === 'timed' ? goal.durationSec : ''
-  return `${isCreator ? 'c' : 'j'}|${mode}|${goal.type}|${tunable}`
+  const perks = `${perkPick.on}:${perkPick.pick}:${perkPick.offered}`
+  return `${isCreator ? 'c' : 'j'}|${mode}|${goal.type}|${tunable}|${perks}`
+}
+
+function renderSettings(isCreator: boolean, settings: RoomSettings): string {
+  return isCreator ? renderCreatorSettings(settings) : renderJoinerSettings(settings)
 }
 
 export function renderRoomScreen(state: Readonly<GameState>): void {
   const { roomCode, roomSettings, roomPlayers, isRoomCreator } = state
   if (!roomCode || !roomSettings) return
 
-  lastSettingsSig = settingsSignature(isRoomCreator, roomSettings.mode, roomSettings.goal)
+  lastSettingsSig = settingsSignature(isRoomCreator, roomSettings)
   const shareUrl = `${location.origin}${location.pathname}?room=${roomCode}`
   const playerSlots = renderPlayerSlots(roomPlayers, isRoomCreator)
-  const settingsHtml = isRoomCreator
-    ? renderCreatorSettings(roomSettings.mode, roomSettings.goal)
-    : renderJoinerSettings(roomSettings.mode, roomSettings.goal)
+  const settingsHtml = renderSettings(isRoomCreator, roomSettings)
   const actionsSig = roomActionsSignature(isRoomCreator, roomPlayers.length)
 
   app.innerHTML = `
@@ -178,17 +182,10 @@ export function updateRoomScreen(state: Readonly<GameState>): void {
   // focus) when an unrelated update — like an opponent joining — arrives.
   const settingsEl = document.getElementById('room-settings')
   if (settingsEl && state.roomSettings) {
-    const sig = settingsSignature(
-      state.isRoomCreator,
-      state.roomSettings.mode,
-      state.roomSettings.goal,
-    )
+    const sig = settingsSignature(state.isRoomCreator, state.roomSettings)
     if (sig !== lastSettingsSig) {
       lastSettingsSig = sig
-      const newSettingsHtml = state.isRoomCreator
-        ? renderCreatorSettings(state.roomSettings.mode, state.roomSettings.goal)
-        : renderJoinerSettings(state.roomSettings.mode, state.roomSettings.goal)
-      settingsEl.outerHTML = newSettingsHtml
+      settingsEl.outerHTML = renderSettings(state.isRoomCreator, state.roomSettings)
       if (state.isRoomCreator) {
         wireCreatorSettings(state.roomSettings.mode)
       }
@@ -256,7 +253,7 @@ function renderPlayerSlot(filled: boolean, label: string, tags: string[]): strin
   return `<div class="player-slot ${filled ? 'filled' : 'empty'}"><span class="player-slot-name">${label}</span>${tagsHtml}</div>`
 }
 
-function renderCreatorSettings(mode: GameMode, goal: GoalChoice): string {
+function renderCreatorSettings({ mode, goal, perkPick }: RoomSettings): string {
   const modeDef = getModeDefinition(mode)
   const modes = getAvailableModes()
   // Hide the mode picker entirely when there's only one mode to choose from.
@@ -291,7 +288,7 @@ function renderCreatorSettings(mode: GameMode, goal: GoalChoice): string {
         <span class="setting-label">Goal</span>
         <div class="goal-chips" id="goal-chips">${goalChips}</div>
       </div>
-      ${renderGoalTuningRow(goal)}
+      ${renderGoalTuningRow(goal)}${renderPerkPickRow(mode, perkPick)}
     </div>
   `
 }
@@ -338,8 +335,44 @@ function renderGoalTuningRow(goal: GoalChoice): string {
   return ''
 }
 
-function renderJoinerSettings(mode: GameMode, goal: GoalChoice): string {
+/** How many perks a mode has to offer. */
+function perkCount(mode: GameMode): number {
+  return getModeDefinition(mode).perks?.length ?? 0
+}
+
+/**
+ * The perk pick (creator only): an on/off toggle, then "Pick [n] of [m]". The
+ * counts are greyed out while perks are off. A mode with no perks has nothing
+ * to set, so it renders no row.
+ */
+function renderPerkPickRow(mode: GameMode, { on, pick, offered }: PerkPickSettings): string {
+  const count = perkCount(mode)
+  if (count === 0) return ''
+  const disabled = on ? '' : ' disabled'
+  return `
+      <div class="setting-row">
+        <span class="setting-label">Perks</span>
+        <div class="perk-pick${on ? '' : ' off'}" id="perk-pick">
+          <button class="perk-toggle${on ? ' selected' : ''}" id="perk-toggle" aria-pressed="${on}">${on ? 'On' : 'Off'}</button>
+          <span class="perk-pick-counts">
+            Pick
+            <input class="setting-input perk-count-input" id="perk-pick-input" type="number" aria-label="Perks to pick" inputmode="numeric" min="1" max="${offered}" step="1" value="${pick}"${disabled} />
+            of
+            <input class="setting-input perk-count-input" id="perk-offered-input" type="number" aria-label="Perks offered" inputmode="numeric" min="1" max="${count}" step="1" value="${offered}"${disabled} />
+          </span>
+        </div>
+      </div>`
+}
+
+/** The perk pick as the joiner sees it, or '' when the mode has no perks. */
+function perkPickLabel(mode: GameMode, { on, pick, offered }: PerkPickSettings): string {
+  if (perkCount(mode) === 0) return ''
+  return on ? `Pick ${pick} of ${offered}` : 'Off'
+}
+
+function renderJoinerSettings({ mode, goal, perkPick }: RoomSettings): string {
   const modeDef = getModeDefinition(mode)
+  const perksLabel = perkPickLabel(mode, perkPick)
   const goalLabel = findGoalChoice(mode, goal.type)?.label ?? goal.type
   const detail = goalDetail(goal)
   return `
@@ -351,7 +384,15 @@ function renderJoinerSettings(mode: GameMode, goal: GoalChoice): string {
       <div class="setting-row">
         <span class="setting-label">Goal</span>
         <span class="setting-value">${escapeAttr(goalLabel)}${detail ? ` · ${escapeAttr(detail)}` : ''}</span>
-      </div>
+      </div>${
+        perksLabel
+          ? `
+      <div class="setting-row">
+        <span class="setting-label">Perks</span>
+        <span class="setting-value" id="perk-pick-value">${escapeAttr(perksLabel)}</span>
+      </div>`
+          : ''
+      }
     </div>
   `
 }
@@ -383,6 +424,15 @@ function wireCreatorSettings(currentMode: GameMode): void {
       if (goal) updateRoomSettings({ goal })
     })
   })
+
+  // Perk pick: the toggle, and the two counts (committed on change, like the
+  // goal tuning; the shared clamp keeps them in range on both ends).
+  const toggle = document.getElementById('perk-toggle')
+  toggle?.addEventListener('click', () => {
+    updateRoomSettings({ perkPick: { on: toggle.getAttribute('aria-pressed') !== 'true' } })
+  })
+  wirePerkCountInput('perk-pick-input', 'pick')
+  wirePerkCountInput('perk-offered-input', 'offered')
 
   // Goal tuning inputs (target score / duration). Commit on change/blur so the
   // value is sent once the creator finishes editing rather than per keystroke.
@@ -420,6 +470,21 @@ function wireGoalTuningInput(
     updateRoomSettings({ goal })
   }
   input.addEventListener('change', commit)
+}
+
+/** Wire one perk count input: on commit, send the number; the clamp does the rest. */
+function wirePerkCountInput(inputId: string, field: 'pick' | 'offered'): void {
+  const input = document.getElementById(inputId) as HTMLInputElement | null
+  if (!input) return
+  input.addEventListener('change', () => {
+    const parsed = Number(input.value)
+    if (!Number.isFinite(parsed) || input.value === '') return
+    // Show the clamped value at once: a commit that clamps back to the current
+    // setting changes nothing, so the block wouldn't re-render to fix it.
+    const value = Math.min(Number(input.max), Math.max(Number(input.min), Math.round(parsed)))
+    input.value = String(value)
+    updateRoomSettings({ perkPick: { [field]: value } })
+  })
 }
 
 function hasShareApi(): boolean {

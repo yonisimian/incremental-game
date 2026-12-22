@@ -5,6 +5,7 @@ import {
   computePassiveRates,
   getModeDefinition,
   getModeFlavor,
+  getPerkFlavor,
 } from '@game/shared'
 import type { ModeDefinition, ModeFlavor } from '@game/shared'
 import {
@@ -13,7 +14,14 @@ import {
   renderPauseButton,
   syncPauseButton,
 } from './components.js'
-import { app, setText, formatScore, playerDisplayName, opponentDisplayName } from './helpers.js'
+import {
+  app,
+  escapeAttr,
+  setText,
+  formatScore,
+  playerDisplayName,
+  opponentDisplayName,
+} from './helpers.js'
 import { formatNumber } from './format-number.js'
 import { bumpScore } from './vfx/index.js'
 import { counterAttr, paintCounters, syncCounters } from './counters.js'
@@ -132,6 +140,7 @@ export function renderPlayingScreen(state: Readonly<GameState>): void {
         </header>
         ${renderScoreboard(state)}
         ${renderResourceBar(state)}
+        ${renderPerkRow(state)}
         <div class="paused-banner" id="pause-banner"${state.paused ? '' : ' hidden'}>PAUSED</div>
       </div>
 
@@ -147,6 +156,24 @@ export function renderPlayingScreen(state: Readonly<GameState>): void {
   document.getElementById('pause-btn')?.addEventListener('click', togglePause)
   bindTabEvents()
   renderActivePanel(state)
+}
+
+/**
+ * The player's own perks as a row of icons, each naming itself on hover. Perks
+ * are fixed for the round, so the row is drawn once. Nothing without perks.
+ */
+function renderPerkRow(state: Readonly<GameState>): string {
+  const perks = state.player.perks ?? []
+  if (perks.length === 0 || !activeFlavor) return ''
+  const flavor = activeFlavor
+  const icons = perks
+    .map((id) => {
+      const perk = getPerkFlavor(flavor, id)
+      const tip = perk.description ? `${perk.name}: ${perk.description}` : perk.name
+      return `<span class="perk-chip" data-perk="${escapeAttr(id)}" data-tooltip="${escapeAttr(tip)}" aria-label="${escapeAttr(tip)}">${escapeAttr(perk.icon)}</span>`
+    })
+    .join('')
+  return `<div class="perk-row" id="perk-row">${icons}</div>`
 }
 
 // ─── In-place Update ─────────────────────────────────────────────────

@@ -1349,3 +1349,16 @@ body {
 .q-hint {
   color: var(--dev-muted);
 }
+
+.q-perks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+
+.q-perks > span {
+  color: var(--dev-muted);
+}

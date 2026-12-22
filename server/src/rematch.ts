@@ -1,6 +1,7 @@
 import type WebSocket from 'ws'
 import { ROOM_TTL_MS } from '@game/shared'
-import type { GameMode, GoalChoice } from '@game/shared'
+import type { GameMode, GoalChoice, PerkPickSettings } from '@game/shared'
+import type { PerkPickResult } from './match.js'
 import { realTimeDelay } from './runtime-config.js'
 
 // ─── Types ───────────────────────────────────────────────────────────
@@ -18,6 +19,12 @@ export interface FinishedMatch {
   mode: GameMode
   /** What a rematch plays: a room's pick (so `random` rolls again), else the goal just played. */
   goal: GoalChoice
+  /** The perk pick a rematch plays. */
+  perkPick: PerkPickSettings
+  /** Whether a rematch's perk pick runs as a quick match's (see `Match.quickPick`). */
+  quickPick: boolean
+  /** The perks a rematch offers again, each seat's last pick preselected; `null` draws new ones. */
+  lastPerks: PerkPickResult | null
   /** The room it was started from; `null` for quick and bot matches. */
   roomCode: string | null
   /** Both seat tokens in seat order: seat 0 is a room's host, even after a reconnect. */

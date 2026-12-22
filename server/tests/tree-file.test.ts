@@ -1,8 +1,8 @@
-import { copyFileSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { DEFAULT_MODE, getModeDefinition, getModeFlavor } from '@game/shared'
 import { loadTreeFiles } from '../src/trees.js'
 
@@ -13,9 +13,15 @@ import { loadTreeFiles } from '../src/trees.js'
 const require = createRequire(import.meta.url)
 const IDLER_TREE = require.resolve('@game/shared/trees/idler.json')
 
+const tempDirs: string[] = []
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
 /** A fresh temp folder holding the given tree files (`name` → source path). */
 function treeDir(files: Record<string, string>): string {
   const dir = mkdtempSync(join(tmpdir(), 'trees-'))
+  tempDirs.push(dir)
   for (const [name, source] of Object.entries(files)) copyFileSync(source, join(dir, name))
   return dir
 }
@@ -52,7 +58,7 @@ describe('tree discovery', () => {
   })
 
   it('rejects a folder without the default mode', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'trees-'))
+    const dir = treeDir({})
     writeFileSync(join(dir, 'notes.txt'), 'not a tree')
     expect(() => loadTreeFiles(dir)).toThrow(/Default mode tree 'idler\.json' is missing/u)
   })

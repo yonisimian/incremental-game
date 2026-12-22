@@ -13,6 +13,7 @@ import { enemyProductionModifier } from './seed/enemy-production-modifier.js'
 import { enemyPurchaseLock } from './seed/enemy-purchase-lock.js'
 import { generatorCost } from './seed/generator-cost.js'
 import { generatorLimit } from './seed/generator-limit.js'
+import { upgradeCost } from './seed/upgrade-cost.js'
 import { generatorUnlock } from './seed/generator-unlock.js'
 import { highlightMultiplier } from './seed/highlight-multiplier.js'
 import { lowerTierBoost } from './seed/lower-tier-boost.js'
@@ -41,6 +42,7 @@ registerEffect('dominantGenerator', dominantGenerator)
 registerEffect('balancedGenerators', balancedGenerators)
 registerEffect('generatorCost', generatorCost)
 registerEffect('generatorLimit', generatorLimit)
+registerEffect('upgradeCost', upgradeCost)
 registerEffect('batteryStat', batteryStat)
 registerEffect('batteryBand', batteryBand)
 registerEffect('panelUnlock', panelUnlock)
@@ -75,6 +77,7 @@ export type {
   BatteryStatOutput,
   BatteryBandOutput,
   GeneratorCostOutput,
+  UpgradeCostOutput,
   PanelUnlockOutput,
   GeneratorUnlockOutput,
   SystemUnlockOutput,
@@ -104,6 +107,7 @@ export {
   listEffectTypes,
   normalizeEffectOutputs,
   forEachHeldEffectOutput,
+  forEachHeldEffectSource,
   DEFAULT_EFFECT_HOSTS,
   effectHosts,
   isDynamicEffect,
@@ -116,6 +120,7 @@ export type { LowerTierBoostParams } from './seed/lower-tier-boost.js'
 export type { DominantGeneratorParams } from './seed/dominant-generator.js'
 export type { BalancedGeneratorsParams } from './seed/balanced-generators.js'
 export type { GeneratorCostParams } from './seed/generator-cost.js'
+export type { UpgradeCostParams } from './seed/upgrade-cost.js'
 // Only the params type here; `highlight-battery` is the sole re-exporter of the
 // stat/op enums (mirroring `unlock-gates` for `UNLOCKABLE_SYSTEMS`), so the
 // shared barrel has exactly one path to each.
@@ -135,6 +140,7 @@ export {
   ENEMY_DATA_PURCHASE_KIND_KEY,
   ENEMY_DATA_PURCHASE_UPGRADE_KEY,
   ENEMY_DATA_PURCHASE_GENERATOR_KEY,
+  ENEMY_DATA_PERKS_KEY,
   NON_RESOURCE_INTEL_KEYS,
   enemyDataKeysFor,
   enemyDataResourceKey,

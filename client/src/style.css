@@ -305,7 +305,8 @@ body {
 
 /* Custom fast tooltips (native title= has ~400ms browser delay) */
 .copy-btn::after,
-.share-btn::after {
+.share-btn::after,
+.perk-chip::after {
   content: attr(data-tooltip);
   position: absolute;
   bottom: calc(100% + 6px);
@@ -323,7 +324,8 @@ body {
 }
 
 .copy-btn:hover::after,
-.share-btn:hover::after {
+.share-btn:hover::after,
+.perk-chip:hover::after {
   opacity: 1;
 }
 
@@ -430,7 +432,8 @@ body {
 }
 
 .mode-chip,
-.goal-chip {
+.goal-chip,
+.perk-toggle {
   flex-grow: 1;
   padding: 0.4rem 0.8rem;
   border: 2px solid var(--border);
@@ -446,15 +449,47 @@ body {
 }
 
 .mode-chip:hover,
-.goal-chip:hover {
+.goal-chip:hover,
+.perk-toggle:hover {
   border-color: var(--accent);
 }
 
 .mode-chip.selected,
-.goal-chip.selected {
+.goal-chip.selected,
+.perk-toggle.selected {
   border-color: var(--accent);
   background: rgba(56, 189, 248, 0.12);
   color: var(--accent);
+}
+
+/* Perks: an on/off toggle, then "Pick [n] of [m]" (greyed out while off). */
+.perk-pick {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.perk-toggle {
+  flex-grow: 0;
+  min-width: 4rem;
+}
+
+.perk-pick-counts {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+}
+
+.perk-pick.off .perk-pick-counts,
+.perk-count-input:disabled {
+  color: var(--text-dim);
+}
+
+.perk-count-input {
+  width: 4.5rem;
+  text-align: center;
 }
 
 /* ─── Target-Score HUD ─────────────────────────────────────────────── */
@@ -539,6 +574,116 @@ body {
   font-size: 1rem;
   color: var(--text-dim);
   opacity: 0.6;
+}
+
+/* ─── Perk Pick ────────────────────────────────────────────────────── */
+
+.perks-screen {
+  justify-content: center;
+  min-height: 60dvh;
+  gap: 1rem;
+}
+
+.perks-screen .quit-btn {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.perks-vs {
+  color: var(--text-dim);
+}
+
+.perk-timer {
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.perk-cards {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.perk-card {
+  width: 10rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.9rem 0.75rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    transform 0.1s;
+}
+
+.perk-card:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.perk-card.selected {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.perk-card:disabled {
+  cursor: default;
+}
+
+.perk-card:disabled:not(.selected) {
+  opacity: 0.5;
+}
+
+.perk-card-icon {
+  font-size: 2rem;
+}
+
+.perk-card-name {
+  font-weight: 700;
+}
+
+.perk-card-desc {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.perks-screen .start-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+  filter: none;
+  transform: none;
+}
+
+.perk-row {
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.perk-chip {
+  position: relative;
+  font-size: 1.1rem;
+  cursor: default;
+}
+
+/* Perk tooltips carry a description: drop below the row and wrap. */
+.perk-chip::after {
+  top: calc(100% + 6px);
+  bottom: auto;
+  z-index: 10;
+  width: max-content;
+  max-width: 14rem;
+  white-space: normal;
+  font-weight: 400;
 }
 
 /* ─── Countdown ────────────────────────────────────────────────────── */
