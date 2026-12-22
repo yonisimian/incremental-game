@@ -6,12 +6,12 @@ import type { ModeDefinition } from '../src/modes/types.js'
 import {
   DEFAULT_PERK_PICK,
   PERKS_OFF,
-  QUICK_PERK_PICK,
   clampPerkPick,
+  completePerkPick,
   drawPerkOffer,
+  isPerkSelection,
   isValidPerkPick,
   perkOfferSize,
-  randomPerkPick,
   updatePerkPick,
 } from '../src/perk-pick.js'
 
@@ -107,10 +107,9 @@ describe('perk pick settings', () => {
     expect(perkOfferSize(mode, PERKS_OFF)).toBe(0)
   })
 
-  it('gives a quick match a choice of one, held to the mode', () => {
-    expect(clampPerkPick(mode, QUICK_PERK_PICK)).toEqual({ on: true, pick: 1, offered: 3 })
-    expect(clampPerkPick(makeMode(['p0', 'p1']), QUICK_PERK_PICK).offered).toBe(2)
-    expect(perkOfferSize(none, QUICK_PERK_PICK)).toBe(0)
+  it('defaults to a choice of one, held to the mode', () => {
+    expect(clampPerkPick(mode, DEFAULT_PERK_PICK)).toEqual({ on: true, pick: 1, offered: 3 })
+    expect(clampPerkPick(makeMode(['p0', 'p1']), DEFAULT_PERK_PICK).offered).toBe(2)
   })
 })
 
@@ -137,8 +136,27 @@ describe('offer and pick', () => {
     expect(isValidPerkPick(offer, 1, [7])).toBe(false)
   })
 
+  it('accepts a selection in progress of up to `pick` distinct perks from the offer', () => {
+    const offer = ['p0', 'p1', 'p2']
+    expect(isPerkSelection(offer, 2, [])).toBe(true)
+    expect(isPerkSelection(offer, 2, ['p1'])).toBe(true)
+    expect(isPerkSelection(offer, 2, ['p0', 'p1', 'p2'])).toBe(false)
+    expect(isPerkSelection(offer, 2, ['p1', 'p1'])).toBe(false)
+    expect(isPerkSelection(offer, 2, ['p3'])).toBe(false)
+  })
+
   it('picks at random from the offer when the player did not', () => {
-    const picks = randomPerkPick(['p0', 'p1', 'p2'], 2, seq(0.5, 0.1))
+    const picks = completePerkPick(['p0', 'p1', 'p2'], 2, [], seq(0.5, 0.1))
     expect(isValidPerkPick(['p0', 'p1', 'p2'], 2, picks)).toBe(true)
+  })
+
+  it('tops a partial selection up from the rest of the offer', () => {
+    const offer = ['p0', 'p1', 'p2']
+    for (const r of [0, 0.5, 0.99]) {
+      const picks = completePerkPick(offer, 2, ['p1'], seq(r))
+      expect(picks[0]).toBe('p1')
+      expect(isValidPerkPick(offer, 2, picks)).toBe(true)
+    }
+    expect(completePerkPick(offer, 2, ['p2', 'p0'])).toEqual(['p2', 'p0'])
   })
 })

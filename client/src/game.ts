@@ -76,6 +76,7 @@ import {
   sendRoomStart,
   sendRoomUpdate,
   sendPerkPick,
+  sendPerkSelect,
   flushBatch,
   sendQuit,
   sendPause,
@@ -212,7 +213,7 @@ export interface PerkPickState {
   readonly offer: readonly string[]
   /** How many to keep. */
   readonly pick: number
-  /** When the server picks at random instead (`Date.now()` ms). */
+  /** When the server keeps the selection, topped up at random (`Date.now()` ms). */
   readonly deadlineAt: number
   /** The perks selected so far, in selection order. */
   selected: string[]
@@ -900,6 +901,7 @@ export function togglePerk(id: string): void {
   } else {
     pick.selected = [...pick.selected, id].slice(-pick.pick)
   }
+  sendPerkSelect(pick.selected)
   notify()
 }
 

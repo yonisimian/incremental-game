@@ -22,6 +22,7 @@ vi.mock('../src/network.js', () => ({
   sendRoomStart: vi.fn(),
   sendRoomUpdate: vi.fn(),
   sendPerkPick: vi.fn(() => true),
+  sendPerkSelect: vi.fn(),
   sendQuit: vi.fn(() => true),
   flushBatch: vi.fn(),
   sendPause: vi.fn(),
@@ -126,6 +127,15 @@ describe('perk pick (client)', () => {
     game.handleServerMessage(offer({ offer: ['p-rich', 'p-ale'] }))
     game.togglePerk('p-click')
     expect(game.getState().perkPick!.selected).toEqual([])
+    expect(network.sendPerkSelect).not.toHaveBeenCalled()
+  })
+
+  it('tells the server every change to the selection, so the deadline keeps what is shown', () => {
+    game.handleServerMessage(offer({ pick: 1, preselected: ['p-ale'] }))
+    game.togglePerk('p-click')
+    expect(network.sendPerkSelect).toHaveBeenLastCalledWith(['p-click'])
+    game.togglePerk('p-click')
+    expect(network.sendPerkSelect).toHaveBeenLastCalledWith([])
   })
 
   it('confirms only with exactly the pick count, then locks the selection', () => {

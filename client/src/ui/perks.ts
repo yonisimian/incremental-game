@@ -14,7 +14,8 @@ let timer: ReturnType<typeof setInterval> | null = null
 /**
  * The pick before a round: the offered perks as cards, a Confirm button that
  * needs exactly the pick count selected, the seconds left before the server
- * picks at random, and whether the opponent has confirmed (never what).
+ * keeps the selection (topped up at random), and whether the opponent has
+ * confirmed (never what).
  */
 export function renderPerksScreen(state: Readonly<GameState>): void {
   const pick = state.perkPick
@@ -89,7 +90,7 @@ function statusText(pick: PerkPickState): string {
   return pick.opponentReady ? 'Your opponent is ready' : ''
 }
 
-/** Whole seconds until the server picks at random, never below zero. */
+/** Whole seconds until the server ends the pick, never below zero. */
 function secondsLeft(pick: PerkPickState): string {
   return String(Math.max(0, Math.ceil((pick.deadlineAt - Date.now()) / 1000)))
 }

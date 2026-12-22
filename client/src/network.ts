@@ -10,6 +10,7 @@ import type {
   RoomStartMessage,
   PerkPickMessage,
   PerkPickSettings,
+  PerkSelectMessage,
   RoomUpdateMessage,
   UnpauseMessage,
   PlayerAction,
@@ -178,6 +179,13 @@ export function sendPerkPick(perks: readonly string[]): boolean {
   const msg: PerkPickMessage = { type: 'PERK_PICK', perks: [...perks] }
   ws.send(JSON.stringify(msg))
   return true
+}
+
+/** Send the perks selected so far, before confirming. */
+export function sendPerkSelect(perks: readonly string[]): void {
+  if (ws?.readyState !== WebSocket.OPEN) return
+  const msg: PerkSelectMessage = { type: 'PERK_SELECT', perks: [...perks] }
+  ws.send(JSON.stringify(msg))
 }
 
 /** Ask the server to start the room's match (creator only, once the room is full). */

@@ -3,7 +3,7 @@
  * not part of the mode: the tree says *what* perks exist; these settings say
  * whether a match uses them, how many of the tree's perks are offered, and how
  * many each player keeps. A room's host sets them in the lobby; a quick match
- * plays {@link QUICK_PERK_PICK}, with a random pick already selected.
+ * plays {@link DEFAULT_PERK_PICK}, with a random pick already selected.
  */
 
 import type { ModeDefinition } from './modes/types.js'
@@ -24,11 +24,8 @@ export interface PerkPickSettings {
   offered: number
 }
 
-/** What a new room starts on (clamped to the room's mode). */
+/** What a new room starts on and every quick match plays (clamped to the mode). */
 export const DEFAULT_PERK_PICK: PerkPickSettings = { on: true, pick: 1, offered: 3 }
-
-/** What every quick match plays (clamped to its mode; off when the mode has no perks). */
-export const QUICK_PERK_PICK: PerkPickSettings = { on: true, pick: 1, offered: 3 }
 
 /** No perk pick: what a match plays with when nothing says otherwise. */
 export const PERKS_OFF: PerkPickSettings = { on: false, pick: 1, offered: 1 }
@@ -106,22 +103,36 @@ export function drawPerkOffer(
   )
 }
 
+/** Whether `picks` is at most `count` distinct perks out of `offer` (a selection in progress). */
+export function isPerkSelection(
+  offer: readonly string[],
+  count: number,
+  picks: readonly unknown[],
+): picks is string[] {
+  if (picks.length > count) return false
+  if (new Set(picks).size !== picks.length) return false
+  return picks.every((p) => typeof p === 'string' && offer.includes(p))
+}
+
 /** Whether `picks` is exactly `count` distinct perks out of `offer`. */
 export function isValidPerkPick(
   offer: readonly string[],
   count: number,
   picks: readonly unknown[],
 ): picks is string[] {
-  if (picks.length !== count) return false
-  if (new Set(picks).size !== picks.length) return false
-  return picks.every((p) => typeof p === 'string' && offer.includes(p))
+  return picks.length === count && isPerkSelection(offer, count, picks)
 }
 
-/** A random valid pick: what a player who didn't choose in time (or the bot) gets. */
-export function randomPerkPick(
+/**
+ * `selected` topped up to `count` with random perks from the rest of the offer:
+ * what a player who didn't confirm in time (or the bot) gets.
+ */
+export function completePerkPick(
   offer: readonly string[],
   count: number,
+  selected: readonly string[],
   rng: () => number = Math.random,
 ): string[] {
-  return sample(offer, count, rng)
+  const rest = offer.filter((id) => !selected.includes(id))
+  return [...selected, ...sample(rest, count - selected.length, rng)]
 }

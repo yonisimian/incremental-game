@@ -64,6 +64,16 @@ export interface PerkPickMessage {
   perks: string[]
 }
 
+/**
+ * Sent by a client on every change to its selection before it confirms: up to
+ * `pick` perks from the offer. At the deadline the server keeps it, topped up
+ * at random, so what the screen shows is what the player gets.
+ */
+export interface PerkSelectMessage {
+  type: 'PERK_SELECT'
+  perks: string[]
+}
+
 /** Sent by the room creator to start the match once the second player is in. */
 export interface RoomStartMessage {
   type: 'ROOM_START'
@@ -121,6 +131,7 @@ export type ClientMessage =
   | BotRequestMessage
   | RematchMessage
   | PerkPickMessage
+  | PerkSelectMessage
 
 // ─── Server → Client ────────────────────────────────────────────────
 
@@ -369,8 +380,8 @@ export interface RoundStartMessage {
 /**
  * Sent to both players when a match is made with the perk pick on,
  * before `ROUND_START`: one offer for both, how many to keep, and how long they
- * have. A player who hasn't confirmed by then gets `preselected` if it is set,
- * else random perks from the offer.
+ * have. A player who hasn't confirmed by then keeps their selection (see
+ * `PERK_SELECT`, starting from `preselected`), topped up at random.
  */
 export interface PerkOfferMessage {
   type: 'PERK_OFFER'

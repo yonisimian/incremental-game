@@ -1,8 +1,8 @@
 // The perk pick before the round: one offer for both players, a deadline that
-// picks at random for whoever hasn't (a quick match's preselected pick), the
-// bot's instant pick, and the starting state each player gets. Runs on the
-// idler mode patched with four perks (this file's registry is its own, so
-// nothing leaks into others).
+// keeps each unconfirmed selection topped up at random (a quick match starts
+// from a random one), the bot's instant pick, and the starting state each
+// player gets. Runs on the idler mode patched with four perks (this file's
+// registry is its own, so nothing leaks into others).
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
@@ -10,8 +10,8 @@ import type { ModeDefinition, PerkDefinition, PerkPickSettings } from '@game/sha
 import {
   BROADCAST_INTERVAL_MS,
   COUNTDOWN_SEC,
+  DEFAULT_PERK_PICK,
   PERK_PICK_SEC,
-  QUICK_PERK_PICK,
   QUICK_PERK_PICK_SEC,
   getModeDefinition,
   registerMode,
@@ -82,6 +82,7 @@ describe('perk pick', () => {
   }
 
   const pickMsg = (perks: unknown) => JSON.stringify({ type: 'PERK_PICK', perks })
+  const selectMsg = (perks: unknown) => JSON.stringify({ type: 'PERK_SELECT', perks })
   const offerOf = (ws: WebSocket) => sentOfType(ws, 'PERK_OFFER')[0]
   const roundStart = (ws: WebSocket) => sentOfType(ws, 'ROUND_START')[0]
 
@@ -163,7 +164,7 @@ describe('perk pick', () => {
   })
 
   it('preselects a random pick in a quick match, kept when time runs out', () => {
-    const m = startMatch(QUICK_PERK_PICK, true)
+    const m = startMatch(DEFAULT_PERK_PICK, true)
     const one = offerOf(ws1)
     const two = offerOf(ws2)
     expect(one.deadlineSec).toBe(QUICK_PERK_PICK_SEC)
@@ -175,6 +176,33 @@ describe('perk pick', () => {
     vi.advanceTimersByTime(QUICK_PERK_PICK_SEC * 1000)
     expect(roundStart(ws1).perks).toEqual([other])
     expect(roundStart(ws2).perks).toEqual(two.preselected)
+  })
+
+  it('keeps an unconfirmed selection at the deadline, not the preselection', () => {
+    const m = startMatch(DEFAULT_PERK_PICK, true)
+    const one = offerOf(ws1)
+    const other = one.offer.find((id) => id !== one.preselected[0])!
+    m.handleMessage('p1', selectMsg([other]))
+    vi.advanceTimersByTime(QUICK_PERK_PICK_SEC * 1000)
+    expect(roundStart(ws1).perks).toEqual([other])
+  })
+
+  it('tops a partial selection up at random, and ignores a bad one', () => {
+    const m = startMatch()
+    const [a, b, c] = offerOf(ws1).offer
+    m.handleMessage('p1', selectMsg([b]))
+    m.handleMessage('p1', selectMsg([a, b, c]))
+    m.handleMessage('p1', selectMsg([b, b]))
+    m.handleMessage('p2', selectMsg([c, a]))
+    m.handleMessage('p2', pickMsg([a, b]))
+    m.handleMessage('p2', selectMsg([b, c]))
+    vi.advanceTimersByTime(PERK_PICK_SEC * 1000)
+    const picked = roundStart(ws1).perks
+    expect(picked).toHaveLength(2)
+    expect(picked[0]).toBe(b)
+    expect([a, c]).toContain(picked[1])
+    // A selection after confirming changes nothing.
+    expect(roundStart(ws2).perks).toEqual([a, b])
   })
 
   it('hands a rematch the same offer, each seat’s last pick preselected and kept', () => {
