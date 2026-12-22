@@ -280,6 +280,17 @@ describe('validateModeDefinition — perks', () => {
     }).toThrow(/3 of generator 'g0' between them, past its limit of 2/)
   })
 
+  it.each([[{ goalType: 'buy-upgrade' as const }], [{ comingSoon: true }]])(
+    'rejects granting a %o upgrade',
+    (flags) => {
+      const special = { ...OTHER, ...flags }
+      const perks = [{ id: 'x', start: { upgrades: { other: 1 } } }]
+      expect(() => {
+        validateModeDefinition('t', makeMode({ perks, upgrades: [UNLOCK_GEN, LEVELS, special] }))
+      }).toThrow(/goal or coming-soon upgrade/)
+    },
+  )
+
   it('rejects an effect a perk cannot carry', () => {
     expect(bad([{ id: 'x', effects: [{ type: 'panelUnlock', panel: 'generators' }] }])).toThrow(
       /'panelUnlock' effect/,

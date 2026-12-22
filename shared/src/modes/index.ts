@@ -1126,7 +1126,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
 
 /**
  * Perks: unique ids; each grants something at the start or holds an effect; a
- * start grant names known resources, generators and upgrades; and every held
+ * start grant names known resources, generators and upgrades (never a goal or
+ * coming-soon one); and every held
  * effect is one a perk may carry. A player may hold every perk, so the grants
  * summed over all of them must not take an upgrade past its `purchaseLimit` or
  * a generator past its `limit`. Also checks that each `upgradeCost` effect,
@@ -1168,7 +1169,11 @@ function validatePerks(id: string, def: ModeDefinition): void {
       generatorTotals.set(key, (generatorTotals.get(key) ?? 0) + count)
     }
     for (const [key, count] of Object.entries(start?.upgrades ?? {})) {
-      if (!upgrades.has(key)) throw new Error(`${where} grants unknown upgrade '${key}'`)
+      const upgrade = upgrades.get(key)
+      if (!upgrade) throw new Error(`${where} grants unknown upgrade '${key}'`)
+      // A goal trophy only wins when bought, so a granted one could never be won.
+      if (upgrade.goalType !== undefined || upgrade.comingSoon)
+        throw new Error(`${where} grants '${key}', a goal or coming-soon upgrade`)
       checkCount('upgrade', key, count)
       upgradeTotals.set(key, (upgradeTotals.get(key) ?? 0) + count)
     }
