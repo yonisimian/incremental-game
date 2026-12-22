@@ -93,6 +93,7 @@ function makeState(opts: {
     paused: false,
     resigning: false,
     vsBot: false,
+    opponentAway: false,
     matchId: null,
     seatToken: null,
     upgrades: base.upgrades,

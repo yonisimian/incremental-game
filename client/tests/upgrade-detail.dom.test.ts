@@ -83,6 +83,7 @@ function makeState(owned: Record<string, number>): GameState {
     paused: false,
     resigning: false,
     vsBot: false,
+    opponentAway: false,
     matchId: 'test-match',
     seatToken: null,
     upgrades: mode.upgrades,

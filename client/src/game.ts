@@ -15,6 +15,8 @@ import {
   type RoomSettings,
   type RoomErrorReason,
   type RoundEndMessage,
+  type MatchResumedMessage,
+  type OpponentConnectionMessage,
   type PerkOfferMessage,
   type PerkPickSettings,
   type RoundStartMessage,
@@ -82,7 +84,9 @@ import {
   sendPause,
   sendUnpause,
   sendBotRequest,
+  sendResume,
 } from './network.js'
+import { clearResumeToken, loadResumeToken, saveResumeToken } from './resume-token.js'
 import {
   spawnClickPopup,
   spawnClickRipple,
@@ -102,6 +106,7 @@ export type Screen =
   | 'lobby' // connected, choosing game mode
   | 'room' // in a room, waiting for opponent / adjusting settings
   | 'waiting' // in quick-match queue, looking for opponent
+  | 'resuming' // reconnected mid-match, asking the server for the seat back
   | 'perks' // matched, picking perks before the round
   | 'countdown' // matched, counting down 3-2-1
   | 'playing' // active round
@@ -177,6 +182,11 @@ export interface GameState {
   resigning: boolean
   /** Whether the current match is against a bot. */
   vsBot: boolean
+  /**
+   * The opponent's connection is down and the server is holding their seat
+   * (see `OPPONENT_CONNECTION`); they forfeit if the grace runs out. Reset per match.
+   */
+  opponentAway: boolean
   /** Current match ID. */
   matchId: string | null
   /** This player's seat token for the current match, echoed in a rematch. */
@@ -281,6 +291,7 @@ const state: GameState = {
   paused: false,
   resigning: false,
   vsBot: false,
+  opponentAway: false,
   matchId: null,
   seatToken: null,
   upgrades: [],
@@ -398,6 +409,19 @@ export function handleServerMessage(msg: ServerMessage): void {
     case 'ROUND_START':
       onRoomJoinResolved?.()
       handleRoundStart(msg)
+      break
+    case 'MATCH_RESUMED':
+      handleMatchResumed(msg)
+      break
+    case 'RESUME_FAILED':
+      clearResumeToken()
+      if (state.screen === 'resuming') {
+        resetForMatch()
+        spawnToast('That match is over', 'info')
+      }
+      break
+    case 'OPPONENT_CONNECTION':
+      handleOpponentConnection(msg)
       break
     case 'STATE_UPDATE':
       handleStateUpdate(msg)
@@ -773,6 +797,37 @@ export function doActivatePact(pactId: string): void {
   notify()
 }
 
+/**
+ * On a fresh connection: if this tab was in a match (a reload, or the old
+ * connection dropped), ask the server for the seat back and wait on the
+ * resuming screen. Returns whether it asked. Whatever was queued for the dead
+ * connection is dropped — the server's snapshot is the truth now.
+ */
+export function resumeMatch(): boolean {
+  const token = loadResumeToken()
+  if (!token) return false
+  if (!sendResume(token.matchId, token.seatToken)) return false
+  resetSeq()
+  state.matchId = token.matchId
+  state.seatToken = token.seatToken
+  state.screen = 'resuming'
+  clearResign()
+  notify()
+  return true
+}
+
+/**
+ * The server closed this connection because the match was resumed elsewhere
+ * (a duplicated tab). Give the match up here, so this tab doesn't take the
+ * seat back when it reconnects.
+ */
+export function seatReplaced(): void {
+  clearResumeToken()
+  if (state.matchId === null) return
+  resetForMatch()
+  spawnToast('This match continued in another tab', 'warning')
+}
+
 /** Cancel matchmaking queue or leave the room and return to lobby. */
 export function cancelQueue(): void {
   if (state.screen !== 'waiting' && state.screen !== 'room') return
@@ -858,6 +913,8 @@ export function resetForMatch(): void {
   state.endData = null
   state.opponentName = ''
   state.perkPick = null
+  clearOpponentAway()
+  clearResumeToken()
   clearResign()
   roundStats.reset()
   resetRoom()
@@ -921,6 +978,7 @@ function handlePerkOffer(msg: PerkOfferMessage): void {
   state.screen = 'perks'
   state.matchId = msg.matchId
   state.seatToken = msg.seatToken
+  saveResumeToken({ matchId: msg.matchId, seatToken: msg.seatToken })
   state.mode = msg.mode
   state.opponentName = msg.opponentName
   state.vsBot = msg.vsBot
@@ -930,18 +988,102 @@ function handlePerkOffer(msg: PerkOfferMessage): void {
     pick: msg.pick,
     deadlineAt: Date.now() + msg.deadlineSec * 1000,
     selected: [...msg.preselected],
-    confirmed: false,
+    confirmed: msg.confirmed === true,
     opponentReady: false,
   }
+  clearOpponentAway() // resumed pick: the server says again if they are still away
   clearResign()
   notify()
 }
 
 function handleRoundStart(msg: RoundStartMessage): void {
+  enterRound(msg)
   state.screen = 'countdown'
+  state.countdown = COUNTDOWN_SEC
+  notify()
+
+  recorderRoundStart(msg.config.mode, state.timeLeft)
+  startCountdown()
+}
+
+/**
+ * Pick a match back up after reconnecting. A page that was already showing
+ * this match (the connection dropped, the tab stayed) keeps what it built up —
+ * the espionage feed, the round stats, its toasts; a reloaded one starts the
+ * round's state afresh. Either way the server's snapshot follows, the
+ * unacknowledged predictions are dropped, and batches number on from the
+ * server's last ack.
+ */
+function handleMatchResumed(msg: MatchResumedMessage): void {
+  if (state.screen !== 'resuming') return
+  const samePage = state.mode === msg.config.mode && state.upgrades.length > 0
+  if (!samePage) {
+    enterRound(msg)
+    recorderRoundStart(msg.config.mode, state.timeLeft)
+  }
+  // The server says again if the opponent is still away; a return missed while
+  // this connection was down must not leave the notice up.
+  clearOpponentAway()
+  pendingBatches.length = 0
+  resetSeq(msg.ackSeq)
+  stopCountdown()
+  if (msg.countdownSec > 0) {
+    state.screen = 'countdown'
+    state.countdown = msg.countdownSec
+    startCountdown()
+  } else {
+    state.screen = 'playing'
+  }
+  notify()
+}
+
+/**
+ * Show that the opponent's connection dropped — a sticky warning, counting
+ * down the grace on the round clock while the round runs — or that they came back.
+ */
+function handleOpponentConnection(msg: OpponentConnectionMessage): void {
+  clearOpponentAway()
+  const name = state.opponentName.trim() || 'Your opponent'
+  if (msg.connected) {
+    spawnToast(`${name} reconnected`, 'success', { icon: '🔌' })
+  } else {
+    state.opponentAway = true
+    const graceSec = msg.graceSec ?? 0
+    const countdown =
+      state.screen === 'playing'
+        ? {
+            template: `${name} disconnected — forfeits in {}s`,
+            untilSec: readGameSec(state.player) + graceSec,
+          }
+        : undefined
+    const text = countdown
+      ? formatCountdown(countdown, readGameSec(state.player))
+      : `${name} disconnected — waiting for them to come back`
+    opponentAwayToast = spawnToast(text, 'warning', { icon: '🔌', sticky: true, countdown })
+  }
+  notify()
+}
+
+/** The sticky "opponent disconnected" toast, while it is up. */
+let opponentAwayToast: ToastHandle | null = null
+
+/** Forget the opponent's disconnect and take its toast down. */
+function clearOpponentAway(): void {
+  state.opponentAway = false
+  opponentAwayToast?.dismiss()
+  opponentAwayToast = null
+}
+
+/**
+ * Set up the state a round starts from, for `ROUND_START` and for a reloaded
+ * page resuming the round: the match, its mode and goal, a fresh player and
+ * opponent, and nothing carried over from an earlier round.
+ */
+function enterRound(msg: RoundStartMessage | MatchResumedMessage): void {
   state.perkPick = null
   state.matchId = msg.matchId
   state.seatToken = msg.seatToken
+  saveResumeToken({ matchId: msg.matchId, seatToken: msg.seatToken })
   state.mode = msg.config.mode
   state.goal = msg.config.goal
   const modeDef = getModeDefinition(msg.config.mode)
@@ -962,16 +1104,11 @@ function handleRoundStart(msg: RoundStartMessage): void {
   state.paused = false
   clearResign()
   state.vsBot = msg.vsBot
-  state.countdown = COUNTDOWN_SEC
   state.endData = null
   roundStats.reset()
   pendingBatches.length = 0
   clickTarget = null
   resetSeq()
-  notify()
-
-  recorderRoundStart(msg.config.mode, state.timeLeft)
-  startCountdown()
 }
 
 function handleStateUpdate(msg: StateUpdateMessage): void {
@@ -1102,10 +1239,18 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
 function handleRoundEnd(msg: RoundEndMessage): void {
   // A resign fallback may already have left the match (or a new one may be
   // underway); a late answer for that old match has nothing to end.
-  if (state.screen !== 'playing' && state.screen !== 'countdown' && state.screen !== 'perks') return
+  if (
+    state.screen !== 'playing' &&
+    state.screen !== 'countdown' &&
+    state.screen !== 'perks' &&
+    state.screen !== 'resuming'
+  )
+    return
   if (msg.matchId !== undefined && msg.matchId !== state.matchId) return
   state.perkPick = null
   clearResign()
+  clearOpponentAway()
+  clearResumeToken()
   state.screen = 'ended'
   state.endData = msg
   state.paused = false

@@ -207,6 +207,7 @@ describe('espionage panel — incoming strikes', () => {
       paused: false,
       resigning: false,
       vsBot: false,
+      opponentAway: false,
       matchId: null,
       seatToken: null,
       upgrades: [],

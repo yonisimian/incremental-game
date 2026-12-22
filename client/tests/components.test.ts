@@ -47,6 +47,7 @@ function makeIdlerState(playerOverrides: Partial<GameState['player']> = {}): Gam
     paused: false,
     resigning: false,
     vsBot: false,
+    opponentAway: false,
     matchId: 'test-match',
     seatToken: null,
     upgrades: [...upgrades],

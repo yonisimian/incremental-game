@@ -50,6 +50,7 @@ function makeState(highlight: string | null, debuffs: Modifier[]): GameState {
     paused: false,
     resigning: false,
     vsBot: false,
+    opponentAway: false,
     matchId: null,
     seatToken: null,
     upgrades: modeDef.upgrades,

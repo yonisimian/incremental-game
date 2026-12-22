@@ -3,7 +3,7 @@ import type WebSocket from 'ws'
 import type { ServerMessage, StateUpdateMessage } from '@game/shared'
 
 export function createMockWs(): WebSocket {
-  return { readyState: 1, send: vi.fn() } as unknown as WebSocket
+  return { readyState: 1, send: vi.fn(), close: vi.fn() } as unknown as WebSocket
 }
 
 /** All messages sent to a mock WebSocket, parsed from JSON. */

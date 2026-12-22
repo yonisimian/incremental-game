@@ -64,6 +64,7 @@ function makeState(wood: number, owned: readonly string[]): GameState {
     paused: false,
     resigning: false,
     vsBot: false,
+    opponentAway: false,
     matchId: null,
     seatToken: null,
     upgrades: mode.upgrades,

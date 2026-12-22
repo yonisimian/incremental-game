@@ -76,10 +76,14 @@ A real-time head-to-head incremental game playable on any device via the browser
      UNPAUSE        {}                                ← resume a paused match
      BOT_REQUEST    {}                                ← request a bot opponent
      REMATCH        { name, matchId, seatToken }      ← rematch the same opponent
+     RESUME         { matchId, seatToken }            ← take the seat back after a dropped connection
 
    Server → Client:
      STATE_UPDATE   { tick, ackSeq, player, opponent, timeLeft, paused }
      ROUND_START    { matchId, seatToken, config, opponentName, vsBot, serverTime }
+     MATCH_RESUMED  { …ROUND_START, ackSeq, countdownSec }  ← RESUME answered; a STATE_UPDATE (or the ROUND_END) follows
+     RESUME_FAILED  {}                                ← no seat to resume (forfeited, gone, unknown)
+     OPPONENT_CONNECTION { connected, graceSec? }     ← the opponent dropped (seat held) or came back
      ROUND_END      { matchId?, winner, reason, finalScores, durationSec?, stats }  ← matchId/durationSec optional on the wire (deploy skew)
 
    Server → Client (room lifecycle):
@@ -150,6 +154,9 @@ ModeDefinition (mechanics)          ModeFlavor (display)
    ├─► Idler: players choose which resource to highlight for boosted passive income
    ├─► Both: players spend resources on upgrades that improve generation rate
    ├─► Timer counts down (server-authoritative)
+   ├─► A dropped connection (a reload, a phone suspending the tab) holds the seat for 30 s while the
+   │   round runs on; the opponent sees a countdown. The tab keeps its seat token in sessionStorage and
+   │   resumes the match on reconnecting; past the grace the player forfeits.
    ├─► Each player sees: their own full state + opponent's full state (full visibility)
    └─► Server validates all actions in real time
 
@@ -665,7 +672,7 @@ incremental-game/
 - [x] **Visibility**: full visibility — both players see each other's complete state.
 - [ ] **Upgrade balance**: ongoing — see [BALANCE.md](BALANCE.md) for the balancing framework. <!-- same directory -->
 - [ ] **Mobile UX**: current design is responsive but untested on devices. Needs real-device testing.
-- [x] **Reconnection mid-round**: opponent keeps playing; disconnected player falls behind. Server cleans up stale connections via ping/pong heartbeat.
+- [x] **Reconnection mid-round**: the server holds a dropped player's seat for a grace period (`RECONNECT_GRACE_SEC`) while the round runs on, and the tab resumes the match with its seat token; past the grace they forfeit. See [the reconnect plan](plans/wip/reconnect.md).
 
 ---
 

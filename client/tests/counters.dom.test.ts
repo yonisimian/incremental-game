@@ -36,6 +36,7 @@ function makeState(): GameState {
     paused: true,
     resigning: false,
     vsBot: false,
+    opponentAway: false,
     matchId: 'counters-dom',
     seatToken: null,
     upgrades: [],
