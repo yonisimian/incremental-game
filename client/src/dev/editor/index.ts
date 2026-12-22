@@ -9,12 +9,20 @@
  * mount-on-switch guarantees). The shell re-mounts the active section whenever
  * it replaces the tree (import / reset) so views never see their `tree`
  * reference swapped underneath them.
+ *
+ * Undo / redo also live here: every edit reports through `markDirty`, where the
+ * shell snapshots the tree into an {@link EditHistory}. Undo and redo restore a
+ * snapshot as a fresh tree and re-mount the section the edit was made in (the
+ * same view instance when it is already showing, so its selection survives).
+ * Ctrl/Cmd+Z undoes, Ctrl/Cmd+Shift+Z and Ctrl/Cmd+Y redo — except in a text
+ * field, where the browser's own undo edits the text.
  */
 
 import { parseTreeFile, type GameMode, type TreeFile } from '@game/shared'
 import { bundledTree } from '../bundled-modes.js'
 import { cloneTree } from './model.js'
 import { exportTree, importTreeFromFile, treeToJson } from './io.js'
+import { EditHistory, isTextEntry, undoShortcut } from './history.js'
 import type { EditorContext, EditorView } from './views/types.js'
 import { createTreeView } from './views/tree.js'
 import { createResourcesView } from './views/resources.js'
@@ -65,6 +73,8 @@ function buildLayout(mode: GameMode): string {
         <button id="ed-export-btn" class="ed-btn">💾 Export</button>
         <button id="ed-copy-btn" class="ed-btn">📋 Copy JSON</button>
         <button id="ed-reset-btn" class="ed-btn">↺ Reset to ${mode}</button>
+        <button id="ed-undo-btn" class="ed-btn" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button id="ed-redo-btn" class="ed-btn" title="Redo (Ctrl+Shift+Z)">↷ Redo</button>
         <span id="ed-status" class="ed-status"></span>
       </div>
       <nav class="dev-tabs dev-tabs--sub">${tabs}</nav>
@@ -93,6 +103,8 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
   const exportBtn = pane.querySelector<HTMLButtonElement>('#ed-export-btn')!
   const copyBtn = pane.querySelector<HTMLButtonElement>('#ed-copy-btn')!
   const resetBtn = pane.querySelector<HTMLButtonElement>('#ed-reset-btn')!
+  const undoBtn = pane.querySelector<HTMLButtonElement>('#ed-undo-btn')!
+  const redoBtn = pane.querySelector<HTMLButtonElement>('#ed-redo-btn')!
   const fileInput = pane.querySelector<HTMLInputElement>('#ed-file')!
   const tabs = Array.from(pane.querySelectorAll<HTMLButtonElement>('.dev-tab[data-section]'))
 
@@ -105,6 +117,23 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
 
   let current: EditorView | null = null
 
+  // Each step remembers the section its edit was made in.
+  const snapshot = (): string => JSON.stringify(state.tree)
+  const history = new EditHistory<Section>(snapshot())
+
+  const syncHistoryButtons = (): void => {
+    undoBtn.disabled = !history.canUndo
+    redoBtn.disabled = !history.canRedo
+  }
+
+  // Record the tree as it is now. Keystrokes in one text field (fields that
+  // commit on `input`) coalesce into one step until the field's `change`.
+  const commit = (): void => {
+    const active = document.activeElement
+    const key = isTextEntry(active) ? active : undefined
+    if (history.commit(snapshot(), state.section, key)) syncHistoryButtons()
+  }
+
   const setStatus = (text: string, isError = false): void => {
     status.textContent = text
     status.classList.toggle('error', isError)
@@ -114,6 +143,7 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
     tree: state.tree,
     markDirty: () => {
       state.dirty = true
+      commit()
     },
     setStatus,
     requestRefresh: () => current?.refresh?.(),
@@ -134,6 +164,53 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
     current.mount(host, context())
     syncTabs()
   }
+
+  // Restore an undo/redo snapshot, showing the section its edit was made in.
+  const restore = (move: { snapshot: string; meta: Section | undefined }, verb: string): void => {
+    state.tree = JSON.parse(move.snapshot) as TreeFile
+    state.dirty = true
+    const section = move.meta ?? state.section
+    if (section === state.section && current) {
+      // Same view instance, so it keeps its selection and viewport.
+      current.unmount()
+      host.innerHTML = ''
+      current.mount(host, context())
+    } else {
+      state.section = section
+      mountSection()
+    }
+    syncHistoryButtons()
+    const label = SECTIONS.find((s) => s.id === section)?.label ?? section
+    setStatus(`${verb} (${label})`)
+  }
+
+  const undo = (): void => {
+    commit() // an edit not reported yet (e.g. mid-drag) becomes its own step
+    const move = history.undo()
+    if (move) restore(move, 'Undid')
+  }
+
+  const redo = (): void => {
+    const move = history.redo()
+    if (move) restore(move, 'Redid')
+  }
+
+  // A field's `change` ends its typing run, after the field's own handler ran.
+  pane.addEventListener('change', () => {
+    history.seal()
+  })
+
+  const onKeyDown = (e: KeyboardEvent): void => {
+    const action = undoShortcut(e)
+    if (action === null || isTextEntry(document.activeElement)) return
+    e.preventDefault()
+    if (action === 'undo') undo()
+    else redo()
+  }
+  window.addEventListener('keydown', onKeyDown)
+
+  undoBtn.addEventListener('click', undo)
+  redoBtn.addEventListener('click', redo)
 
   for (const tab of tabs) {
     tab.addEventListener('click', () => {
@@ -156,6 +233,8 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
         state.tree = tree
         state.name = file.name.replace(/\.json$/iu, '')
         state.dirty = false
+        history.reset(snapshot())
+        syncHistoryButtons()
         mountSection()
         setStatus(`Loaded ${file.name}`)
       })
@@ -200,13 +279,17 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
     state.tree = cloneTree(parseTreeFile(bundledTree(mode)))
     state.name = mode
     state.dirty = false
+    history.reset(snapshot())
+    syncHistoryButtons()
     mountSection()
     setStatus(`Reset to ${mode} tree`)
   })
 
+  syncHistoryButtons()
   mountSection()
 
   return () => {
+    window.removeEventListener('keydown', onKeyDown)
     current?.unmount()
     current = null
   }
