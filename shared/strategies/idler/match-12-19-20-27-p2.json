@@ -1,0 +1,1118 @@
+{
+  "version": 1,
+  "name": "Match 12-19 20:27 P2 (lost)",
+  "mode": "idler",
+  "actions": [
+    {
+      "kind": "buy",
+      "upgradeId": "sh-unlock",
+      "at": 5.5
+    },
+    {
+      "kind": "set_highlight",
+      "highlight": "r1",
+      "at": 7
+    },
+    {
+      "kind": "set_highlight",
+      "highlight": "r0",
+      "at": 7.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-g2",
+      "at": 15.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 16.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 16.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 16.5
+    },
+    {
+      "kind": "set_highlight",
+      "highlight": "r1",
+      "at": 17.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 22
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 22
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 22
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 27
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 27.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-dp",
+      "at": 29
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 30.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-dp",
+      "at": 31
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 33.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 33.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 33.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 33.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 33.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 33.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 33.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 33.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 35.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 35.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 35.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 35.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 35.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 35.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 35.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 35.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 35.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 39.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 40.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 42.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-dp",
+      "at": 43.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 44
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-dp",
+      "at": 45
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-dp",
+      "at": 45.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 46.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "a-unlock",
+      "at": 60.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "node-3",
+      "at": 61.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "node-5",
+      "at": 61.75
+    },
+    {
+      "kind": "activate_attack",
+      "attackId": "a4",
+      "at": 63.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 67.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-dpf",
+      "at": 72.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-dpf",
+      "at": 72.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 74.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 74.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 75.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 75.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 75.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 76.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 77
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 78.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 79.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 79.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 82
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 82.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 82.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 83
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 83.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 84
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 84.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 84.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 85.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 87.75
+    },
+    {
+      "kind": "set_highlight",
+      "highlight": "r0",
+      "at": 89.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g3-g4",
+      "at": 93.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "higher-g",
+      "at": 94
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-dpf",
+      "at": 98
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-dpf",
+      "at": 98.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-dpf",
+      "at": 98.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-dpf",
+      "at": 99
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-dpf",
+      "at": 99.25
+    },
+    {
+      "kind": "activate_attack",
+      "attackId": "a4",
+      "at": 100.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 102
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 102
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 102
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 111.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 111.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 112.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g3-af",
+      "at": 120.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g4-af",
+      "at": 121
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g3-dp",
+      "at": 122
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g3-dpf",
+      "at": 122.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g3-dpf",
+      "at": 123.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g3-dpf",
+      "at": 123.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g3-dpf",
+      "at": 123.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g2",
+      "at": 127.5
+    },
+    {
+      "kind": "activate_attack",
+      "attackId": "a4",
+      "at": 133
+    }
+  ],
+  "clicks": [
+    {
+      "t": 8,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 8.25,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 8.5,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 8.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 9,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 9.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 9.5,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 9.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 10,
+      "resource": "r0",
+      "count": 4
+    },
+    {
+      "t": 10.25,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 10.5,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 10.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 11,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 11.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 11.5,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 18.5,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 18.75,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 19,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 19.25,
+      "resource": "r1",
+      "count": 3
+    },
+    {
+      "t": 19.5,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 19.75,
+      "resource": "r1",
+      "count": 4
+    },
+    {
+      "t": 20,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 20.25,
+      "resource": "r1",
+      "count": 3
+    },
+    {
+      "t": 20.5,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 20.75,
+      "resource": "r1",
+      "count": 3
+    },
+    {
+      "t": 21,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 23,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 23.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 23.5,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 23.75,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 24,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 24.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 24.5,
+      "resource": "r0",
+      "count": 4
+    },
+    {
+      "t": 24.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 25,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 48.75,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 49,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 49.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 49.5,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 49.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 50,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 50.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 50.5,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 50.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 51,
+      "resource": "r0",
+      "count": 4
+    },
+    {
+      "t": 51.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 51.5,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 51.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 52,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 52.25,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 52.5,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 52.75,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 53,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 53.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 53.5,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 53.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 54,
+      "resource": "r0",
+      "count": 3
+    },
+    {
+      "t": 54.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 54.5,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 91.25,
+      "resource": "r0",
+      "count": 2
+    }
+  ],
+  "outcomes": [
+    {
+      "t": 73.25,
+      "attack": "a4",
+      "power": 1,
+      "held": {
+        "resources": {},
+        "generators": {
+          "g0": 20
+        }
+      }
+    },
+    {
+      "t": 110.25,
+      "attack": "a4",
+      "power": 1,
+      "held": {
+        "resources": {},
+        "generators": {
+          "g0": 30
+        }
+      }
+    }
+  ]
+}

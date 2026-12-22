@@ -259,6 +259,21 @@ describe('simulate — goals', () => {
     expect(result.goalReached).toBe(false)
   })
 
+  it('race_to_buy stops when the queue itself buys the target', () => {
+    // The queue buys u_rep (cost 20, ~10s) and then waits on an unaffordable
+    // second copy; the race is still won the tick the queue bought the first.
+    const result = simulate(
+      strat([
+        { kind: 'buy', upgradeId: 'u_rep', count: 1 },
+        { kind: 'buy', upgradeId: 'u_rep', count: 1000 },
+      ]),
+      { modeDef: mode, goal: { kind: 'race_to_buy', upgradeId: 'u_rep', safetyCapSec: 120 } },
+    )
+    expect(result.goalReached).toBe(true)
+    expect(result.events.filter((e) => e.label === 'buy:u_rep')).toHaveLength(1)
+    expect(result.snapshots.at(-1)!.timeSec).toBeLessThan(120)
+  })
+
   it('race_to_buy targets an upgrade outside the queue and stops when it can be bought', () => {
     // Empty queue: u_rep (cost 20) is never queued, but is the explicit target.
     // At 2 r0/sec it becomes affordable ~10s and the run stops there.

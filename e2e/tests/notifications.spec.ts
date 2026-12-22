@@ -23,6 +23,8 @@ test('NOTIF-01 wide-screen toasts sit beside the panels, pause on hover, and clo
   await expect(toast).toHaveCount(1)
   // Hover first: the toast's 3 s timer is already running.
   await toast.hover()
+  // The entrance slide transforms the box; measure where it settles.
+  await toast.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
 
   const toastBox = await toast.boundingBox()
   const panelBox = await viewer.page.locator('#panel-container').boundingBox()

@@ -80,6 +80,8 @@ const GeneratorSchema = z.strictObject({
   id: z.string(),
   cost: CostSchema,
   production: z.strictObject({ resource: z.string(), rate: z.number() }),
+  /** Most copies a player may hold before raises; absent = unlimited. */
+  limit: z.number().int().positive().optional(),
 })
 
 /**

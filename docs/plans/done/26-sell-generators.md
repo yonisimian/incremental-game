@@ -264,7 +264,7 @@ case 'sell_generator': {
 
 ### [simulate.ts](../../../shared/src/simulation/simulate.ts)
 
-- `label()`: `` `sell:${action.generatorId}` `` — a distinct prefix from `gen:`, so event-log consumers can tell buys from sells. `labelId()` in [metrics.ts](../../../shared/src/balance/metrics.ts) already slices at the first `:`, so it keeps working unchanged.
+- `label()`: `` `sell:${action.generatorId}` `` — a distinct prefix from `gen:`, so event-log consumers can tell buys from sells. `labelId()` in `metrics.ts` already slices at the first `:`, so it keeps working unchanged.
 - `processCursor`: a **non-blocking** case next to `set_highlight` (a sell can never be `transient`, so it must never park the cursor), but unlike `set_highlight` it reports a permanent failure instead of swallowing it — a strategy that sells what it doesn't own is an authoring bug worth surfacing:
 
 ```ts
@@ -284,7 +284,7 @@ case 'sell_generator': {
 
 `SimEvent.kind` is typed `SimAction['kind']`, so widening the union widens every event consumer:
 
-- **[metrics.ts](../../../shared/src/balance/metrics.ts) `mechanicsUsed`** — leave the `default: break` arm as-is: a _sell_ must not mark a mechanic as "used". Add a comment saying so, or the next reader will assume it was an oversight.
+- **`metrics.ts` `mechanicsUsed`** — leave the `default: break` arm as-is: a _sell_ must not mark a mechanic as "used". Add a comment saying so, or the next reader will assume it was an oversight.
 - **[queue-model.ts](../../../client/src/dev/queue-model.ts) `actionSummary`** — exhaustive switch; add `{ kind: 'sell generator', target: genName(action.generatorId), params: '' }`.
 - **[queue-sim.ts](../../../client/src/dev/queue-sim.ts)** — four spots: `ACTION_KINDS` (dropdown entry "Sell generator"), `paramsHtml` (generator `<select>`, no count input), `buildAction` (read `#q-generator`, fail on empty), `loadActionIntoForm` (`set('#q-generator', action.generatorId)`).
 - **Chart helpers in [queue-sim.ts](../../../client/src/dev/queue-sim.ts)** — these use inclusion-list filters, so sells are excluded by default. One deliberate call: **add sells to `markersFor`** (they matter when reading a curve) but **leave `cumulativePurchases` / `purchasePoints` counting buys only** — that line is a monotonic purchase count and must not go down.
@@ -303,7 +303,7 @@ No `compress` rule (nothing to collapse without `count`); consecutive sells stay
 
 ### Known limitation (document, don't fix here)
 
-`countUses` in [metrics.ts](../../../shared/src/balance/metrics.ts) counts **buy** events to price a mechanic (`mechanicRawCost(entry, countUses(...))`), so a sell-heavy build is charged its **gross** spend with no credit for refunds — its mechanic cost reads high and its ROI low. Defensible (gross spend is what was tied up) and out of scope here; the fix, if it's ever wanted, is to subtract `GENERATOR_SELL_REFUND_RATE × cost` per `sell:` event in the same pass.
+`countUses` in `metrics.ts` counts **buy** events to price a mechanic (`mechanicRawCost(entry, countUses(...))`), so a sell-heavy build is charged its **gross** spend with no credit for refunds — its mechanic cost reads high and its ROI low. Defensible (gross spend is what was tied up) and out of scope here; the fix, if it's ever wanted, is to subtract `GENERATOR_SELL_REFUND_RATE × cost` per `sell:` event in the same pass.
 
 ---
 
@@ -351,7 +351,7 @@ Selling is the first mechanic in the game that makes `state.generators` counts g
 - `applySimAction` on a sell: `applied` when owned, `permanent`/`'not-owned'` when not, `permanent`/`'unknown'` for a bad id — and **never** `transient`.
 - End-to-end `simulate`: a strategy of `buy_generator ×5 → wait → sell_generator` ends with 4 copies, resources up by the refund, and a lower `incomePerSec` in the post-sell snapshot than the pre-sell one. `finalScore` reflects the lost income.
 - The run's `events` contain one `kind: 'sell_generator'`, `label: 'sell:g0'` entry at the expected time; a sell of an unowned generator lands in `notReached` with `'not-owned'` **and does not block the cursor** (later actions still fire).
-- [metrics.test.ts](../../../shared/tests/metrics.test.ts): a sell event does **not** mark a mechanic as used in `analyzeCoverage`.
+- `metrics.test.ts`: a sell event does **not** mark a mechanic as used in `analyzeCoverage`.
 
 ### Live export — `shared/tests/live-export.test.ts` (since removed)
 
@@ -401,6 +401,6 @@ Steps 2–4 are independently shippable behind "no UI yet"; the feature only bec
 
 - **Bulk sell** (`Sell ×N` / `Sell all`) — add `getGeneratorBulkRefund` next to `getGeneratorBulkCost` and loop the mutator client-side exactly as `doBuyGeneratorMax` does (N discrete `sell_generator` actions, so the server needs no change at all). Deliberately out of scope here.
 - **`count` on the sim's `sell_generator`** — optional field, so it can be added with the bulk-sell UI without a schema version bump. Pairs with a `compress` rule in `live-export.ts` collapsing consecutive sells of the same generator.
-- **Net-of-refund mechanic costing** in [metrics.ts](../../../shared/src/balance/metrics.ts) (see "Known limitation" above).
+- **Net-of-refund mechanic costing** in `metrics.ts` (see "Known limitation" above).
 - **Espionage sell events** — a `kind: 'sell'` purchase-log entry so the feed stops implying a stale generator count (decision 7).
 - **Bot selling** — no bot strategy uses it; would need a reason to sell before it's worth the search-space cost.

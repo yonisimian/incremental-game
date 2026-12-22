@@ -80,6 +80,7 @@ describe('effect registry', () => {
       'enemyProductionModifier',
       'enemyPurchaseLock',
       'generatorCost',
+      'generatorLimit',
       'generatorUnlock',
       'highlightMultiplier',
       'lowerTierBoost',
@@ -99,6 +100,7 @@ describe('effect registry', () => {
       'unlockAttack',
       'unlockPact',
       'upgradeCost',
+      'upgradeLimit',
     ])
   })
 

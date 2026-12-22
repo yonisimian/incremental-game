@@ -1,7 +1,7 @@
 import {
   doClick,
   doBuy,
-  setHighlight,
+  cycleHighlight,
   cycleClickTarget,
   getState,
   togglePause,
@@ -18,8 +18,6 @@ import {
   getUpgradeCostTotal,
   upgradeCostFactors,
   isClickUnlocked,
-  isHighlightActive,
-  readHighlight,
 } from '@game/shared'
 
 /** Register global keyboard shortcuts. Call once at startup. */
@@ -145,14 +143,10 @@ export function initHotkeys(): void {
       return
     }
 
-    // Tab — cycle highlight (non-clicking modes with highlight), unless focus is inside the tab grid
+    // Tab — cycle the highlight (the same step as the Play panel's highlight
+    // button), unless focus is inside the tab grid
     if (e.key === 'Tab') {
-      if (inTabGrid || !isHighlightActive(state.player, modeDef)) return
-      // Each resource, then "released" — so Tab alone reaches every selection.
-      // An unrecognized current value lands on -1 and cycles to the first resource.
-      const cycle: (string | null)[] = [...modeDef.resources, null]
-      const idx = cycle.indexOf(readHighlight(state.player))
-      setHighlight(cycle[(idx + 1) % cycle.length])
+      if (!inTabGrid) cycleHighlight()
       return
     }
 

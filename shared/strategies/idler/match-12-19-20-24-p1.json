@@ -1,0 +1,1572 @@
+{
+  "version": 1,
+  "name": "Match 12-19 20:24 P1 (won)",
+  "mode": "idler",
+  "actions": [
+    {
+      "kind": "buy",
+      "upgradeId": "g1-g2",
+      "at": 7
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 8.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 9.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 9.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 9.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 12.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 14.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 19.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 20.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 21.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 23.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 26.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 27.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 28.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 32.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 32.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 32.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 33.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 34
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 35.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 36
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 36.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 36.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 38.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 40
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 40.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 41.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 41.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 42
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 42.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 44.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-af",
+      "at": 45.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 47.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 51.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 51.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 52.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 53.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 54.75
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 55.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 55.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 55.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 55.5
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 55.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 57.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 57.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 58
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 59
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g2-mf",
+      "at": 60.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 62.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 63.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 64.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 65
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 65.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 65.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 66.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 66.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 67
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 67.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 67.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 68
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 68.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 68.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 69.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 69.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 70
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 70.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 71
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 71.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 71.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 72.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 72.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 73
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 73.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 73.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 74.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 74.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 75.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 75.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 76
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 76.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 76.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 77.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 77.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 78
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 79
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 79.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 79.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 80
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 80.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 80.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 81
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 81.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 81.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 82
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 82.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 82.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 83
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 83.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 83.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 83.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 84.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 84.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 84.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 85.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 85.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 85.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 86.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 86.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 86.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 87.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 87.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 87.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 88
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 88.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 88.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 89
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 89.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 89.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 90
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 91.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 91.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 92
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 92.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 92.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 93
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 93.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 93.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 94
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 95.25
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g1",
+      "at": 96
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 97.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 97.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 97.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 98.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 98.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 98.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 99
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 99.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 99.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 100
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 100.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 100.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 101
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 101.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 101.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 102
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 102.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 102.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 103
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 103.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 103.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 104
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 104.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 104.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 105
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 105.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 105.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 106
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 106.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 106.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 107
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 107.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 107.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 108
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 108.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 108.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 109
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 109.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 109.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 110
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 110.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 110.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 111
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 111.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 111.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 112
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 112.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 112.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 113
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 113.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 113.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 114
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 114.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 114.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 115.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 115.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 115.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 116.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 117
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 117.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 118
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 118.25
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 118.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-mf",
+      "at": 119.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 120.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 121
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 121.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 121.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 122
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 122.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 122.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 123
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 123.5
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 123.75
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "g1-af",
+      "at": 124
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 125
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 125
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 125
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 125
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 125
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 125
+    },
+    {
+      "kind": "buy_generator",
+      "generatorId": "g0",
+      "at": 125
+    },
+    {
+      "kind": "buy",
+      "upgradeId": "goal",
+      "at": 130.5
+    }
+  ],
+  "clicks": [
+    {
+      "t": 2.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 2.5,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 2.5,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 2.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 2.75,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 3,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 3,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 3.25,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 3.25,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 3.5,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 3.5,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 3.75,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 3.75,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 4,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 4,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 4.25,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 4.25,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 4.5,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 15.5,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 15.5,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 15.75,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 15.75,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 16,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 16,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 16.25,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 16.25,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 16.5,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 16.5,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 16.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 16.75,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 17,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 17,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 17.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 17.25,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 17.5,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 17.5,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 17.75,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 17.75,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 18,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 18,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 18.25,
+      "resource": "r1",
+      "count": 2
+    },
+    {
+      "t": 18.25,
+      "resource": "r0",
+      "count": 2
+    },
+    {
+      "t": 18.5,
+      "resource": "r1",
+      "count": 1
+    },
+    {
+      "t": 18.5,
+      "resource": "r0",
+      "count": 1
+    },
+    {
+      "t": 18.75,
+      "resource": "r1",
+      "count": 1
+    }
+  ],
+  "incoming": {
+    "strikes": [
+      {
+        "t": 87.25,
+        "attack": "a4",
+        "power": 1,
+        "held": {
+          "resources": {},
+          "generators": {
+            "g0": 19
+          }
+        }
+      },
+      {
+        "t": 128.75,
+        "attack": "a4",
+        "power": 1,
+        "held": {
+          "resources": {},
+          "generators": {
+            "g0": 43
+          }
+        }
+      }
+    ],
+    "inbound": [
+      {
+        "t": 74.5,
+        "debuffs": [
+          {
+            "stage": "multiplicative",
+            "field": "r0",
+            "value": 0.9
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -29,8 +29,19 @@ const { openUpgradeDetail, closeUpgradeDetail, updateUpgradeDetail } =
   await import('../src/ui/upgrade-detail.js')
 
 const base = getModeDefinition('idler')
+/** A finite multi-level upgrade, and a test node that adds two levels to it. */
+const LEVELLED = base.upgrades.find(
+  (u) => u.purchaseLimit > 1 && u.purchaseLimit !== Infinity && !u.comingSoon,
+)!
+const RAISER: UpgradeDefinition = {
+  id: 'test-raiser',
+  cost: {},
+  purchaseLimit: 1,
+  effects: [{ type: 'upgradeLimit', upgrade: LEVELLED.id, value: 2 }],
+}
 registerMode('idler', {
   ...base,
+  upgrades: [...base.upgrades, RAISER],
   effects: [
     ...(base.effects ?? []).filter((e) => e.type !== 'attackSlots'),
     { type: 'attackSlots', attackKind: 'active', value: 1 },
@@ -213,5 +224,25 @@ describe('upgrade detail — purchase preview', () => {
     current = makeState({})
     openUpgradeDetail(BASE_BOOST, { readOnly: true })
     expect(previewEl().hidden).toBe(true)
+  })
+})
+
+describe('upgrade detail — raised level limit', () => {
+  const costText = () => document.getElementById('upgrade-detail-cost')?.textContent
+  const levelText = () => document.querySelector('.upgrade-detail-level')?.textContent
+  const max = LEVELLED.purchaseLimit
+
+  it('reads Maxed at the authored limit', () => {
+    current = makeState({ [LEVELLED.id]: max })
+    openUpgradeDetail(LEVELLED.id)
+    expect(costText()).toBe('Maxed')
+    expect(levelText()).toBe(`${max}/${max}`)
+  })
+
+  it('shows the raised limit and a price once a raise is owned', () => {
+    current = makeState({ [LEVELLED.id]: max, [RAISER.id]: 1 })
+    openUpgradeDetail(LEVELLED.id)
+    expect(costText()).not.toBe('Maxed')
+    expect(levelText()).toBe(`${max}/${max + 2}`)
   })
 })

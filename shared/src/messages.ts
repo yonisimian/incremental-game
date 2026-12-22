@@ -205,6 +205,13 @@ export interface DebuffAttackEvent extends AttackEventBase {
  */
 export interface MissedAttackEvent extends AttackEventBase {
   kind: 'none'
+  /**
+   * Outgoing only: generators the victim had copies of that the strike could
+   * not take, because the attacker already holds as many as the generator's
+   * limit allows. Absent when nothing was blocked that way, which is the usual
+   * "nothing to steal".
+   */
+  noRoom?: string[]
 }
 
 /**
