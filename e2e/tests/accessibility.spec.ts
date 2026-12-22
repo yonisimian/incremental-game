@@ -19,6 +19,17 @@ async function expectNoSeriousViolations(page: Page, state: string): Promise<voi
   expect(violations, `${state}: ${JSON.stringify(violations, null, 2)}`).toEqual([])
 }
 
+/** Open a modal and wait out its fade-in, so axe never samples a half-faded colour. */
+async function openModal(page: Page, button: string, overlayId: string): Promise<void> {
+  await page.getByRole('button', { name: button, exact: true }).click()
+  const overlay = page.locator(`#${overlayId}`)
+  // The fade starts a frame after opening; before that there is no animation to await.
+  await expect(overlay).toHaveClass(/\bvisible\b/)
+  await overlay.evaluate(async (el) => {
+    await Promise.all(el.getAnimations({ subtree: true }).map((animation) => animation.finished))
+  })
+}
+
 test('A11Y-01 major player screens have no serious or critical axe violations @chromium-only', async ({
   players,
 }) => {
@@ -27,21 +38,11 @@ test('A11Y-01 major player screens have no serious or critical axe violations @c
   await first.open()
   await expectNoSeriousViolations(first.page, 'lobby')
 
-  await first.page.getByRole('button', { name: 'Settings', exact: true }).click()
-  await first.page.locator('#settings-overlay').evaluate(async (overlay) => {
-    await Promise.all(
-      overlay.getAnimations({ subtree: true }).map((animation) => animation.finished),
-    )
-  })
+  await openModal(first.page, 'Settings', 'settings-overlay')
   await expectNoSeriousViolations(first.page, 'settings')
   await first.page.getByRole('button', { name: 'Close' }).click()
 
-  await first.page.getByRole('button', { name: 'How to play', exact: true }).click()
-  await first.page.locator('#how-to-play-overlay').evaluate(async (overlay) => {
-    await Promise.all(
-      overlay.getAnimations({ subtree: true }).map((animation) => animation.finished),
-    )
-  })
+  await openModal(first.page, 'How to play', 'how-to-play-overlay')
   await expectNoSeriousViolations(first.page, 'how to play')
   await first.page.getByRole('button', { name: 'Close' }).click()
 
