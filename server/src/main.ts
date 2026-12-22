@@ -10,7 +10,7 @@ import {
   getAvailableModes,
   isAvailableMode,
   resolveGoal,
-  rollPerkPick,
+  QUICK_PERK_PICK,
 } from '@game/shared'
 import type {
   ClientMessage,
@@ -155,14 +155,14 @@ function reopenRoomForRematch(
   send(joiner.ws, { type: 'ROOM_JOINED', code: room.code, settings, players })
 }
 
-/** Roll random settings for quick-match: mode, goal and perk pick. */
+/** Settings for a quick match: a random mode and goal, and the quick perk pick. */
 function rollRandomSettings(): { mode: GameMode; goal: Goal; perkPick: PerkPickSettings } {
   const modes = getAvailableModes()
   const mode = modes[Math.floor(Math.random() * modes.length)]
   return {
     mode,
     goal: resolveGoal(mode, RANDOM_GOAL),
-    perkPick: rollPerkPick(getModeDefinition(mode)),
+    perkPick: QUICK_PERK_PICK,
   }
 }
 
@@ -224,6 +224,7 @@ wss.on('connection', (ws: WebSocket) => {
           goal,
           undefined,
           perkPick,
+          true,
         )
         startMatch(match)
       }
@@ -261,6 +262,7 @@ wss.on('connection', (ws: WebSocket) => {
           resolveGoal(finished.mode, finished.goal),
           undefined,
           finished.perkPick,
+          finished.quickPick,
         ),
       )
       return
@@ -360,7 +362,7 @@ wss.on('connection', (ws: WebSocket) => {
       if (queueEntry) {
         removeFromQuickQueue(data.id)
         const { mode, goal, perkPick } = rollRandomSettings()
-        startBotMatch({ id: data.id, ws, name: queueEntry.name }, mode, goal, perkPick)
+        startBotMatch({ id: data.id, ws, name: queueEntry.name }, mode, goal, perkPick, true)
         return
       }
 
@@ -368,8 +370,14 @@ wss.on('connection', (ws: WebSocket) => {
       const pending = getPendingRematch(data.id)
       if (pending) {
         removeFromRematchQueue(data.id)
-        const { mode, goal, perkPick } = pending.finished
-        startBotMatch({ id: data.id, ws, name: pending.entry.name }, mode, goal, perkPick)
+        const { mode, goal, perkPick, quickPick } = pending.finished
+        startBotMatch(
+          { id: data.id, ws, name: pending.entry.name },
+          mode,
+          goal,
+          perkPick,
+          quickPick,
+        )
         return
       }
 
@@ -429,12 +437,13 @@ function startBotMatch(
   mode: GameMode,
   goal: GoalChoice,
   perkPick?: PerkPickSettings,
+  quickPick = false,
 ): void {
   const modeDef = getModeDefinition(mode)
   const played = resolveGoal(mode, goal)
   const bot = createBot(mode, modeDef, getAvailableUpgrades(modeDef, played))
   const botPlayer = { id: `bot-${randomUUID()}`, ws: null, name: 'Bot' }
-  startMatch(new Match(human, botPlayer, mode, played, bot, perkPick))
+  startMatch(new Match(human, botPlayer, mode, played, bot, perkPick, quickPick))
 }
 
 /**
@@ -447,6 +456,7 @@ function startMatch(match: Match, fromRoom?: Pick<Room, 'code' | 'goal'>): void 
     mode: match.mode,
     goal: fromRoom?.goal ?? match.goal,
     perkPick: match.perkPick,
+    quickPick: match.quickPick,
     roomCode: fromRoom?.code ?? null,
     seatTokens: match.getSeatTokens(),
   }

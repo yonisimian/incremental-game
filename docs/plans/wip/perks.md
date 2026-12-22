@@ -42,11 +42,11 @@ The first seven perks:
 - **Perks get their own effect host, `'perk'`.** Each effect states where it may be placed. The static production and cost effects allow `'perk'` (`baseModifier`, `highlightMultiplier`, `generatorCost`, `upgradeCost` and the battery stats); unlock, attack, pact and steal effects don't, and neither do dynamic effects, whose live worth the data panel reports per upgrade only. Boot rejects the rest, so a perk can't carry an effect whose collector ignores perks.
 - **One iterator for every held effect.** `forEachHeldEffectOutput` and `collectRawModifiers` each scanned mode effects and then owned upgrades. They now share one `forEachHeldEffectSource(state, mode, visit)` that walks the mode, owned upgrades and the player's perks, rather than each gaining a third loop. Slots and the time bonus keep their own scans: they read effects a perk can't carry.
 - **The chosen perks live on the player state** as `perks?: readonly string[]`. They're in every `STATE_UPDATE` snapshot, so client prediction, the server and the simulator all read the same list.
-- **The pick is a match setting, set in the lobby, not a file.** The tree says _what_ perks exist; the room says _how a match picks them_: `perkPick: { on, pick, offered }`. The host sees an on/off toggle and "Pick [n] of [m]". A new room starts on pick 1 of 3. Both ends clamp the numbers to `1 ≤ pick ≤ offered ≤` the mode's perk count, so a mode with fewer perks (or a mode switch) never leaves an impossible pick; `pick = offered` is allowed and means "take every perk offered". A mode with no perks plays none and shows no perks row. (A first version kept named presets in a per-mode `shared/perk-drafts/<mode>.json` sidecar; three inputs turned out simpler than a file, a loader and a route for three numbers.)
+- **The pick is a match setting, set in the lobby, not a file.** The tree says _what_ perks exist; the room says _how a match picks them_: `perkPick: { on, pick, offered }`. The host sees an on/off toggle and "Pick [n] of [m]". A new room starts on pick 1 of 3. Both ends clamp the numbers to `1 ≤ pick ≤ offered ≤` the mode's perk count, so a mode with fewer perks (or a mode switch) never leaves an impossible pick; `pick = offered` is allowed and means "take every perk offered": there is nothing to choose, so the match skips the pick screen and each player holds the whole offer. A mode with no perks plays none and shows no perks row. (A first version kept named presets in a per-mode `shared/perk-drafts/<mode>.json` sidecar; three inputs turned out simpler than a file, a loader and a route for three numbers.)
 - **One offer for both players,** drawn at random from the tree's perks, so neither gets a luckier draw. Both may take the same perk. With perks off, the match skips the pick screen entirely.
 - **A 20-second deadline, then an automatic pick.** A player who hasn't confirmed when time runs out gets random perks from their offer, so an idle player can't hold the round. A disconnect during the pick ends the match the same way a disconnect in the countdown does.
 - **The opponent's perks are hidden; espionage reveals them.** A new intel key, `perks`, for the existing `accessEnemyData` effect. The server sends the opponent's perks only to a player holding it, like every other intel key, and a new Espionage node grants it.
-- **Quick match rolls its perk pick at random,** like its mode and goal: perks on whenever the mode has any, any offer size up to the mode's perks, and any pick up to the offer. The bot picks at random, instantly. A rematch keeps the settings (a quick match replays what it rolled); a room rematch lets the host change them again.
+- **Quick match: a choice, preselected.** Quick match is meant to be quick, and the pick is part of the game, so a quick match always offers pick 1 of 3 with a random perk already selected and Confirm enabled, on a 10-second deadline. A player who doesn't care confirms at once (or lets time run out and keeps the preselection); one who does can switch. The round starts as soon as both confirm. The bot takes its own preselection at once. A rematch keeps the settings; a room rematch lets the host change them again.
 
 ## Approach
 
@@ -72,18 +72,18 @@ The first seven perks:
 
 ### 3. Pick settings ([perk-pick.ts](../../../shared/src/perk-pick.ts))
 
-- `PerkPickSettings { on, pick, offered }`, `clampPerkPick` (holds it to the mode), `updatePerkPick` (applies an untrusted partial update from a client), `perkOfferSize` (0 = no pick screen) and `rollPerkPick` (the quick-match roll), beside the offer and pick helpers.
+- `PerkPickSettings { on, pick, offered }`, `clampPerkPick` (holds it to the mode), `updatePerkPick` (applies an untrusted partial update from a client), `perkOfferSize` (0 = no pick screen) and `QUICK_PERK_PICK` with `QUICK_PERK_PICK_SEC`, beside the offer and pick helpers.
 
 ### 4. Server
 
 - `Match` gains a `'drafting'` phase before `'countdown'`.
-  - `start()` sends each player `PERK_OFFER { offer, pick, deadlineSec }`, with the seat token, so a player can resign during the pick.
+  - `start()` sends each player `PERK_OFFER { offer, pick, preselected, deadlineSec }`, with the seat token, so a player can resign during the pick.
   - It accepts one `PERK_PICK { perks }` per player, which must be `pick` distinct ids from their own offer; anything else is ignored.
   - It tells each side when the other is ready (`PERK_READY`).
   - When both have picked (or at the deadline), it builds both initial states with their perks and sends `ROUND_START`.
 - `ROUND_START` carries the player's own perks. The opponent's perks go in the opponent view of `STATE_UPDATE`, only while the player holds the `perks` intel.
 - Rooms: `RoomSettings.perkPick`. `ROOM_UPDATE` sends any of its fields; the server ignores fields of the wrong type and clamps the rest. A mode change re-clamps it, and a rematch keeps it.
-- Quick match and the bot from the queue: a rolled perk pick. A `Match` given none plays without perks. The bot answers its own offer at once.
+- Quick match and the bot from the queue: `QUICK_PERK_PICK`, preselected, on the shorter deadline. A `Match` given none plays without perks. The bot answers its own offer at once.
 - Match log: each player's perks, so a replay starts from the same state.
 
 ### 5. Client
@@ -126,12 +126,12 @@ The seven perks in [idler.json](../../../shared/trees/idler.json), with values t
 - **Shared, validation:**
   - a duplicate perk id, an unknown or over-limit `start` entry, and an effect not allowed on `'perk'` are rejected;
   - flavor must match;
-  - perk pick settings: clamped to `1 ≤ pick ≤ offered ≤` the mode's perks, bad fields ignored, `pick = offered` allowed, and the quick-match roll always valid.
+  - perk pick settings: clamped to `1 ≤ pick ≤ offered ≤` the mode's perks, bad fields ignored, `pick = offered` allowed, and the quick-match pick held to the mode.
 - **Server:**
   - both picks start the round;
-  - the deadline fills in random perks;
+  - the deadline fills in random perks, or a quick match's preselection;
   - a pick outside the offer, or of the wrong size, is ignored;
-  - perks off (or no perk pick at all) skips the pick phase;
+  - perks off (or no perk pick at all) skips the pick phase, and so does `pick = offered`;
   - the bot picks at once;
   - the log records the perks;
   - the opponent's perks reach a player only with the `perks` intel;
@@ -146,7 +146,7 @@ The seven perks in [idler.json](../../../shared/trees/idler.json), with values t
 1. Types, schema, flavor and validation for perks; the `'perk'` host.
 2. `forEachHeldEffectSource`, and moving the existing scans onto it (no behavior change, existing tests stay green).
 3. `createInitialState` with perks; the `upgradeCost` effect.
-4. Pick settings: clamping, updates and the quick-match roll.
+4. Pick settings: clamping, updates and the quick-match pick.
 5. Server drafting phase, messages, rooms, bot and log.
 6. Client pick screen, lobby perks row and in-round perk row.
 7. Simulator and editor.

@@ -33,7 +33,7 @@ async function setPerks(page: Page, on: boolean): Promise<void> {
   await expect(toggle).toHaveAttribute('aria-pressed', String(on))
 }
 
-/** On the perk pick screen, take the first perks offered and confirm. */
+/** On the perk pick screen, confirm the preselected perks, else take the first offered. */
 export async function pickPerks(page: Page): Promise<void> {
   const confirm = page.locator('#perk-confirm-btn')
   const cards = page.locator('#perk-cards .perk-card')
@@ -68,8 +68,8 @@ export async function startRoom(creator: GamePlayer): Promise<void> {
 }
 
 /**
- * Wait for the round. A match with a perk pick (a quick match rolls one at
- * random) stops on the pick screen first; take the first perks offered.
+ * Wait for the round. A match with a perk pick (every quick match on a mode
+ * with perks) stops on the pick screen first; confirm a pick there.
  */
 export async function waitForPlaying(player: GamePlayer, timeout = 12_000): Promise<void> {
   const playing = player.page.locator('.playing-screen')

@@ -3,7 +3,6 @@ import {
   configureGoal,
   createRoom,
   joinRoom,
-  pickPerks,
   resign,
   startBotMatch,
   startRoom,
@@ -227,14 +226,17 @@ test('PERK-02 a quick match against the bot waits on the human pick', async ({ p
   // The bot answers its offer at once.
   await expect(player.page.locator('#perk-status')).toHaveText('Your opponent is ready')
   expect(wire.received('ROUND_START')).toHaveLength(0)
-  // A quick match rolls its perk pick: keep whatever the offer asks for.
-  const offer = wire.received('PERK_OFFER').at(-1) as { offer: string[]; pick: number }
-  expect(offer.pick).toBeGreaterThanOrEqual(1)
-  expect(offer.pick).toBeLessThanOrEqual(offer.offer.length)
-  await pickPerks(player.page)
+  // A quick match opens with a random perk selected: Confirm keeps it.
+  const offer = wire.received('PERK_OFFER').at(-1) as { offer: string[]; preselected: string[] }
+  expect(offer.preselected).toHaveLength(1)
+  await expect(player.page.locator(`[data-perk="${offer.preselected[0]}"]`)).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await player.page.locator('#perk-confirm-btn').click()
   await waitForPlaying(player)
   const perks = (wire.received('ROUND_START').at(-1) as { perks?: string[] }).perks
-  expect(perks).toHaveLength(offer.pick)
+  expect(perks).toEqual(offer.preselected)
 })
 
 test('PERK-03 the host sets the perk pick and the joiner sees it, clamped', async ({ players }) => {

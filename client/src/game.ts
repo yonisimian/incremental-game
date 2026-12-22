@@ -927,7 +927,7 @@ function handlePerkOffer(msg: PerkOfferMessage): void {
     offer: msg.offer,
     pick: msg.pick,
     deadlineAt: Date.now() + msg.deadlineSec * 1000,
-    selected: [],
+    selected: [...msg.preselected],
     confirmed: false,
     opponentReady: false,
   }

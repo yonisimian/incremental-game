@@ -1,17 +1,17 @@
 // The perk pick: its settings, held to what the mode can do, the quick-match
-// roll, and the offer and pick rules the server applies.
+// pick, and the offer and pick rules the server applies.
 
 import { describe, expect, it } from 'vitest'
 import type { ModeDefinition } from '../src/modes/types.js'
 import {
   DEFAULT_PERK_PICK,
   PERKS_OFF,
+  QUICK_PERK_PICK,
   clampPerkPick,
   drawPerkOffer,
   isValidPerkPick,
   perkOfferSize,
   randomPerkPick,
-  rollPerkPick,
   updatePerkPick,
 } from '../src/perk-pick.js'
 
@@ -107,15 +107,10 @@ describe('perk pick settings', () => {
     expect(perkOfferSize(mode, PERKS_OFF)).toBe(0)
   })
 
-  it('rolls a valid pick for a quick match', () => {
-    expect(rollPerkPick(mode, () => 0)).toEqual({ on: true, pick: 1, offered: 1 })
-    expect(rollPerkPick(mode, () => 0.999)).toEqual({ on: true, pick: 4, offered: 4 })
-    expect(rollPerkPick(mode, seq(0.6, 0.4))).toEqual({ on: true, pick: 2, offered: 3 })
-    expect(rollPerkPick(none)).toEqual(PERKS_OFF)
-    for (let i = 0; i < 50; i++) {
-      const s = rollPerkPick(mode)
-      expect(clampPerkPick(mode, s)).toEqual(s)
-    }
+  it('gives a quick match a choice of one, held to the mode', () => {
+    expect(clampPerkPick(mode, QUICK_PERK_PICK)).toEqual({ on: true, pick: 1, offered: 3 })
+    expect(clampPerkPick(makeMode(['p0', 'p1']), QUICK_PERK_PICK).offered).toBe(2)
+    expect(perkOfferSize(none, QUICK_PERK_PICK)).toBe(0)
   })
 })
 

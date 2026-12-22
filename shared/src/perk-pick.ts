@@ -3,13 +3,16 @@
  * not part of the mode: the tree says *what* perks exist; these settings say
  * whether a match uses them, how many of the tree's perks are offered, and how
  * many each player keeps. A room's host sets them in the lobby; a quick match
- * rolls them at random (`rollPerkPick`).
+ * plays {@link QUICK_PERK_PICK}, with a random pick already selected.
  */
 
 import type { ModeDefinition } from './modes/types.js'
 
 /** Seconds a player has to pick before random perks are picked for them. */
 export const PERK_PICK_SEC = 20
+
+/** A quick match's shorter deadline: its preselected pick is kept when it runs out. */
+export const QUICK_PERK_PICK_SEC = 10
 
 /** How a match picks perks: keep `pick` of `offered` perks, when `on`. */
 export interface PerkPickSettings {
@@ -23,6 +26,9 @@ export interface PerkPickSettings {
 
 /** What a new room starts on (clamped to the room's mode). */
 export const DEFAULT_PERK_PICK: PerkPickSettings = { on: true, pick: 1, offered: 3 }
+
+/** What every quick match plays (clamped to its mode; off when the mode has no perks). */
+export const QUICK_PERK_PICK: PerkPickSettings = { on: true, pick: 1, offered: 3 }
 
 /** No perk pick: what a match plays with when nothing says otherwise. */
 export const PERKS_OFF: PerkPickSettings = { on: false, pick: 1, offered: 1 }
@@ -72,21 +78,6 @@ export function updatePerkPick(
 export function perkOfferSize(def: ModeDefinition, settings: PerkPickSettings): number {
   if (!settings.on || perkCount(def) === 0) return 0
   return clampPerkPick(def, settings).offered
-}
-
-/**
- * Random settings for a quick match: on whenever the mode has perks, any offer
- * size the mode allows, and any pick up to it.
- */
-export function rollPerkPick(
-  def: ModeDefinition,
-  rng: () => number = Math.random,
-): PerkPickSettings {
-  const count = perkCount(def)
-  if (count === 0) return PERKS_OFF
-  const offered = 1 + Math.floor(rng() * count)
-  const pick = 1 + Math.floor(rng() * offered)
-  return { on: true, pick, offered }
 }
 
 /** `count` distinct items of `items`, at random (a partial Fisher–Yates). */

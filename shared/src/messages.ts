@@ -369,7 +369,8 @@ export interface RoundStartMessage {
 /**
  * Sent to both players when a match is made with the perk pick on,
  * before `ROUND_START`: one offer for both, how many to keep, and how long they
- * have. A player who hasn't picked by then gets random perks from the offer.
+ * have. A player who hasn't confirmed by then gets `preselected` if it is set,
+ * else random perks from the offer.
  */
 export interface PerkOfferMessage {
   type: 'PERK_OFFER'
@@ -384,6 +385,8 @@ export interface PerkOfferMessage {
   offer: string[]
   /** How many of them to keep. */
   pick: number
+  /** This player's perks already selected (a quick match); empty when they start from none. */
+  preselected: string[]
   /** Seconds to pick in. */
   deadlineSec: number
 }

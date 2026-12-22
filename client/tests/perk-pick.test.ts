@@ -74,6 +74,7 @@ function offer(overrides: Partial<PerkOfferMessage> = {}): PerkOfferMessage {
     vsBot: false,
     offer: ['p-rich', 'p-ale', 'p-click'],
     pick: 2,
+    preselected: [],
     deadlineSec: 20,
     ...overrides,
   }
@@ -140,6 +141,14 @@ describe('perk pick (client)', () => {
 
     game.togglePerk('p-ale')
     expect(game.getState().perkPick!.selected).toEqual(['p-rich', 'p-click'])
+  })
+
+  it('starts from a quick match’s preselected pick, ready to confirm or change', () => {
+    game.handleServerMessage(offer({ pick: 1, preselected: ['p-ale'] }))
+    expect(game.getState().perkPick!.selected).toEqual(['p-ale'])
+    game.togglePerk('p-click')
+    game.confirmPerks()
+    expect(network.sendPerkPick).toHaveBeenCalledExactlyOnceWith(['p-click'])
   })
 
   it('stays unconfirmed when the pick cannot be sent', () => {

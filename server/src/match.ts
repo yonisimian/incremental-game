@@ -5,6 +5,7 @@ import {
   COUNTDOWN_SEC,
   PERK_PICK_SEC,
   PERKS_OFF,
+  QUICK_PERK_PICK_SEC,
   clampPerkPick,
   drawPerkOffer,
   isValidPerkPick,
@@ -221,10 +222,14 @@ export class Match {
   private readonly bot: BotStrategy | null
   /** How this match picks perks (see `perk-pick.ts`). */
   readonly perkPick: PerkPickSettings
+  /** A quick match: each player starts the pick with a random one selected, on a shorter clock. */
+  readonly quickPick: boolean
   /** The perks offered to both players; empty when the match offers none. */
   private perkOffer: string[] = []
   /** Each seat's confirmed perks, `null` until it picks. */
   private readonly perkPicks: [string[] | null, string[] | null] = [null, null]
+  /** What each seat gets if it doesn't confirm by the deadline. */
+  private perkDefaults: [string[], string[]] = [[], []]
   /** Fires at the pick deadline, picking at random for whoever hasn't. */
   private perkTimer: ReturnType<typeof setTimeout> | null = null
   private phase: MatchPhase = 'countdown'
@@ -260,12 +265,14 @@ export class Match {
     goal?: Goal,
     bot?: BotStrategy,
     perkPick: PerkPickSettings = PERKS_OFF,
+    quickPick = false,
   ) {
     this.id = randomUUID()
     this.mode = mode
     this.goal = goal ?? getDefaultGoal(mode)
     this.modeDef = getModeDefinition(mode)
     this.perkPick = clampPerkPick(this.modeDef, perkPick)
+    this.quickPick = quickPick
     this.initialSec = this.goal.type === 'timed' ? this.goal.durationSec : this.goal.safetyCapSec
     this.timeLeftSec = this.initialSec
     this.availableUpgrades = getAvailableUpgrades(this.modeDef, this.goal)
@@ -309,8 +316,9 @@ export class Match {
   }
 
   /**
-   * Start the match: the perk pick first when the match offers perks (one
-   * offer for both; the bot picks at once), else straight to the countdown.
+   * Start the match: the perk pick first when the match offers a choice of
+   * perks (one offer for both; the bot picks at once), else straight to the
+   * countdown — holding every offered perk when there is nothing to choose.
    */
   start(): void {
     const offered = perkOfferSize(this.modeDef, this.perkPick)
@@ -320,6 +328,13 @@ export class Match {
     }
     this.phase = 'drafting'
     this.perkOffer = drawPerkOffer(this.modeDef, offered)
+    const { pick } = this.perkPick
+    this.perkDefaults = [randomPerkPick(this.perkOffer, pick), randomPerkPick(this.perkOffer, pick)]
+    if (pick === offered) {
+      this.finishDrafting()
+      return
+    }
+    const deadlineSec = this.quickPick ? QUICK_PERK_PICK_SEC : PERK_PICK_SEC
     for (let i = 0; i < this.players.length; i++) {
       this.send(this.players[i], {
         type: 'PERK_OFFER',
@@ -329,17 +344,18 @@ export class Match {
         opponentName: this.players[1 - i].name,
         vsBot: this.bot !== null,
         offer: this.perkOffer,
-        pick: this.perkPick.pick,
-        deadlineSec: PERK_PICK_SEC,
+        pick,
+        preselected: this.quickPick ? this.perkDefaults[i] : [],
+        deadlineSec,
       })
     }
     this.perkTimer = setTimeout(
       () => {
         this.finishDrafting()
       },
-      realTimeDelay(PERK_PICK_SEC * 1000),
+      realTimeDelay(deadlineSec * 1000),
     )
-    if (this.bot) this.acceptPerkPick(1, randomPerkPick(this.perkOffer, this.perkPick.pick))
+    if (this.bot) this.acceptPerkPick(1, this.perkDefaults[1])
   }
 
   /** A player's `PERK_PICK`: kept if it is their first valid one. */
@@ -358,7 +374,7 @@ export class Match {
   }
 
   /**
-   * End the pick: random perks for a seat that didn't choose, each player's
+   * End the pick: each seat that didn't confirm gets its default, each player's
    * starting state built with theirs, then the countdown.
    */
   private finishDrafting(): void {
@@ -366,7 +382,7 @@ export class Match {
     if (this.perkTimer) clearTimeout(this.perkTimer)
     this.perkTimer = null
     for (const seat of [0, 1] as const) {
-      const perks = this.perkPicks[seat] ?? randomPerkPick(this.perkOffer, this.perkPick.pick)
+      const perks = this.perkPicks[seat] ?? this.perkDefaults[seat]
       this.perkPicks[seat] = perks
       this.players[seat].state = createInitialState(this.modeDef, perks)
       this.recorder.perks(seat, perks)

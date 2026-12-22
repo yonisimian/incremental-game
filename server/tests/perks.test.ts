@@ -1,7 +1,8 @@
 // The perk pick before the round: one offer for both players, a deadline that
-// picks at random for whoever hasn't, the bot's instant pick, and the starting
-// state each player gets. Runs on the idler mode patched with four perks (this
-// file's registry is its own, so nothing leaks into others).
+// picks at random for whoever hasn't (a quick match's preselected pick), the
+// bot's instant pick, and the starting state each player gets. Runs on the
+// idler mode patched with four perks (this file's registry is its own, so
+// nothing leaks into others).
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
@@ -10,6 +11,8 @@ import {
   BROADCAST_INTERVAL_MS,
   COUNTDOWN_SEC,
   PERK_PICK_SEC,
+  QUICK_PERK_PICK,
+  QUICK_PERK_PICK_SEC,
   getModeDefinition,
   registerMode,
   validateModeDefinition,
@@ -64,7 +67,7 @@ describe('perk pick', () => {
     vi.useRealTimers()
   })
 
-  function startMatch(perkPick: PerkPickSettings = TWO_OF_THREE): Match {
+  function startMatch(perkPick: PerkPickSettings = TWO_OF_THREE, quickPick = false): Match {
     const m = new Match(
       { id: 'p1', ws: ws1, name: 'One' },
       { id: 'p2', ws: ws2, name: 'Two' },
@@ -72,6 +75,7 @@ describe('perk pick', () => {
       TIMED,
       undefined,
       perkPick,
+      quickPick,
     )
     m.start()
     return m
@@ -86,6 +90,7 @@ describe('perk pick', () => {
     const offer = offerOf(ws1)
     expect(offer).toMatchObject({ mode: 'idler', pick: 2, opponentName: 'Two', vsBot: false })
     expect(offer.deadlineSec).toBe(PERK_PICK_SEC)
+    expect(offer.preselected).toEqual([])
     expect(offer.offer).toHaveLength(3)
     for (const id of offer.offer) expect(PERK_IDS).toContain(id)
     expect(offerOf(ws2).offer).toEqual(offer.offer)
@@ -157,6 +162,21 @@ describe('perk pick', () => {
     for (const id of picked) expect(offer).toContain(id)
   })
 
+  it('preselects a random pick in a quick match, kept when time runs out', () => {
+    const m = startMatch(QUICK_PERK_PICK, true)
+    const one = offerOf(ws1)
+    const two = offerOf(ws2)
+    expect(one.deadlineSec).toBe(QUICK_PERK_PICK_SEC)
+    expect(one.preselected).toHaveLength(1)
+    expect(one.offer).toContain(one.preselected[0])
+    expect(two.offer).toContain(two.preselected[0])
+    const other = one.offer.find((id) => id !== one.preselected[0])!
+    m.handleMessage('p1', pickMsg([other]))
+    vi.advanceTimersByTime(QUICK_PERK_PICK_SEC * 1000)
+    expect(roundStart(ws1).perks).toEqual([other])
+    expect(roundStart(ws2).perks).toEqual(two.preselected)
+  })
+
   it('starts each player with their perks’ grants', () => {
     const m = startMatch(ONE_OF_ALL)
     m.handleMessage('p1', pickMsg(['p-rich']))
@@ -184,19 +204,19 @@ describe('perk pick', () => {
     expect(roundStart(ws1).perks).toEqual([])
   })
 
-  it('lets a player keep every offered perk', () => {
-    const m = startMatch({ on: true, pick: 3, offered: 3 })
-    const offer = offerOf(ws1)
-    expect(offer.pick).toBe(3)
-    m.handleMessage('p1', pickMsg(offer.offer))
-    m.handleMessage('p2', pickMsg(offer.offer))
-    expect(roundStart(ws1).perks).toEqual(offer.offer)
+  it('skips the pick screen when every offered perk is kept', () => {
+    startMatch({ on: true, pick: 3, offered: 3 })
+    expect(offerOf(ws1)).toBeUndefined()
+    const perks = roundStart(ws1).perks
+    expect(perks).toHaveLength(3)
+    for (const id of perks) expect(PERK_IDS).toContain(id)
+    expect([...roundStart(ws2).perks].sort()).toEqual([...perks].sort())
   })
 
-  it('holds an offer larger than the mode to the mode’s perks', () => {
+  it('holds an offer larger than the mode’s to every perk, so there is nothing to choose', () => {
     startMatch({ on: true, pick: 9, offered: 9 })
-    expect(offerOf(ws1)).toMatchObject({ pick: 4 })
-    expect(offerOf(ws1).offer).toHaveLength(4)
+    expect(offerOf(ws1)).toBeUndefined()
+    expect([...roundStart(ws1).perks].sort()).toEqual([...PERK_IDS].sort())
   })
 
   it('lets the bot pick at once, so the round starts on the human’s pick', () => {
