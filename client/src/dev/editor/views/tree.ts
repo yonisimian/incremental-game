@@ -10,7 +10,12 @@
  */
 
 import type { TreeFile } from '@game/shared'
-import { centeredPanZoom, setupPanZoom, type PanZoomHandle } from '../../../ui/pan-zoom.js'
+import {
+  centeredPanZoom,
+  setupPanZoom,
+  type PanZoomHandle,
+  type PanZoomState,
+} from '../../../ui/pan-zoom.js'
 import {
   findNode,
   collectIds,
@@ -109,6 +114,9 @@ function canvasInnerHtml(edgesSvg: string, nodes: string, bounds: CanvasBounds):
 /** The upgrade-tree editor section. */
 export function createTreeView(): EditorView {
   let panZoom: PanZoomHandle | null = null
+  // The view a re-mount of this same view (undo / redo) resumes, instead of
+  // recentering. Used once.
+  let keptView: Readonly<PanZoomState> | null = null
   let selectedId: string | null = null
   // The category on the canvas, or `null` for All. `lastCategory` is where the
   // All toggle returns to. Both survive a re-mount when the category still exists.
@@ -181,15 +189,16 @@ export function createTreeView(): EditorView {
         canvas.innerHTML = canvasInnerHtml(edgesSvg, nodes, bounds)
       }
 
-      // Center pan/zoom on what's shown. The handle can't be moved, so it's rebuilt.
+      // Center pan/zoom on what's shown (or, once after a re-mount, keep the
+      // view the last mount had). The handle can't be moved, so it's rebuilt.
       const recenter = (): void => {
         panZoom?.cleanup()
+        const initialState =
+          keptView ??
+          centeredPanZoom(viewport, renderCanvas(tree, null, categoryId).bounds, INITIAL_ZOOM)
+        keptView = null
         panZoom = setupPanZoom(viewport, canvas, {
-          initialState: centeredPanZoom(
-            viewport,
-            renderCanvas(tree, null, categoryId).bounds,
-            INITIAL_ZOOM,
-          ),
+          initialState,
           minZoom: MIN_ZOOM,
           maxZoom: MAX_ZOOM,
           // Pan with the right button so the left button is free for selecting,
@@ -544,6 +553,7 @@ export function createTreeView(): EditorView {
       if (onDragEnd) window.removeEventListener('pointerup', onDragEnd)
       if (onKeyDown) window.removeEventListener('keydown', onKeyDown)
       onDragMove = onDragEnd = onKeyDown = null
+      keptView = panZoom?.getState() ?? null
       panZoom?.cleanup()
       panZoom = null
     },
