@@ -494,6 +494,7 @@ export function handleServerMessage(msg: ServerMessage): void {
     case 'ROOM_LIST':
       if (state.screen !== 'browse') break // a late answer after leaving the screen
       state.publicRooms = msg.rooms
+      state.serverActiveRooms = msg.activeRooms
       notify()
       break
     case 'SERVER_STATUS':

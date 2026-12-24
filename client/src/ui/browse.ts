@@ -1,5 +1,5 @@
 import type { PublicRoom } from '@game/shared'
-import { getModeDefinition, getModeFlavor, isAvailableMode } from '@game/shared'
+import { MAX_ROOMS, getModeDefinition, getModeFlavor, isAvailableMode } from '@game/shared'
 import type { GameState } from '../game.js'
 import { createRoom, joinPublicRoom, joinRoom, leaveBrowse } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
@@ -38,8 +38,13 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
         </div>
       </div>
       <div class="browse-error-slot" id="browse-error-slot"></div>
-      <h2 class="browse-title">Public rooms</h2>
-      <div class="browse-body" id="browse-body"></div>
+      <section class="browse-panel" aria-labelledby="browse-title">
+        <div class="browse-panel-head">
+          <h2 class="browse-title" id="browse-title">Public rooms</h2>
+          <span class="browse-count" id="browse-count"></span>
+        </div>
+        <div class="browse-body" id="browse-body"></div>
+      </section>
     </div>
   `
 
@@ -86,6 +91,9 @@ export function updateBrowseScreen(state: Readonly<GameState>): void {
       ? `<p class="lobby-error" id="browse-error">${errorMessage(reason)}</p>`
       : ''
   }
+  // Shown once a list arrived: the count rides on it, so the two always agree.
+  document.getElementById('browse-count')!.textContent =
+    state.publicRooms === null ? '' : `${state.serverActiveRooms}/${MAX_ROOMS} rooms`
   const sig = JSON.stringify(state.publicRooms)
   if (body.dataset.sig === sig) return
   body.dataset.sig = sig

@@ -551,6 +551,8 @@ export interface PublicRoom {
 export interface RoomListMessage {
   type: 'ROOM_LIST'
   rooms: PublicRoom[]
+  /** Every room not yet started, private or public: what `MAX_ROOMS` caps. */
+  activeRooms: number
 }
 
 /**

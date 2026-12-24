@@ -8,7 +8,7 @@
 // rules in matchmaking.test.ts.
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getModeDefinition, getModeFlavor } from '@game/shared'
+import { MAX_ROOMS, getModeDefinition, getModeFlavor } from '@game/shared'
 import type { PublicRoom, RoomErrorReason, RoomSettings } from '@game/shared'
 import type { GameState } from '../src/game.js'
 import { formatNumber } from '../src/ui/format-number.js'
@@ -66,8 +66,9 @@ function settings(overrides: Partial<RoomSettings> = {}): RoomSettings {
 function browseState(
   publicRooms: PublicRoom[] | null,
   roomError: RoomErrorReason | null = null,
+  serverActiveRooms = 0,
 ): GameState {
-  return { publicRooms, roomError } as unknown as GameState
+  return { publicRooms, roomError, serverActiveRooms } as unknown as GameState
 }
 
 const rows = () => [...document.querySelectorAll<HTMLElement>('.browse-room')]
@@ -182,6 +183,17 @@ describe('rooms screen (DOM)', () => {
   it('says so when there are no public rooms', () => {
     renderBrowseScreen(browseState([]))
     expect(document.getElementById('browse-empty')!.textContent).toMatch(/No public rooms/u)
+  })
+
+  it('counts every open room against the cap once a list arrived', () => {
+    const count = () => document.getElementById('browse-count')!.textContent
+    renderBrowseScreen(browseState(null, null, 3))
+    expect(count()).toBe('')
+    updateBrowseScreen(browseState([], null, 3))
+    expect(count()).toBe(`3/${MAX_ROOMS} rooms`)
+    // Only the count moved (a private room opened): still redrawn.
+    updateBrowseScreen(browseState([], null, 4))
+    expect(count()).toBe(`4/${MAX_ROOMS} rooms`)
   })
 
   it('formats a large target score', () => {

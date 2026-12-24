@@ -1125,8 +1125,9 @@ describe('game.ts', () => {
       expect(sendRoomBrowse).toHaveBeenCalledOnce()
       expect(game.getState().screen).toBe('browse')
       expect(game.getState().publicRooms).toBeNull()
-      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room] })
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 3 })
       expect(game.getState().publicRooms).toEqual([room])
+      expect(game.getState().serverActiveRooms).toBe(3)
     })
 
     it('asks again every poll while open, and stops once left', async () => {
@@ -1143,7 +1144,7 @@ describe('game.ts', () => {
     it('stops polling once a join lands in the room', async () => {
       const sendRoomBrowse = await browseMock()
       game.browseRooms()
-      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room] })
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 1 })
       game.handleServerMessage({
         type: 'ROOM_JOINED',
         code: 'ABCDEF',
@@ -1159,7 +1160,7 @@ describe('game.ts', () => {
     it('ignores a list that arrives after leaving', () => {
       game.browseRooms()
       game.leaveBrowse()
-      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room] })
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 1 })
       expect(game.getState().publicRooms).toBeNull()
     })
 

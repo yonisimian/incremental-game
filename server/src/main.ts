@@ -355,7 +355,7 @@ wss.on('connection', (ws: WebSocket) => {
 
     // ── ROOM_BROWSE ──────────────────────────────────────────────
     if (msg.type === 'ROOM_BROWSE') {
-      send(ws, { type: 'ROOM_LIST', rooms: listPublicRooms() })
+      send(ws, { type: 'ROOM_LIST', rooms: listPublicRooms(), activeRooms: getRoomCount() })
       return
     }
 
