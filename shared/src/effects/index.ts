@@ -16,6 +16,7 @@ import { generatorLimit } from './seed/generator-limit.js'
 import { upgradeCost } from './seed/upgrade-cost.js'
 import { generatorUnlock } from './seed/generator-unlock.js'
 import { highlightMultiplier } from './seed/highlight-multiplier.js'
+import { highlightOnClicks } from './seed/highlight-on-clicks.js'
 import { lowerTierBoost } from './seed/lower-tier-boost.js'
 import { mirrorCostModifier } from './seed/mirror-cost-modifier.js'
 import { mirrorStatModifier } from './seed/mirror-stat-modifier.js'
@@ -45,6 +46,7 @@ registerEffect('generatorLimit', generatorLimit)
 registerEffect('upgradeCost', upgradeCost)
 registerEffect('batteryStat', batteryStat)
 registerEffect('batteryBand', batteryBand)
+registerEffect('highlightOnClicks', highlightOnClicks)
 registerEffect('panelUnlock', panelUnlock)
 registerEffect('generatorUnlock', generatorUnlock)
 registerEffect('systemUnlock', systemUnlock)
@@ -76,6 +78,7 @@ export type {
   BaseModifierOutput,
   BatteryStatOutput,
   BatteryBandOutput,
+  HighlightOnClicksOutput,
   GeneratorCostOutput,
   UpgradeCostOutput,
   PanelUnlockOutput,
@@ -116,6 +119,7 @@ export {
 } from './registry.js'
 export type { BaseModifierParams } from './seed/base-modifier.js'
 export type { HighlightMultiplierParams } from './seed/highlight-multiplier.js'
+export type { HighlightOnClicksParams } from './seed/highlight-on-clicks.js'
 export type { LowerTierBoostParams } from './seed/lower-tier-boost.js'
 export type { DominantGeneratorParams } from './seed/dominant-generator.js'
 export type { BalancedGeneratorsParams } from './seed/balanced-generators.js'

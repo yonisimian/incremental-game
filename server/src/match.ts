@@ -1092,8 +1092,8 @@ export class Match {
   ): void {
     const clicksPerSec = player.incomingAutoClicksPerSec
     if (clicksPerSec <= 0 || !isClickUnlocked(player.state, this.modeDef)) return
-    const income = computeClickIncome(modifiers) * clicksPerSec * tickSec
     const target = player.lastClickResource ?? this.modeDef.scoreResource
+    const income = computeClickIncome(modifiers, target) * clicksPerSec * tickSec
     creditResource(player.state, target, income, this.modeDef.scoreResource)
   }
 
@@ -1242,13 +1242,13 @@ export class Match {
     player.stats.peakCps = Math.max(player.stats.peakCps, player.recentClickTimestamps.length)
     player.state.meta.peakCps = player.stats.peakCps
 
-    // The pact bonuses in the list are the ones cached by the last tick.
-    const income = computeClickIncome(this.incomeModifiersFor(player, this.opponentOf(player)))
-
     // Credit the requested resource (defaults to score); only the score resource
     // contributes to score, matching passive income.
     const res =
       resource && this.modeDef.resources.includes(resource) ? resource : this.modeDef.scoreResource
+    // The pact bonuses in the list are the ones cached by the last tick. Priced
+    // for the resource it credits: a highlight on clicks scales only that one.
+    const income = computeClickIncome(this.incomeModifiersFor(player, this.opponentOf(player)), res)
     creditResource(player.state, res, income, this.modeDef.scoreResource)
     player.lastClickResource = res
     player.stats.totalClicks++

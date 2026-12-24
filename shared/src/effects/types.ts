@@ -400,6 +400,16 @@ interface ResourceStealFlat extends ResourceStealBase {
 }
 
 /**
+ * Moves the highlight bonus from production onto clicks on the highlighted
+ * resource while the owning upgrade is held. Emitted by the `highlightOnClicks`
+ * effect; consumed by `isHighlightOnClicks`. Carries no production weight of its
+ * own, so the modifier pipeline ignores it.
+ */
+export interface HighlightOnClicksOutput {
+  readonly kind: 'highlightOnClicks'
+}
+
+/**
  * An adjustment to one of the highlight battery's parameters, emitted by the
  * `batteryStat` effect while the owning upgrade is held.
  *
@@ -571,6 +581,7 @@ export type EffectOutput =
   | AttackStatOutput
   | BatteryStatOutput
   | BatteryBandOutput
+  | HighlightOnClicksOutput
   | GeneratorStealOutput
   | TimeFactorBoostOutput
   | TimeRetroactiveOutput

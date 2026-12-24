@@ -586,7 +586,7 @@ export function doClick(target?: string): void {
   const resource = target && modeDef.resources.includes(target) ? target : getClickTarget(modeDef)
 
   // Optimistic local update
-  const income = computeClickIncome(state.player)
+  const income = computeClickIncome(state.player, resource)
   creditResource(state.player, resource, income, modeDef.scoreResource)
 
   // Local click telemetry (data panel) — counted once per real click, never in
@@ -1176,9 +1176,9 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
       switch (action.kind) {
         case 'click': {
           if (!modeDef) break
-          const income = computeClickIncome(reconciled)
           const target = modeDef.resources.includes(action.resource) ? action.resource : undefined
           if (!target) break
+          const income = computeClickIncome(reconciled, target)
           creditResource(reconciled, target, income, modeDef.scoreResource)
           break
         }
@@ -1493,7 +1493,11 @@ function isPactWindowClosing(pactId: string, player: Readonly<PlayerState>): boo
   return windows.every((w) => w.expiresAtSec <= cutoffSec || w.opensAtSec > cutoffSec)
 }
 
-function computeClickIncome(player: PlayerState): number {
+/**
+ * What one click on `resource` pays `player` (a plain click when omitted — the
+ * figure differs only on the resource a highlight on clicks scales).
+ */
+function computeClickIncome(player: PlayerState, resource?: string): number {
   const mode = state.mode
   if (!mode) return 1
   const modeDef = getModeDefinition(mode)
@@ -1503,7 +1507,7 @@ function computeClickIncome(player: PlayerState): number {
   // passive rate. Resolved against the clicking player, since they arrive
   // unresolved.
   const modifiers = [...collectModifiers(player, modeDef), ...externalModifiers(player, modeDef)]
-  return pipelineClickIncome(modifiers)
+  return pipelineClickIncome(modifiers, resource)
 }
 
 function clonePlayerState(s: Readonly<PlayerState>): PlayerState {

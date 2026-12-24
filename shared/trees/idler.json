@@ -756,10 +756,16 @@
           "description": "×1.1 highlight bonus per level."
         },
         {
+          "id": "sh-clicks",
+          "name": "👆 Guiding Hand",
+          "icon": "👆",
+          "description": "The highlight stops boosting production: its whole bonus goes to your clicks on the highlighted resource instead. Exclusive with Lantern."
+        },
+        {
           "id": "shb-unlock",
           "name": "🪔 Lantern",
           "icon": "🪔",
-          "description": "Unlock the lantern: it refills while nothing is highlighted and burns while a resource is. Highlight income is ×1.5 while it holds oil."
+          "description": "Unlock the lantern: it refills while nothing is highlighted and burns while a resource is. Highlight income is ×1.5 while it holds oil. Exclusive with Guiding Hand."
         },
         {
           "id": "shb-bp",
@@ -2392,6 +2398,7 @@
                 }
               },
               "purchaseLimit": 1,
+              "choiceGroup": "highlight-choice",
               "prerequisites": {
                 "type": "upgrade",
                 "id": "sh-unlock"
@@ -2574,6 +2581,29 @@
                   ]
                 }
               ]
+            },
+            {
+              "id": "sh-clicks",
+              "cost": {
+                "r0": {
+                  "baseCost": 100
+                }
+              },
+              "purchaseLimit": 1,
+              "choiceGroup": "highlight-choice",
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sh-unlock"
+              },
+              "effects": [
+                {
+                  "type": "highlightOnClicks"
+                }
+              ],
+              "offset": {
+                "x": -96,
+                "y": 96
+              }
             }
           ]
         }

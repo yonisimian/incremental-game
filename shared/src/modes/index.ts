@@ -2,6 +2,8 @@ import type { Modifier, ModifierStage } from '../modifiers/types.js'
 import { computePassiveRates } from '../modifiers/pipeline.js'
 import {
   ALL_GENERATORS_FIELD,
+  clickIncomeOnField,
+  HIGHLIGHTED_FIELD,
   ALL_RESOURCES_FIELD,
   INCOMING_CLICK_INCOME_FIELD,
 } from '../modifiers/types.js'
@@ -73,6 +75,7 @@ import {
   enemyDataGate,
   isGranted,
   isHighlightActive,
+  isHighlightOnClicks,
   pactGate,
   panelGate,
 } from '../unlock-gates.js'
@@ -1482,6 +1485,25 @@ export function getHighlightMultiplier(state: Readonly<PlayerState>, mode: ModeD
 }
 
 /**
+ * The pipeline field the highlight bonus lands on for this player right now:
+ * the highlighted resource's production (its resource id), or — while a
+ * `highlightOnClicks` upgrade is held — the player's clicks on that resource
+ * ({@link clickIncomeOnField}). `null` while nothing is highlighted.
+ *
+ * The one place that decides it, so every highlight bonus follows it: the
+ * `highlightMultiplier` effects and the lantern (`collectModifiers`), and the
+ * incoming highlight debuffs and pact boosts (`resolveEnemyDebuffs`).
+ */
+export function getHighlightTarget(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): string | null {
+  const highlight = readHighlight(state)
+  if (highlight === null) return null
+  return isHighlightOnClicks(state, mode) ? clickIncomeOnField(highlight) : highlight
+}
+
+/**
  * Whether a UI panel is currently accessible for this player. A panel is gated by
  * any `panelUnlock` effect naming it: locked until that grant is in force (an
  * owned upgrade, or the mode's starting effects, which grant for the whole round).
@@ -1617,7 +1639,14 @@ function collectRawModifiers(
     if (stage === 'additive') acc.additive += value
     else acc.multiplicative *= value
   }
+  // Where a `highlightMultiplier` bonus (emitted on the `HIGHLIGHTED_FIELD`
+  // sentinel) lands: the highlighted resource, or clicks on it.
+  const highlightTarget = getHighlightTarget(state, mode)
   const routeModifier = (mod: Modifier): void => {
+    if (mod.field === HIGHLIGHTED_FIELD) {
+      if (highlightTarget !== null) routeModifier({ ...mod, field: highlightTarget })
+      return
+    }
     const expanded = expandAggregateField(mod.field, mode)
     if (expanded) {
       for (const field of expanded) routeModifier({ ...mod, field })
@@ -1637,6 +1666,10 @@ function collectRawModifiers(
   // owned, applied again per generator below); everything else is pushed to the
   // pipeline.
   const routeBaseModifier = (o: BaseModifierOutput, owned: number): void => {
+    if (o.field === HIGHLIGHTED_FIELD) {
+      if (highlightTarget !== null) routeBaseModifier({ ...o, field: highlightTarget }, owned)
+      return
+    }
     const expanded = expandAggregateField(o.field, mode)
     if (expanded) {
       for (const field of expanded) routeBaseModifier({ ...o, field }, owned)
@@ -1678,17 +1711,17 @@ function collectRawModifiers(
     for (const ref of refs) routeEffect(applyEffect(ref, state, mode), owned)
   })
 
-  // The highlight battery multiplies the highlighted resource on top of whatever
-  // `highlightMultiplier` effects already gave it. Applied here rather than as a
-  // registered effect for two reasons: its parameters are *already* folded across
-  // every owning upgrade by `collectBatteryParams`, so routing it through
+  // The highlight battery multiplies whatever the highlight boosts on top of
+  // what `highlightMultiplier` effects already gave it. Applied here rather than
+  // as a registered effect for two reasons: its parameters are *already* folded
+  // across every owning upgrade by `collectBatteryParams`, so routing it through
   // `routeBaseModifier` would compound the owned count a second time; and an
   // effect that reads the battery would close an import cycle
   // (`effects/index` → seed → `highlight-battery` → `effects/index`).
-  const highlight = readHighlight(state)
-  if (highlight !== null) {
+  if (highlightTarget !== null) {
     const factor = batteryFactor(state, mode)
-    if (factor !== 1) routeModifier({ stage: 'multiplicative', field: highlight, value: factor })
+    if (factor !== 1)
+      routeModifier({ stage: 'multiplicative', field: highlightTarget, value: factor })
   }
 
   return { modifiers, generatorModifiers }
@@ -2149,8 +2182,10 @@ export function collectEnemyCostFactors(
  * *highlight bonus* (see {@link debuffedHighlightFactor}), which the pipeline
  * can't express directly — so they are folded into a single multiplicative
  * modifier on whichever resource `victim` is holding: the ratio F' / F between
- * the debuffed and live composite factor. One modifier, not one per entry, so
- * the bonus is scaled once rather than re-dividing the ratio against F.
+ * the debuffed and live composite factor — or on their clicks on it, when the
+ * highlight boosts clicks ({@link getHighlightTarget}), so a debuff always bites
+ * where the bonus is. One modifier, not one per entry, so the bonus is scaled
+ * once rather than re-dividing the ratio against F.
  *
  * Unlike a plain rate debuff this reads the victim's live composite F, so it
  * must run against the state each side actually holds — which is why the wire
@@ -2165,7 +2200,7 @@ export function resolveEnemyDebuffs(
   victim: Readonly<PlayerState>,
   mode: ModeDefinition,
 ): Modifier[] {
-  const highlight = readHighlight(victim)
+  const target = getHighlightTarget(victim, mode)
   const resolved: Modifier[] = []
   let hasHighlightDebuff = false
   for (const debuff of debuffs) {
@@ -2174,11 +2209,11 @@ export function resolveEnemyDebuffs(
       resolved.push({ ...debuff, field: INCOMING_CLICK_INCOME_FIELD })
     else resolved.push(debuff)
   }
-  if (hasHighlightDebuff && highlight !== null) {
+  if (hasHighlightDebuff && target !== null) {
     const factor = getHighlightMultiplier(victim, mode)
     const debuffed = debuffedHighlightFactor(factor, debuffs)
     if (debuffed !== factor)
-      resolved.push({ stage: 'multiplicative', field: highlight, value: debuffed / factor })
+      resolved.push({ stage: 'multiplicative', field: target, value: debuffed / factor })
   }
   return resolved
 }

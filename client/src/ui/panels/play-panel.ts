@@ -12,6 +12,7 @@ import {
   isClickUnlocked,
   isHighlightActive,
   isHighlightBatteryActive,
+  isHighlightOnClicks,
   readHighlight,
 } from '@game/shared'
 import type { ModeDefinition } from '@game/shared'
@@ -47,6 +48,7 @@ function renderClickButtons(state: Readonly<GameState>): string {
       return `
       <button class="click-card" id="click-btn-${key}">
         <kbd class="click-card-hotkey" aria-hidden="true"${isTarget ? '' : ' hidden'}>Space</kbd>
+        <span class="click-card-mult" hidden></span>
         <span class="click-card-emoji" aria-hidden="true">${getResourceIcon(flavor, key)}</span>
         <span class="sr-only">Click for </span><span class="click-card-name">${getResourceName(flavor, key)}</span>
       </button>`
@@ -91,10 +93,22 @@ function renderHighlightRow(state: Readonly<GameState>): string {
 }
 
 /**
+ * The multiplier the highlight is worth right now (the data panel's figure): its
+ * factor with the lantern's share, then scaled by incoming highlight debuffs.
+ */
+function highlightFactors(
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+): { factor: number; multiplier: number } {
+  const factor = getHighlightMultiplier(state.player, modeDef)
+  return { factor, multiplier: debuffedHighlightFactor(factor, state.debuffs) }
+}
+
+/**
  * Paint the row in place. The held segment shows the multiplier the data panel
- * shows: the highlight's factor with the lantern's share, scaled by incoming
- * highlight debuffs. Once the lantern is unlocked, releasing is what charges
- * it, so the release segment becomes 🪔 Charge and the meter appears.
+ * shows (see {@link highlightFactors}), marked 👆 while the highlight boosts
+ * clicks rather than production. Once the lantern is unlocked, releasing is what
+ * charges it, so the release segment becomes 🪔 Charge and the meter appears.
  */
 function syncHighlightRow(
   root: ParentNode,
@@ -104,8 +118,8 @@ function syncHighlightRow(
   const row = root.querySelector<HTMLElement>(`#${HIGHLIGHT_ROW_ID}`)
   if (!row) return
   const current = readHighlight(state.player)
-  const factor = getHighlightMultiplier(state.player, modeDef)
-  const multiplier = debuffedHighlightFactor(factor, state.debuffs)
+  const { factor, multiplier } = highlightFactors(state, modeDef)
+  const onClicks = isHighlightOnClicks(state.player, modeDef)
 
   for (const key of modeDef.resources) {
     const segment = row.querySelector(`#${segmentId(key)}`)
@@ -115,7 +129,8 @@ function syncHighlightRow(
     segment.setAttribute('aria-pressed', String(held))
     mult.hidden = !held
     if (held) {
-      mult.textContent = `×${formatMultiplier(multiplier)}`
+      mult.textContent = `×${formatMultiplier(multiplier)}${onClicks ? ' 👆' : ''}`
+      mult.title = onClicks ? 'Boosts your clicks on it' : 'Boosts its production'
       mult.classList.toggle('debuffed', multiplier < factor)
     }
   }
@@ -146,6 +161,30 @@ function renderPlayContent(state: Readonly<GameState>): string {
       <div class="play-slot" id="${HIGHLIGHT_SLOT_ID}">${renderHighlightRow(state)}</div>
     </div>
   `
+}
+
+/**
+ * Paint the click cards' highlight badge: while the highlight boosts clicks, the
+ * highlighted resource's card shows the multiplier its clicks get; every other
+ * card (and every card while the highlight boosts production) shows none.
+ */
+function syncClickCards(
+  root: ParentNode,
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+): void {
+  const onClicks = isHighlightOnClicks(state.player, modeDef)
+  const current = onClicks ? readHighlight(state.player) : null
+  const { factor, multiplier } = highlightFactors(state, modeDef)
+  for (const key of modeDef.resources) {
+    const badge = root.querySelector<HTMLElement>(`#click-btn-${key} .click-card-mult`)
+    if (!badge) continue
+    badge.hidden = key !== current
+    if (key === current) {
+      badge.textContent = `×${formatMultiplier(multiplier)}`
+      badge.classList.toggle('debuffed', multiplier < factor)
+    }
+  }
 }
 
 /** Attach the highlight segments' listeners, if the row is in the DOM. */
@@ -188,7 +227,9 @@ export const playPanel: Panel = {
 
   render(container, state) {
     container.innerHTML = renderPlayContent(state)
-    syncHighlightRow(container, state, getModeDefinition(state.mode!))
+    const modeDef = getModeDefinition(state.mode!)
+    syncClickCards(container, state, modeDef)
+    syncHighlightRow(container, state, modeDef)
   },
 
   bind(state) {
@@ -215,6 +256,7 @@ export const playPanel: Panel = {
         const badge = document.querySelector<HTMLElement>(`#click-btn-${key} .click-card-hotkey`)
         if (badge) badge.hidden = key !== clickTarget
       }
+      syncClickCards(clickSlot, state, modeDef)
     }
 
     // Highlight row: present only while highlighting is unlocked; the meter
