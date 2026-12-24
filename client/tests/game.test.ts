@@ -1183,6 +1183,19 @@ describe('game.ts', () => {
       expect(game.getState().roomSettings!.visibility).toBe('public')
     })
 
+    it('creates a public room from the browse screen', async () => {
+      const { sendRoomCreate } = await import('../src/network.js')
+      vi.mocked(sendRoomCreate).mockClear()
+      game.browseRooms()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [] })
+      expect(game.createRoom('public')).toBe(true)
+      expect(sendRoomCreate).toHaveBeenCalledExactlyOnceWith('', 'public')
+      const settings = { ...room.settings, visibility: 'public' as const }
+      game.handleServerMessage({ type: 'ROOM_CREATED', code: 'ABCDEF', settings, players: [''] })
+      expect(game.getState().screen).toBe('room')
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
     it('stays on the list when that room filled, and refreshes it', async () => {
       const sendRoomBrowse = await browseMock()
       game.browseRooms()

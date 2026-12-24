@@ -1,7 +1,7 @@
 import type { PublicRoom, RoomErrorReason } from '@game/shared'
 import { getModeDefinition, getModeFlavor, isAvailableMode } from '@game/shared'
 import type { GameState } from '../game.js'
-import { joinPublicRoom, leaveBrowse, refreshRooms } from '../game.js'
+import { createRoom, joinPublicRoom, leaveBrowse } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
 import { errorMessage } from './lobby.js'
 import { goalSummary, perkPickLabel } from './screens.js'
@@ -18,19 +18,21 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
     <div class="screen browse-screen">
       <button class="quit-btn" id="browse-back-btn">← Back</button>
       <h1>incremen<span class="brand-t">T</span>al</h1>
-      <div class="browse-header">
-        <h2 class="browse-title">Public rooms</h2>
-        <button class="lobby-btn small" id="browse-refresh-btn" aria-label="Refresh the list">↻ Refresh</button>
-      </div>
+      <h2 class="browse-title">Public rooms</h2>
       <div class="browse-body" id="browse-body"></div>
     </div>
   `
 
   document.getElementById('browse-back-btn')!.addEventListener('click', leaveBrowse)
-  document.getElementById('browse-refresh-btn')!.addEventListener('click', refreshRooms)
-  // One listener for every row, so a list refresh needs no rewiring.
+  // One listener for the whole body, so a list refresh needs no rewiring.
   document.getElementById('browse-body')!.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.browse-join-btn')
+    const target = e.target as HTMLElement
+    const create = target.closest<HTMLButtonElement>('#browse-create-btn')
+    if (create) {
+      create.disabled = createRoom('public')
+      return
+    }
+    const btn = target.closest<HTMLButtonElement>('.browse-join-btn')
     const code = btn?.dataset.code
     if (!btn || !code) return
     btn.disabled = joinPublicRoom(code)
@@ -55,7 +57,8 @@ export function updateBrowseScreen(state: Readonly<GameState>): void {
 function renderList(rooms: readonly PublicRoom[] | null): string {
   if (rooms === null) return '<div class="spinner" id="browse-loading"></div>'
   if (rooms.length === 0) {
-    return `<p class="status-text" id="browse-empty">No public rooms right now.<br />Create a room and make it public to open one.</p>`
+    return `<p class="status-text" id="browse-empty">No public rooms right now.</p>
+      <button class="lobby-btn small" id="browse-create-btn">Create a public room</button>`
   }
   return `<ul class="browse-list" id="browse-list">${rooms.map(renderRow).join('')}</ul>`
 }
@@ -74,7 +77,7 @@ function renderRow({ code, host, settings }: PublicRoom): string {
     <li class="browse-room">
       <div class="browse-room-info">
         ${hostHtml}
-        <span class="browse-room-settings">${parts.map(escapeAttr).join(' · ')}</span>
+        <span class="browse-room-settings">${parts.map((p) => `<span class="browse-room-part">${escapeAttr(p)}</span>`).join(' · ')}</span>
       </div>
       <button class="lobby-btn small browse-join-btn" data-code="${escapeAttr(code)}" aria-label="Join ${host ? escapeAttr(host) : 'this room'}">Join</button>
     </li>`

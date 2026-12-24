@@ -34,6 +34,8 @@ export interface RoomCreateMessage {
   type: 'ROOM_CREATE'
   /** Player's chosen display name (may be empty). */
   name: string
+  /** Open the room public (Browse rooms' empty list); private when absent. */
+  visibility?: RoomVisibility
 }
 
 /** Sent by client to join an existing room by code. */

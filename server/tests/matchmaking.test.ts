@@ -478,6 +478,12 @@ describe('rooms', () => {
       expect(listPublicRooms()).toEqual([])
     })
 
+    it('opens a room public when asked', () => {
+      const res = createRoom(player('p1'), noop, 'public')
+      if (!res.ok) throw new Error('create failed')
+      expect(listPublicRooms().map((r) => r.code)).toEqual([res.room.code])
+    })
+
     it('lets the host switch a room public and back', () => {
       createRoom(player('p1'), noop)
       const open = updateRoomSettings('p1', { visibility: 'public' })

@@ -10,22 +10,22 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getModeDefinition, getModeFlavor } from '@game/shared'
 import type { PublicRoom, RoomErrorReason, RoomSettings } from '@game/shared'
 import type { GameState } from '../src/game.js'
+import { formatNumber } from '../src/ui/format-number.js'
 
 const browseRooms = vi.fn()
+const createRoom = vi.fn(() => true)
 const joinPublicRoom = vi.fn(() => true)
 const leaveBrowse = vi.fn()
-const refreshRooms = vi.fn()
 const updateRoomSettings = vi.fn()
 
 vi.mock('../src/game.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/game.js')>()),
   quickMatch: vi.fn(),
-  createRoom: vi.fn(),
+  createRoom,
   joinRoom: vi.fn(),
   browseRooms,
   joinPublicRoom,
   leaveBrowse,
-  refreshRooms,
   updateRoomSettings,
   getState: () => ({ playerName: '', roomError: null }),
   setPlayerName: vi.fn(),
@@ -143,9 +143,29 @@ describe('browse rooms screen (DOM)', () => {
     expect(joinPublicRoom).toHaveBeenCalledExactlyOnceWith('CCCCCC')
   })
 
-  it('says so when there are no public rooms', () => {
+  it('offers to create a public room when there are none', () => {
     renderBrowseScreen(browseState([]))
     expect(document.getElementById('browse-empty')!.textContent).toMatch(/No public rooms/u)
+    const create = document.getElementById('browse-create-btn') as HTMLButtonElement
+    create.click()
+    expect(createRoom).toHaveBeenCalledExactlyOnceWith('public')
+    expect(create.disabled).toBe(true)
+  })
+
+  it('formats a large target score', () => {
+    const goal = getModeDefinition('idler').goals.find((g) => g.type === 'target-score')!
+    renderBrowseScreen(
+      browseState([
+        {
+          code: 'AAAAAA',
+          host: 'A',
+          settings: settings({ goal: { ...goal, target: 30_000_000 } }),
+        },
+      ]),
+    )
+    const text = document.querySelector('.browse-room-settings')!.textContent
+    expect(text).toContain(`${formatNumber(30_000_000)} pts`)
+    expect(text).not.toContain('30000000')
   })
 
   it('explains a join that lost its room', () => {
@@ -164,11 +184,9 @@ describe('browse rooms screen (DOM)', () => {
     expect(joinBtn('AAAAAA').disabled).toBe(true)
   })
 
-  it('wires Back and Refresh', () => {
+  it('wires Back', () => {
     renderBrowseScreen(browseState([]))
-    document.getElementById('browse-refresh-btn')!.click()
     document.getElementById('browse-back-btn')!.click()
-    expect(refreshRooms).toHaveBeenCalledOnce()
     expect(leaveBrowse).toHaveBeenCalledOnce()
   })
 })
@@ -201,9 +219,9 @@ describe('room visibility (DOM)', () => {
     expect(document.getElementById('visibility-hint')!.textContent).toMatch(/Browse rooms/u)
   })
 
-  it('shows the guest the visibility without a picker', () => {
+  it('shows the guest no visibility row', () => {
     renderRoomScreen(roomState('public', false))
     expect(document.getElementById('visibility-chips')).toBeNull()
-    expect(document.getElementById('visibility-value')!.textContent).toMatch(/Public/u)
+    expect(document.getElementById('room-settings')!.textContent).not.toMatch(/Visibility/u)
   })
 })

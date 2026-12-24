@@ -159,9 +159,13 @@ export function sendQuickMatch(name: string): boolean {
 }
 
 /** Create a new room. Returns false if not connected. */
-export function sendRoomCreate(name: string): boolean {
+export function sendRoomCreate(name: string, visibility: RoomVisibility = 'private'): boolean {
   if (ws?.readyState !== WebSocket.OPEN) return false
-  const msg: RoomCreateMessage = { type: 'ROOM_CREATE', name }
+  const msg: RoomCreateMessage = {
+    type: 'ROOM_CREATE',
+    name,
+    ...(visibility === 'public' && { visibility }),
+  }
   ws.send(JSON.stringify(msg))
   return true
 }

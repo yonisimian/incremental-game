@@ -140,9 +140,13 @@ function openRoom(fields: Omit<Room, 'createdAt' | 'ttlTimer'>): Room {
 
 /**
  * Create a new room. The creator becomes the first player.
- * Default settings: the default mode and its default goal, private.
+ * Default settings: the default mode and its default goal, private unless asked.
  */
-export function createRoom(player: QueuedPlayer, onExpire: (room: Room) => void): CreateRoomResult {
+export function createRoom(
+  player: QueuedPlayer,
+  onExpire: (room: Room) => void,
+  visibility: RoomVisibility = 'private',
+): CreateRoomResult {
   if (playerRooms.has(player.id)) return { ok: false, reason: 'already_in_room' }
   if (rooms.size >= MAX_ROOMS) return { ok: false, reason: 'room_limit' }
 
@@ -154,7 +158,7 @@ export function createRoom(player: QueuedPlayer, onExpire: (room: Room) => void)
     goal: getDefaultGoal(DEFAULT_MODE),
     perkPick: clampPerkPick(getModeDefinition(DEFAULT_MODE), DEFAULT_PERK_PICK),
     lastPerks: null,
-    visibility: 'private',
+    visibility,
     onExpire,
   })
   console.info(`[room] created ${room.code} by ${player.id}`)

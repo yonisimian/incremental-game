@@ -140,7 +140,6 @@ test('ROOM-06 a host makes a room public and a second player joins it from Brows
   await listed.click()
   await expect(guest.page.locator('#room-code')).toHaveText(code)
   await expect(guest.page.locator('#room-waiting')).toBeVisible()
-  await expect(guest.page.locator('#visibility-value')).toContainText('Public')
   await expect(host.page.locator('.player-slot-name')).toHaveText(['Browse-A', 'Browse-B'])
   await startRoom(host)
   await Promise.all([waitForPlaying(host), waitForPlaying(guest)])

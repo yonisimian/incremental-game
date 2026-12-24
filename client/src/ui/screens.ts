@@ -29,6 +29,7 @@ import {
 } from '../game.js'
 import { connect } from '../network.js'
 import { app, escapeAttr } from './helpers.js'
+import { formatNumber } from './format-number.js'
 import { renderResignButton, syncResignButton } from './components.js'
 
 // ─── Shared Fragments ────────────────────────────────────────────────
@@ -271,7 +272,7 @@ function renderPlayerSlot(filled: boolean, label: string, tags: string[]): strin
   return `<div class="player-slot ${filled ? 'filled' : 'empty'}"><span class="player-slot-name">${label}</span>${tagsHtml}</div>`
 }
 
-/** What each visibility means, for the picker and the guest's read-only row. */
+/** The visibility picker's chip labels. */
 const VISIBILITY_LABELS: Record<RoomVisibility, string> = {
   private: '🔒 Private',
   public: '🌐 Public',
@@ -424,15 +425,11 @@ export function goalSummary(mode: GameMode, goal: GoalChoice): string {
   return detail ? `${label} · ${detail}` : label
 }
 
-function renderJoinerSettings({ mode, goal, perkPick, visibility }: RoomSettings): string {
+function renderJoinerSettings({ mode, goal, perkPick }: RoomSettings): string {
   const modeDef = getModeDefinition(mode)
   const perksLabel = perkPickLabel(mode, perkPick)
   return `
     <div class="room-settings" id="room-settings">
-      <div class="setting-row">
-        <span class="setting-label">Visibility</span>
-        <span class="setting-value" id="visibility-value">${VISIBILITY_LABELS[visibility]}</span>
-      </div>
       <div class="setting-row">
         <span class="setting-label">Mode</span>
         <span class="setting-value">${escapeAttr(getModeFlavor(modeDef).displayName)}</span>
@@ -455,7 +452,7 @@ function renderJoinerSettings({ mode, goal, perkPick, visibility }: RoomSettings
 
 /** Human-readable summary of a goal's tunable value, or '' if none. */
 function goalDetail(goal: GoalChoice): string {
-  if (goal.type === 'target-score') return `${goal.target} pts`
+  if (goal.type === 'target-score') return `${formatNumber(goal.target)} pts`
   if (goal.type === 'timed') return `${goal.durationSec}s`
   return ''
 }

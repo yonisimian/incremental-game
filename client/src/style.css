@@ -247,14 +247,6 @@ body {
   align-self: flex-start;
 }
 
-.browse-header {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 .browse-title {
   font-size: 1.2rem;
 }
@@ -309,6 +301,11 @@ body {
 .browse-room-settings {
   font-size: 0.85rem;
   color: var(--text-dim);
+}
+
+/* Wrap between the parts, never inside one. */
+.browse-room-part {
+  white-space: nowrap;
 }
 
 .browse-join-btn:disabled {

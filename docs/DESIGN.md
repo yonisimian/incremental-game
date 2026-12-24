@@ -67,7 +67,7 @@ A real-time head-to-head incremental game playable on any device via the browser
    Client → Server:
      ACTION_BATCH   { actions, seq }                 ← batched player actions
      QUICK_MATCH    { name }                          ← enter quick-match queue
-     ROOM_CREATE    { name }                          ← create a room (starts private)
+     ROOM_CREATE    { name, visibility? }             ← create a room (private unless asked)
      ROOM_JOIN      { code, name, fromBrowse? }       ← join room by 6-char code
      ROOM_BROWSE    {}                                ← list the public rooms (polled)
      ROOM_UPDATE    { mode?, goal?, perkPick?, visibility? } ← creator changes settings

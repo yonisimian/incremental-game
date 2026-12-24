@@ -443,6 +443,7 @@ export function handleServerMessage(msg: ServerMessage): void {
       state.roomPlayers = msg.players
       state.isRoomCreator = true
       state.roomError = null
+      state.publicRooms = null
       notify()
       break
     case 'ROOM_JOINED':
@@ -524,12 +525,13 @@ export function rematch(): void {
   notify()
 }
 
-/** Create a new room. */
-export function createRoom(): void {
-  if (state.screen !== 'lobby') return
-  if (!sendRoomCreate(state.playerName)) return // not connected
+/** Create a room (public from the browse screen). Returns whether the request went out. */
+export function createRoom(visibility: RoomVisibility = 'private'): boolean {
+  if (state.screen !== 'lobby' && state.screen !== 'browse') return false
+  if (!sendRoomCreate(state.playerName, visibility)) return false // not connected
   state.roomError = null
   // Screen will change to 'room' when ROOM_CREATED arrives
+  return true
 }
 
 /** Join an existing room by code. */
@@ -557,14 +559,6 @@ export function browseRooms(): void {
     if (state.screen === 'browse') sendRoomBrowse()
     else stopBrowsePoll()
   }, BROWSE_POLL_MS)
-  notify()
-}
-
-/** Ask for the public rooms again (the browse screen's Refresh button). */
-export function refreshRooms(): void {
-  if (state.screen !== 'browse') return
-  state.roomError = null
-  sendRoomBrowse()
   notify()
 }
 
