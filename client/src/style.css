@@ -198,6 +198,17 @@ body {
   color: var(--text-dim);
 }
 
+.lobby-btn.side-icon {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.lobby-btn.side-icon .btn-icon {
+  grid-row: span 2;
+}
+
 .join-room-row {
   display: flex;
   gap: 0.5rem;

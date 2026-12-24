@@ -29,7 +29,7 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
       <button class="quit-btn" id="browse-back-btn">← Back</button>
       <h1>incremen<span class="brand-t">T</span>al</h1>
       <div class="lobby-actions">
-        <button class="lobby-btn" id="create-room-btn">
+        <button class="lobby-btn side-icon" id="create-room-btn">
           <span class="btn-icon">➕</span>
           <span class="btn-label">Create Room</span>
           <span class="btn-desc">${CREATE_DESC}</span>
