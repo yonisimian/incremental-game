@@ -142,7 +142,7 @@ ModeDefinition (mechanics)          ModeFlavor (display)
    └─► Rooms        → every way into a room, on one screen:
        ├─► Create Room  → creates a room (private at first), receives a 6-char invite code
        ├─► Join         → enters a code to join an existing room
-       └─► Public rooms → lists the public rooms waiting for a player (host, mode, goal, perks;
+       └─► Room browser → lists the public rooms waiting for a player (host, goal, perks;
                           polled every 3 s while open) and joins one with a click
    Leaving a room (or its expiry) returns to the Rooms screen.
 

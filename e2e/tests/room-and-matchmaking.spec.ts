@@ -126,7 +126,7 @@ test('ROOM-06 a host makes a room public and a second player joins it from the l
   const guest = await players.create('Browse-B')
   await Promise.all([host.open(), guest.open()])
   const code = await createRoom(host, { type: 'timed', durationSec: 75 })
-  const listed = guest.page.locator(`.browse-join-btn[data-code="${code}"]`)
+  const listed = guest.page.locator(`button[data-code="${code}"]`)
 
   // A new room is private: the list doesn't show it.
   await expect(host.page.locator('[data-visibility="private"]')).toHaveClass(/selected/u)

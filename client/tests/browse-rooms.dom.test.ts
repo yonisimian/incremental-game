@@ -73,7 +73,7 @@ function browseState(
 
 const rows = () => [...document.querySelectorAll<HTMLElement>('.browse-room')]
 const joinBtn = (code: string) =>
-  document.querySelector<HTMLButtonElement>(`.browse-join-btn[data-code="${code}"]`)!
+  document.querySelector<HTMLButtonElement>(`#browse-list button[data-code="${code}"]`)!
 
 describe('lobby (DOM)', () => {
   it('opens the Rooms screen from its button', () => {
@@ -97,14 +97,18 @@ describe('rooms screen (DOM)', () => {
   it('joins by a six-character code, by button and by Enter', () => {
     renderBrowseScreen(browseState(null))
     const input = document.getElementById('room-code-input') as HTMLInputElement
+    const join = document.getElementById('join-room-btn') as HTMLButtonElement
+    expect(join.disabled).toBe(true)
     input.value = 'abc'
     input.dispatchEvent(new Event('input'))
-    document.getElementById('join-room-btn')!.click()
+    expect(join.disabled).toBe(true)
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     expect(joinRoom).not.toHaveBeenCalled()
     input.value = 'abc-de2'
     input.dispatchEvent(new Event('input'))
     expect(input.value).toBe('ABCDE2')
-    document.getElementById('join-room-btn')!.click()
+    expect(join.disabled).toBe(false)
+    join.click()
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
     expect(joinRoom).toHaveBeenCalledTimes(2)
     expect(joinRoom).toHaveBeenCalledWith('ABCDE2')
@@ -124,7 +128,7 @@ describe('rooms screen (DOM)', () => {
     expect(rows()).toHaveLength(0)
   })
 
-  it('lists each room with its host, mode, goal and perks', () => {
+  it('lists each room with its host, goal and perks', () => {
     renderBrowseScreen(
       browseState([
         { code: 'AAAAAA', host: 'Alice', settings: settings() },
@@ -139,7 +143,8 @@ describe('rooms screen (DOM)', () => {
     const modeName = getModeFlavor(getModeDefinition('idler')).displayName
     expect(alice.querySelector('.browse-room-host')!.textContent).toBe('Alice')
     const details = alice.querySelector('.browse-room-settings')!.textContent
-    expect(details).toContain(modeName)
+    // The only mode loaded, so naming it tells rooms apart from nothing.
+    expect(details).not.toContain(modeName)
     expect(details).toContain(timed().label)
     expect(details).toContain('90s')
     expect(details).toContain('Perks: Pick 1 of 3')
@@ -194,6 +199,16 @@ describe('rooms screen (DOM)', () => {
     // Only the count moved (a private room opened): still redrawn.
     updateBrowseScreen(browseState([], null, 4))
     expect(count()).toBe(`4/${MAX_ROOMS}`)
+  })
+
+  it('disables Create Room while the server is full', () => {
+    renderBrowseScreen(browseState([], null, MAX_ROOMS))
+    const btn = document.getElementById('create-room-btn') as HTMLButtonElement
+    expect(btn.disabled).toBe(true)
+    expect(btn.querySelector('.btn-desc')!.textContent).toMatch(/full/u)
+    updateBrowseScreen(browseState([], null, MAX_ROOMS - 1))
+    expect(btn.disabled).toBe(false)
+    expect(btn.querySelector('.btn-desc')!.textContent).not.toMatch(/full/u)
   })
 
   it('formats a large target score', () => {
@@ -262,7 +277,7 @@ describe('room visibility (DOM)', () => {
     renderRoomScreen(roomState('private'))
     updateRoomScreen(roomState('public'))
     expect(chip('public').classList.contains('selected')).toBe(true)
-    expect(document.getElementById('visibility-hint')!.textContent).toMatch(/Public rooms/u)
+    expect(document.getElementById('visibility-hint')!.textContent).toMatch(/room browser/u)
   })
 
   it('shows the guest no visibility row', () => {

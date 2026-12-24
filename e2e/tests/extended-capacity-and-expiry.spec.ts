@@ -13,7 +13,7 @@ test('EXT-03 @extended room expires after its ten-game-minute TTL', async ({ pla
   })
 })
 
-test('EXT-04 @extended room capacity updates diagnostics and rejects room 21', async ({
+test('EXT-04 @extended room capacity updates diagnostics and blocks room 21', async ({
   players,
 }) => {
   test.setTimeout(extendedTimeout(600_000))
@@ -32,8 +32,10 @@ test('EXT-04 @extended room capacity updates diagnostics and rejects room 21', a
   const overflow = await players.create('Capacity-Overflow')
   await overflow.open()
   await openRooms(overflow.page)
-  await overflow.page.locator('#create-room-btn').click()
-  await expect(overflow.page.locator('#browse-error')).toContainText('Server is busy')
+  // The server's refusal of room 21 is covered in matchmaking.test.ts.
+  const create = overflow.page.locator('#create-room-btn')
+  await expect(create).toBeDisabled()
+  await expect(create).toContainText('The server is full')
 })
 
 test('EXT-05 @extended connection remains usable across multiple heartbeat cycles', async ({

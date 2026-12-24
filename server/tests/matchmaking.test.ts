@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
-import { MAX_TARGET_SCORE, RANDOM_GOAL } from '@game/shared'
+import { MAX_ROOMS, MAX_TARGET_SCORE, RANDOM_GOAL } from '@game/shared'
 
 function mockWs(): WebSocket {
   return { readyState: 1, send: vi.fn() } as unknown as WebSocket
@@ -214,6 +214,12 @@ describe('rooms', () => {
     expect(res.ok).toBe(false)
     if (res.ok) return
     expect(res.reason).toBe('already_in_room')
+  })
+
+  it('refuses a room past the cap', () => {
+    for (let i = 0; i < MAX_ROOMS; i += 1) createRoom(player(`p${i}`), noop)
+    expect(createRoom(player('extra'), noop)).toEqual({ ok: false, reason: 'room_limit' })
+    expect(getRoomCount()).toBe(MAX_ROOMS)
   })
 
   it('joins a room by code and keeps the full room waiting for its host', () => {

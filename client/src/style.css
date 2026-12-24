@@ -175,6 +175,15 @@ body {
   background: rgba(56, 189, 248, 0.08);
 }
 
+.lobby-btn:disabled,
+.lobby-btn:disabled:hover {
+  cursor: default;
+  opacity: 0.6;
+  border-color: var(--border);
+  background: var(--surface);
+  transform: none;
+}
+
 .lobby-btn .btn-icon {
   font-size: 1.5rem;
 }
@@ -351,11 +360,6 @@ body {
 /* Wrap between the parts, never inside one. */
 .browse-room-part {
   white-space: nowrap;
-}
-
-.browse-join-btn:disabled {
-  cursor: default;
-  opacity: 0.6;
 }
 
 /* ─── Room Screen ──────────────────────────────────────────────────── */

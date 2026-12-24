@@ -291,7 +291,7 @@ function renderVisibilityRow(visibility: RoomVisibility): string {
     .join('')
   const hint =
     visibility === 'public'
-      ? 'Listed under Public rooms — anyone can join'
+      ? 'Listed in the room browser — anyone can join'
       : 'Only players with the code or link can join'
   return `
       <div class="setting-row">

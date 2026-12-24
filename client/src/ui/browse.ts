@@ -1,5 +1,11 @@
 import type { PublicRoom } from '@game/shared'
-import { MAX_ROOMS, getModeDefinition, getModeFlavor, isAvailableMode } from '@game/shared'
+import {
+  MAX_ROOMS,
+  getAvailableModes,
+  getModeDefinition,
+  getModeFlavor,
+  isAvailableMode,
+} from '@game/shared'
 import type { GameState } from '../game.js'
 import { createRoom, joinPublicRoom, joinRoom, leaveBrowse } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
@@ -8,11 +14,14 @@ import { goalSummary, perkPickLabel } from './screens.js'
 
 // ─── Rooms Screen ────────────────────────────────────────────────────
 
+const CREATE_DESC = 'Choose your settings, invite a friend'
+const CREATE_FULL_DESC = 'The server is full — try again soon'
+
 /**
  * Every way into a room: create one, join by code, or pick a public room from
  * the list, which a poll refreshes while the screen is open (see `openBrowse`).
- * Each row shows what a player needs to choose — host, mode, goal, perks — and
- * a Join button.
+ * Each row shows what a player needs to choose — host, goal, perks (and the
+ * mode, once there are several) — and a Join button.
  */
 export function renderBrowseScreen(state: Readonly<GameState>): void {
   app.innerHTML = `
@@ -21,8 +30,9 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
       <h1>incremen<span class="brand-t">T</span>al</h1>
       <div class="lobby-actions">
         <button class="lobby-btn" id="create-room-btn">
+          <span class="btn-icon">➕</span>
           <span class="btn-label">Create Room</span>
-          <span class="btn-desc">Choose your settings, invite a friend</span>
+          <span class="btn-desc">${CREATE_DESC}</span>
         </button>
         <div class="join-room-row">
           <input
@@ -34,13 +44,13 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
             maxlength="6"
             autocomplete="off"
           />
-          <button class="lobby-btn small" id="join-room-btn">Join</button>
+          <button class="lobby-btn small" id="join-room-btn" disabled>Join</button>
         </div>
       </div>
       <div class="browse-error-slot" id="browse-error-slot"></div>
       <section class="browse-panel" aria-labelledby="browse-title">
         <div class="browse-panel-head">
-          <h2 class="browse-title" id="browse-title">Public rooms</h2>
+          <h2 class="browse-title" id="browse-title">Room browser</h2>
           <span class="browse-count" id="browse-count" title="Rooms open, out of the server's limit"></span>
         </div>
         <div class="browse-body" id="browse-body"></div>
@@ -54,21 +64,23 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
   })
 
   const codeInput = document.getElementById('room-code-input') as HTMLInputElement
+  const joinBtn = document.getElementById('join-room-btn') as HTMLButtonElement
   const joinByCode = (): void => {
     const code = codeInput.value.trim()
     if (code.length === 6) joinRoom(code)
   }
   codeInput.addEventListener('input', () => {
     codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z2-9]/g, '')
+    joinBtn.disabled = codeInput.value.length !== 6
   })
   codeInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') joinByCode()
   })
-  document.getElementById('join-room-btn')!.addEventListener('click', joinByCode)
+  joinBtn.addEventListener('click', joinByCode)
 
   // One listener for the whole list, so a refresh needs no rewiring.
   document.getElementById('browse-body')!.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.browse-join-btn')
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-code]')
     const code = btn?.dataset.code
     if (!btn || !code) return
     btn.disabled = joinPublicRoom(code)
@@ -83,8 +95,16 @@ export function updateBrowseScreen(state: Readonly<GameState>): void {
   const body = document.getElementById('browse-body')
   if (!errorSlot || !body) return
   const reason = state.roomError ?? ''
-  // A create that failed can be tried again.
-  if (reason) (document.getElementById('create-room-btn') as HTMLButtonElement).disabled = false
+  const create = document.getElementById('create-room-btn') as HTMLButtonElement
+  const full = state.publicRooms !== null && state.serverActiveRooms >= MAX_ROOMS
+  if (full !== (create.dataset.full === 'true')) {
+    create.dataset.full = String(full)
+    create.disabled = full
+    create.querySelector('.btn-desc')!.textContent = full ? CREATE_FULL_DESC : CREATE_DESC
+  } else if (reason && !full) {
+    // A create that failed can be tried again.
+    create.disabled = false
+  }
   if (errorSlot.dataset.reason !== reason) {
     errorSlot.dataset.reason = reason
     errorSlot.innerHTML = reason
@@ -112,9 +132,11 @@ function renderRow({ code, host, settings }: PublicRoom): string {
   const { mode, goal, perkPick } = settings
   // A mode this client can't show (deploy skew) can't be played from here either.
   if (!isAvailableMode(mode)) return ''
-  const modeName = getModeFlavor(getModeDefinition(mode)).displayName
   const perks = perkPickLabel(mode, perkPick)
-  const parts = [modeName, goalSummary(mode, goal), ...(perks ? [`Perks: ${perks}`] : [])]
+  // The mode only tells rooms apart once there is more than one.
+  const modeName =
+    getAvailableModes().length > 1 ? [getModeFlavor(getModeDefinition(mode)).displayName] : []
+  const parts = [...modeName, goalSummary(mode, goal), ...(perks ? [`Perks: ${perks}`] : [])]
   const hostHtml = host
     ? `<span class="browse-room-host">${escapeAttr(host)}</span>`
     : '<span class="browse-room-host unnamed">Unnamed host</span>'
@@ -124,6 +146,6 @@ function renderRow({ code, host, settings }: PublicRoom): string {
         ${hostHtml}
         <span class="browse-room-settings">${parts.map((p) => `<span class="browse-room-part">${escapeAttr(p)}</span>`).join(' · ')}</span>
       </div>
-      <button class="lobby-btn small browse-join-btn" data-code="${escapeAttr(code)}" aria-label="Join ${host ? escapeAttr(host) : 'this room'}">Join</button>
+      <button class="lobby-btn small" data-code="${escapeAttr(code)}" aria-label="Join ${host ? escapeAttr(host) : 'this room'}">Join</button>
     </li>`
 }
