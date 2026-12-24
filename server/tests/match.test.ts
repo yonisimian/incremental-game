@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Mock } from 'vitest'
 import type WebSocket from 'ws'
 import type { AttackDefinition, Goal, ModeDefinition, UpgradeDefinition } from '@game/shared'
 import {
@@ -15,6 +16,8 @@ import {
   getModeDefinition,
   getUpgradeNextCost,
   NEUTRAL_COST_FACTORS,
+  RECONNECT_GRACE_SEC,
+  SEAT_REPLACED_CLOSE_CODE,
   registerMode,
   resourceStealAmount,
   validateModeDefinition,
@@ -898,41 +901,198 @@ describe('Match', () => {
     })
   })
 
-  // ── Forfeit ──────────────────────────────────────────────────────
+  // ── Disconnect, reconnect grace and resume ──────────────────────
 
-  describe('forfeit', () => {
-    it('awards victory to the remaining player on disconnect', () => {
-      const m = enterPlaying()
-      m.handleDisconnect('p1')
+  describe('disconnect and resume', () => {
+    const GRACE_MS = RECONNECT_GRACE_SEC * 1000
+    const LONG_GOAL = { type: 'timed', label: 'Timed', durationSec: 120 } satisfies Goal
 
-      const p2End = sentOfType(ws2, 'ROUND_END')[0]
-      expect(p2End.winner).toBe('player')
-      expect(p2End.reason).toBe('forfeit')
-    })
+    /** A round that outlasts a grace, so the clock can't end it first. */
+    function enterLongRound() {
+      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', LONG_GOAL)
+      m.start()
+      vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
+      return m
+    }
 
-    it('reports the elapsed time to the remaining player', () => {
-      const m = enterPlaying()
-      vi.advanceTimersByTime(10_000)
-      m.handleDisconnect('p1')
-      expect(sentOfType(ws2, 'ROUND_END')[0].durationSec).toBeCloseTo(10, 0)
-    })
-
-    it('fires the onEnd callback on forfeit', () => {
+    it('holds the seat and tells the opponent, without ending the round', () => {
       const m = enterPlaying()
       const cb = vi.fn()
       m.onEnd(cb)
-      m.handleDisconnect('p1')
+      m.handleDisconnect('p1', ws1)
 
+      expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(0)
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION')).toEqual([
+        { type: 'OPPONENT_CONNECTION', connected: false, graceSec: RECONNECT_GRACE_SEC },
+      ])
+      expect(cb).not.toHaveBeenCalled()
+    })
+
+    it('keeps the away player producing while the round runs on', () => {
+      const m = enterPlaying()
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      const before = latestUpdate(ws2).opponent.score!
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(5000)
+      expect(latestUpdate(ws2).opponent.score!).toBeGreaterThan(before)
+      expect(latestUpdate(ws2).timeLeft).toBeLessThan(ROUND_DURATION_SEC - 4)
+    })
+
+    it('forfeits to the remaining player when the grace runs out', () => {
+      const m = enterPlaying()
+      const cb = vi.fn()
+      m.onEnd(cb)
+      m.handleDisconnect('p1', ws1)
+
+      vi.advanceTimersByTime(GRACE_MS - 1)
+      expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(0)
+      vi.advanceTimersByTime(1)
+      const p2End = sentOfType(ws2, 'ROUND_END')[0]
+      expect(p2End.winner).toBe('player')
+      expect(p2End.reason).toBe('forfeit')
       expect(cb).toHaveBeenCalledOnce()
     })
 
-    it('does nothing if already ended', () => {
+    it('reports the elapsed time, grace included, on a forfeit', () => {
+      const m = enterLongRound()
+      vi.advanceTimersByTime(10_000)
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(GRACE_MS)
+      expect(sentOfType(ws2, 'ROUND_END')[0].durationSec).toBeCloseTo(10 + RECONNECT_GRACE_SEC, 0)
+    })
+
+    it('ends the round normally when time runs out during the grace', () => {
+      const m = enterPlaying()
+      vi.advanceTimersByTime((ROUND_DURATION_SEC - 5) * 1000)
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(GRACE_MS)
+      const ends = sentOfType(ws2, 'ROUND_END')
+      expect(ends).toHaveLength(1)
+      expect(ends[0].reason).toBe('complete')
+      expect(m.resume(m.getSeatTokens()[0], createMockWs()).kind).toBe('ended')
+    })
+
+    it('hands the seat back within the grace, with the round and a fresh snapshot', () => {
+      const m = enterLongRound()
+      m.handleMessage('p1', clickMsg(3))
+      vi.advanceTimersByTime(2000)
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(3000)
+
+      const ws3 = createMockWs()
+      const [t1] = m.getSeatTokens()
+      expect(m.resume(t1, ws3)).toEqual({ kind: 'resumed', playerId: 'p1', replaced: null })
+
+      const resumed = sentOfType(ws3, 'MATCH_RESUMED')[0]
+      expect(resumed).toMatchObject({
+        matchId: m.id,
+        seatToken: t1,
+        config: { mode: 'idler', goal: LONG_GOAL },
+        ackSeq: 3,
+        countdownSec: 0,
+      })
+      const snapshot = latestUpdate(ws3)
+      expect(snapshot.ackSeq).toBe(3)
+      expect(snapshot.player.score).toBeGreaterThan(0)
+      expect(snapshot.timeLeft).toBeLessThan(LONG_GOAL.durationSec - 4)
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION').at(-1)).toEqual({
+        type: 'OPPONENT_CONNECTION',
+        connected: true,
+      })
+
+      // Back for good: the grace no longer forfeits, and play goes on over the new socket.
+      vi.advanceTimersByTime(GRACE_MS)
+      expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(0)
+      m.handleMessage('p1', clickMsg(4))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      expect(latestUpdate(ws3).ackSeq).toBe(4)
+    })
+
+    it('keeps the feed events of an away player for their resume', () => {
+      const m = enterLongRound()
+      m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+      m.handleMessage('p1', buyMsg('e-se-mr', 1))
+      m.handleMessage('p1', buyMsg('e-se-mr-ps', 2))
+      m.handleMessage('p1', buyMsg('e-se-p', 3))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      m.handleDisconnect('p1', ws1)
+
+      m.grantResourcesForTest('p2', UNLOCK_FUNDS)
+      m.handleMessage('p2', buyMsg('e-se-mr', 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 3)
+
+      const ws3 = createMockWs()
+      m.resume(m.getSeatTokens()[0], ws3)
+      expect(latestUpdate(ws3).opponent.purchases).toHaveLength(1)
+    })
+
+    it('takes the seat from a live socket, whose later close is ignored', () => {
+      const m = enterLongRound()
+      const ws3 = createMockWs()
+      expect(m.resume(m.getSeatTokens()[0], ws3)).toEqual({
+        kind: 'resumed',
+        playerId: 'p1',
+        replaced: ws1,
+      })
+      expect((ws1 as unknown as { close: Mock }).close).toHaveBeenCalledWith(
+        SEAT_REPLACED_CLOSE_CODE,
+        expect.any(String),
+      )
+      // The opponent never saw a drop, so they hear nothing of it either.
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION')).toHaveLength(0)
+
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(GRACE_MS)
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION')).toHaveLength(0)
+      expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(0)
+    })
+
+    it('tells a resuming player that their opponent is still away', () => {
+      const m = enterPlaying()
+      m.handleDisconnect('p2', ws2)
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(10_000)
+      const ws3 = createMockWs()
+      m.resume(m.getSeatTokens()[0], ws3)
+      const away = sentOfType(ws3, 'OPPONENT_CONNECTION')[0]
+      expect(away.connected).toBe(false)
+      expect(away.graceSec).toBeCloseTo(RECONNECT_GRACE_SEC - 10, 1)
+    })
+
+    it('refuses an unknown token, and a seat that forfeited', () => {
+      const m = enterPlaying()
+      expect(m.resume('not-a-seat', createMockWs()).kind).toBe('invalid')
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(GRACE_MS)
+      expect(m.resume(m.getSeatTokens()[0], createMockWs()).kind).toBe('invalid')
+      // The winner can still come back for their result.
+      const ws3 = createMockWs()
+      expect(m.resume(m.getSeatTokens()[1], ws3).kind).toBe('ended')
+      expect(sentOfType(ws3, 'ROUND_END')[0].reason).toBe('forfeit')
+    })
+
+    it('hands back the round and its result when it ended while away', () => {
+      const m = enterPlaying()
+      m.handleDisconnect('p1', ws1)
+      m.handleMessage('p2', JSON.stringify({ type: 'QUIT' }))
+      const ws3 = createMockWs()
+      expect(m.resume(m.getSeatTokens()[0], ws3).kind).toBe('ended')
+      expect(sentOfType(ws3, 'MATCH_RESUMED')[0].matchId).toBe(m.id)
+      expect(sentOfType(ws3, 'ROUND_END')[0]).toMatchObject({ winner: 'player', reason: 'quit' })
+    })
+
+    it('refuses the bot seat', () => {
+      const m = enterPlayingVsBot()
+      expect(m.resume(m.getSeatTokens()[1], createMockWs()).kind).toBe('invalid')
+    })
+
+    it('does nothing once the round has ended', () => {
       const m = enterPlaying()
       vi.advanceTimersByTime(ROUND_DURATION_SEC * 1000) // round ends
-      m.handleDisconnect('p1') // should not throw or send extra messages
+      m.handleDisconnect('p1', ws1)
 
-      // Only one ROUND_END per player
       expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(1)
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION')).toHaveLength(0)
     })
   })
 
@@ -2812,9 +2972,10 @@ describe('Match', () => {
 
       /**
        * p3 as Drum Accord: one-sided, open 10s, giving the partner 3 clicks/s.
-       * `gateClicks` starts players without the click unlock.
+       * `gateClicks` starts players without the click unlock; `prepareSec`
+       * delays the window's opening after activation.
        */
-      function withDrums(body: () => void, gateClicks = false) {
+      function withDrums(body: () => void, gateClicks = false, prepareSec = 0) {
         const base = getModeDefinition('idler')
         const patched = withActiveTradeRoute()
         const drums: ModeDefinition = {
@@ -2827,6 +2988,7 @@ describe('Match', () => {
               ? {
                   ...p,
                   mutual: false,
+                  ...(prepareSec > 0 ? { prepareTimeSec: prepareSec } : {}),
                   durationSec: GIFT_WINDOW_SEC,
                   effects: [{ type: 'partnerAutoClick', clicksPerSec: CLICKS_PER_SEC }],
                 }
@@ -2890,6 +3052,45 @@ describe('Match', () => {
           expect(latestUpdate(ws2).incomingAutoClicksPerSec).toBeUndefined()
           expect(latestUpdate(ws2).opponent.pactWindows).toBeUndefined()
         })
+      })
+
+      it('prepares before the window opens: nothing granted or revealed until it does', () => {
+        const PREPARE_SEC = 2
+        withDrums(
+          () => {
+            const m = enterPlaying()
+            armSigner(m)
+            vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+            const click = p2ClickWorth(m, 2)
+            const passive = p2GainOver('r0')
+
+            m.handleMessage('p1', activatePactMsg('p3', 3))
+            vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+            const signer = latestUpdate(ws1).player
+            const window = signer.activePacts![0]
+            const gameSec = signer.meta.gameSec as number
+            // Stamped at activation: opening after the preparation, the rest after the window.
+            expect(window.opensAtSec).toBeGreaterThan(gameSec)
+            expect(window.expiresAtSec - window.opensAtSec).toBe(GIFT_WINDOW_SEC)
+            expect(signer.cooldowns).toEqual([
+              { kind: 'pact', id: 'p3', untilSec: window.expiresAtSec + REST_SEC },
+            ])
+            // Preparing: no gift, and nothing reaches the partner yet.
+            expect(p2GainOver('r0')).toBeCloseTo(passive, 6)
+            expect(latestUpdate(ws2).incomingAutoClicksPerSec).toBeUndefined()
+            expect(latestUpdate(ws2).opponent.pacts).toBeUndefined()
+            expect(latestUpdate(ws2).opponent.pactWindows).toBeUndefined()
+
+            vi.advanceTimersByTime(PREPARE_SEC * 1000)
+            // Open: the gift flows and the partner sees the treaty.
+            const gift = p2GainOver('r0') - passive
+            expect(gift).toBeCloseTo(click * CLICKS_PER_SEC * (BROADCAST_INTERVAL_MS / 1000), 6)
+            expect(latestUpdate(ws2).opponent.pacts).toEqual(['p3'])
+            expect(latestUpdate(ws2).opponent.pactWindows).toEqual([window])
+          },
+          false,
+          PREPARE_SEC,
+        )
       })
 
       it('judges both gifts on the same instant, so simultaneous windows pay the same', () => {

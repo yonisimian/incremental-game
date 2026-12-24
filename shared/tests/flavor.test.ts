@@ -1472,13 +1472,25 @@ describe('validateModeDefinition — negative tests', () => {
   it('throws for any activation field on a passive pact', () => {
     for (const patch of [
       { activationCost: { r0: { baseCost: 1 } } },
+      { prepareTimeSec: 5 },
       { durationSec: 5 },
       { cooldownSec: 5 },
     ]) {
       expect(() => {
         validateModeDefinition('test', defWithPact({ id: 'p0', kind: 'passive', ...patch }))
-      }).toThrow(/passive pact 'p0' declares activationCost\/durationSec\/cooldownSec/)
+      }).toThrow(
+        /passive pact 'p0' declares activationCost\/prepareTimeSec\/durationSec\/cooldownSec/,
+      )
     }
+  })
+
+  it('throws for a negative prepare time on an active pact, and accepts zero', () => {
+    expect(() => {
+      validateModeDefinition('test', defWithPact({ id: 'p0', kind: 'active', prepareTimeSec: -1 }))
+    }).toThrow(/active pact 'p0' has a negative prepareTimeSec/)
+    expect(() => {
+      validateModeDefinition('test', defWithPact({ id: 'p0', kind: 'active', prepareTimeSec: 0 }))
+    }).not.toThrow()
   })
 
   it('throws for a non-positive duration or cooldown on an active pact', () => {

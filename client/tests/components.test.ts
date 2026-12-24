@@ -385,7 +385,7 @@ describe('attackPanel', () => {
     expect(html).toContain('disabled')
     expect(html).toContain('attack-status--blocked')
     expect(html).toContain(
-      `<span class="attack-cost-part">${formatNumber(held)}/${formatNumber(a0WoodCost)} `,
+      `<span class="attack-cost-part" data-covers="r0:${a0WoodCost}"><span data-counter="own:r0">${formatNumber(held)}</span>/${formatNumber(a0WoodCost)} `,
     )
   })
 
@@ -403,10 +403,12 @@ describe('attackPanel', () => {
         upgrades: { [panelUpgrade.id]: 1, [a1Upgrade.id]: 1 },
       }),
     )
-    const met = `${formatNumber(cost.r0)}/${formatNumber(cost.r0)} `
-    const short = `${formatNumber(cost.r1 - 1)}/${formatNumber(cost.r1)} `
-    expect(html).toContain(`<span class="attack-cost-part attack-cost-part--met">${met}`)
-    expect(html).toContain(`<span class="attack-cost-part">${short}`)
+    const met = `<span data-counter="own:r0">${formatNumber(cost.r0)}</span>/${formatNumber(cost.r0)} `
+    const short = `<span data-counter="own:r1">${formatNumber(cost.r1 - 1)}</span>/${formatNumber(cost.r1)} `
+    expect(html).toContain(
+      `<span class="attack-cost-part" data-covers="r0:${cost.r0}" data-met>${met}`,
+    )
+    expect(html).toContain(`<span class="attack-cost-part" data-covers="r1:${cost.r1}">${short}`)
   })
 
   it('shows a countdown while an activation is preparing', () => {

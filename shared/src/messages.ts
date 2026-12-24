@@ -131,7 +131,21 @@ export interface RematchMessage {
   seatToken: string
 }
 
+/**
+ * Sent by a client that lost its connection mid-match (a reload, a dropped
+ * network) to take its seat back. Answered with `MATCH_RESUMED` (or, during
+ * the perk pick, `PERK_OFFER`; after the round, its `ROUND_END`), else
+ * `RESUME_FAILED`.
+ */
+export interface ResumeMessage {
+  type: 'RESUME'
+  matchId: string
+  /** The seat token from the match's `PERK_OFFER` / `ROUND_START`. */
+  seatToken: string
+}
+
 export type ClientMessage =
+  | ResumeMessage
   | ActionBatchMessage
   | QuickMatchMessage
   | RoomCreateMessage
@@ -417,12 +431,55 @@ export interface PerkOfferMessage {
   preselected: string[]
   /** Seconds to pick in. */
   deadlineSec: number
+  /** This player already confirmed `preselected` (a resumed pick); absent otherwise. */
+  confirmed?: boolean
 }
 
 /** Sent when the opponent has confirmed their perks — never which ones. */
 export interface PerkReadyMessage {
   type: 'PERK_READY'
 }
+
+/**
+ * The answer to a `RESUME` once the round is under way (countdown or play):
+ * what `ROUND_START` carries, plus where the round is. A `STATE_UPDATE`
+ * follows at once with the player's state — or, when the round ended while
+ * they were away, their `ROUND_END`.
+ */
+export interface MatchResumedMessage extends Omit<RoundStartMessage, 'type'> {
+  type: 'MATCH_RESUMED'
+  /**
+   * The last action batch the server took from this seat. The client numbers
+   * its next batches from here, dropping whatever it predicted but never got
+   * acknowledged.
+   */
+  ackSeq: number
+  /** Whole seconds of countdown left; 0 once the round is running. */
+  countdownSec: number
+}
+
+/** The `RESUME` came too late (the seat was forfeited, the match is gone) or named no seat. */
+export interface ResumeFailedMessage {
+  type: 'RESUME_FAILED'
+}
+
+/**
+ * The opponent's connection changed mid-match: it dropped, and their seat is
+ * held for `graceSec` before they forfeit, or they came back.
+ */
+export interface OpponentConnectionMessage {
+  type: 'OPPONENT_CONNECTION'
+  connected: boolean
+  /** While disconnected: game seconds left before they forfeit. */
+  graceSec?: number
+}
+
+/**
+ * The close code the server ends a socket with when another connection took
+ * its seat (the same match resumed from a duplicated tab). The replaced client
+ * must not resume again, or the two would take the seat back and forth.
+ */
+export const SEAT_REPLACED_CLOSE_CODE = 4000
 
 /** Why the round ended. */
 export type RoundEndReason = 'complete' | 'safety-cap' | 'quit' | 'forfeit'
@@ -570,6 +627,9 @@ export interface ServerStatusMessage {
 export type ServerMessage =
   | StateUpdateMessage
   | RoundStartMessage
+  | MatchResumedMessage
+  | ResumeFailedMessage
+  | OpponentConnectionMessage
   | PerkOfferMessage
   | PerkReadyMessage
   | RoundEndMessage

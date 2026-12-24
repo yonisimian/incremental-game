@@ -2201,6 +2201,33 @@ kbd {
   color: var(--accent);
 }
 
+/* An attack's or active pact's prepare time, duration and cooldown, always shown. */
+.timing-chips {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.1rem;
+}
+
+.timing-chip {
+  padding: 0 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--text-muted, var(--text));
+}
+
+/* An upgrade moved this timing off the authored value — the stat line's accent. */
+.timing-chip--changed {
+  border-color: var(--accent);
+  font-weight: 600;
+  color: var(--accent);
+}
+
 .attack-status--preparing {
   color: var(--gold);
 }
@@ -2234,7 +2261,7 @@ kbd {
 }
 
 /* Gold, like the affordable price row: covered currencies light up as you save. */
-.attack-cost-part--met {
+.attack-cost-part[data-met] {
   color: var(--gold);
 }
 
@@ -2482,6 +2509,16 @@ kbd {
   font-weight: 600;
 }
 
+/* Signed; the window has not opened yet. */
+.pact-status--preparing {
+  color: var(--gold);
+}
+
+.pact-btn.preparing {
+  border-color: var(--gold);
+  opacity: 1;
+}
+
 /* The window is open. */
 .pact-status--active {
   color: var(--success);
@@ -2505,6 +2542,11 @@ kbd {
 .pact-status--blocked {
   font-weight: 400;
   color: var(--text-muted, var(--text));
+}
+
+/* As on the attack card: a covered currency lights up as you save. */
+.pact-cost-part[data-met] {
+  color: var(--gold);
 }
 
 .generator-card {

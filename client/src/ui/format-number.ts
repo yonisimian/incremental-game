@@ -187,6 +187,11 @@ export function formatDecimal(value: number, maxDecimals = 2): string {
   return applyDecimalSeparator(text, current.decimalSeparator)
 }
 
+/** Seconds at one decimal, trailing zeros trimmed (`6s`, `7.5s`). */
+export function formatSec(sec: number): string {
+  return `${formatDecimal(sec, 1)}s`
+}
+
 /** Format a multiplier (`1.25`, `3`) — {@link formatDecimal} at two places. */
 export function formatMultiplier(value: number): string {
   return formatDecimal(value, 2)

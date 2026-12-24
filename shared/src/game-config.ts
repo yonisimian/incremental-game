@@ -64,6 +64,16 @@ export const MAX_CPS = 20
 /** Ping interval for WebSocket keepalive (ms). */
 export const HEARTBEAT_INTERVAL_MS = 30_000
 
+// ─── Reconnect ───────────────────────────────────────────────────────
+
+/**
+ * How long the server holds a player's seat after their connection drops
+ * mid-match (a reload, a phone suspending the tab, a network blip) before they
+ * forfeit. The round keeps running meanwhile; coming back within it resumes
+ * the match.
+ */
+export const RECONNECT_GRACE_SEC = 30
+
 // ─── Rooms ───────────────────────────────────────────────────────────
 
 /** Maximum number of active rooms the server will host simultaneously. */
