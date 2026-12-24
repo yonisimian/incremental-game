@@ -45,6 +45,11 @@ export interface RoomJoinMessage {
   name: string
 }
 
+/** Sent while the browse screen is open: asks for the public rooms (`ROOM_LIST`). */
+export interface RoomBrowseMessage {
+  type: 'ROOM_BROWSE'
+}
+
 /** Sent by the room creator to change settings. */
 export interface RoomUpdateMessage {
   type: 'ROOM_UPDATE'
@@ -52,6 +57,8 @@ export interface RoomUpdateMessage {
   goal?: GoalChoice
   /** Perk pick settings to change; the server ignores bad fields and clamps the rest. */
   perkPick?: Partial<PerkPickSettings>
+  /** Whether the room is listed under Browse rooms. */
+  visibility?: RoomVisibility
 }
 
 /**
@@ -137,6 +144,7 @@ export type ClientMessage =
   | QuickMatchMessage
   | RoomCreateMessage
   | RoomJoinMessage
+  | RoomBrowseMessage
   | RoomUpdateMessage
   | RoomStartMessage
   | QuitMessage
@@ -509,12 +517,36 @@ export interface RoundEndMessage {
 
 // ─── Room Messages (Server → Client) ────────────────────────────────
 
+/**
+ * Who can find a room: `private` only by its code or invite link, `public` is
+ * also listed under Browse rooms while it waits for a second player. Every
+ * room starts private.
+ */
+export type RoomVisibility = 'private' | 'public'
+
 /** Room settings payload. */
 export interface RoomSettings {
   mode: GameMode
   goal: GoalChoice
   /** How the match picks perks (see `perk-pick.ts`). */
   perkPick: PerkPickSettings
+  visibility: RoomVisibility
+}
+
+/** One public room waiting for a second player, as the browse list shows it. */
+export interface PublicRoom {
+  code: string
+  /** The host's display name (may be empty). */
+  host: string
+  settings: RoomSettings
+}
+
+/** Answer to `ROOM_BROWSE`: every public room with a free seat, oldest first. */
+export interface RoomListMessage {
+  type: 'ROOM_LIST'
+  rooms: PublicRoom[]
+  /** Every room not yet started, private or public: what `MAX_ROOMS` caps. */
+  activeRooms: number
 }
 
 /**
@@ -562,7 +594,7 @@ export interface RoomPlayerLeftMessage {
   promoted: boolean
 }
 
-/** Room was destroyed (e.g., TTL expiry). Player is returned to lobby. */
+/** Room was destroyed (e.g., TTL expiry). Player is returned to the Rooms screen. */
 export interface RoomClosedMessage {
   type: 'ROOM_CLOSED'
   reason: 'expired'
@@ -604,4 +636,5 @@ export type ServerMessage =
   | RoomPlayerLeftMessage
   | RoomClosedMessage
   | RoomErrorMessage
+  | RoomListMessage
   | ServerStatusMessage

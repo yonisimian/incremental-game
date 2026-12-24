@@ -26,6 +26,7 @@ vi.mock('../src/network.js', () => {
     sendQuickMatch: vi.fn(() => true),
     sendRoomCreate: vi.fn(() => true),
     sendRoomJoin: vi.fn(() => true),
+    sendRoomBrowse: vi.fn(() => true),
     sendRoomStart: vi.fn(),
     sendRoomUpdate: vi.fn(),
     sendQuit: vi.fn(() => true),
@@ -1098,6 +1099,142 @@ describe('game.ts', () => {
     })
   })
 
+  // ── Browse rooms ─────────────────────────────────────────────────
+
+  describe('browse rooms', () => {
+    const room = {
+      code: 'ABCDEF',
+      host: 'Host',
+      settings: {
+        mode: 'idler' as const,
+        goal: defaultTimedGoal,
+        perkPick: { on: false, pick: 1, offered: 1 },
+        visibility: 'public' as const,
+      },
+    }
+
+    async function browseMock() {
+      const { sendRoomBrowse } = await import('../src/network.js')
+      vi.mocked(sendRoomBrowse).mockClear() // the mock instance outlives loadGame()
+      return vi.mocked(sendRoomBrowse)
+    }
+
+    it('opens from the lobby, asks for the list and shows it when it arrives', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      expect(sendRoomBrowse).toHaveBeenCalledOnce()
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().publicRooms).toBeNull()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 3 })
+      expect(game.getState().publicRooms).toEqual([room])
+      expect(game.getState().serverActiveRooms).toBe(3)
+    })
+
+    it('asks again every poll while open, and stops once left', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+      game.leaveBrowse()
+      expect(game.getState().screen).toBe('lobby')
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+    })
+
+    it('stops polling once a join lands in the room', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 1 })
+      game.handleServerMessage({
+        type: 'ROOM_JOINED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: ['Host', 'Me'],
+      })
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
+      expect(sendRoomBrowse).toHaveBeenCalledOnce()
+      expect(game.getState().screen).toBe('room')
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('ignores a list that arrives after leaving', () => {
+      game.browseRooms()
+      game.leaveBrowse()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 1 })
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('sends a host’s visibility change and applies it at once', async () => {
+      const { sendRoomUpdate } = await import('../src/network.js')
+      vi.mocked(sendRoomUpdate).mockClear()
+      const settings = { ...room.settings, visibility: 'private' as const }
+      game.handleServerMessage({ type: 'ROOM_CREATED', code: 'ABCDEF', settings, players: ['Me'] })
+      game.updateRoomSettings({ visibility: 'public' })
+      expect(sendRoomUpdate).toHaveBeenCalledWith({ visibility: 'public' })
+      expect(game.getState().roomSettings!.visibility).toBe('public')
+    })
+
+    it('creates a room and joins by code from the Rooms screen only', async () => {
+      const { sendRoomCreate, sendRoomJoin } = await import('../src/network.js')
+      vi.mocked(sendRoomCreate).mockClear()
+      vi.mocked(sendRoomJoin).mockClear()
+      expect(game.createRoom()).toBe(false)
+      expect(game.joinRoom('ABCDEF')).toBe(false)
+      expect(sendRoomCreate).not.toHaveBeenCalled()
+      expect(sendRoomJoin).not.toHaveBeenCalled()
+      game.browseRooms()
+      expect(game.joinRoom('ABCDEF')).toBe(true)
+      expect(sendRoomJoin).toHaveBeenCalledExactlyOnceWith('ABCDEF', '')
+      expect(game.createRoom()).toBe(true)
+      expect(sendRoomCreate).toHaveBeenCalledExactlyOnceWith('')
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      expect(game.getState().screen).toBe('room')
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('returns to the Rooms screen, polling again, on leaving or losing the room', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      game.cancelQueue()
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().roomCode).toBeNull()
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(2)
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      game.handleServerMessage({ type: 'ROOM_CLOSED', reason: 'expired' })
+      expect(game.getState().screen).toBe('browse')
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(4)
+    })
+
+    it('stays on the list when that room filled, and refreshes it', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.joinRoom('ABCDEF')
+      game.handleServerMessage({ type: 'ROOM_ERROR', reason: 'full' })
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().roomError).toBe('full')
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(2)
+    })
+  })
+
   // ── startRoomMatch ───────────────────────────────────────────────
 
   describe('startRoomMatch', () => {
@@ -1105,6 +1242,7 @@ describe('game.ts', () => {
       mode: 'idler' as const,
       goal: defaultTimedGoal,
       perkPick: { on: false, pick: 1, offered: 1 },
+      visibility: 'private' as const,
     }
 
     it('asks the server to start once the room is full', async () => {

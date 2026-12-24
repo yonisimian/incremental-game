@@ -58,6 +58,7 @@ function makeState(wood: number): GameState {
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 

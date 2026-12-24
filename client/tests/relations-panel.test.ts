@@ -106,6 +106,7 @@ function makeState(opts: {
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 

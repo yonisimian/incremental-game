@@ -134,6 +134,7 @@ function makeState(wood: number, stats: Record<string, number> = {}): GameState 
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 

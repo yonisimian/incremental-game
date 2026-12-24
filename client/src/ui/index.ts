@@ -3,6 +3,7 @@ import type { GameState, Screen } from '../game.js'
 import { getState } from '../game.js'
 import { app } from './helpers.js'
 import { renderLobbyScreen } from './lobby.js'
+import { renderBrowseScreen, updateBrowseScreen } from './browse.js'
 import {
   renderWakingScreen,
   renderLoadingScreen,
@@ -62,6 +63,9 @@ export function render(state: Readonly<GameState>): void {
       case 'lobby':
         renderLobbyScreen()
         break
+      case 'browse':
+        renderBrowseScreen(state)
+        break
       case 'room':
         renderRoomScreen(state)
         break
@@ -91,6 +95,9 @@ export function render(state: Readonly<GameState>): void {
         // Lobby errors arrive without a screen transition, so refresh the
         // screen to surface the new message and restore its event listeners.
         renderLobbyScreen()
+        break
+      case 'browse':
+        updateBrowseScreen(state)
         break
       case 'room':
         updateRoomScreen(state)
