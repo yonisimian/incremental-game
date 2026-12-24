@@ -377,6 +377,7 @@
           "baseCost": 300
         }
       },
+      "prepareTimeSec": 5,
       "durationSec": 15,
       "cooldownSec": 45,
       "effects": [
@@ -1144,7 +1145,7 @@
           "id": "drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
-          "description": "Your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
+          "description": "5s after signing, your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
         }
       ],
       "categories": [

@@ -2972,9 +2972,10 @@ describe('Match', () => {
 
       /**
        * p3 as Drum Accord: one-sided, open 10s, giving the partner 3 clicks/s.
-       * `gateClicks` starts players without the click unlock.
+       * `gateClicks` starts players without the click unlock; `prepareSec`
+       * delays the window's opening after activation.
        */
-      function withDrums(body: () => void, gateClicks = false) {
+      function withDrums(body: () => void, gateClicks = false, prepareSec = 0) {
         const base = getModeDefinition('idler')
         const patched = withActiveTradeRoute()
         const drums: ModeDefinition = {
@@ -2987,6 +2988,7 @@ describe('Match', () => {
               ? {
                   ...p,
                   mutual: false,
+                  ...(prepareSec > 0 ? { prepareTimeSec: prepareSec } : {}),
                   durationSec: GIFT_WINDOW_SEC,
                   effects: [{ type: 'partnerAutoClick', clicksPerSec: CLICKS_PER_SEC }],
                 }
@@ -3050,6 +3052,45 @@ describe('Match', () => {
           expect(latestUpdate(ws2).incomingAutoClicksPerSec).toBeUndefined()
           expect(latestUpdate(ws2).opponent.pactWindows).toBeUndefined()
         })
+      })
+
+      it('prepares before the window opens: nothing granted or revealed until it does', () => {
+        const PREPARE_SEC = 2
+        withDrums(
+          () => {
+            const m = enterPlaying()
+            armSigner(m)
+            vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+            const click = p2ClickWorth(m, 2)
+            const passive = p2GainOver('r0')
+
+            m.handleMessage('p1', activatePactMsg('p3', 3))
+            vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+            const signer = latestUpdate(ws1).player
+            const window = signer.activePacts![0]
+            const gameSec = signer.meta.gameSec as number
+            // Stamped at activation: opening after the preparation, the rest after the window.
+            expect(window.opensAtSec).toBeGreaterThan(gameSec)
+            expect(window.expiresAtSec - window.opensAtSec).toBe(GIFT_WINDOW_SEC)
+            expect(signer.cooldowns).toEqual([
+              { kind: 'pact', id: 'p3', untilSec: window.expiresAtSec + REST_SEC },
+            ])
+            // Preparing: no gift, and nothing reaches the partner yet.
+            expect(p2GainOver('r0')).toBeCloseTo(passive, 6)
+            expect(latestUpdate(ws2).incomingAutoClicksPerSec).toBeUndefined()
+            expect(latestUpdate(ws2).opponent.pacts).toBeUndefined()
+            expect(latestUpdate(ws2).opponent.pactWindows).toBeUndefined()
+
+            vi.advanceTimersByTime(PREPARE_SEC * 1000)
+            // Open: the gift flows and the partner sees the treaty.
+            const gift = p2GainOver('r0') - passive
+            expect(gift).toBeCloseTo(click * CLICKS_PER_SEC * (BROADCAST_INTERVAL_MS / 1000), 6)
+            expect(latestUpdate(ws2).opponent.pacts).toEqual(['p3'])
+            expect(latestUpdate(ws2).opponent.pactWindows).toEqual([window])
+          },
+          false,
+          PREPARE_SEC,
+        )
       })
 
       it('judges both gifts on the same instant, so simultaneous windows pay the same', () => {

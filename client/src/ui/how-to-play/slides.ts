@@ -173,8 +173,8 @@ export const SLIDES: readonly Slide[] = [
       <p>${unlockedBy(ctx, panelUnlock(internationalRelationshipPanel.id))} opens the
       ${tab(internationalRelationshipPanel.label)} tab, where you sign pacts: deals that pay
       off from what your rival does.</p>
-      <p>Passive pacts work while signed. Active ones you switch on for a while, then they
-      cool down. Some are mutual, so your rival gains too. Slots limit how many you hold.</p>`,
+      <p>Passive pacts work while signed. Active ones take time to prepare, work for a while,
+      then cool down. Some are mutual, so your rival gains too. Slots limit how many you hold.</p>`,
   },
   {
     id: 'ready',

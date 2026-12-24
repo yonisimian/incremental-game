@@ -896,7 +896,9 @@ export class Match {
         if (!isValidPactActivation(player.state, action.pactId, this.modeDef)) continue
         applyPactActivation(player.state, action.pactId, this.modeDef)
         this.logAction(player, { kind: 'activate_pact', pactId: action.pactId })
-        // So the clicks after it in this batch are paid at the window's rate, not the last tick's.
+        // So the clicks after it in this batch are paid at the window's rate, not the last
+        // tick's — when the window opens at once. A window still preparing is in force
+        // from the first tick that reaches its `opensAtSec`, like every bonus change.
         this.syncPactBonuses()
       }
     }

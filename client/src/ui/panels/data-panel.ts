@@ -41,8 +41,6 @@ import {
   isAttackKindCapped,
   isPactKindCapped,
   isPanelUnlocked,
-  openPactWindows,
-  pactWindowOpenedAtSec,
   pactBlockReason,
   pactLimit,
   pactSlotsHeld,
@@ -637,22 +635,19 @@ function pactStatus(
 }
 
 /**
- * What an active pact's windows have come to this round. The window open in
- * the (reconciled) state rides along as `predicted`, so an activation counts
- * the moment the card says "Active", before the server's snapshot confirms it.
+ * What an active pact's windows have come to this round. The window in the
+ * (reconciled) state — preparing or open — rides along as `predicted`, so an
+ * activation counts the moment the player signs, before the server's snapshot
+ * confirms it.
  */
 function pactTallyLine(
   state: Readonly<GameState>,
-  modeDef: ModeDefinition,
   flavor: ModeFlavor,
   pact: PactDefinition,
 ): string {
-  const open = openPactWindows(state.player, readGameSec(state.player)).find(
-    (w) => w.pact === pact.id,
-  )
-  const predicted = open
-    ? { startSec: pactWindowOpenedAtSec(open, modeDef), endSec: open.expiresAtSec }
-    : null
+  const gameSec = readGameSec(state.player)
+  const live = state.player.activePacts?.find((w) => w.pact === pact.id && w.expiresAtSec > gameSec)
+  const predicted = live ? { startSec: live.opensAtSec, endSec: live.expiresAtSec } : null
   const activations = roundStats.pactActivations(pact.id, predicted)
   if (activations === 0) return 'Not activated yet'
   const spent: Record<string, number> = {}
@@ -661,7 +656,7 @@ function pactTallyLine(
   }
   const parts = [
     `${activations} activation${activations === 1 ? '' : 's'}`,
-    `${formatSec(roundStats.pactActiveSec(pact.id, readGameSec(state.player), predicted))} active`,
+    `${formatSec(roundStats.pactActiveSec(pact.id, gameSec, predicted))} active`,
   ]
   const cost = formatCostSum(spent, flavor)
   if (cost !== '') parts.push(`spent ${cost}`)
@@ -687,7 +682,7 @@ function renderPactRows(
       if (worth.length > 0) details.push(worth.join(' · '))
       else if (pact.kind === 'passive' && (pact.effects?.length ?? 0) > 0)
         details.push('no bonus yet')
-      if (pact.kind === 'active') details.push(pactTallyLine(state, modeDef, flavor, pact))
+      if (pact.kind === 'active') details.push(pactTallyLine(state, flavor, pact))
       const mutual = pact.mutual ? ' 🤝' : ''
       return renderItem(
         `${getPactIcon(flavor, pact.id)} ${getPactName(flavor, pact.id)}${mutual}`,
