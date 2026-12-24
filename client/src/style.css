@@ -2173,7 +2173,7 @@ kbd {
 }
 
 /* Gold, like the affordable price row: covered currencies light up as you save. */
-.attack-cost-part--met {
+.attack-cost-part[data-met] {
   color: var(--gold);
 }
 
@@ -2444,6 +2444,11 @@ kbd {
 .pact-status--blocked {
   font-weight: 400;
   color: var(--text-muted, var(--text));
+}
+
+/* As on the attack card: a covered currency lights up as you save. */
+.pact-cost-part[data-met] {
+  color: var(--gold);
 }
 
 .generator-card {

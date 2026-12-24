@@ -8,6 +8,7 @@ import {
   renderLoadingScreen,
   renderLoadErrorScreen,
   renderWaitingScreen,
+  renderResumingScreen,
   renderCountdownScreen,
   updateCountdown,
   renderRoomScreen,
@@ -66,6 +67,9 @@ export function render(state: Readonly<GameState>): void {
         break
       case 'waiting':
         renderWaitingScreen()
+        break
+      case 'resuming':
+        renderResumingScreen()
         break
       case 'perks':
         renderPerksScreen(state)
@@ -133,6 +137,7 @@ export function handleConnectionChange(state: ConnectionState): void {
     const gs = getState()
     if (
       gs.screen === 'playing' ||
+      gs.screen === 'resuming' ||
       gs.screen === 'perks' ||
       gs.screen === 'countdown' ||
       gs.screen === 'waiting' ||

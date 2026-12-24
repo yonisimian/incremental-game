@@ -310,7 +310,9 @@ describe('relations panel', () => {
     it('shows the shortfall and disables the button when short', () => {
       registerMode('idler', withDrums())
       const card = drumsCard(render(signerState(120)))
-      expect(card).toContain('120/300 🪵')
+      expect(card).toContain(
+        '<span class="pact-cost-part" data-covers="r0:300"><span data-counter="own:r0">120</span>/300 🪵',
+      )
       expect(card).toContain('pact-status--blocked')
       expect(card).toContain('disabled')
     })

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import WebSocket, { WebSocketServer } from 'ws'
 import {
   HEARTBEAT_INTERVAL_MS,
+  RECONNECT_GRACE_SEC,
   SERVER_STATUS_INTERVAL_MS,
   RANDOM_GOAL,
   getAvailableUpgrades,
@@ -120,6 +121,12 @@ interface PlayerData {
 
 const wsData = new Map<WebSocket, PlayerData>()
 const playerMatches = new Map<string, Match>()
+/**
+ * Matches by id, for a `RESUME`: every running match, and each ended one for a
+ * reconnect grace after it ends, so a player who dropped near the end still
+ * gets their result.
+ */
+const matchesById = new Map<string, Match>()
 
 /** Sanitize a display name from untrusted input. */
 function sanitizeName(raw: unknown): string {
@@ -197,6 +204,30 @@ wss.on('connection', (ws: WebSocket) => {
     try {
       msg = JSON.parse(text) as ClientMessage
     } catch {
+      return
+    }
+
+    // ── RESUME ───────────────────────────────────────────────────
+    if (msg.type === 'RESUME') {
+      if (getQueuedPlayer(data.id)) return // already in queue
+      if (getRoomByPlayerId(data.id)) return // already in a room
+      const match = typeof msg.matchId === 'string' ? matchesById.get(msg.matchId) : undefined
+      const result =
+        match && typeof msg.seatToken === 'string'
+          ? match.resume(msg.seatToken, ws)
+          : { kind: 'invalid' as const }
+      if (result.kind === 'invalid') send(ws, { type: 'RESUME_FAILED' })
+      if (result.kind !== 'resumed') return
+      // This connection takes over the seat's player id, so its messages and
+      // its close reach the match. A socket it replaced gets an id of its own,
+      // so its own close (or a late message) can't touch the seat.
+      removeFromRematchQueue(data.id)
+      if (result.replaced) {
+        const old = wsData.get(result.replaced)
+        if (old) old.id = randomUUID()
+      }
+      console.info(`[resume] ${data.id} -> ${result.playerId}`)
+      data.id = result.playerId
       return
     }
 
@@ -409,7 +440,7 @@ wss.on('connection', (ws: WebSocket) => {
     removeFromRematchQueue(data.id)
     const m = playerMatches.get(data.id)
     if (m) {
-      m.handleDisconnect(data.id)
+      m.handleDisconnect(data.id, ws)
     } else {
       notifyPlayerLeft(removeFromAll(data.id))
     }
@@ -467,10 +498,17 @@ function startMatch(match: Match, fromRoom?: Pick<Room, 'code' | 'goal'>): void 
   for (const pid of match.getPlayerIds()) {
     playerMatches.set(pid, match)
   }
+  matchesById.set(match.id, match)
   match.onEnd(() => {
     for (const pid of match.getPlayerIds()) {
       playerMatches.delete(pid)
     }
+    setTimeout(
+      () => {
+        matchesById.delete(match.id)
+      },
+      realTimeDelay(RECONNECT_GRACE_SEC * 1000),
+    ).unref()
     const lastPerks = match.getPerkPickResult()
     recordFinishedMatch(match.id, { ...finished, lastPerks }, (waiting) => {
       send(waiting.ws, { type: 'ROOM_ERROR', reason: 'rematch_expired' })

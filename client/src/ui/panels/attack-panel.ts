@@ -30,7 +30,7 @@ import type {
   ModeFlavor,
 } from '@game/shared'
 import { formatMultiplier, formatNumber } from '../format-number.js'
-import { countdownSpan } from '../counters.js'
+import { counterAttr, countdownSpan, coversAttr } from '../counters.js'
 import { patchChildren } from '../patch-dom.js'
 import { renderSlotCostBadge, renderSlotsBadge, renderTimingChips } from '../components.js'
 import type { TimingChip } from '../components.js'
@@ -61,7 +61,10 @@ function renderCost(flavor: ModeFlavor, def: AttackDefinition, params: AttackPar
 
 /**
  * The prepare cost of an unaffordable attack as `held/needed` per currency, so
- * the player sees the shortfall. Currencies already covered are marked `--met`.
+ * the player sees the shortfall. The held amounts climb every frame with the
+ * resource counters, and a currency is marked `data-met` once it is covered
+ * (see `counterAttr`, `coversAttr`). The button itself stays disabled until a
+ * snapshot says the attack is affordable: gating comes from state.
  */
 function renderShortfall(
   resources: Readonly<Record<string, number>>,
@@ -72,9 +75,8 @@ function renderShortfall(
   const parts = Object.entries(getAttackPrepareCost(def, params))
     .map(([res, amt]) => {
       const held = resources[res] ?? 0
-      const cls = held >= amt ? 'attack-cost-part attack-cost-part--met' : 'attack-cost-part'
       const icon = getResourceIcon(flavor, res)
-      return `<span class="${cls}">${formatNumber(held)}/${formatNumber(amt)} ${icon}</span>`
+      return `<span class="attack-cost-part"${coversAttr(res, amt, held)}><span${counterAttr('own', res)}>${formatNumber(held)}</span>/${formatNumber(amt)} ${icon}</span>`
     })
     .join(' + ')
   return `<span class="attack-status attack-status--blocked">${parts}</span>`

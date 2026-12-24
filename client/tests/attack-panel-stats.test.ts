@@ -203,7 +203,7 @@ describe('attackPanel — attackStat reporting', () => {
     // Half the authored cost held: blocked at the authored price, armed at the
     // discounted one — the panel and `attackBlockReason` agreeing on one figure.
     const broke = renderHtml(makeState(a0Cost / 2))
-    expect(broke).toContain(`${formatNumber(a0Cost / 2)}/${formatNumber(a0Cost)} `)
+    expect(broke).toContain(`${formatNumber(a0Cost / 2)}</span>/${formatNumber(a0Cost)} `)
     expect(broke).toContain('disabled')
 
     const discounted = renderHtml(makeState(a0Cost / 2, { 't-cheap': 1 }))
