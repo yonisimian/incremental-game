@@ -1602,6 +1602,45 @@ describe('game.ts', () => {
         now.mockRestore()
       }
     })
+
+    it('does not count an own window still preparing as keeping the bonus', () => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+      try {
+        enterIdlerPlaying(game)
+        game.handleServerMessage(
+          makeStateUpdate({
+            ackSeq: 999,
+            player: {
+              score: 0,
+              resources: { r0: 0, r1: 0 },
+              upgrades: { 'sc-unlock': 1 },
+              generators: {},
+              pendingAttacks: [],
+              activePacts: [{ pact: 'p3', opensAtSec: 20, expiresAtSec: 35 }],
+              meta: { highlight: 'r0', gameSec: 10 },
+            },
+            pactBonuses: [
+              { pact: 'p3', modifiers: [{ stage: 'additive', field: 'clickIncome', value: 4 }] },
+            ],
+            opponent: {
+              resources: {},
+              rates: {},
+              pacts: ['p3'],
+              pactWindows: [{ pact: 'p3', opensAtSec: 0, expiresAtSec: 12 }],
+            },
+          }),
+        )
+        game.doClick()
+        expect(game.getState().player.resources.r0).toBe(5)
+
+        // The opponent's window closes at 12; the player's own opens only at 20.
+        now.mockReturnValue(2600)
+        game.doClick()
+        expect(game.getState().player.resources.r0).toBe(6)
+      } finally {
+        now.mockRestore()
+      }
+    })
   })
 
   // ── Idler: doClick ─────────────────────────────────────────────────

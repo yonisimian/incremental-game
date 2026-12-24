@@ -109,8 +109,9 @@ const AttackSchema = z.strictObject({
  * A pact — a stable id, its kind, whether it is `mutual` (the partner benefits
  * too), and the buff effects it carries. Active pacts also carry an
  * `activationCost` and a `durationSec` (the window), plus an optional
- * `prepareTimeSec` (the delay before the window opens) and `cooldownSec`. Effects are validated per-effect by the registry once
- * assembled into a `ModeDefinition` (see `validateModeDefinition`), which also
+ * `prepareTimeSec` (the delay before the window opens) and `cooldownSec`.
+ * Effects are validated per-effect by the registry once assembled into a
+ * `ModeDefinition` (see `validateModeDefinition`), which also
  * enforces the active/passive field rules. Display data is its flavor.
  */
 const PactSchema = z.strictObject({

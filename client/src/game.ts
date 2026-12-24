@@ -768,7 +768,7 @@ export function doActivatePact(pactId: string): void {
   const def = modeDef.pacts.find((p) => p.id === pactId)
   const flavor = getModeFlavor(modeDef)
   const prepareSec = def ? getPactPrepareTimeSec(def) : 0
-  const timing = `${prepareSec > 0 ? `starts in ${prepareSec}s, ` : ''}${def?.durationSec ?? 0}s`
+  const timing = `${prepareSec > 0 ? `starts in ${prepareSec}s, lasts ` : ''}${def?.durationSec ?? 0}s`
   spawnToast(`${getPactName(flavor, pactId)} signed — ${timing}`, 'success', {
     icon: getPactIcon(flavor, pactId),
   })
@@ -1331,7 +1331,7 @@ function isPactWindowClosing(pactId: string, player: Readonly<PlayerState>): boo
   if (windows.length === 0) return false
   const leadSec = state.paused ? 0 : Math.max(0, performance.now() - snapshotAtMs) / 1000
   const cutoffSec = readGameSec(player) + leadSec + PACT_CLOSE_MARGIN_SEC
-  return windows.every((w) => w.expiresAtSec <= cutoffSec)
+  return windows.every((w) => w.expiresAtSec <= cutoffSec || w.opensAtSec > cutoffSec)
 }
 
 function computeClickIncome(player: PlayerState): number {
