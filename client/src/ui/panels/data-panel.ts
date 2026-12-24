@@ -1,7 +1,7 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { roundStats } from '../../stats/round-stats.js'
-import { formatDecimal, formatMultiplier, formatNumber } from '../format-number.js'
+import { formatDecimal, formatMultiplier, formatNumber, formatSec } from '../format-number.js'
 import { describePurchaseTarget, formatCostSum, formatPercentChange, setText } from '../helpers.js'
 import { attackLifecycle, pactLifecycle } from '../lifecycle.js'
 import { modifierTargetLabel } from '../modifier-label.js'
@@ -326,11 +326,6 @@ function setHidden(id: string, hidden: boolean): void {
   if (el) el.hidden = hidden
 }
 
-/** Seconds as the panel states them ("6s", "7.5s"). */
-function formatSec(sec: number): string {
-  return `${formatDecimal(sec, 1)}s`
-}
-
 /**
  * What a strike haul moved, as parts ("1.2K 🪵", "×2 🪚"), resources first in
  * mode order, then generators.
@@ -421,9 +416,9 @@ function readinessLabel(reason: AttackBlockReason | PactBlockReason | null): str
 }
 
 /**
- * An attack's resolved numbers — every one, not only those an upgrade moved
- * (the attack card's rule): this panel is where a player checks what the
- * multipliers add up to. Passive attacks carry only `power`.
+ * An attack's resolved numbers in one line — cost and power included, which
+ * the card shows only as a price or when an upgrade moved them. Passive
+ * attacks carry only `power`.
  */
 function attackStatsLine(flavor: ModeFlavor, def: AttackDefinition, params: AttackParams): string {
   const parts: string[] = []

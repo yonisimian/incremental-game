@@ -154,8 +154,9 @@ export const SLIDES: readonly Slide[] = [
       <p>${unlockedBy(ctx, panelUnlock(attackPanel.id))} opens the ${tab(attackPanel.label)}
       tab. Attacks steal from your rival or slow them down. Stealing takes resources, never
       their ${escapeAttr(ctx.flavor.scoreLabel)}.</p>
-      <p>Active attacks take time to prepare, strike, then cool down. Passive ones work for
-      as long as you hold them. Slots limit how many you hold.</p>`,
+      <p>Active attacks take time to prepare, strike, then cool down. Each card shows its
+      ⏳ prepare time, ⏱️ duration and ❄️ cooldown. Passive ones work for as long as you hold
+      them. Slots limit how many you hold.</p>`,
   },
   {
     id: 'espionage',
