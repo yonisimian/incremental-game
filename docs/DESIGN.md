@@ -67,7 +67,7 @@ A real-time head-to-head incremental game playable on any device via the browser
    Client → Server:
      ACTION_BATCH   { actions, seq }                 ← batched player actions
      QUICK_MATCH    { name }                          ← enter quick-match queue
-     ROOM_CREATE    { name, visibility? }             ← create a room (private unless asked)
+     ROOM_CREATE    { name }                          ← create a room (private)
      ROOM_JOIN      { code, name, fromBrowse? }       ← join room by 6-char code
      ROOM_BROWSE    {}                                ← list the public rooms (polled)
      ROOM_UPDATE    { mode?, goal?, perkPick?, visibility? } ← creator changes settings
@@ -137,17 +137,19 @@ ModeDefinition (mechanics)          ModeFlavor (display)
 
 ```text
 1. LOBBY
-   Player enters a name and chooses one of three paths:
+   Player enters a name and chooses one of two paths:
    ├─► Quick Match  → joins a server queue, paired with the first available opponent
-   ├─► Create Room  → creates a room (private at first), receives a 6-char invite code
-   ├─► Browse Rooms → lists the public rooms waiting for a player (host, mode, goal, perks;
-   │                  polled every 3 s while open) and joins one with a click
-   └─► Join Room    → enters a code to join an existing room
+   └─► Rooms        → every way into a room, on one screen:
+       ├─► Create Room  → creates a room (private at first), receives a 6-char invite code
+       ├─► Join         → enters a code to join an existing room
+       └─► Public rooms → lists the public rooms waiting for a player (host, mode, goal, perks;
+                          polled every 3 s while open) and joins one with a click
+   Leaving a room (or its expiry) returns to the Rooms screen.
 
 2. ROOM
    ├─► Creator can change mode & goal (or pick "random": rolled at match start); changes broadcast to the other player
    ├─► Creator picks the visibility: private (code or link only, the default) or public (also listed
-   │   under Browse Rooms while a seat is free; a rematch keeps it). A join from the list to a room
+   │   under the Rooms screen's public list while a seat is free; a rematch keeps it). A join from the list to a room
    │   that filled, closed or went private is refused with a ROOM_ERROR and the list refreshes
    ├─► Creator, while still alone, can request a bot opponent instead (starts the match at once)
    ├─► Room has a TTL (10 min); expires automatically if the match never starts
@@ -542,8 +544,8 @@ incremental-game/
 │           │   ├── play-panel.ts       ← click cards, then the highlight switch + lantern meter
 │           │   ├── generators-panel.ts ← generator purchase cards
 │           │   └── upgrade-tree-panel.ts ← pan/zoom tree viewport
-│           ├── lobby.ts         ← lobby: Quick Match / Create Room / Browse Rooms / Join Room
-│           ├── browse.ts        ← Browse Rooms: the public rooms list
+│           ├── lobby.ts         ← lobby: Quick Match / Rooms
+│           ├── browse.ts        ← Rooms: create, join by code, the public rooms list
 │           ├── perf-overlay.ts  ← performance + server-status overlay (F6)
 │           ├── playing.ts       ← playing screen render + in-place updates
 │           ├── screens.ts       ← waking, waiting, countdown, room screens

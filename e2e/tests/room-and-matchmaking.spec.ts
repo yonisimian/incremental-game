@@ -3,6 +3,7 @@ import {
   configureGoal,
   createRoom,
   joinRoom,
+  openRooms,
   resign,
   startBotMatch,
   startRoom,
@@ -12,13 +13,15 @@ import {
 } from './fixtures/journeys.js'
 import { WireObserver } from './fixtures/wire-observer.js'
 
-test('ROOM-01 room connection can leave and create again', async ({ players }) => {
+test('ROOM-01 leaving a room returns to Rooms, where a new room can be created', async ({
+  players,
+}) => {
   const player = await players.create('RoomReuse')
   await player.open()
   const first = await createRoom(player)
 
   await player.page.locator('#leave-room-btn').click()
-  await expect(player.page.locator('.lobby-screen')).toBeVisible()
+  await expect(player.page.locator('.browse-screen')).toBeVisible()
   const second = await createRoom(player)
   expect(second).not.toBe(first)
 })
@@ -28,16 +31,17 @@ test('ROOM-02 room code normalizes input and not-found works by Enter and button
 }) => {
   const player = await players.create('JoinInput')
   await player.open()
+  await openRooms(player.page)
   const input = player.page.locator('#room-code-input')
 
   await input.fill('abcde2')
   await expect(input).toHaveValue('ABCDE2')
   await input.press('Enter')
-  await expect(player.page.locator('#lobby-error')).toHaveText(/not found/u)
+  await expect(player.page.locator('#browse-error')).toHaveText(/not found/u)
 
   await input.fill('xyzqr9')
   await player.page.getByRole('button', { name: 'Join', exact: true }).click()
-  await expect(player.page.locator('#lobby-error')).toHaveText(/not found/u)
+  await expect(player.page.locator('#browse-error')).toHaveText(/not found/u)
 })
 
 test('ROOM-03 creator configures all goals and exact settings reach both players', async ({
@@ -115,7 +119,7 @@ test('ROOM-05 HTML-like names remain text at every public DOM sink', async ({ pl
   await expect(joiner.page.locator('img')).toHaveCount(0)
 })
 
-test('ROOM-06 a host makes a room public and a second player joins it from Browse', async ({
+test('ROOM-06 a host makes a room public and a second player joins it from the list', async ({
   players,
 }) => {
   const host = await players.create('Browse-A')
@@ -124,9 +128,9 @@ test('ROOM-06 a host makes a room public and a second player joins it from Brows
   const code = await createRoom(host, { type: 'timed', durationSec: 75 })
   const listed = guest.page.locator(`.browse-join-btn[data-code="${code}"]`)
 
-  // A new room is private: Browse doesn't list it.
+  // A new room is private: the list doesn't show it.
   await expect(host.page.locator('[data-visibility="private"]')).toHaveClass(/selected/u)
-  await guest.page.getByRole('button', { name: /Browse Rooms/u }).click()
+  await openRooms(guest.page)
   await expect(guest.page.locator('#browse-loading')).toHaveCount(0)
   await expect(listed).toHaveCount(0)
 

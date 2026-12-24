@@ -1,4 +1,4 @@
-import { quickMatch, createRoom, joinRoom, browseRooms, getState, setPlayerName } from '../game.js'
+import { quickMatch, browseRooms, getState, setPlayerName } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
 import { openAbout } from './about-modal.js'
 import { openHowToPlay } from './how-to-play/index.js'
@@ -37,27 +37,11 @@ export function renderLobbyScreen(): void {
           <span class="btn-label">Quick Match</span>
           <span class="btn-desc">Random mode &amp; goal — instant pairing</span>
         </button>
-        <button class="lobby-btn" id="create-room-btn">
+        <button class="lobby-btn" id="rooms-btn">
           <span class="btn-icon">🏠</span>
-          <span class="btn-label">Create Room</span>
-          <span class="btn-desc">Choose your settings, invite a friend</span>
+          <span class="btn-label">Rooms</span>
+          <span class="btn-desc">Create a room, join by code, or find a public one</span>
         </button>
-        <button class="lobby-btn" id="browse-rooms-btn">
-          <span class="btn-icon">🔎</span>
-          <span class="btn-label">Browse Rooms</span>
-          <span class="btn-desc">Join a public room someone opened</span>
-        </button>
-      </div>
-      <div class="join-room-row">
-        <input
-          class="room-code-input"
-          id="room-code-input"
-          type="text"
-          placeholder="Room code"
-          maxlength="6"
-          autocomplete="off"
-        />
-        <button class="lobby-btn small" id="join-room-btn">Join</button>
       </div>
       <button class="how-to-play-btn" id="how-to-play-btn"><span aria-hidden="true">📖</span> How to play</button>
     </div>
@@ -76,33 +60,7 @@ export function renderLobbyScreen(): void {
     quickMatch()
   })
 
-  document.getElementById('create-room-btn')!.addEventListener('click', (e) => {
-    ;(e.currentTarget as HTMLButtonElement).disabled = true
-    createRoom()
-  })
-
-  document.getElementById('browse-rooms-btn')!.addEventListener('click', browseRooms)
-
-  const codeInput = document.getElementById('room-code-input') as HTMLInputElement
-  const joinBtn = document.getElementById('join-room-btn')!
-
-  // Auto-uppercase and filter to valid chars
-  codeInput.addEventListener('input', () => {
-    codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z2-9]/g, '')
-  })
-
-  joinBtn.addEventListener('click', () => {
-    const code = codeInput.value.trim()
-    if (code.length === 6) joinRoom(code)
-  })
-
-  // Allow Enter key to join
-  codeInput.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      const code = codeInput.value.trim()
-      if (code.length === 6) joinRoom(code)
-    }
-  })
+  document.getElementById('rooms-btn')!.addEventListener('click', browseRooms)
 }
 
 export function errorMessage(reason: string): string {

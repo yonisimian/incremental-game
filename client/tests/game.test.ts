@@ -1183,17 +1183,54 @@ describe('game.ts', () => {
       expect(game.getState().roomSettings!.visibility).toBe('public')
     })
 
-    it('creates a public room from the browse screen', async () => {
-      const { sendRoomCreate } = await import('../src/network.js')
+    it('creates a room and joins by code from the Rooms screen only', async () => {
+      const { sendRoomCreate, sendRoomJoin } = await import('../src/network.js')
       vi.mocked(sendRoomCreate).mockClear()
+      vi.mocked(sendRoomJoin).mockClear()
+      expect(game.createRoom()).toBe(false)
+      game.joinRoom('ABCDEF')
+      expect(sendRoomCreate).not.toHaveBeenCalled()
+      expect(sendRoomJoin).not.toHaveBeenCalled()
       game.browseRooms()
-      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [] })
-      expect(game.createRoom('public')).toBe(true)
-      expect(sendRoomCreate).toHaveBeenCalledExactlyOnceWith('', 'public')
-      const settings = { ...room.settings, visibility: 'public' as const }
-      game.handleServerMessage({ type: 'ROOM_CREATED', code: 'ABCDEF', settings, players: [''] })
+      game.joinRoom('ABCDEF')
+      expect(sendRoomJoin).toHaveBeenCalledExactlyOnceWith('ABCDEF', '')
+      expect(game.createRoom()).toBe(true)
+      expect(sendRoomCreate).toHaveBeenCalledExactlyOnceWith('')
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
       expect(game.getState().screen).toBe('room')
       expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('returns to the Rooms screen, polling again, on leaving or losing the room', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      game.cancelQueue()
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().roomCode).toBeNull()
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(2)
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      game.handleServerMessage({ type: 'ROOM_CLOSED', reason: 'expired' })
+      expect(game.getState().screen).toBe('browse')
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(4)
     })
 
     it('stays on the list when that room filled, and refreshes it', async () => {

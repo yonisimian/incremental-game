@@ -307,11 +307,7 @@ wss.on('connection', (ws: WebSocket) => {
 
       removeFromRematchQueue(data.id) // starting something else gives up a rematch
       const name = sanitizeName(msg.name)
-      const result = createRoom(
-        { id: data.id, ws, name },
-        onRoomExpire,
-        msg.visibility === 'public' ? 'public' : 'private',
-      )
+      const result = createRoom({ id: data.id, ws, name }, onRoomExpire)
       if (!result.ok) {
         send(ws, { type: 'ROOM_ERROR', reason: result.reason })
         return

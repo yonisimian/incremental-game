@@ -280,7 +280,7 @@ const VISIBILITY_LABELS: Record<RoomVisibility, string> = {
 
 /**
  * Who can find the room (creator only): private rooms are joined by code or
- * link alone; public ones are also listed under Browse rooms.
+ * link alone; public ones are also listed on the Rooms screen.
  */
 function renderVisibilityRow(visibility: RoomVisibility): string {
   const chips = (['private', 'public'] as const)
@@ -291,7 +291,7 @@ function renderVisibilityRow(visibility: RoomVisibility): string {
     .join('')
   const hint =
     visibility === 'public'
-      ? 'Listed under Browse rooms — anyone can join'
+      ? 'Listed under Public rooms — anyone can join'
       : 'Only players with the code or link can join'
   return `
       <div class="setting-row">

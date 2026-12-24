@@ -477,8 +477,7 @@ export function handleServerMessage(msg: ServerMessage): void {
     }
     case 'ROOM_CLOSED':
       resetRoom()
-      state.screen = 'lobby'
-      notify()
+      openBrowse()
       break
     case 'ROOM_ERROR':
       state.roomError = msg.reason
@@ -525,36 +524,41 @@ export function rematch(): void {
   notify()
 }
 
-/** Create a room (public from the browse screen). Returns whether the request went out. */
-export function createRoom(visibility: RoomVisibility = 'private'): boolean {
-  if (state.screen !== 'lobby' && state.screen !== 'browse') return false
-  if (!sendRoomCreate(state.playerName, visibility)) return false // not connected
+/** Create a room from the Rooms screen. Returns whether the request went out. */
+export function createRoom(): boolean {
+  if (state.screen !== 'browse') return false
+  if (!sendRoomCreate(state.playerName)) return false // not connected
   state.roomError = null
   // Screen will change to 'room' when ROOM_CREATED arrives
   return true
 }
 
-/** Join an existing room by code. */
+/** Join an existing room by code, from the Rooms screen. */
 export function joinRoom(code: string): void {
-  if (state.screen !== 'lobby') return
+  if (state.screen !== 'browse') return
   if (!sendRoomJoin(code, state.playerName)) return // not connected
   state.roomError = null
   // Screen will change to 'room' when ROOM_JOINED arrives
 }
 
+/** Open the Rooms screen from the lobby. */
+export function browseRooms(): void {
+  if (state.screen !== 'lobby') return
+  openBrowse()
+}
+
 /**
- * Open the browse screen: ask for the public rooms now and every
+ * Show the Rooms screen: ask for the public rooms now and every
  * `BROWSE_POLL_MS` while it stays open. Polling, not a server push: one
  * request/response and no subscriber state on the server, and the list is at
  * most `MAX_ROOMS` long. A stale entry is caught by the join's `ROOM_ERROR`.
  */
-export function browseRooms(): void {
-  if (state.screen !== 'lobby') return
-  if (!sendRoomBrowse()) return // not connected
+function openBrowse(): void {
   state.roomError = null
   state.publicRooms = null
   state.screen = 'browse'
   stopBrowsePoll()
+  sendRoomBrowse()
   browseTimer = setInterval(() => {
     if (state.screen === 'browse') sendRoomBrowse()
     else stopBrowsePoll()
@@ -899,12 +903,14 @@ export function seatReplaced(): void {
   spawnToast('This match continued in another tab', 'warning')
 }
 
-/** Cancel matchmaking queue or leave the room and return to lobby. */
+/** Leave the matchmaking queue (back to the lobby) or the room (back to the Rooms screen). */
 export function cancelQueue(): void {
   if (state.screen !== 'waiting' && state.screen !== 'room') return
+  const fromRoom = state.screen === 'room'
   sendQuit()
   resetRoom()
   resetForMatch()
+  if (fromRoom) openBrowse()
 }
 
 /** Request a bot opponent while waiting in queue or in a room. */

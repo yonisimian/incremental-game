@@ -1,38 +1,69 @@
-import type { PublicRoom, RoomErrorReason } from '@game/shared'
+import type { PublicRoom } from '@game/shared'
 import { getModeDefinition, getModeFlavor, isAvailableMode } from '@game/shared'
 import type { GameState } from '../game.js'
-import { createRoom, joinPublicRoom, leaveBrowse } from '../game.js'
+import { createRoom, joinPublicRoom, joinRoom, leaveBrowse } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
 import { errorMessage } from './lobby.js'
 import { goalSummary, perkPickLabel } from './screens.js'
 
-// ─── Browse Rooms Screen ─────────────────────────────────────────────
+// ─── Rooms Screen ────────────────────────────────────────────────────
 
 /**
- * The public rooms waiting for a second player, refreshed by a poll while the
- * screen is open (see `browseRooms`). Each row shows what a player needs to
- * choose — host, mode, goal, perks — and a Join button.
+ * Every way into a room: create one, join by code, or pick a public room from
+ * the list, which a poll refreshes while the screen is open (see `openBrowse`).
+ * Each row shows what a player needs to choose — host, mode, goal, perks — and
+ * a Join button.
  */
 export function renderBrowseScreen(state: Readonly<GameState>): void {
   app.innerHTML = `
     <div class="screen browse-screen">
       <button class="quit-btn" id="browse-back-btn">← Back</button>
       <h1>incremen<span class="brand-t">T</span>al</h1>
+      <div class="lobby-actions">
+        <button class="lobby-btn" id="create-room-btn">
+          <span class="btn-label">Create Room</span>
+          <span class="btn-desc">Choose your settings, invite a friend</span>
+        </button>
+        <div class="join-room-row">
+          <input
+            class="room-code-input"
+            id="room-code-input"
+            type="text"
+            placeholder="Room code"
+            aria-label="Room code"
+            maxlength="6"
+            autocomplete="off"
+          />
+          <button class="lobby-btn small" id="join-room-btn">Join</button>
+        </div>
+      </div>
+      <div class="browse-error-slot" id="browse-error-slot"></div>
       <h2 class="browse-title">Public rooms</h2>
       <div class="browse-body" id="browse-body"></div>
     </div>
   `
 
   document.getElementById('browse-back-btn')!.addEventListener('click', leaveBrowse)
-  // One listener for the whole body, so a list refresh needs no rewiring.
+  document.getElementById('create-room-btn')!.addEventListener('click', (e) => {
+    ;(e.currentTarget as HTMLButtonElement).disabled = createRoom()
+  })
+
+  const codeInput = document.getElementById('room-code-input') as HTMLInputElement
+  const joinByCode = (): void => {
+    const code = codeInput.value.trim()
+    if (code.length === 6) joinRoom(code)
+  }
+  codeInput.addEventListener('input', () => {
+    codeInput.value = codeInput.value.toUpperCase().replace(/[^A-Z2-9]/g, '')
+  })
+  codeInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') joinByCode()
+  })
+  document.getElementById('join-room-btn')!.addEventListener('click', joinByCode)
+
+  // One listener for the whole list, so a refresh needs no rewiring.
   document.getElementById('browse-body')!.addEventListener('click', (e) => {
-    const target = e.target as HTMLElement
-    const create = target.closest<HTMLButtonElement>('#browse-create-btn')
-    if (create) {
-      create.disabled = createRoom('public')
-      return
-    }
-    const btn = target.closest<HTMLButtonElement>('.browse-join-btn')
+    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.browse-join-btn')
     const code = btn?.dataset.code
     if (!btn || !code) return
     btn.disabled = joinPublicRoom(code)
@@ -41,24 +72,30 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
   updateBrowseScreen(state)
 }
 
-/** Redraw the list and error, only when they changed (a poll mostly brings the same list). */
+/** Redraw the error and the list, only when they changed (a poll mostly brings the same list). */
 export function updateBrowseScreen(state: Readonly<GameState>): void {
+  const errorSlot = document.getElementById('browse-error-slot')
   const body = document.getElementById('browse-body')
-  if (!body) return
-  const sig = JSON.stringify([state.roomError, state.publicRooms])
+  if (!errorSlot || !body) return
+  const reason = state.roomError ?? ''
+  // A create that failed can be tried again.
+  if (reason) (document.getElementById('create-room-btn') as HTMLButtonElement).disabled = false
+  if (errorSlot.dataset.reason !== reason) {
+    errorSlot.dataset.reason = reason
+    errorSlot.innerHTML = reason
+      ? `<p class="lobby-error" id="browse-error">${errorMessage(reason)}</p>`
+      : ''
+  }
+  const sig = JSON.stringify(state.publicRooms)
   if (body.dataset.sig === sig) return
   body.dataset.sig = sig
-  const error = state.roomError
-    ? `<p class="lobby-error" id="browse-error">${browseErrorMessage(state.roomError)}</p>`
-    : ''
-  body.innerHTML = error + renderList(state.publicRooms)
+  body.innerHTML = renderList(state.publicRooms)
 }
 
 function renderList(rooms: readonly PublicRoom[] | null): string {
   if (rooms === null) return '<div class="spinner" id="browse-loading"></div>'
   if (rooms.length === 0) {
-    return `<p class="status-text" id="browse-empty">No public rooms right now.</p>
-      <button class="lobby-btn small" id="browse-create-btn">Create a public room</button>`
+    return '<p class="status-text" id="browse-empty">No public rooms right now.</p>'
   }
   return `<ul class="browse-list" id="browse-list">${rooms.map(renderRow).join('')}</ul>`
 }
@@ -81,11 +118,4 @@ function renderRow({ code, host, settings }: PublicRoom): string {
       </div>
       <button class="lobby-btn small browse-join-btn" data-code="${escapeAttr(code)}" aria-label="Join ${host ? escapeAttr(host) : 'this room'}">Join</button>
     </li>`
-}
-
-/** A join from the list fails because the list was stale: say so in its own words. */
-function browseErrorMessage(reason: RoomErrorReason): string {
-  if (reason === 'full') return 'That room just filled up — pick another'
-  if (reason === 'not_found') return 'That room is no longer open'
-  return errorMessage(reason)
 }

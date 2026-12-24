@@ -18,12 +18,20 @@ export async function createRoom(
   goal?: GoalSetup,
   perks = false,
 ): Promise<string> {
+  await openRooms(player.page)
   await player.page.getByRole('button', { name: /Create Room/u }).click()
   const code = player.page.locator('#room-code')
   await expect(code).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/u)
   if (goal) await configureGoal(player.page, goal)
   await setPerks(player.page, perks)
   return (await code.textContent())!
+}
+
+/** From the lobby, open the Rooms screen; a no-op when already there (e.g. after leaving a room). */
+export async function openRooms(page: Page): Promise<void> {
+  const rooms = page.locator('#rooms-btn')
+  if (await rooms.isVisible()) await rooms.click()
+  await expect(page.locator('.browse-screen')).toBeVisible()
 }
 
 /** Turn the room's perk pick on or off with the creator's toggle. */
@@ -58,6 +66,7 @@ export async function configureGoal(page: Page, goal: GoalSetup): Promise<void> 
 }
 
 export async function joinRoom(player: GamePlayer, code: string): Promise<void> {
+  await openRooms(player.page)
   await player.page.locator('#room-code-input').fill(code)
   await player.page.getByRole('button', { name: 'Join', exact: true }).click()
 }

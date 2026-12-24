@@ -1,10 +1,11 @@
 // @vitest-environment happy-dom
 //
-// Browse rooms: the lobby button that opens it, the list of public rooms with
-// what a player needs to choose one, Join, the empty and error states, and the
-// host's Private / Public picker in the room. DOM tier because each failure is
-// a rendered node or a click not reaching its handler; the polling and the
-// join error flow are in game.test.ts, the listing rules in matchmaking.test.ts.
+// The Rooms screen: the lobby button that opens it, Create Room, join by code,
+// the list of public rooms with what a player needs to choose one, Join, the
+// empty and error states, and the host's Private / Public picker in the room.
+// DOM tier because each failure is a rendered node or a click not reaching its
+// handler; the polling and the join error flow are in game.test.ts, the listing
+// rules in matchmaking.test.ts.
 
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getModeDefinition, getModeFlavor } from '@game/shared'
@@ -14,6 +15,7 @@ import { formatNumber } from '../src/ui/format-number.js'
 
 const browseRooms = vi.fn()
 const createRoom = vi.fn(() => true)
+const joinRoom = vi.fn()
 const joinPublicRoom = vi.fn(() => true)
 const leaveBrowse = vi.fn()
 const updateRoomSettings = vi.fn()
@@ -22,7 +24,7 @@ vi.mock('../src/game.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/game.js')>()),
   quickMatch: vi.fn(),
   createRoom,
-  joinRoom: vi.fn(),
+  joinRoom,
   browseRooms,
   joinPublicRoom,
   leaveBrowse,
@@ -73,14 +75,48 @@ const joinBtn = (code: string) =>
   document.querySelector<HTMLButtonElement>(`.browse-join-btn[data-code="${code}"]`)!
 
 describe('lobby (DOM)', () => {
-  it('opens Browse rooms from its button', () => {
+  it('opens the Rooms screen from its button', () => {
     renderLobbyScreen()
-    document.getElementById('browse-rooms-btn')!.click()
+    document.getElementById('rooms-btn')!.click()
     expect(browseRooms).toHaveBeenCalledOnce()
   })
 })
 
-describe('browse rooms screen (DOM)', () => {
+describe('rooms screen (DOM)', () => {
+  it('creates a room, and disables the button until the answer', () => {
+    renderBrowseScreen(browseState(null))
+    const create = document.getElementById('create-room-btn') as HTMLButtonElement
+    create.click()
+    expect(createRoom).toHaveBeenCalledExactlyOnceWith()
+    expect(create.disabled).toBe(true)
+    updateBrowseScreen(browseState(null, 'room_limit'))
+    expect(create.disabled).toBe(false)
+  })
+
+  it('joins by a six-character code, by button and by Enter', () => {
+    renderBrowseScreen(browseState(null))
+    const input = document.getElementById('room-code-input') as HTMLInputElement
+    input.value = 'abc'
+    input.dispatchEvent(new Event('input'))
+    document.getElementById('join-room-btn')!.click()
+    expect(joinRoom).not.toHaveBeenCalled()
+    input.value = 'abc-de2'
+    input.dispatchEvent(new Event('input'))
+    expect(input.value).toBe('ABCDE2')
+    document.getElementById('join-room-btn')!.click()
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }))
+    expect(joinRoom).toHaveBeenCalledTimes(2)
+    expect(joinRoom).toHaveBeenCalledWith('ABCDE2')
+  })
+
+  it('keeps a typed code across a list refresh', () => {
+    renderBrowseScreen(browseState(null))
+    const input = document.getElementById('room-code-input') as HTMLInputElement
+    input.value = 'ABC'
+    updateBrowseScreen(browseState([{ code: 'AAAAAA', host: 'Alice', settings: settings() }]))
+    expect((document.getElementById('room-code-input') as HTMLInputElement).value).toBe('ABC')
+  })
+
   it('shows a spinner until the first list arrives', () => {
     renderBrowseScreen(browseState(null))
     expect(document.getElementById('browse-loading')).not.toBeNull()
@@ -143,13 +179,9 @@ describe('browse rooms screen (DOM)', () => {
     expect(joinPublicRoom).toHaveBeenCalledExactlyOnceWith('CCCCCC')
   })
 
-  it('offers to create a public room when there are none', () => {
+  it('says so when there are no public rooms', () => {
     renderBrowseScreen(browseState([]))
     expect(document.getElementById('browse-empty')!.textContent).toMatch(/No public rooms/u)
-    const create = document.getElementById('browse-create-btn') as HTMLButtonElement
-    create.click()
-    expect(createRoom).toHaveBeenCalledExactlyOnceWith('public')
-    expect(create.disabled).toBe(true)
   })
 
   it('formats a large target score', () => {
@@ -168,11 +200,13 @@ describe('browse rooms screen (DOM)', () => {
     expect(text).not.toContain('30000000')
   })
 
-  it('explains a join that lost its room', () => {
+  it('explains a join that failed', () => {
     renderBrowseScreen(browseState([], 'full'))
-    expect(document.getElementById('browse-error')!.textContent).toMatch(/just filled up/u)
+    expect(document.getElementById('browse-error')!.textContent).toMatch(/full/u)
     updateBrowseScreen(browseState([], 'not_found'))
-    expect(document.getElementById('browse-error')!.textContent).toMatch(/no longer open/u)
+    expect(document.getElementById('browse-error')!.textContent).toMatch(/not found/u)
+    updateBrowseScreen(browseState([]))
+    expect(document.getElementById('browse-error')).toBeNull()
   })
 
   it('leaves an unchanged list alone on a poll', () => {
@@ -216,7 +250,7 @@ describe('room visibility (DOM)', () => {
     renderRoomScreen(roomState('private'))
     updateRoomScreen(roomState('public'))
     expect(chip('public').classList.contains('selected')).toBe(true)
-    expect(document.getElementById('visibility-hint')!.textContent).toMatch(/Browse rooms/u)
+    expect(document.getElementById('visibility-hint')!.textContent).toMatch(/Public rooms/u)
   })
 
   it('shows the guest no visibility row', () => {

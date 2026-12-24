@@ -237,7 +237,12 @@ body {
   background: rgba(248, 113, 113, 0.08);
 }
 
-/* ─── Browse Rooms Screen ──────────────────────────────────────────── */
+/* ─── Rooms Screen ─────────────────────────────────────────────────── */
+
+/* Fit the viewport (2rem = #app padding); a long list scrolls inside .browse-body. */
+.browse-screen {
+  max-height: calc(100dvh - 2rem);
+}
 
 .browse-screen h1 {
   font-size: 2rem;
@@ -247,12 +252,18 @@ body {
   align-self: flex-start;
 }
 
+.browse-error-slot:empty {
+  display: none;
+}
+
 .browse-title {
   font-size: 1.2rem;
 }
 
 .browse-body {
   width: 100%;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
