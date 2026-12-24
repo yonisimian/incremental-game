@@ -190,10 +190,10 @@ describe('rooms screen (DOM)', () => {
     renderBrowseScreen(browseState(null, null, 3))
     expect(count()).toBe('')
     updateBrowseScreen(browseState([], null, 3))
-    expect(count()).toBe(`3/${MAX_ROOMS} rooms`)
+    expect(count()).toBe(`3/${MAX_ROOMS}`)
     // Only the count moved (a private room opened): still redrawn.
     updateBrowseScreen(browseState([], null, 4))
-    expect(count()).toBe(`4/${MAX_ROOMS} rooms`)
+    expect(count()).toBe(`4/${MAX_ROOMS}`)
   })
 
   it('formats a large target score', () => {

@@ -41,7 +41,7 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
       <section class="browse-panel" aria-labelledby="browse-title">
         <div class="browse-panel-head">
           <h2 class="browse-title" id="browse-title">Public rooms</h2>
-          <span class="browse-count" id="browse-count"></span>
+          <span class="browse-count" id="browse-count" title="Rooms open, out of the server's limit"></span>
         </div>
         <div class="browse-body" id="browse-body"></div>
       </section>
@@ -93,7 +93,7 @@ export function updateBrowseScreen(state: Readonly<GameState>): void {
   }
   // Shown once a list arrived: the count rides on it, so the two always agree.
   document.getElementById('browse-count')!.textContent =
-    state.publicRooms === null ? '' : `${state.serverActiveRooms}/${MAX_ROOMS} rooms`
+    state.publicRooms === null ? '' : `${state.serverActiveRooms}/${MAX_ROOMS}`
   const sig = JSON.stringify(state.publicRooms)
   if (body.dataset.sig === sig) return
   body.dataset.sig = sig

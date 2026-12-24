@@ -134,7 +134,7 @@ test('ROOM-06 a host makes a room public and a second player joins it from the l
   await expect(guest.page.locator('#browse-loading')).toHaveCount(0)
   await expect(listed).toHaveCount(0)
   // The host's private room still counts against the cap (other tests may share the server).
-  await expect(guest.page.locator('#browse-count')).toHaveText(/^[1-9]\d*\/20 rooms$/u)
+  await expect(guest.page.locator('#browse-count')).toHaveText(/^[1-9]\d*\/20$/u)
 
   // Made public, it shows up on the guest's next poll with the host's settings.
   await host.page.locator('[data-visibility="public"]').click()
