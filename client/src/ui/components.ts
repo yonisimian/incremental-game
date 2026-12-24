@@ -12,7 +12,7 @@ import {
   opponentDisplayName,
 } from './helpers.js'
 import { TIME_LEFT_ATTR, counterAttr, scoreFillAttr } from './counters.js'
-import { formatDecimal } from './format-number.js'
+import { formatSec } from './format-number.js'
 import {
   getCategoryColor,
   getCategoryIcon,
@@ -70,11 +70,6 @@ const TIMING_FACE: Readonly<Record<TimingKind, { icon: string; name: string }>> 
   cooldown: { icon: '❄️', name: 'Cooldown' },
 }
 
-/** `12s`, `2.5s` — a timing at one decimal, trailing zeros trimmed. */
-function formatTimingSec(sec: number): string {
-  return `${formatDecimal(sec, 1)}s`
-}
-
 /**
  * A row of small `icon value` chips quoting the static timings of an attack or
  * active pact card — prepare time, duration, cooldown — so a player can weigh
@@ -88,10 +83,10 @@ export function renderTimingChips(chips: readonly TimingChip[]): string {
     const { icon, name } = TIMING_FACE[kind]
     const changed = baseSec !== undefined && baseSec !== sec
     const label = changed
-      ? `${name} ${formatTimingSec(sec)}, ${formatTimingSec(baseSec)} before upgrades`
-      : `${name} ${formatTimingSec(sec)}`
+      ? `${name} ${formatSec(sec)}, ${formatSec(baseSec)} before upgrades`
+      : `${name} ${formatSec(sec)}`
     const cls = changed ? 'timing-chip timing-chip--changed' : 'timing-chip'
-    return `<span class="${cls}" data-timing="${kind}" title="${label}" aria-label="${label}">${icon} ${formatTimingSec(sec)}</span>`
+    return `<span class="${cls}" data-timing="${kind}" title="${label}" aria-label="${label}">${icon} ${formatSec(sec)}</span>`
   })
   return `<span class="timing-chips">${items.join('')}</span>`
 }
