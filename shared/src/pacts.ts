@@ -352,10 +352,14 @@ export function pactModifiers(bonuses: readonly PactBonus[]): Modifier[] {
 
 // ─── Activation ──────────────────────────────────────────────────────
 //
-// The active-attack lifecycle with the strike removed: activate (pay) → window
-// (`durationSec`) → cooldown (`cooldownSec`). The window opens on the
-// activating tick, so the client predicts it with the same function the server
-// applies — `applyPactActivation` — and the reconcile replays it.
+// The active-attack lifecycle with the strike removed: activate (pay) →
+// preparation (`prepareTimeSec`) → window (`durationSec`) → cooldown
+// (`cooldownSec`). Both ends of the window are stamped at activation, on the
+// signer's own clock, so the client predicts the whole life with the same
+// function the server applies — `applyPactActivation` — and the reconcile
+// replays it. Nothing needs the partner's state to open a window, so unlike an
+// attack's strike there is no server-side resolution step: a window simply
+// reads as in force once the clock reaches `opensAtSec`.
 
 /**
  * Why an active pact cannot be activated right now. `unaffordable` is the only
@@ -367,6 +371,7 @@ export type PactBlockReason =
   | 'not-active' // a passive pact (always-on, never activated)
   | 'locked' // not yet unlocked (no gating upgrade owned)
   | 'no-effects' // an effect-less placeholder — nothing to activate
+  | 'already-preparing' // activated; its window has not opened yet
   | 'already-active' // this pact's window is still open
   | 'cooling-down' // the window closed; its cooldown has not elapsed
   | 'unaffordable' // valid target, cannot pay the activation cost yet
@@ -384,50 +389,65 @@ export function getPactActivationCost(def: PactDefinition): Record<string, numbe
 }
 
 /**
+ * An active pact's preparation, in game seconds: the delay between activation
+ * and its window opening. `0` (the window opens on the activating tick) when
+ * unset.
+ */
+export function getPactPrepareTimeSec(def: PactDefinition): number {
+  return def.prepareTimeSec ?? 0
+}
+
+/**
+ * Game-clock time pact `pactId`'s window opens, while it is still preparing
+ * (activated, not yet open), or `null` when it is not preparing.
+ */
+export function preparingPactOpensAtSec(
+  state: Readonly<PlayerState>,
+  pactId: string,
+): number | null {
+  const gameSec = readGameSec(state)
+  const window = state.activePacts?.find((w) => w.pact === pactId && w.opensAtSec > gameSec)
+  return window?.opensAtSec ?? null
+}
+
+/**
  * Game-clock time pact `pactId`'s open window closes, or `null` when none is
- * open. A closed window the server has not swept yet reads as `null`.
+ * open. A window still preparing, or closed but not swept yet, reads as `null`.
  */
 export function activePactExpiresAtSec(
   state: Readonly<PlayerState>,
   pactId: string,
 ): number | null {
   const gameSec = readGameSec(state)
-  const window = state.activePacts?.find((w) => w.pact === pactId && w.expiresAtSec > gameSec)
+  const window = openPactWindows(state, gameSec).find((w) => w.pact === pactId)
   return window?.expiresAtSec ?? null
 }
 
 /**
- * The pact windows in `state` still open at `gameSec` (strictly before
- * `expiresAtSec`). Pure. The server's tick sweeps with it; readers apply the
- * same test at read time.
+ * The pact windows in `state` in force at `gameSec`: opened (`opensAtSec` at
+ * or before it) and not yet closed (strictly before `expiresAtSec`). Pure;
+ * every reader applies this test at read time, so a window starts working the
+ * moment its preparation ends.
  */
 export function openPactWindows(state: Readonly<PlayerState>, gameSec: number): ActivePact[] {
-  return (state.activePacts ?? []).filter((w) => w.expiresAtSec > gameSec)
+  return (state.activePacts ?? []).filter(
+    (w) => w.opensAtSec <= gameSec && w.expiresAtSec > gameSec,
+  )
 }
 
 /**
- * Drop the pact windows that have closed by `gameSec`; delete the field once
- * empty — absent rather than `[]`, the convention `activeDebuffs` and
- * `cooldowns` follow, so a quiet round carries nothing. The third of the
- * server tick's sweeps, beside `sweepDebuffWindows` and `sweepCooldowns`; the
- * readers already ignore a closed window at read time, so this only bounds the
- * array.
+ * Drop the pact windows that have closed by `gameSec`, keeping those still
+ * preparing; delete the field once empty — absent rather than `[]`, the
+ * convention `activeDebuffs` and `cooldowns` follow, so a quiet round carries
+ * nothing. The third of the server tick's sweeps, beside `sweepDebuffWindows`
+ * and `sweepCooldowns`; the readers already ignore a closed window at read
+ * time, so this only bounds the array.
  */
 export function sweepPactWindows(state: PlayerState, gameSec: number): void {
   if (!state.activePacts) return
-  const open = openPactWindows(state, gameSec)
-  if (open.length === 0) delete state.activePacts
-  else if (open.length !== state.activePacts.length) state.activePacts = open
-}
-
-/**
- * Game-clock time `window` opened: its close less the pact's authored
- * `durationSec`. Exact because {@link applyPactActivation} opens every window
- * for exactly that long — a window carries only its close, so anything that
- * ever scales a pact's duration must change both together.
- */
-export function pactWindowOpenedAtSec(window: ActivePact, mode: ModeDefinition): number {
-  return window.expiresAtSec - (pactIndex(mode).get(window.pact)?.durationSec ?? 0)
+  const live = state.activePacts.filter((w) => w.expiresAtSec > gameSec)
+  if (live.length === 0) delete state.activePacts
+  else if (live.length !== state.activePacts.length) state.activePacts = live
 }
 
 /** The reason pact `pactId` cannot be activated right now, or `null` if it can. */
@@ -441,6 +461,7 @@ export function pactBlockReason(
   if (def.kind !== 'active') return 'not-active'
   if (!isPactUnlocked(state, mode, pactId)) return 'locked'
   if ((def.effects?.length ?? 0) === 0) return 'no-effects'
+  if (preparingPactOpensAtSec(state, pactId) !== null) return 'already-preparing'
   if (activePactExpiresAtSec(state, pactId) !== null) return 'already-active'
   if (cooldownUntilSec(state, 'pact', pactId) !== null) return 'cooling-down'
   if (!isCostAffordable(state.resources, getPactActivationCost(def))) return 'unaffordable'
@@ -457,10 +478,11 @@ export function isValidPactActivation(
 }
 
 /**
- * Activate pact `pactId` on `state`: deduct the activation cost, open its
- * window for `durationSec`, and — the window's end being known now — stamp its
- * cooldown to lift `cooldownSec` after that. Mutates `state`; callers validate
- * first (`isValidPactActivation`). Never touches `score`.
+ * Activate pact `pactId` on `state`: deduct the activation cost, schedule its
+ * window to open after `prepareTimeSec` and stay open for `durationSec`, and —
+ * the window's end being known now — stamp its cooldown to lift `cooldownSec`
+ * after that. Mutates `state`; callers validate first
+ * (`isValidPactActivation`). Never touches `score`.
  */
 export function applyPactActivation(
   state: PlayerState,
@@ -472,9 +494,10 @@ export function applyPactActivation(
   for (const [currency, amount] of Object.entries(getPactActivationCost(def))) {
     state.resources[currency] = (state.resources[currency] ?? 0) - amount
   }
-  const expiresAtSec = readGameSec(state) + (def.durationSec ?? 0)
+  const opensAtSec = readGameSec(state) + getPactPrepareTimeSec(def)
+  const expiresAtSec = opensAtSec + (def.durationSec ?? 0)
   const others = (state.activePacts ?? []).filter((w) => w.pact !== pactId)
-  state.activePacts = [...others, { pact: pactId, expiresAtSec }]
+  state.activePacts = [...others, { pact: pactId, opensAtSec, expiresAtSec }]
   if (def.cooldownSec !== undefined)
     startCooldown(state, 'pact', pactId, expiresAtSec + def.cooldownSec)
 }

@@ -75,6 +75,7 @@ import {
   removePact,
   pactReferences,
   setPactKind,
+  setPactPrepareTime,
   setPactMutual,
   pactEffects,
   setPactEffects,
@@ -1250,7 +1251,7 @@ describe('pacts', () => {
     expect(() => toModeDefinition(tree)).not.toThrow()
   })
 
-  it('authors an active pact’s activation cost, duration and cooldown into a loadable mode', () => {
+  it('authors an active pact’s activation cost, preparation, duration and cooldown into a loadable mode', () => {
     const tree = idler()
     const id = addPact(tree)
     setPactKind(tree, id, 'active')
@@ -1261,15 +1262,20 @@ describe('pacts', () => {
     setPactActivationCost(tree, id, 'r0', 300)
     setPactDuration(tree, id, 15)
     setPactCooldown(tree, id, 45)
+    // A preparation is optional: none reads as 0.
+    expect(listPacts(tree).at(-1)).toMatchObject({ prepareTimeSec: 0 })
+    setPactPrepareTime(tree, id, 5)
     // …and these answer it.
     const def = toModeDefinition(tree).pacts.find((p) => p.id === id)!
     expect(def).toMatchObject({
       activationCost: { r0: { baseCost: 300 } },
+      prepareTimeSec: 5,
       durationSec: 15,
       cooldownSec: 45,
     })
     expect(listPacts(tree).at(-1)).toMatchObject({
       activationCost: [{ currency: 'r0', baseCost: 300 }],
+      prepareTimeSec: 5,
       durationSec: 15,
       cooldownSec: 45,
     })
@@ -1289,16 +1295,19 @@ describe('pacts', () => {
     expect(tree.pacts.at(-1)).not.toHaveProperty('activationCost')
   })
 
-  it('clears a non-positive duration or cooldown, and strips all three on a switch to passive', () => {
+  it('clears a non-positive preparation, duration or cooldown, and strips them all on a switch to passive', () => {
     const tree = idler()
     const id = addPact(tree)
     setPactKind(tree, id, 'active')
     setPactDuration(tree, id, 15)
     setPactDuration(tree, id, 0)
     setPactCooldown(tree, id, -1)
+    setPactPrepareTime(tree, id, 5)
+    setPactPrepareTime(tree, id, 0)
     expect(tree.pacts.at(-1)).toEqual({ id, kind: 'active' })
 
     setPactActivationCost(tree, id, 'r0', 300)
+    setPactPrepareTime(tree, id, 5)
     setPactDuration(tree, id, 15)
     setPactCooldown(tree, id, 45)
     expect(setPactKind(tree, id, 'passive')).toEqual({ ok: true })

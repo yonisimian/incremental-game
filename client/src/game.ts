@@ -57,6 +57,7 @@ import {
   isValidAttackActivation,
   applyAttackActivation,
   applyPactActivation,
+  getPactPrepareTimeSec,
   isValidPactActivation,
   getModeFlavor,
   getAttackName,
@@ -773,10 +774,11 @@ export function doActivateAttack(attackId: string): void {
 }
 
 /**
- * Activate an active pact (optimistic) — pays the activation cost and opens its
- * window on the spot. Unlike an attack there is no strike to wait for, so the
- * window (and the cooldown behind it) is predicted exactly as the server will
- * apply it.
+ * Activate an active pact (optimistic) — pays the activation cost and stamps
+ * its window: opening after the pact's preparation, closing `durationSec`
+ * later. Unlike an attack there is no strike to resolve against the opponent,
+ * so the window (and the cooldown behind it) is predicted exactly as the
+ * server will apply it.
  */
 export function doActivatePact(pactId: string): void {
   if (!canAct() || !state.mode) return
@@ -785,7 +787,9 @@ export function doActivatePact(pactId: string): void {
   applyPactActivation(state.player, pactId, modeDef)
   const def = modeDef.pacts.find((p) => p.id === pactId)
   const flavor = getModeFlavor(modeDef)
-  spawnToast(`${getPactName(flavor, pactId)} signed — ${def?.durationSec ?? 0}s`, 'success', {
+  const prepareSec = def ? getPactPrepareTimeSec(def) : 0
+  const timing = `${prepareSec > 0 ? `starts in ${prepareSec}s, lasts ` : ''}${def?.durationSec ?? 0}s`
+  spawnToast(`${getPactName(flavor, pactId)} signed — ${timing}`, 'success', {
     icon: getPactIcon(flavor, pactId),
   })
   queueAction({ type: 'activate_pact', timestamp: Date.now(), pactId })
@@ -1243,7 +1247,7 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
   if (modeDef) {
     roundStats.recordTick(reconciled, modeDef)
     // The server's windows, not `reconciled`'s: see `recordPactWindows`.
-    roundStats.recordPactWindows(msg.player, modeDef)
+    roundStats.recordPactWindows(msg.player)
   }
   recorderTick(reconciled, state.timeLeft)
   notify()
@@ -1486,7 +1490,7 @@ function isPactWindowClosing(pactId: string, player: Readonly<PlayerState>): boo
   if (windows.length === 0) return false
   const leadSec = state.paused ? 0 : Math.max(0, performance.now() - snapshotAtMs) / 1000
   const cutoffSec = readGameSec(player) + leadSec + PACT_CLOSE_MARGIN_SEC
-  return windows.every((w) => w.expiresAtSec <= cutoffSec)
+  return windows.every((w) => w.expiresAtSec <= cutoffSec || w.opensAtSec > cutoffSec)
 }
 
 function computeClickIncome(player: PlayerState): number {

@@ -1494,6 +1494,8 @@ export interface PactRow {
   readonly description: string
   /** Activation cost, one entry per currency in authoring order (empty when unset). */
   readonly activationCost: readonly AttackCostRow[]
+  /** Seconds between activation and the window opening (0 when unset). */
+  readonly prepareTimeSec: number
   /** Seconds the window stays open, or `null` when unset. */
   readonly durationSec: number | null
   /** Seconds the pact rests after its window closes, or `null` when unset. */
@@ -1526,6 +1528,7 @@ export function listPacts(tree: TreeFile): PactRow[] {
         currency,
         baseCost: entry.baseCost,
       })),
+      prepareTimeSec: p.prepareTimeSec ?? 0,
       durationSec: p.durationSec ?? null,
       cooldownSec: p.cooldownSec ?? null,
       slotCost: p.slotCost ?? 1,
@@ -1594,7 +1597,7 @@ export function removePact(tree: TreeFile, id: string): MutationResult {
 
 /**
  * Set pact `id`'s kind. Switching to `passive` strips the activation cost,
- * duration and cooldown — the boot-time validator rejects them on a passive
+ * preparation, duration and cooldown — the boot-time validator rejects them on a passive
  * pact, as `setAttackKind` does for attacks. Refuses while the pact carries an
  * effect the new kind cannot host (`partnerAutoClick` lives on active pacts
  * only): the validator would reject the saved tree, and silently dropping the
@@ -1619,6 +1622,7 @@ export function setPactKind(
   pact.kind = kind
   if (kind === 'passive') {
     delete pact.activationCost
+    delete pact.prepareTimeSec
     delete pact.durationSec
     delete pact.cooldownSec
   }
@@ -1626,7 +1630,20 @@ export function setPactKind(
 }
 
 /**
- * Set how long pact `id`'s window stays open after activation, in seconds, or
+ * Set how long pact `id` prepares between activation and its window opening,
+ * in seconds. `0` — or a negative value, which the validator rejects — is
+ * written as *cleared* (the window opens on activation), keeping the tree
+ * loadable mid-edit. Unknown id is a no-op.
+ */
+export function setPactPrepareTime(tree: TreeFile, id: string, prepareTimeSec: number): void {
+  const pact = tree.pacts.find((p) => p.id === id)
+  if (!pact) return
+  if (!(prepareTimeSec > 0)) delete pact.prepareTimeSec
+  else pact.prepareTimeSec = prepareTimeSec
+}
+
+/**
+ * Set how long pact `id`'s window stays open once it opens, in seconds, or
  * clear it with `null`. A non-positive value is written as *cleared* (the
  * validator rejects it), keeping the tree loadable mid-edit. Unknown id is a
  * no-op.
