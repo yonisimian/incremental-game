@@ -1164,16 +1164,6 @@ describe('game.ts', () => {
       expect(game.getState().publicRooms).toBeNull()
     })
 
-    it('joins a listed room as a browse join', async () => {
-      const { sendRoomJoin } = await import('../src/network.js')
-      vi.mocked(sendRoomJoin).mockClear()
-      expect(game.joinPublicRoom('ABCDEF')).toBe(false) // not browsing yet: no-op
-      game.browseRooms()
-      expect(game.joinPublicRoom('ABCDEF')).toBe(true)
-      expect(sendRoomJoin).toHaveBeenCalledOnce()
-      expect(sendRoomJoin).toHaveBeenCalledWith('ABCDEF', '', true)
-    })
-
     it('sends a host’s visibility change and applies it at once', async () => {
       const { sendRoomUpdate } = await import('../src/network.js')
       vi.mocked(sendRoomUpdate).mockClear()
@@ -1189,11 +1179,11 @@ describe('game.ts', () => {
       vi.mocked(sendRoomCreate).mockClear()
       vi.mocked(sendRoomJoin).mockClear()
       expect(game.createRoom()).toBe(false)
-      game.joinRoom('ABCDEF')
+      expect(game.joinRoom('ABCDEF')).toBe(false)
       expect(sendRoomCreate).not.toHaveBeenCalled()
       expect(sendRoomJoin).not.toHaveBeenCalled()
       game.browseRooms()
-      game.joinRoom('ABCDEF')
+      expect(game.joinRoom('ABCDEF')).toBe(true)
       expect(sendRoomJoin).toHaveBeenCalledExactlyOnceWith('ABCDEF', '')
       expect(game.createRoom()).toBe(true)
       expect(sendRoomCreate).toHaveBeenCalledExactlyOnceWith('')
@@ -1237,7 +1227,7 @@ describe('game.ts', () => {
     it('stays on the list when that room filled, and refreshes it', async () => {
       const sendRoomBrowse = await browseMock()
       game.browseRooms()
-      game.joinPublicRoom('ABCDEF')
+      game.joinRoom('ABCDEF')
       game.handleServerMessage({ type: 'ROOM_ERROR', reason: 'full' })
       expect(game.getState().screen).toBe('browse')
       expect(game.getState().roomError).toBe('full')

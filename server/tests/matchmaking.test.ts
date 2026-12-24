@@ -536,27 +536,16 @@ describe('rooms', () => {
       expect(listPublicRooms()).toMatchObject([{ code, host: 'Player p2' }])
     })
 
-    it('joins a public room from the browse list', () => {
-      const code = publicRoom('p1')
-      const join = joinRoom(player('p2'), code, { fromBrowse: true })
-      expect(join.ok).toBe(true)
-    })
-
-    it('refuses a browse join to a room that went private, but its code still works', () => {
+    it('joins a private room by its code', () => {
       const res = createRoom(player('p1'), noop)
       if (!res.ok) throw new Error('create failed')
-      const { code } = res.room
-      expect(joinRoom(player('p2'), code, { fromBrowse: true })).toEqual({
-        ok: false,
-        reason: 'not_found',
-      })
-      expect(joinRoom(player('p2'), code).ok).toBe(true)
+      expect(joinRoom(player('p2'), res.room.code).ok).toBe(true)
     })
 
-    it('answers full to a browse join that lost the race for the seat', () => {
+    it('answers full to a join that lost the race for the seat', () => {
       const code = publicRoom('p1')
-      joinRoom(player('p2'), code, { fromBrowse: true })
-      expect(joinRoom(player('p3'), code, { fromBrowse: true })).toEqual({
+      joinRoom(player('p2'), code)
+      expect(joinRoom(player('p3'), code)).toEqual({
         ok: false,
         reason: 'full',
       })

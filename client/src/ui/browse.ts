@@ -7,7 +7,7 @@ import {
   isAvailableMode,
 } from '@game/shared'
 import type { GameState } from '../game.js'
-import { createRoom, joinPublicRoom, joinRoom, leaveBrowse } from '../game.js'
+import { createRoom, joinRoom, leaveBrowse } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
 import { errorMessage } from './lobby.js'
 import { goalSummary, perkPickLabel } from './screens.js'
@@ -83,7 +83,7 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('button[data-code]')
     const code = btn?.dataset.code
     if (!btn || !code) return
-    btn.disabled = joinPublicRoom(code)
+    btn.disabled = joinRoom(code)
   })
 
   updateBrowseScreen(state)
@@ -104,6 +104,12 @@ export function updateBrowseScreen(state: Readonly<GameState>): void {
   } else if (reason && !full) {
     // A create that failed can be tried again.
     create.disabled = false
+  }
+  if (reason) {
+    // So can a join from the list, even when its room is still listed.
+    for (const btn of body.querySelectorAll<HTMLButtonElement>('button[data-code]')) {
+      btn.disabled = false
+    }
   }
   if (errorSlot.dataset.reason !== reason) {
     errorSlot.dataset.reason = reason

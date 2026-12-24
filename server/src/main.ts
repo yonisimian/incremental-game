@@ -331,9 +331,7 @@ wss.on('connection', (ws: WebSocket) => {
       if (!code) return
       removeFromRematchQueue(data.id) // starting something else gives up a rematch
 
-      const result = joinRoom({ id: data.id, ws, name }, code, {
-        fromBrowse: msg.fromBrowse === true,
-      })
+      const result = joinRoom({ id: data.id, ws, name }, code)
       if (!result.ok) {
         send(ws, { type: 'ROOM_ERROR', reason: result.reason })
         return

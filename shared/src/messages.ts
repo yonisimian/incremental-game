@@ -43,12 +43,6 @@ export interface RoomJoinMessage {
   code: string
   /** Player's chosen display name (may be empty). */
   name: string
-  /**
-   * Picked from the browse list: the server then refuses a room that has gone
-   * private since the list was sent (`not_found`). A code typed or linked joins
-   * a room whatever its visibility.
-   */
-  fromBrowse?: boolean
 }
 
 /** Sent while the browse screen is open: asks for the public rooms (`ROOM_LIST`). */

@@ -68,7 +68,7 @@ A real-time head-to-head incremental game playable on any device via the browser
      ACTION_BATCH   { actions, seq }                 ← batched player actions
      QUICK_MATCH    { name }                          ← enter quick-match queue
      ROOM_CREATE    { name }                          ← create a room (private)
-     ROOM_JOIN      { code, name, fromBrowse? }       ← join room by 6-char code
+     ROOM_JOIN      { code, name }                    ← join room by 6-char code
      ROOM_BROWSE    {}                                ← list the public rooms (polled)
      ROOM_UPDATE    { mode?, goal?, perkPick?, visibility? } ← creator changes settings
      ROOM_START     {}                                ← creator starts the full room
@@ -150,7 +150,7 @@ ModeDefinition (mechanics)          ModeFlavor (display)
    ├─► Creator can change mode & goal (or pick "random": rolled at match start); changes broadcast to the other player
    ├─► Creator picks the visibility: private (code or link only, the default) or public (also listed
    │   under the Rooms screen's public list while a seat is free; a rematch keeps it). A join from the list to a room
-   │   that filled, closed or went private is refused with a ROOM_ERROR and the list refreshes
+   │   that filled or closed is refused with a ROOM_ERROR and the list refreshes
    ├─► Creator, while still alone, can request a bot opponent instead (starts the match at once)
    ├─► Room has a TTL (10 min); expires automatically if the match never starts
    └─► Match starts when the creator presses Start with both players present

@@ -30,8 +30,10 @@ export async function createRoom(
 /** From the lobby, open the Rooms screen; a no-op when already there (e.g. after leaving a room). */
 export async function openRooms(page: Page): Promise<void> {
   const rooms = page.locator('#rooms-btn')
+  const browse = page.locator('.browse-screen')
+  await expect(rooms.or(browse)).toBeVisible()
   if (await rooms.isVisible()) await rooms.click()
-  await expect(page.locator('.browse-screen')).toBeVisible()
+  await expect(browse).toBeVisible()
 }
 
 /** Turn the room's perk pick on or off with the creator's toggle. */

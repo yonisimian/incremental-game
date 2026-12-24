@@ -211,20 +211,14 @@ type JoinRoomResult =
 
 /**
  * Join an existing room by code. A full room stays in the map, waiting for
- * its creator to start the match (`startRoom`). A join picked from the browse
- * list (`fromBrowse`) only finds public rooms: a room that went private since
- * the list was sent is as gone as one that closed.
+ * its creator to start the match (`startRoom`). Any room joins by its code,
+ * whatever its visibility.
  */
-export function joinRoom(
-  player: QueuedPlayer,
-  code: string,
-  { fromBrowse = false }: { fromBrowse?: boolean } = {},
-): JoinRoomResult {
+export function joinRoom(player: QueuedPlayer, code: string): JoinRoomResult {
   if (playerRooms.has(player.id)) return { ok: false, reason: 'already_in_room' }
   const normalized = code.toUpperCase()
   const room = rooms.get(normalized)
   if (!room) return { ok: false, reason: 'not_found' }
-  if (fromBrowse && room.visibility !== 'public') return { ok: false, reason: 'not_found' }
   if (room.players.length >= 2) return { ok: false, reason: 'full' }
 
   room.players.push(player)

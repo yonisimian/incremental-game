@@ -15,8 +15,7 @@ import { formatNumber } from '../src/ui/format-number.js'
 
 const browseRooms = vi.fn()
 const createRoom = vi.fn(() => true)
-const joinRoom = vi.fn()
-const joinPublicRoom = vi.fn(() => true)
+const joinRoom = vi.fn(() => true)
 const leaveBrowse = vi.fn()
 const updateRoomSettings = vi.fn()
 
@@ -26,7 +25,6 @@ vi.mock('../src/game.js', async (importOriginal) => ({
   createRoom,
   joinRoom,
   browseRooms,
-  joinPublicRoom,
   leaveBrowse,
   updateRoomSettings,
   getState: () => ({ playerName: '', roomError: null }),
@@ -166,13 +164,13 @@ describe('rooms screen (DOM)', () => {
       ]),
     )
     joinBtn('BBBBBB').click()
-    expect(joinPublicRoom).toHaveBeenCalledExactlyOnceWith('BBBBBB')
+    expect(joinRoom).toHaveBeenCalledExactlyOnceWith('BBBBBB')
     expect(joinBtn('BBBBBB').disabled).toBe(true)
     expect(joinBtn('AAAAAA').disabled).toBe(false)
   })
 
   it('leaves the button enabled when the join could not be sent', () => {
-    joinPublicRoom.mockReturnValueOnce(false)
+    joinRoom.mockReturnValueOnce(false)
     renderBrowseScreen(browseState([{ code: 'AAAAAA', host: 'Alice', settings: settings() }]))
     joinBtn('AAAAAA').click()
     expect(joinBtn('AAAAAA').disabled).toBe(false)
@@ -182,7 +180,7 @@ describe('rooms screen (DOM)', () => {
     renderBrowseScreen(browseState([]))
     updateBrowseScreen(browseState([{ code: 'CCCCCC', host: 'Cat', settings: settings() }]))
     joinBtn('CCCCCC').click()
-    expect(joinPublicRoom).toHaveBeenCalledExactlyOnceWith('CCCCCC')
+    expect(joinRoom).toHaveBeenCalledExactlyOnceWith('CCCCCC')
   })
 
   it('says so when there are no public rooms', () => {
@@ -243,6 +241,14 @@ describe('rooms screen (DOM)', () => {
     updateBrowseScreen(browseState([{ code: 'AAAAAA', host: 'Alice', settings: settings() }]))
     // Same list: the row (and its pending, disabled button) is the same node.
     expect(joinBtn('AAAAAA').disabled).toBe(true)
+  })
+
+  it('enables a row again when its join failed and the list did not change', () => {
+    const rooms = () => [{ code: 'AAAAAA', host: 'Alice', settings: settings() }]
+    renderBrowseScreen(browseState(rooms()))
+    joinBtn('AAAAAA').click()
+    updateBrowseScreen(browseState(rooms(), 'already_in_room'))
+    expect(joinBtn('AAAAAA').disabled).toBe(false)
   })
 
   it('wires Back', () => {

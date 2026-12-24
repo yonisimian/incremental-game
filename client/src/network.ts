@@ -166,13 +166,10 @@ export function sendRoomCreate(name: string): boolean {
   return true
 }
 
-/**
- * Join an existing room by code; `fromBrowse` when it was picked from the
- * browse list. Returns false if not connected.
- */
-export function sendRoomJoin(code: string, name: string, fromBrowse = false): boolean {
+/** Join an existing room by code. Returns false if not connected. */
+export function sendRoomJoin(code: string, name: string): boolean {
   if (ws?.readyState !== WebSocket.OPEN) return false
-  const msg: RoomJoinMessage = { type: 'ROOM_JOIN', code, name, ...(fromBrowse && { fromBrowse }) }
+  const msg: RoomJoinMessage = { type: 'ROOM_JOIN', code, name }
   ws.send(JSON.stringify(msg))
   return true
 }

@@ -534,12 +534,13 @@ export function createRoom(): boolean {
   return true
 }
 
-/** Join an existing room by code, from the Rooms screen. */
-export function joinRoom(code: string): void {
-  if (state.screen !== 'browse') return
-  if (!sendRoomJoin(code, state.playerName)) return // not connected
+/** Join a room by code, typed or picked from the list. Returns whether the request went out. */
+export function joinRoom(code: string): boolean {
+  if (state.screen !== 'browse') return false
+  if (!sendRoomJoin(code, state.playerName)) return false // not connected
   state.roomError = null
-  // Screen will change to 'room' when ROOM_JOINED arrives
+  // Screen will change to 'room' when ROOM_JOINED arrives, or stay with an error.
+  return true
 }
 
 /** Open the Rooms screen from the lobby. */
@@ -575,15 +576,6 @@ export function leaveBrowse(): void {
   state.publicRooms = null
   state.roomError = null
   notify()
-}
-
-/** Join a room picked from the browse list. Returns whether the request went out. */
-export function joinPublicRoom(code: string): boolean {
-  if (state.screen !== 'browse') return false
-  if (!sendRoomJoin(code, state.playerName, true)) return false // not connected
-  state.roomError = null
-  // Screen will change to 'room' when ROOM_JOINED arrives, or stay with an error.
-  return true
 }
 
 function stopBrowsePoll(): void {
@@ -909,9 +901,9 @@ export function cancelQueue(): void {
   if (state.screen !== 'waiting' && state.screen !== 'room') return
   const fromRoom = state.screen === 'room'
   sendQuit()
-  resetRoom()
-  resetForMatch()
+  clearMatch()
   if (fromRoom) openBrowse()
+  else notify()
 }
 
 /** Request a bot opponent while waiting in queue or in a room. */
@@ -969,6 +961,12 @@ export function togglePause(): void {
 
 /** Reset for a fresh match (e.g., rematch). */
 export function resetForMatch(): void {
+  clearMatch()
+  notify()
+}
+
+/** Clear match and room state back to the lobby screen, without rendering. */
+function clearMatch(): void {
   clickTarget = null
   state.screen = 'lobby'
   state.mode = null
@@ -1000,7 +998,6 @@ export function resetForMatch(): void {
   pendingBatches.length = 0
   resetSeq()
   stopCountdown()
-  notify()
 }
 
 /** Clear room-related state. */
