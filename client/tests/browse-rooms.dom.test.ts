@@ -12,7 +12,7 @@ import type { PublicRoom, RoomErrorReason, RoomSettings } from '@game/shared'
 import type { GameState } from '../src/game.js'
 
 const browseRooms = vi.fn()
-const joinPublicRoom = vi.fn()
+const joinPublicRoom = vi.fn(() => true)
 const leaveBrowse = vi.fn()
 const refreshRooms = vi.fn()
 const updateRoomSettings = vi.fn()
@@ -126,6 +126,13 @@ describe('browse rooms screen (DOM)', () => {
     joinBtn('BBBBBB').click()
     expect(joinPublicRoom).toHaveBeenCalledExactlyOnceWith('BBBBBB')
     expect(joinBtn('BBBBBB').disabled).toBe(true)
+    expect(joinBtn('AAAAAA').disabled).toBe(false)
+  })
+
+  it('leaves the button enabled when the join could not be sent', () => {
+    joinPublicRoom.mockReturnValueOnce(false)
+    renderBrowseScreen(browseState([{ code: 'AAAAAA', host: 'Alice', settings: settings() }]))
+    joinBtn('AAAAAA').click()
     expect(joinBtn('AAAAAA').disabled).toBe(false)
   })
 

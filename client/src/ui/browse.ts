@@ -1,10 +1,10 @@
 import type { PublicRoom, RoomErrorReason } from '@game/shared'
-import { findGoalChoice, getModeDefinition, getModeFlavor, isAvailableMode } from '@game/shared'
+import { getModeDefinition, getModeFlavor, isAvailableMode } from '@game/shared'
 import type { GameState } from '../game.js'
 import { joinPublicRoom, leaveBrowse, refreshRooms } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
 import { errorMessage } from './lobby.js'
-import { goalDetail, perkPickLabel } from './screens.js'
+import { goalSummary, perkPickLabel } from './screens.js'
 
 // ─── Browse Rooms Screen ─────────────────────────────────────────────
 
@@ -33,8 +33,7 @@ export function renderBrowseScreen(state: Readonly<GameState>): void {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.browse-join-btn')
     const code = btn?.dataset.code
     if (!btn || !code) return
-    btn.disabled = true
-    joinPublicRoom(code)
+    btn.disabled = joinPublicRoom(code)
   })
 
   updateBrowseScreen(state)
@@ -66,14 +65,8 @@ function renderRow({ code, host, settings }: PublicRoom): string {
   // A mode this client can't show (deploy skew) can't be played from here either.
   if (!isAvailableMode(mode)) return ''
   const modeName = getModeFlavor(getModeDefinition(mode)).displayName
-  const goalLabel = findGoalChoice(mode, goal.type)?.label ?? goal.type
-  const detail = goalDetail(goal)
   const perks = perkPickLabel(mode, perkPick)
-  const parts = [
-    modeName,
-    detail ? `${goalLabel} · ${detail}` : goalLabel,
-    ...(perks ? [`Perks: ${perks}`] : []),
-  ]
+  const parts = [modeName, goalSummary(mode, goal), ...(perks ? [`Perks: ${perks}`] : [])]
   const hostHtml = host
     ? `<span class="browse-room-host">${escapeAttr(host)}</span>`
     : '<span class="browse-room-host unnamed">Unnamed host</span>'

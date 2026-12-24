@@ -417,11 +417,16 @@ export function perkPickLabel(mode: GameMode, { on, pick, offered }: PerkPickSet
   return on ? `Pick ${pick} of ${offered}` : 'Off'
 }
 
+/** The goal as the joiner sees it: its label, then its target or duration if it has one. */
+export function goalSummary(mode: GameMode, goal: GoalChoice): string {
+  const label = findGoalChoice(mode, goal.type)?.label ?? goal.type
+  const detail = goalDetail(goal)
+  return detail ? `${label} · ${detail}` : label
+}
+
 function renderJoinerSettings({ mode, goal, perkPick, visibility }: RoomSettings): string {
   const modeDef = getModeDefinition(mode)
   const perksLabel = perkPickLabel(mode, perkPick)
-  const goalLabel = findGoalChoice(mode, goal.type)?.label ?? goal.type
-  const detail = goalDetail(goal)
   return `
     <div class="room-settings" id="room-settings">
       <div class="setting-row">
@@ -434,7 +439,7 @@ function renderJoinerSettings({ mode, goal, perkPick, visibility }: RoomSettings
       </div>
       <div class="setting-row">
         <span class="setting-label">Goal</span>
-        <span class="setting-value">${escapeAttr(goalLabel)}${detail ? ` · ${escapeAttr(detail)}` : ''}</span>
+        <span class="setting-value">${escapeAttr(goalSummary(mode, goal))}</span>
       </div>${
         perksLabel
           ? `
@@ -449,7 +454,7 @@ function renderJoinerSettings({ mode, goal, perkPick, visibility }: RoomSettings
 }
 
 /** Human-readable summary of a goal's tunable value, or '' if none. */
-export function goalDetail(goal: GoalChoice): string {
+function goalDetail(goal: GoalChoice): string {
   if (goal.type === 'target-score') return `${goal.target} pts`
   if (goal.type === 'timed') return `${goal.durationSec}s`
   return ''

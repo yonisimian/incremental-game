@@ -452,6 +452,7 @@ export function handleServerMessage(msg: ServerMessage): void {
       state.roomPlayers = msg.players
       state.isRoomCreator = false
       state.roomError = null
+      state.publicRooms = null
       onRoomJoinResolved?.()
       notify()
       break
@@ -577,12 +578,13 @@ export function leaveBrowse(): void {
   notify()
 }
 
-/** Join a room picked from the browse list. */
-export function joinPublicRoom(code: string): void {
-  if (state.screen !== 'browse') return
-  if (!sendRoomJoin(code, state.playerName, true)) return // not connected
+/** Join a room picked from the browse list. Returns whether the request went out. */
+export function joinPublicRoom(code: string): boolean {
+  if (state.screen !== 'browse') return false
+  if (!sendRoomJoin(code, state.playerName, true)) return false // not connected
   state.roomError = null
   // Screen will change to 'room' when ROOM_JOINED arrives, or stay with an error.
+  return true
 }
 
 function stopBrowsePoll(): void {

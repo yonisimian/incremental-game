@@ -1143,6 +1143,7 @@ describe('game.ts', () => {
     it('stops polling once a join lands in the room', async () => {
       const sendRoomBrowse = await browseMock()
       game.browseRooms()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room] })
       game.handleServerMessage({
         type: 'ROOM_JOINED',
         code: 'ABCDEF',
@@ -1152,6 +1153,7 @@ describe('game.ts', () => {
       vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
       expect(sendRoomBrowse).toHaveBeenCalledOnce()
       expect(game.getState().screen).toBe('room')
+      expect(game.getState().publicRooms).toBeNull()
     })
 
     it('ignores a list that arrives after leaving', () => {
@@ -1164,9 +1166,9 @@ describe('game.ts', () => {
     it('joins a listed room as a browse join', async () => {
       const { sendRoomJoin } = await import('../src/network.js')
       vi.mocked(sendRoomJoin).mockClear()
-      game.joinPublicRoom('ABCDEF') // not browsing yet: no-op
+      expect(game.joinPublicRoom('ABCDEF')).toBe(false) // not browsing yet: no-op
       game.browseRooms()
-      game.joinPublicRoom('ABCDEF')
+      expect(game.joinPublicRoom('ABCDEF')).toBe(true)
       expect(sendRoomJoin).toHaveBeenCalledOnce()
       expect(sendRoomJoin).toHaveBeenCalledWith('ABCDEF', '', true)
     })
