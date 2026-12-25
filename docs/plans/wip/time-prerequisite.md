@@ -1,6 +1,6 @@
 # Time prerequisite
 
-## Status: WIP · `feat/time-prerequisite` · PR not opened yet
+## Status: WIP · `feat/time-prerequisite` · [#237](https://github.com/yonisimian/incremental-game/pull/237)
 
 ## Goal
 
