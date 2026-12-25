@@ -1311,7 +1311,8 @@ describe('game.ts', () => {
           upgrades: { ...defaultUpgrades, 'a-unlock': 1, [A0]: 0, [A1]: 0, ...owned },
           generators: {},
           pendingAttacks: [],
-          meta: { highlight: 'r0' },
+          // Late enough in the round that the attack unlocks' time gates are open.
+          meta: { highlight: 'r0', gameSec: 3600 },
         },
       })
     }

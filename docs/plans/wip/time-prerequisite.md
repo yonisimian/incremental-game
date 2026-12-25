@@ -55,6 +55,30 @@ When the clock reaches `untilSec`, the next state update unlocks the node and th
 
 The strategy simulator counts every unmet prerequisite as a **permanent** block and gives up on the buy. That would drop a queued buy of a time-gated upgrade at once. In `applySimAction`'s `buy` case ([shared/src/simulation/apply.ts](../../../shared/src/simulation/apply.ts)), a `prerequisite` block whose `prerequisiteUnlockSec` isn't `null` is **transient** instead, like `unaffordable`: the queue waits on it. An unmet upgrade prerequisite stays permanent.
 
+## Idler content: timed attack unlocks
+
+Seven of the idler's eleven attack unlocks gain a time gate beside their `a-unlock` prerequisite (`all` of the two), so the cheap raids open first and the heavy attacks later in the round:
+
+| Upgrade             | Attack          | Unlocks after |
+| ------------------- | --------------- | ------------- |
+| 🪓 Steal Wood       | `a0`            | 30s           |
+| 🍺 Ale Heist        | `a1`            | 30s           |
+| 🍄 Dry Rot          | `a2`            | 1m            |
+| 🪓 Raid Woodcutters | `a4`            | 1m            |
+| 🏗️ Poach Sawmill    | `a5`            | 1m 30s        |
+| 🐛 Termite Swarm    | `termite-swarm` | 1m 30s        |
+| 🚫 Embargo          | `embargo`       | 2m            |
+
+Click Sabotage, Highlight Sabotage, Numb Hands and Fog of War stay ungated. The times are a first pass for playtesting, sized to the 2–10 minute rounds.
+
+### The bot
+
+The idler bot's plan includes one attack unlock (Steal Wood). `advancePlan` ([server/src/bot.ts](../../../server/src/bot.ts)) let any unmet prerequisite fall through to "the server's to judge": it emitted the buy, the server rejected it, and the plan had already moved past the step, so the bot never got its attack. Now a step only a time gate holds back (`prerequisiteUnlockSec` isn't `null`) **waits in place** while the plan goes on past it. A later step is bought only if nothing blocks it, and is cut out of the plan once bought; the waiting step is bought when its gate opens. Holding the whole plan instead would have stalled the pacts after it for 30 s.
+
+### Tests that buy attacks at round start
+
+Tests that use the real idler tree and buy attack unlocks at once now meet the gates. Client tests set `meta.gameSec` late in their fixture states. Server tests run real ticks in a 30 s round, so `Match` gains a test seam beside `grantResourcesForTest`: `advanceGameClockForTest(sec)` moves both players' clocks forward without paying income or touching the round timer.
+
 ## Client timing
 
 The client doesn't advance `gameSec` itself. It takes the value from each `STATE_UPDATE` (every `BROADCAST_INTERVAL_MS` = 500 ms). So a time-gated node unlocks on the client up to half a second **after** the server, never before. An optimistic purchase can't be rejected for being early, and nothing needs reconciling. The upgrade tree re-renders on each state update, so the node unlocks without anything new on its side. Check this during implementation, especially in the map view.
@@ -73,15 +97,15 @@ The client doesn't advance `gameSec` itself. It takes the value from each `STATE
 - `formatGameDuration`: `0`, `42`, `60`, `252`, `3600`, `5400`, `345600`, `194400`.
 - Popup (`upgrade-detail.dom.test.ts`): a time-locked node renders the lock line with `data-until` = the gate and the `{duration}` template; an `all` gate with an unmet upgrade renders no countdown until the upgrade is owned; at the gate the lock is gone. `formatCountdown` with `{duration}` reads `4m 12s`, rounds up and never reads `0s`.
 - Simulation: a queued buy of a 12 s-gated upgrade fires at 12 s; with an unmet upgrade prerequisite too, it is given up at once.
+- Bot: in a real bot match, the plan signs its pacts while the raid's unlock waits on its gate, and the raid lands once the gate opens.
 
 ## Out of scope
 
 - **A timer on the tree node itself.** The countdown lives in the detail popup, where lock reasons already are. The map node keeps its locked look.
-- **Idler content.** No idler-tree node uses the gate in this PR.
 - **Round length.** As asked, a gate longer than the round is neither warned about nor rejected.
 
 ## Decided
 
 - Label: `5m of game time`.
 - The editor input shows the formatted value next to the seconds.
-- No idler tree changes in this PR.
+- The idler gets timed attack unlocks in this PR (changed after the first review: it was out of scope at first).

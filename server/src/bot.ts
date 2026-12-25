@@ -27,6 +27,7 @@ import {
   getAttackPrepareCost,
   unlockedAttacks,
   purchaseBlockReason,
+  prerequisiteUnlockSec,
 } from '@game/shared'
 
 // ─── Types ───────────────────────────────────────────────────────
@@ -320,16 +321,19 @@ export class IdlerBot implements BotStrategy {
    * a closed choice group — is skipped without the doomed emit, and the next
    * step is tried in the same tick. An enemy purchase lock is *held* instead
    * (the window closes on its own; the stamp is refreshed before every bot
-   * turn, so this reads the windows open right now). Every other reason is the
-   * server's to judge, as it always was.
+   * turn, so this reads the windows open right now). A step behind a time gate
+   * keeps its place while the plan goes on past it: a later step is bought
+   * only if nothing blocks it, and taken out of the plan once it is. Every
+   * other reason is the server's to judge, as it always was.
    */
   private advancePlan(
     state: Readonly<PlayerState>,
     wallet: Record<string, number>,
     actions: BotAction[],
   ): void {
-    while (this.planIndex < this.plan.length) {
-      const next = this.plan[this.planIndex]
+    let index = this.planIndex
+    while (index < this.plan.length) {
+      const next = this.plan[index]
       const def = this.upgradeMap.get(next.id)
       if (!def) return
       const reason = purchaseBlockReason(state, next.id, this.upgradeMap, this.modeDef)
@@ -340,9 +344,15 @@ export class IdlerBot implements BotStrategy {
         reason === 'pact-slots' ||
         reason === 'choice-group'
       ) {
-        this.planIndex++
+        index = this.dropPlanStep(index)
         continue
       }
+      if (reason === 'prerequisite' && prerequisiteUnlockSec(def.prerequisites, state) !== null) {
+        index++ // only the game clock holds it back: wait in place, try what follows
+        continue
+      }
+      // Past a waiting step, the plan's order no longer vouches for this one.
+      if (index > this.planIndex && reason !== null) return
       const owned = state.upgrades[next.id] ?? 0
       // Priced with any enemy cost inflation folded in (`upgradeCostFactors`), the
       // same way the server will price it — otherwise the bot emits buys that
@@ -351,10 +361,20 @@ export class IdlerBot implements BotStrategy {
       if (isCostAffordable(wallet, cost)) {
         actions.push({ type: 'buy', upgradeId: next.id })
         for (const [currency, amount] of Object.entries(cost)) wallet[currency] -= amount
-        this.planIndex++
+        this.dropPlanStep(index)
       }
       return
     }
+  }
+
+  /**
+   * Done with plan step `index`: step past it at the head, cut it out behind a
+   * waiting step. Returns the index of the step to try next.
+   */
+  private dropPlanStep(index: number): number {
+    if (index === this.planIndex) return ++this.planIndex
+    this.plan.splice(index, 1)
+    return index
   }
 
   /**

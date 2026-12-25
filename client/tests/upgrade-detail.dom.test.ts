@@ -65,6 +65,8 @@ function makeState(owned: Record<string, number>): GameState {
   player.resources.r0 = 1e6
   player.resources.r1 = 1e6
   player.upgrades[panelUpgrade] = 1
+  // Late enough in the round that the attack unlocks' time gates are open.
+  player.meta.gameSec = 3600
   Object.assign(player.upgrades, owned)
   return {
     screen: 'playing',
