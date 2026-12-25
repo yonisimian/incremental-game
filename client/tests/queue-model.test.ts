@@ -192,16 +192,16 @@ describe('strategy perks', () => {
     flavors: mode.flavors.map((f) => ({
       ...f,
       perks: [
-        { id: 'rich', name: 'Rich', icon: '💰', description: '' },
-        { id: 'fast', name: 'Fast', icon: '⚡', description: '' },
+        { id: 'rich', name: 'Rich', icon: '💰', description: 'Start with gold' },
+        { id: 'fast', name: 'Fast', icon: '⚡', description: 'Start with gems' },
       ],
     })),
   }
 
-  it('offers one option per perk, in tree order, and none without perks', () => {
+  it('offers one option per perk, in tree order, hinted with its description, and none without perks', () => {
     expect(perkOptions(perked)).toEqual([
-      { value: 'rich', label: '💰 Rich' },
-      { value: 'fast', label: '⚡ Fast' },
+      { value: 'rich', label: '💰 Rich', hint: 'Start with gold' },
+      { value: 'fast', label: '⚡ Fast', hint: 'Start with gems' },
     ])
     expect(perkOptions(mode)).toEqual([])
   })

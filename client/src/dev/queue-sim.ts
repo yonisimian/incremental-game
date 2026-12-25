@@ -237,6 +237,7 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
     const held = new Set(current().perks)
     for (const option of options) {
       const label = document.createElement('label')
+      if (option.hint) label.title = option.hint
       const cb = document.createElement('input')
       cb.type = 'checkbox'
       cb.checked = held.has(option.value)
