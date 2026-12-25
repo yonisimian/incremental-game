@@ -1,4 +1,4 @@
-import type { CostEntry, GeneratorDefinition, PlayerState } from './types.js'
+import type { CostEntry, GeneratorDefinition, GeneratorSales, PlayerState } from './types.js'
 import type { ModeDefinition } from './modes/types.js'
 import type { EffectOutput, GeneratorCostOutput } from './effects/index.js'
 // Importing from the effects barrel ensures seed effects (incl. `generatorCost`)
@@ -208,9 +208,9 @@ export function canSellGenerator(state: Readonly<PlayerState>, def: GeneratorDef
 }
 
 /**
- * Decrement the owned count and credit the refund. Mirrors
- * `applyGeneratorPurchase`: resolves cost factors itself, mutates
- * `state.resources` only — never `state.score`. Resolves at `'sell'` so the
+ * Decrement the owned count, credit the refund and count the sale in
+ * `state.generatorSales`. Mirrors `applyGeneratorPurchase`: resolves cost
+ * factors itself and credits `state.resources` only — never `state.score`. Resolves at `'sell'` so the
  * refund ignores enemy inflation (see {@link getGeneratorSellRefund}).
  */
 export function applyGeneratorSell(
@@ -227,6 +227,49 @@ export function applyGeneratorSell(
   const currency = generatorCostCurrency(def)
   state.resources[currency] = (state.resources[currency] ?? 0) + refund
   state.generators[def.id] = owned - 1
+  recordGeneratorSale(state, def.id, refund)
+}
+
+/** Count one sold copy of `generatorId` and its refund in `state.generatorSales`. */
+function recordGeneratorSale(state: PlayerState, generatorId: string, refund: number): void {
+  const prev = state.generatorSales?.[generatorId]
+  state.generatorSales = {
+    ...state.generatorSales,
+    [generatorId]: { sold: (prev?.sold ?? 0) + 1, refunded: (prev?.refunded ?? 0) + refund },
+  }
+}
+
+/** This round's sells across every generator (see {@link getGeneratorSalesTotals}). */
+export interface GeneratorSalesTotals {
+  /** Copies sold, all generators together. */
+  readonly sold: number
+  /**
+   * Refunds keyed by resource. Generators may be paid in different currencies,
+   * so a single sum would add unlike amounts; a resource nothing was refunded
+   * in has no entry.
+   */
+  readonly refunded: Readonly<Record<string, number>>
+}
+
+/**
+ * Sum {@link PlayerState.generatorSales} across generators: copies sold, and
+ * refunds per currency. An entry for a generator the mode no longer has is
+ * skipped, since its currency is unknown.
+ */
+export function getGeneratorSalesTotals(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): GeneratorSalesTotals {
+  let sold = 0
+  const refunded: Record<string, number> = {}
+  for (const def of mode.generators) {
+    const sales: GeneratorSales | undefined = state.generatorSales?.[def.id]
+    if (!sales) continue
+    sold += sales.sold
+    const currency = generatorCostCurrency(def)
+    refunded[currency] = (refunded[currency] ?? 0) + sales.refunded
+  }
+  return { sold, refunded }
 }
 
 /**

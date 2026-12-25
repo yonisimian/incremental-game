@@ -2029,6 +2029,7 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws2).player.upgrades['sh-unlock']).toBe(0)
         expect(latestUpdate(ws2).player.generators.g0).toBe(0)
+        expect(latestUpdate(ws2).player.generatorSales?.g0.sold).toBe(1)
         expect(latestUpdate(ws2).player.pendingAttacks).toHaveLength(1)
 
         // Past the window: the stamp is gone and the same buys land.

@@ -290,6 +290,14 @@ export interface PactDefinition {
   readonly slotCost?: number
 }
 
+/** One generator's sells this round (`PlayerState.generatorSales`). */
+export interface GeneratorSales {
+  /** Copies sold. */
+  readonly sold: number
+  /** Total refunded for them, in the generator's cost currency. */
+  readonly refunded: number
+}
+
 /** Full state of a single player within a match. */
 export interface PlayerState {
   /** Total score. */
@@ -307,6 +315,15 @@ export interface PlayerState {
    * repricing copies already bought. Absent (the default) = the authored base.
    */
   generatorCostBases?: Record<string, number>
+  /**
+   * What this player has sold back this round, keyed by generator ID. Written by
+   * `applyGeneratorSell`, so the server, the client's prediction and the
+   * simulator all count the same sells. A generator with no sells has no entry,
+   * and the field is absent (the default) until the first sell. Entries are
+   * replaced, never mutated, so a shallow copy of the record is a safe clone.
+   * For the totals across generators, see `getGeneratorSalesTotals`.
+   */
+  generatorSales?: Record<string, GeneratorSales>
   /** Active attacks that have been paid for and are waiting out their preparation. */
   pendingAttacks: PendingAttack[]
   /**
