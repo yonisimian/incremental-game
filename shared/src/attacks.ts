@@ -488,12 +488,14 @@ export interface NoRoomStrikeResult {
 
 /**
  * A rewind: the victim's stockpile went back `lookbackSec` seconds, losing
- * `lost` (per resource, only those that went down — never empty).
+ * `lost` and getting back `gained` (per resource, only those that moved; one of
+ * the two is never empty).
  */
 export interface RevertStrikeResult {
   readonly kind: 'revert'
   readonly lookbackSec: number
   readonly lost: Readonly<Record<string, number>>
+  readonly gained: Readonly<Record<string, number>>
 }
 
 /** A debuff window opened: the attack's effects apply for `durationSec`. */
@@ -586,30 +588,52 @@ export function revertLookbackSec(out: ResourceRevertOutput, power: number): num
   return Math.max(0, out.seconds * power)
 }
 
+/** What one rewind changes, per resource: how much fell, and how much came back. */
+export interface ResourceRevertChanges {
+  readonly lost: Record<string, number>
+  readonly gained: Record<string, number>
+}
+
 /**
- * What one rewind takes from a victim holding `held` now, given their recent
- * `history`, at round time `gameSec` and the attacker's `power`: per resource,
- * how far it falls to reach what the victim held {@link revertLookbackSec} ago.
- * A resource that held *less* back then is taken down to that; one that held
- * more is left alone — a rewind never refunds what was spent since. Empty when
- * nothing would fall, or with no history to read. Pure, so the server and a
- * replay size a rewind with the same arithmetic.
+ * What one rewind does to a victim holding `held` now, given their recent
+ * `history`, at round time `gameSec` and the attacker's `power`: every resource
+ * goes back to exactly what the victim held {@link revertLookbackSec} ago. One
+ * that held less back then falls (`lost`); one that held more rises (`gained`)
+ * — a rewind refunds what was spent since as surely as it takes what was
+ * earned. Only resources that moved are listed; both are empty when nothing
+ * would change, or with no history to read. Pure, so the server and a replay
+ * size a rewind with the same arithmetic.
  */
-export function resourceRevertLosses(
+export function resourceRevertChanges(
   out: ResourceRevertOutput,
   held: Readonly<Record<string, number>>,
   history: readonly ResourceSample[],
   gameSec: number,
   power: number,
-): Record<string, number> {
+): ResourceRevertChanges {
   const lost: Record<string, number> = {}
+  const gained: Record<string, number> = {}
   const then = resourcesAt(history, gameSec - revertLookbackSec(out, power))
-  if (!then) return lost
-  for (const [resource, now] of Object.entries(held)) {
-    const loss = now - Math.min(now, then[resource] ?? 0)
-    if (loss > 0) lost[resource] = loss
+  if (!then) return { lost, gained }
+  for (const resource of new Set([...Object.keys(held), ...Object.keys(then)])) {
+    const change = (then[resource] ?? 0) - (held[resource] ?? 0)
+    if (change < 0) lost[resource] = -change
+    else if (change > 0) gained[resource] = change
   }
-  return lost
+  return { lost, gained }
+}
+
+/** Apply a rewind's {@link ResourceRevertChanges} to `resources`, in place. */
+export function applyResourceRevert(
+  resources: Record<string, number>,
+  { lost, gained }: ResourceRevertChanges,
+): void {
+  for (const [resource, amount] of Object.entries(lost)) {
+    resources[resource] = (resources[resource] ?? 0) - amount
+  }
+  for (const [resource, amount] of Object.entries(gained)) {
+    resources[resource] = (resources[resource] ?? 0) + amount
+  }
 }
 
 /** The rewinds an attack's strike would make, as effect outputs evaluated against `state`. */
@@ -689,8 +713,9 @@ export function revertReachSec(attacker: Readonly<PlayerState>, mode: ModeDefini
  *   gates), though buying more still requires the unlock.
  * - `resourceRevert` — the victim's stockpile goes back
  *   {@link revertLookbackSec} seconds, read from `victimHistory` (see
- *   {@link resourceRevertLosses}): each resource falls to what it held then,
- *   never rises. Nothing is credited to the attacker and score is untouched.
+ *   {@link resourceRevertChanges}): each resource goes back to exactly what it
+ *   held then, falling or rising. Nothing is credited to the attacker, and
+ *   score is untouched either way.
  *   With no history (a caller that keeps none) a rewind takes nothing.
  */
 export function resolveAttackStrike(
@@ -732,12 +757,11 @@ export function resolveAttackStrike(
         results.push({ kind: 'generator', generator: out.generator, count })
       } else if (out.kind === 'resourceRevert') {
         const gameSec = readGameSec(attacker)
-        const lost = resourceRevertLosses(out, victim.resources, victimHistory, gameSec, power)
-        if (Object.keys(lost).length === 0) continue
-        for (const [resource, amount] of Object.entries(lost)) {
-          victim.resources[resource] = (victim.resources[resource] ?? 0) - amount
-        }
-        results.push({ kind: 'revert', lookbackSec: revertLookbackSec(out, power), lost })
+        const changes = resourceRevertChanges(out, victim.resources, victimHistory, gameSec, power)
+        const { lost, gained } = changes
+        if (Object.keys(lost).length === 0 && Object.keys(gained).length === 0) continue
+        applyResourceRevert(victim.resources, changes)
+        results.push({ kind: 'revert', lookbackSec: revertLookbackSec(out, power), lost, gained })
       }
     }
   }

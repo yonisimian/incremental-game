@@ -458,6 +458,8 @@ function attackTallyLine(
   if (stolen.length > 0) parts.push(`stole ${stolen.join(', ')}`)
   const rewound = haulParts({ resources: tally.rewound, generators: {} }, modeDef, flavor)
   if (rewound.length > 0) parts.push(`rewound away ${rewound.join(', ')}`)
+  const restored = haulParts({ resources: tally.restored, generators: {} }, modeDef, flavor)
+  if (restored.length > 0) parts.push(`gave back ${restored.join(', ')}`)
   const debuffSec = roundStats.outgoingDebuffSec(attackId, readGameSec(state.player))
   if (debuffSec > 0) parts.push(`debuffed ${formatSec(debuffSec)}`)
   return parts.join(' · ')

@@ -193,7 +193,7 @@ describe('data panel — attacks section', () => {
     expect(details[1]).toMatch(/^1 strike · stole 120 /)
   })
 
-  it("reports what a rewind's strikes took", () => {
+  it("reports what a rewind's strikes took and gave back", () => {
     const unlock = getModeDefinition('idler').upgrades.find((u) =>
       u.effects?.some((e) => e.type === 'unlockAttack' && e.attack === 'rewind'),
     )!
@@ -204,6 +204,7 @@ describe('data panel — attacks section', () => {
         kind: 'revert',
         lookbackSec: 10,
         lost: { r0: 300 },
+        gained: { r1: 4 },
         t: 12,
       },
     ])
@@ -212,7 +213,7 @@ describe('data panel — attacks section', () => {
       'data-atk-list',
     )
     const details = [...row.querySelectorAll('.data-item-detail')].map((d) => d.textContent)
-    expect(details[1]).toMatch(/^1 strike · rewound away 300 /)
+    expect(details[1]).toMatch(/^1 strike · rewound away 300 \S+ · gave back 4 /)
   })
 
   it('reports incoming totals and the debuffs and locks on the player now', () => {
@@ -225,6 +226,7 @@ describe('data panel — attacks section', () => {
         kind: 'revert',
         lookbackSec: 10,
         lost: { r1: 2 },
+        gained: {},
         t: 4,
       },
     ])

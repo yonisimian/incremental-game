@@ -1115,7 +1115,12 @@ export class Match {
               : result.kind === 'generator'
                 ? { kind: result.kind, generator: result.generator, count: result.count }
                 : result.kind === 'revert'
-                  ? { kind: result.kind, lookbackSec: result.lookbackSec, lost: { ...result.lost } }
+                  ? {
+                      kind: result.kind,
+                      lookbackSec: result.lookbackSec,
+                      lost: { ...result.lost },
+                      gained: { ...result.gained },
+                    }
                   : { kind: result.kind, durationSec: result.durationSec }
           attacker.attackEvents.push({
             attack: pending.attack,

@@ -6,10 +6,10 @@ import type { EffectDef, ResourceRevertOutput } from '../types.js'
  * Schema for the `revertResources` effect's params.
  *
  * Carried by an *active* attack: when the attack strikes, every resource the
- * victim holds goes back to what they held `seconds` ago — a rewind of their
- * stockpile. Per resource the victim ends on the *lower* of now and then, so a
- * rewind only ever takes: what they gained since is gone, what they spent since
- * stays spent. Score (total ever earned) is untouched, as with a steal.
+ * victim holds goes back to exactly what they held `seconds` ago — a rewind of
+ * their stockpile. What they gained since is gone, and what they spent since
+ * comes back (they keep what they bought with it). Score (total ever earned) is
+ * untouched either way, as with a steal.
  *
  * `seconds` is the attack's magnitude, so the attacker's `power` stat scales it
  * (`power ×1.5` on a 10s rewind reaches back 15s). Further back than the round

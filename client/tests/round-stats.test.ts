@@ -206,7 +206,7 @@ describe('RoundStats', () => {
       expect(roundStats.outgoingAttack('a0')).toBeNull()
     })
 
-    it('tallies what rewinds took, apart from what steals moved', () => {
+    it('tallies what rewinds took and gave back, apart from what steals moved', () => {
       roundStats.recordAttackEvents([
         {
           attack: 'rewind',
@@ -214,6 +214,7 @@ describe('RoundStats', () => {
           kind: 'revert',
           lookbackSec: 10,
           lost: { r0: 300, r1: 5 },
+          gained: { r1: 2 },
           t: 12,
         },
         {
@@ -222,6 +223,7 @@ describe('RoundStats', () => {
           kind: 'revert',
           lookbackSec: 10,
           lost: { r0: 40 },
+          gained: {},
           t: 14,
         },
       ])
@@ -229,6 +231,7 @@ describe('RoundStats', () => {
       const rewind = roundStats.outgoingAttack('rewind')
       expect(rewind?.strikes).toBe(1)
       expect(rewind?.rewound).toEqual({ r0: 300, r1: 5 })
+      expect(rewind?.restored).toEqual({ r1: 2 })
       expect(rewind?.resources).toEqual({})
       expect(roundStats.incomingAttacks.rewound).toEqual({ r0: 40 })
     })

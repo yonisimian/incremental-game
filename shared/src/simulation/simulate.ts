@@ -17,12 +17,13 @@
 
 import { MAX_CPS, TICK_INTERVAL_MS, MAX_RESOURCE } from '../game-config.js'
 import {
+  applyResourceRevert,
   attackReverts,
   attackSteals,
   dueAttacks,
   generatorStealCount,
   resolveAttackStrike,
-  resourceRevertLosses,
+  resourceRevertChanges,
   resourceStealAmount,
   revertLookbackSec,
   sweepDebuffWindows,
@@ -445,10 +446,14 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       const def = modeDef.attacks.find((a) => a.id === strike.attack)
       // A rewind reads this player's own history, which the replay keeps.
       for (const revert of def ? attackReverts(def, state, modeDef) : []) {
-        const lost = resourceRevertLosses(revert, state.resources, history, timeSec, strike.power)
-        for (const [resource, amount] of Object.entries(lost)) {
-          state.resources[resource] = (state.resources[resource] ?? 0) - amount
-        }
+        const changes = resourceRevertChanges(
+          revert,
+          state.resources,
+          history,
+          timeSec,
+          strike.power,
+        )
+        applyResourceRevert(state.resources, changes)
       }
       // A steal effect doesn't read its holder's state, so evaluating the
       // attack's effects against this player yields the attacker's steals.

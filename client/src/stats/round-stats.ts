@@ -47,8 +47,8 @@ interface TimeWindow {
 
 /**
  * What one side's strikes moved this round: stockpile per resource, generator
- * copies per generator, stockpile rewound away per resource, and the debuff
- * windows opened — kept as spans, so the time debuffed is read against the
+ * copies per generator, stockpile rewound away and rewound back per resource,
+ * and the debuff windows opened — kept as spans, so the time debuffed is read against the
  * clock (see {@link coveredSec}).
  */
 interface StrikeHaul {
@@ -56,6 +56,8 @@ interface StrikeHaul {
   generators: Record<string, number>
   /** Stockpile a rewind took (gone, not moved), per resource. */
   rewound: Record<string, number>
+  /** Stockpile a rewind gave back (spent since, refunded), per resource. */
+  restored: Record<string, number>
   debuffWindows: TimeWindow[]
 }
 
@@ -196,6 +198,9 @@ class RoundStats {
       } else if (ev.kind === 'revert') {
         for (const [r, amount] of Object.entries(ev.lost)) {
           haul.rewound[r] = (haul.rewound[r] ?? 0) + amount
+        }
+        for (const [r, amount] of Object.entries(ev.gained)) {
+          haul.restored[r] = (haul.restored[r] ?? 0) + amount
         }
       } else if (ev.kind === 'debuff') {
         haul.debuffWindows.push({ startSec: ev.t, endSec: ev.t + ev.durationSec })
@@ -354,7 +359,7 @@ function emptyHighlightStats(): HighlightStats {
 
 /** A fresh, empty strike haul. */
 function emptyHaul(): StrikeHaul {
-  return { resources: {}, generators: {}, rewound: {}, debuffWindows: [] }
+  return { resources: {}, generators: {}, rewound: {}, restored: {}, debuffWindows: [] }
 }
 
 /**

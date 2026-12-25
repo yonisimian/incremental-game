@@ -526,9 +526,9 @@ interface GeneratorStealFlat extends GeneratorStealBase {
 
 /**
  * A rewind of the *victim's* stockpile, emitted by the `revertResources` effect
- * on an active attack: when the strike lands, every resource goes back to what
- * the victim held `seconds` ago — but never up, so a rewind takes away what was
- * gained since and never refunds what was spent. Resolved once, at the strike,
+ * on an active attack: when the strike lands, every resource goes back to
+ * exactly what the victim held `seconds` ago — down or up, so a rewind takes
+ * away what was gained since and refunds what was spent. Resolved once, at the strike,
  * by `resolveAttackStrike`, which alone holds the victim's recent history (the
  * server keeps it); every other consumer ignores it. Nothing is credited to the
  * attacker, and score (total ever earned) is untouched.

@@ -200,16 +200,18 @@ export interface GeneratorAttackEvent extends AttackEventBase {
 }
 
 /**
- * A rewind of the victim's stockpile — every resource went back to what it held
- * `lookbackSec` seconds before the strike, never up. One event per rewind,
- * however many resources fell; nothing went to the attacker.
+ * A rewind of the victim's stockpile — every resource went back to exactly what
+ * it held `lookbackSec` seconds before the strike, down or up. One event per
+ * rewind, however many resources moved; nothing went to the attacker.
  */
 export interface RevertAttackEvent extends AttackEventBase {
   kind: 'revert'
   /** How far back the stockpile went, in game seconds. */
   lookbackSec: number
-  /** How much of each resource the rewind took (only those that fell; never empty). */
+  /** How much of each resource the rewind took (only those that fell). */
   lost: Record<string, number>
+  /** How much of each resource the rewind gave back (only those that rose). */
+  gained: Record<string, number>
 }
 
 /**
@@ -227,8 +229,8 @@ export interface DebuffAttackEvent extends AttackEventBase {
 
 /**
  * A strike that landed but moved nothing — the victim held none of the target
- * resource or generator, or a rewind found nothing above what they held back
- * then. Emitted to *both* sides (`outgoing` to the attacker,
+ * resource or generator, or a rewind found them holding just what they held
+ * back then. Emitted to *both* sides (`outgoing` to the attacker,
  * `incoming` to the victim) so a fired attack always produces feedback and the
  * target learns an attempt was made against it, even though nothing was lost.
  */

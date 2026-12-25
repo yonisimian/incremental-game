@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   attackReverts,
   resolveAttackStrike,
-  resourceRevertLosses,
+  resourceRevertChanges,
   revertLookbackSec,
   revertReachSec,
 } from '../src/attacks.js'
@@ -141,36 +141,45 @@ describe('resource history', () => {
 
 // ─── Sizing a rewind ─────────────────────────────────────────────────
 
-describe('resourceRevertLosses', () => {
+describe('resourceRevertChanges', () => {
   const out = { kind: 'resourceRevert', seconds: 10 } as const
 
   it('takes back what was gained since the look-back', () => {
     const history = historyOf([{ r0: 0 }, { r0: 100, r1: 5 }])
     // At t=11, ten seconds back is t=1.
-    expect(resourceRevertLosses(out, { r0: 400, r1: 25 }, history, 11, 1)).toEqual({
-      r0: 300,
-      r1: 20,
+    expect(resourceRevertChanges(out, { r0: 400, r1: 25 }, history, 11, 1)).toEqual({
+      lost: { r0: 300, r1: 20 },
+      gained: {},
     })
   })
 
-  it('never refunds what was spent since — the lower of now and then', () => {
+  it('refunds what was spent since — back to exactly what was held then', () => {
     const history = historyOf([{ r0: 0 }, { r0: 500, r1: 10 }])
-    // r0 fell to 200 since (spent), r1 rose to 30: only r1 goes back.
-    expect(resourceRevertLosses(out, { r0: 200, r1: 30 }, history, 11, 1)).toEqual({ r1: 20 })
+    // r0 fell to 200 since (spent), r1 rose to 30: both go back to t=1.
+    expect(resourceRevertChanges(out, { r0: 200, r1: 30 }, history, 11, 1)).toEqual({
+      lost: { r1: 20 },
+      gained: { r0: 300 },
+    })
   })
 
   it('reads the starting amounts while the round is younger than the look-back', () => {
     const history = historyOf([{ r0: 50, r1: 20 }, { r0: 80 }, { r0: 120 }])
-    expect(resourceRevertLosses(out, { r0: 300, r1: 20 }, history, 2, 1)).toEqual({ r0: 250 })
+    expect(resourceRevertChanges(out, { r0: 300, r1: 20 }, history, 2, 1)).toEqual({
+      lost: { r0: 250 },
+      gained: {},
+    })
   })
 
   it('takes all of a resource the victim did not hold back then', () => {
     const history = historyOf([{ r0: 10 }])
-    expect(resourceRevertLosses(out, { r0: 10, r1: 7 }, history, 12, 1)).toEqual({ r1: 7 })
+    expect(resourceRevertChanges(out, { r0: 10, r1: 7 }, history, 12, 1)).toEqual({
+      lost: { r1: 7 },
+      gained: {},
+    })
   })
 
   it('takes nothing with no history to read', () => {
-    expect(resourceRevertLosses(out, { r0: 400 }, [], 11, 1)).toEqual({})
+    expect(resourceRevertChanges(out, { r0: 400 }, [], 11, 1)).toEqual({ lost: {}, gained: {} })
   })
 
   it('reaches further back with power', () => {
@@ -178,8 +187,8 @@ describe('resourceRevertLosses', () => {
     expect(revertLookbackSec(out, 0)).toBe(0)
     const history = historyOf(Array.from({ length: 21 }, (_, t) => ({ r0: t * 10 })))
     // At t=20: ten seconds back held 100, twenty seconds back held 0.
-    expect(resourceRevertLosses(out, { r0: 200 }, history, 20, 1)).toEqual({ r0: 100 })
-    expect(resourceRevertLosses(out, { r0: 200 }, history, 20, 2)).toEqual({ r0: 200 })
+    expect(resourceRevertChanges(out, { r0: 200 }, history, 20, 1).lost).toEqual({ r0: 100 })
+    expect(resourceRevertChanges(out, { r0: 200 }, history, 20, 2).lost).toEqual({ r0: 200 })
   })
 })
 
@@ -193,19 +202,33 @@ describe('resolveAttackStrike — revertResources', () => {
     const victim = makeState({ score: 900, resources: { r0: 400, r1: 25 }, meta: { gameSec: 12 } })
     const history = historyOf([{ r0: 0 }, { r0: 50 }, { r0: 100, r1: 5 }])
     const results = resolveAttackStrike(attacker, victim, REWIND, mode, history)
-    expect(results).toEqual([{ kind: 'revert', lookbackSec: 10, lost: { r0: 300, r1: 20 } }])
+    expect(results).toEqual([
+      { kind: 'revert', lookbackSec: 10, lost: { r0: 300, r1: 20 }, gained: {} },
+    ])
     expect(victim.resources).toEqual({ r0: 100, r1: 5 })
     // Score is everything ever earned: a rewind takes stockpile, never score.
     expect(victim.score).toBe(900)
     expect(attacker.resources).toEqual({ r0: 7, r1: 0 })
   })
 
-  it('leaves a victim who spent everything untouched', () => {
+  it('hands a victim who spent everything back what they held then', () => {
     const attacker = makeState({ meta: { gameSec: 12 } })
-    const victim = makeState({ resources: { r0: 0, r1: 0 }, meta: { gameSec: 12 } })
+    const victim = makeState({ score: 900, resources: { r0: 0, r1: 0 }, meta: { gameSec: 12 } })
     const history = historyOf([{ r0: 0 }, { r0: 50 }, { r0: 500, r1: 50 }])
+    expect(resolveAttackStrike(attacker, victim, REWIND, mode, history)).toEqual([
+      { kind: 'revert', lookbackSec: 10, lost: {}, gained: { r0: 500, r1: 50 } },
+    ])
+    expect(victim.resources).toEqual({ r0: 500, r1: 50 })
+    // Getting stockpile back earns nothing: score is untouched.
+    expect(victim.score).toBe(900)
+  })
+
+  it('reports nothing when the victim holds just what they held then', () => {
+    const attacker = makeState({ meta: { gameSec: 12 } })
+    const victim = makeState({ resources: { r0: 50, r1: 0 }, meta: { gameSec: 12 } })
+    const history = historyOf([{ r0: 0 }, { r0: 0 }, { r0: 50, r1: 0 }])
     expect(resolveAttackStrike(attacker, victim, REWIND, mode, history)).toEqual([])
-    expect(victim.resources).toEqual({ r0: 0, r1: 0 })
+    expect(victim.resources).toEqual({ r0: 50, r1: 0 })
   })
 
   it('takes nothing when the caller keeps no history', () => {
@@ -222,7 +245,7 @@ describe('resolveAttackStrike — revertResources', () => {
     const victim = makeState({ resources: { r0: 200, r1: 0 }, meta: { gameSec: 20 } })
     const history = historyOf(Array.from({ length: 21 }, (_, t) => ({ r0: t * 10, r1: 0 })))
     const results = resolveAttackStrike(attacker, victim, REWIND, mode, history)
-    expect(results).toEqual([{ kind: 'revert', lookbackSec: 20, lost: { r0: 200 } }])
+    expect(results).toEqual([{ kind: 'revert', lookbackSec: 20, lost: { r0: 200 }, gained: {} }])
   })
 
   it('starts the cooldown even when nothing was taken', () => {

@@ -1144,7 +1144,7 @@
           "id": "rewind",
           "name": "Rewind",
           "icon": "⏪",
-          "description": "Rewind the enemy's stockpile to what it held 10s before the strike: what they gained since is lost, but nothing they spent comes back. (does not affect score)"
+          "description": "Rewind the enemy's stockpile to what it held 10s before the strike: what they gained since is lost, and what they spent since comes back. (does not affect score)"
         }
       ],
       "pacts": [

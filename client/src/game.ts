@@ -1212,18 +1212,25 @@ function showAttackEvents(
       continue
     }
     if (ev.kind === 'revert') {
-      // A rewind took the stockpile back: say how far, and what it cost the
-      // victim ("50 🪵, 20 🍺"), in the mode's resource order.
-      const span = `${formatDecimal(ev.lookbackSec, 1)}s`
-      const lost = modeDef.resources
-        .filter((r) => (ev.lost[r] ?? 0) > 0)
-        .map((r) => `${formatNumber(ev.lost[r])} ${getResourceIcon(flavor, r)}`)
+      // A rewind took the stockpile back: say how far, what it cost the victim
+      // and what it handed back ("lost 50 🪵, regained 20 🍺"), in the mode's
+      // resource order. One that only handed back is no blow to the victim.
+      const amounts = (by: Readonly<Record<string, number>>): string =>
+        modeDef.resources
+          .filter((r) => (by[r] ?? 0) > 0)
+          .map((r) => `${formatNumber(by[r])} ${getResourceIcon(flavor, r)}`)
+          .join(', ')
+      const lost = amounts(ev.lost)
+      const gained = amounts(ev.gained)
+      const what = [lost && `lost ${lost}`, gained && `regained ${gained}`]
+        .filter(Boolean)
         .join(', ')
+      const span = `${formatDecimal(ev.lookbackSec, 1)}s`
       if (ev.direction === 'outgoing') {
-        spawnToast(`${name}: enemy rewound ${span}, lost ${lost}`, 'success', { icon })
+        spawnToast(`${name}: enemy rewound ${span}, ${what}`, lost ? 'success' : 'info', { icon })
       } else {
-        spawnToast(`${name}: rewound ${span}, lost ${lost}`, 'danger', { icon })
-        shakeScreen('medium')
+        spawnToast(`${name}: rewound ${span}, ${what}`, lost ? 'danger' : 'info', { icon })
+        if (lost) shakeScreen('medium')
       }
       continue
     }

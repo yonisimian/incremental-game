@@ -189,12 +189,17 @@ describe('rewind attack events → toasts', () => {
     vi.useRealTimers()
   })
 
-  const rewind = (direction: 'outgoing' | 'incoming'): AttackEvent => ({
+  const rewind = (
+    direction: 'outgoing' | 'incoming',
+    lost: Record<string, number> = { r1: 20, r0: 150 },
+    gained: Record<string, number> = {},
+  ): AttackEvent => ({
     attack: 'rewind',
     direction,
     kind: 'revert',
     lookbackSec: 10,
-    lost: { r1: 20, r0: 150 },
+    lost,
+    gained,
     t: 12,
   })
 
@@ -217,6 +222,25 @@ describe('rewind attack events → toasts', () => {
     const [text, tone] = spawnToast.mock.calls[0]
     expect(text).toContain('enemy rewound 10s, lost 150')
     expect(tone).toBe('success')
+    expect(shakeScreen).not.toHaveBeenCalled()
+  })
+
+  it('names what a rewind took and what it handed back', () => {
+    game.handleServerMessage(stateUpdate([rewind('incoming', { r1: 20 }, { r0: 300 })]))
+    const f = flavor()
+    expect(spawnToast.mock.calls[0][0]).toBe(
+      `${getAttackName(f, 'rewind')}: rewound 10s, lost 20 ${getResourceIcon(f, 'r1')}, regained 300 ${getResourceIcon(f, 'r0')}`,
+    )
+    expect(spawnToast.mock.calls[0][1]).toBe('danger')
+  })
+
+  it('does not treat a rewind that only handed back as a blow', () => {
+    game.handleServerMessage(stateUpdate([rewind('incoming', {}, { r0: 300 })]))
+    const [text, tone] = spawnToast.mock.calls[0]
+    expect(text).toBe(
+      `${getAttackName(flavor(), 'rewind')}: rewound 10s, regained 300 ${getResourceIcon(flavor(), 'r0')}`,
+    )
+    expect(tone).toBe('info')
     expect(shakeScreen).not.toHaveBeenCalled()
   })
 

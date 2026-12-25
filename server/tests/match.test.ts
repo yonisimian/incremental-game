@@ -1631,7 +1631,7 @@ describe('Match', () => {
         m.grantResourcesForTest('p1', { r0: 5000, r1: 500 })
       }
 
-      it('takes back what the victim gained in the look-back, not what they spent', () => {
+      it('takes back what the victim gained in the look-back, and refunds what they spent', () => {
         const m = enterPlaying()
         armRewinder(m)
         // Ale p2 holds early in the round, and spends just before the strike.
@@ -1648,12 +1648,13 @@ describe('Match', () => {
         const incoming = events[0]
         expect(incoming).toMatchObject({ direction: 'incoming', kind: 'revert', lookbackSec: 10 })
         if (incoming.kind !== 'revert') throw new Error('no rewind reached the victim')
-        // The whole windfall is gone; the Ale they spent stays spent, not refunded.
+        // The whole windfall is gone, and the Ale they spent comes back — less
+        // the little they brewed since, which the rewind takes as well.
         expect(incoming.lost.r0).toBeGreaterThanOrEqual(5000)
-        expect(incoming.lost.r1).toBeUndefined()
+        expect(incoming.gained.r1).toBeGreaterThan(900)
         const victim = latestUpdate(ws2).player
         expect(victim.resources.r0).toBeLessThan(5000)
-        expect(victim.resources.r1).toBeLessThan(1000)
+        expect(victim.resources.r1).toBeGreaterThanOrEqual(1000)
         // Score counts what was ever earned, so the rewind never lowers it.
         expect(victim.score).toBeGreaterThanOrEqual(scoreBefore)
 
@@ -1677,19 +1678,25 @@ describe('Match', () => {
         expect(r0).toBeLessThan(start.r0 + 5)
       })
 
-      it('tells both sides when there was nothing to take', () => {
+      it('hands a victim who spent everything back what they held then', () => {
         const m = enterPlaying()
         armRewinder(m)
-        // p2 spends everything, so nothing is above what it held ten seconds back.
-        m.grantResourcesForTest('p2', { r0: -50, r1: -20 })
+        // p2 spends its whole starting stockpile; the strike lands before ten
+        // seconds have passed, so it goes back to the start.
+        const start = createInitialState(mode).resources
+        m.grantResourcesForTest('p2', { r0: -start.r0, r1: -start.r1 })
         m.handleMessage('p1', activateMsg('rewind', 3))
         vi.advanceTimersByTime(prepareMs('rewind') + BROADCAST_INTERVAL_MS)
-        expect(rewindEvents(ws1)).toEqual([
-          expect.objectContaining({ direction: 'outgoing', kind: 'none' }),
-        ])
-        expect(rewindEvents(ws2)).toEqual([
-          expect.objectContaining({ direction: 'incoming', kind: 'none' }),
-        ])
+
+        const [incoming] = rewindEvents(ws2)
+        if (incoming.kind !== 'revert') throw new Error('no rewind reached the victim')
+        expect(incoming.lost).toEqual({})
+        expect(incoming.gained.r0).toBeGreaterThan(0)
+        expect(incoming.gained.r1).toBeGreaterThan(0)
+        const victim = latestUpdate(ws2).player
+        expect(victim.resources.r0).toBeGreaterThanOrEqual(start.r0)
+        expect(victim.resources.r1).toBeGreaterThanOrEqual(start.r1)
+        expect(rewindEvents(ws1)).toEqual([{ ...incoming, direction: 'outgoing' }])
       })
     })
 
