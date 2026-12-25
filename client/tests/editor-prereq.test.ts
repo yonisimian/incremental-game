@@ -8,6 +8,7 @@ import { asSimplePrereq, fromSimplePrereq, type SimplePrereq } from '../src/dev/
 // round-trip below is what keeps authored JSON faithful to the form.
 
 const HIT = { type: 'meta' as const, key: 'attacksSuffered' as const, min: 1 }
+const FIVE_MIN = { type: 'meta' as const, key: 'gameSec' as const, min: 300 }
 
 describe('asSimplePrereq', () => {
   it('maps undefined to an empty all-group', () => {
@@ -132,6 +133,43 @@ describe('asSimplePrereq', () => {
       expect(asSimplePrereq({ type: 'any', items: [{ type: 'upgrade', id: 'a' }, HIT] })).toBeNull()
     })
   })
+
+  describe('the time gate', () => {
+    it('reads a bare gate as the seconds field alone', () => {
+      expect(asSimplePrereq(FIVE_MIN)).toEqual({
+        mode: 'all',
+        items: [],
+        hitByAttack: false,
+        minGameSec: 300,
+      })
+    })
+
+    it('reads all-of [upgrades…, time, hit] as the checklist plus both gates', () => {
+      expect(
+        asSimplePrereq({ type: 'all', items: [{ type: 'upgrade', id: 'a' }, FIVE_MIN, HIT] }),
+      ).toEqual({
+        mode: 'all',
+        items: [{ id: 'a', minLevel: undefined }],
+        hitByAttack: true,
+        minGameSec: 300,
+      })
+    })
+
+    it('is not mistaken for the hit-by-attack gate, even at min 1', () => {
+      expect(asSimplePrereq({ ...FIVE_MIN, min: 1 })).toEqual({
+        mode: 'all',
+        items: [],
+        hitByAttack: false,
+        minGameSec: 1,
+      })
+    })
+
+    it('falls back to JSON for a doubled time gate', () => {
+      expect(
+        asSimplePrereq({ type: 'all', items: [FIVE_MIN, { ...FIVE_MIN, min: 30 }] }),
+      ).toBeNull()
+    })
+  })
 })
 
 describe('fromSimplePrereq', () => {
@@ -249,6 +287,18 @@ describe('round-trip', () => {
         { id: 'b', minLevel: undefined },
       ],
       hitByAttack: true,
+    },
+    { mode: 'all', items: [], hitByAttack: false, minGameSec: 30 },
+    { mode: 'all', items: [], hitByAttack: true, minGameSec: 345_600 },
+    { mode: 'all', items: [{ id: 'a', minLevel: 2 }], hitByAttack: false, minGameSec: 300 },
+    {
+      mode: 'any',
+      items: [
+        { id: 'a', minLevel: undefined },
+        { id: 'b', minLevel: undefined },
+      ],
+      hitByAttack: false,
+      minGameSec: 300,
     },
   ]
 

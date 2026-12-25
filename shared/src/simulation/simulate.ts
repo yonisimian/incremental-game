@@ -87,7 +87,7 @@ export interface NotReached {
   /**
    * Why it never (fully) fired: a permanent block ('maxed' | 'prerequisite' |
    * 'choice-group' | 'locked' | 'unknown'), the last transient block
-   * ('unaffordable', 'cooling-down', …), 'waiting' or 'scheduled' (its `at`
+   * ('unaffordable', 'cooling-down', a time-gated 'prerequisite', …), 'waiting' or 'scheduled' (its `at`
    * never came) when the round ended mid-block, or 'round-ended' for actions the
    * cursor never reached.
    */

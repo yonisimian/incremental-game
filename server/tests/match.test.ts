@@ -255,6 +255,19 @@ describe('Match', () => {
       expect(latestUpdate(ws1).timeLeft).toBeLessThan(pausedTimeLeft)
     })
 
+    it('holds the game clock (and so time prerequisites) still while paused', () => {
+      const m = enterPlayingVsBot()
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 2)
+      m.handleMessage('p1', pauseMsg())
+      const atPause = latestUpdate(ws1).player.meta.gameSec
+      expect(atPause).toBeGreaterThan(0)
+
+      vi.advanceTimersByTime(10_000)
+      m.handleMessage('p1', unpauseMsg())
+      // Both messages broadcast at once, so ten paused seconds added nothing.
+      expect(latestUpdate(ws1).player.meta.gameSec).toBe(atPause)
+    })
+
     it('does not jump when the system wall clock steps forward', () => {
       // Regression: the round timer is anchored to the monotonic clock, so a
       // system wall-clock step (NTP correction, VM/host time-sync) must not make
