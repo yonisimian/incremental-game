@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyPurchase,
-  collectModifiers,
   collectDynamicBonuses,
+  collectModifiers,
   createInitialState,
+  DEFAULT_MODE,
   getModeDefinition,
   isTimeBonusRetroactive,
   timeBonusFraction,
@@ -45,18 +46,18 @@ function clockMode(payout: Partial<Record<string, unknown>> = {}): ModeDefinitio
       effects: [{ type: 'timeRetroactive', clock: 'clock' }],
     },
   ]
-  // Without the idler's categories: these upgrades replace its tree, so the
+  // Without the test tree's categories: these upgrades replace its tree, so the
   // mode is one uncategorized tree, like any mode built in code.
-  const { categories: _categories, ...idler } = getModeDefinition('idler')
+  const { categories: _categories, ...test } = getModeDefinition('test')
   return {
-    ...idler,
+    ...test,
     upgrades,
-    // The idler's own flavor with its upgrade table swapped for this mode's, so
+    // The test mode's own flavor with its upgrade table swapped for this mode's, so
     // `validateModeDefinition` sees a complete flavor (it rejects missing and
     // orphaned entries alike).
     flavors: [
       {
-        ...idler.flavors[0],
+        ...test.flavors[0],
         upgrades: upgrades.map((u) => ({ id: u.id, name: u.id, icon: '⏳', description: u.id })),
         categories: [],
       },
@@ -93,6 +94,18 @@ describe('time clock', () => {
     state.meta.gameSec = 240 // three minutes later
     expect(timeBonusFraction(state, mode, 'clock', 0.1)).toBeCloseTo(0.3, 10)
     expect(factorOn(state, mode)).toBeCloseTo(1.3, 10)
+  })
+
+  it('pays an increased clock as the bare fraction, summed into the bucket', () => {
+    const mode = clockMode({ stage: 'increased' })
+    const state = createInitialState(mode)
+    buyAt(state, mode, 'clock', 60)
+    state.meta.gameSec = 240 // three minutes later
+    const payout = collectModifiers(state, mode).filter(
+      (m) => m.field === 'r0' && m.stage === 'increased',
+    )
+    expect(payout).toHaveLength(1)
+    expect(payout[0].value).toBeCloseTo(0.3, 10)
   })
 
   it('is neutral on the tick it is bought', () => {
@@ -205,7 +218,7 @@ describe('time clock', () => {
 // ─── The idler's authored branch ─────────────────────────────────────
 
 describe('idler time branch', () => {
-  const idler = (): ModeDefinition => getModeDefinition('idler')
+  const idler = (): ModeDefinition => getModeDefinition(DEFAULT_MODE)
 
   it('boosts both resources from ae-mf-ar-time', () => {
     const mode = idler()

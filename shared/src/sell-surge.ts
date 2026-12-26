@@ -18,6 +18,8 @@ import { ALL_GENERATORS_ID } from './effects/addressable.js'
 import { forEachHeldEffectSource, prepareEffect } from './effects/registry.js'
 import type { SellSurgeParams } from './effects/seed/sell-surge.js'
 import { readGameSec, readSellTimes } from './game-clock.js'
+import { bonusModifier } from './modifiers/pipeline.js'
+import type { Modifier } from './modifiers/types.js'
 import type { ModeDefinition } from './modes/types.js'
 import type { PlayerState } from './types.js'
 
@@ -50,12 +52,12 @@ export function sellSurgeStacks(
   return { stacks: open.length, nextDropSec: open[0] + p.durationSec }
 }
 
-/** The modifier value a surge contributes at `stacks` (see `sellSurge`). */
-export function sellSurgeValue(
-  p: Pick<SellSurgeParams, 'stage' | 'perSold'>,
+/** The modifier a surge contributes at `stacks` (see `sellSurge`). */
+export function sellSurgeModifier(
+  p: Pick<SellSurgeParams, 'stage' | 'field' | 'perSold'>,
   stacks: number,
-): number {
-  return p.stage === 'additive' ? p.perSold * stacks : 1 + p.perSold * stacks
+): Modifier {
+  return bonusModifier(p.stage, p.field, p.perSold * stacks)
 }
 
 /** How long and how many sale times a mode must keep, or `null` to keep none. */
@@ -92,15 +94,8 @@ export function sellTimesRetention(mode: ModeDefinition): SellTimesRetention | n
   return retention
 }
 
-/** One surge with at least one open window. */
-export interface ActiveSellSurge extends SellSurgeStacks {
-  /** The pipeline field it feeds (`clickIncome`, a resource, a generator…). */
-  readonly field: string
-  /** Its stage, which decides whether `value` adds or multiplies. */
-  readonly stage: SellSurgeParams['stage']
-  /** The modifier value at the current stacks. */
-  readonly value: number
-}
+/** One surge with at least one open window, and the modifier it feeds at the current stacks. */
+export interface ActiveSellSurge extends SellSurgeStacks, Modifier {}
 
 /** Every held surge with an open window, for the UI's countdown. */
 export function activeSellSurges(
@@ -116,13 +111,7 @@ export function activeSellSurges(
         if (ref.type !== 'sellSurge') continue
         const p = prepareEffect(ref).params as SellSurgeParams
         const open = sellSurgeStacks(state, mode, p)
-        if (open)
-          surges.push({
-            ...open,
-            field: p.field,
-            stage: p.stage,
-            value: sellSurgeValue(p, open.stacks),
-          })
+        if (open) surges.push({ ...open, ...sellSurgeModifier(p, open.stacks) })
       }
     },
     'sellSurge',

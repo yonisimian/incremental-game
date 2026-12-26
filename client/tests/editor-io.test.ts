@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseTreeFile, serializeTree, type TreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { exportTree, importTreeFromFile, treeToJson } from '../src/dev/editor/io.js'
 import { cloneTree, collectIds, findNode } from '../src/dev/editor/model.js'
 
@@ -8,22 +8,22 @@ function fileOf(contents: string, name = 'tree.json'): File {
   return new File([contents], name, { type: 'application/json' })
 }
 
-function idlerTree(): TreeFile {
-  return cloneTree(parseTreeFile(idlerTreeFile))
+function testTree(): TreeFile {
+  return cloneTree(parseTreeFile(testTreeFile))
 }
 
 /**
- * Clone the idler tree and plant a prerequisite whose `minLevel` exceeds the
+ * Clone the test tree and plant a prerequisite whose `minLevel` exceeds the
  * referenced upgrade's `purchaseLimit` — a cross-node inconsistency the zod
  * schema can't catch, but `toModeDefinition` does.
  */
 function treeWithOverLeveledPrereq(): TreeFile {
-  const tree = idlerTree()
+  const tree = testTree()
   const ids = collectIds(tree)
   const target = ids
     .map((id) => findNode(tree, id)!)
     .find((n) => typeof n.purchaseLimit === 'number')
-  if (!target) throw new Error('fixture: idler has no finite-purchaseLimit node')
+  if (!target) throw new Error('fixture: test tree has no finite-purchaseLimit node')
   const host = findNode(
     tree,
     ids.find((id) => id !== target.id)!,
@@ -37,8 +37,8 @@ function treeWithOverLeveledPrereq(): TreeFile {
 }
 
 describe('importTreeFromFile', () => {
-  it('round-trips a serialized idler tree back to an equal TreeFile', async () => {
-    const original = parseTreeFile(idlerTreeFile)
+  it('round-trips a serialized test tree back to an equal TreeFile', async () => {
+    const original = parseTreeFile(testTreeFile)
     const imported = await importTreeFromFile(fileOf(serializeTree(original)))
     expect(imported).toEqual(original)
   })
@@ -52,13 +52,13 @@ describe('importTreeFromFile', () => {
   })
 
   it('rejects a one-shot upgrade (purchaseLimit 1) that scales its cost', async () => {
-    const tree = idlerTree()
+    const tree = testTree()
     // Plant scaling on an existing one-shot node. The editor's normalization
     // prevents authoring this, but a hand-edited file must still be rejected.
     const oneShot = collectIds(tree)
       .map((id) => findNode(tree, id)!)
       .find((n) => n.purchaseLimit === 1)
-    if (!oneShot) throw new Error('fixture: idler has no one-shot upgrade')
+    if (!oneShot) throw new Error('fixture: test tree has no one-shot upgrade')
     const currency = Object.keys(oneShot.cost)[0]
     oneShot.cost[currency] = {
       baseCost: oneShot.cost[currency].baseCost,
@@ -76,7 +76,7 @@ describe('importTreeFromFile', () => {
 
 describe('treeToJson / exportTree validation', () => {
   it('serializes a valid tree', () => {
-    expect(treeToJson(idlerTree())).toBe(serializeTree(idlerTree()))
+    expect(treeToJson(testTree())).toBe(serializeTree(testTree()))
   })
 
   it('throws on a tree the engine would reject', () => {
@@ -85,7 +85,7 @@ describe('treeToJson / exportTree validation', () => {
 
   it('exportTree also refuses an invalid tree before producing a download', () => {
     expect(() => {
-      exportTree(treeWithOverLeveledPrereq(), 'idler')
+      exportTree(treeWithOverLeveledPrereq(), 'test')
     }).toThrow(/greater than max level/)
   })
 })

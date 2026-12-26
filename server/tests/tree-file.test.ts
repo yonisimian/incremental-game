@@ -48,8 +48,8 @@ describe('tree discovery', () => {
   it('registers each tree under its file name', () => {
     // The same content under two names is two modes — the file name is the id.
     const dir = treeDir({ 'idler.json': IDLER_TREE, 'renamed.json': IDLER_TREE })
-    expect([...loadTreeFiles(dir).keys()]).toEqual(['idler', 'renamed'])
-    expect(getModeDefinition('renamed')).toEqual(getModeDefinition('idler'))
+    expect([...loadTreeFiles(dir).keys()]).toEqual([DEFAULT_MODE, 'renamed'])
+    expect(getModeDefinition('renamed')).toEqual(getModeDefinition(DEFAULT_MODE))
   })
 
   it('rejects a file name that is not URL-safe', () => {

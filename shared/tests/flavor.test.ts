@@ -22,7 +22,7 @@ import {
 
 // ─── Positive: real modes pass validation ────────────────────────────
 
-const MODES: GameMode[] = ['idler']
+const MODES: GameMode[] = ['test']
 
 for (const mode of MODES) {
   const def = getModeDefinition(mode)

@@ -2,7 +2,7 @@ import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { doClick, getClickTarget, setHighlight } from '../../game.js'
 import { countdownSpan } from '../counters.js'
-import { formatMultiplier } from '../format-number.js'
+import { formatDecimal, formatMultiplier } from '../format-number.js'
 import {
   activeHighlightSurges,
   activeSellSurges,
@@ -24,6 +24,7 @@ import {
 } from '@game/shared'
 import type { ActiveSellSurge, ModeDefinition, ModeFlavor } from '@game/shared'
 import { BATTERY_BAR_ID, renderBatteryBar, syncBatteryBar } from './battery-bar.js'
+import { syncAutoClickVfx } from './auto-click-vfx.js'
 
 // ─── Play Panel ────────────────────────────────────────────────
 //
@@ -200,10 +201,14 @@ function fieldLabel(flavor: ModeFlavor, modeDef: ModeDefinition, field: string):
   return getGeneratorIcon(flavor, field)
 }
 
-/** One surge as `+3 👆` (adding) or `×1.3 🪵` (multiplying). */
+/** One surge as `+3 👆` (adding), `+30% 🪵` (increased) or `×1.3 🪵` (multiplying). */
 function surgeBonus(flavor: ModeFlavor, modeDef: ModeDefinition, s: ActiveSellSurge): string {
   const amount =
-    s.stage === 'additive' ? `+${formatMultiplier(s.value)}` : `×${formatMultiplier(s.value)}`
+    s.stage === 'additive'
+      ? `+${formatMultiplier(s.value)}`
+      : s.stage === 'increased'
+        ? `+${formatDecimal(s.value * 100, 1)}%`
+        : `×${formatMultiplier(s.value)}`
   return `${amount} ${fieldLabel(flavor, modeDef, s.field)}`
 }
 
@@ -336,5 +341,7 @@ export const playPanel: Panel = {
     if (sellSlot) syncSellSurge(sellSlot, state, modeDef)
     // Re-anchors the extrapolation from this snapshot and (re)starts its rAF loop.
     syncBatteryBar(state)
+    // A partner's auto-click pact plays its clicks on the cards.
+    syncAutoClickVfx(state)
   },
 }

@@ -22,7 +22,7 @@ import {
   getResourceIcon,
   getResourceName,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 
 vi.mock('../src/network.js', () => ({
   getSeq: vi.fn(() => 0),
@@ -52,7 +52,7 @@ type GameModule = typeof import('../src/game.js')
 async function loadGame(): Promise<GameModule> {
   vi.resetModules()
   const shared = await import('@game/shared')
-  shared.loadTree('idler', idlerTreeFile)
+  shared.loadTree('test', testTreeFile)
   return await import('../src/game.js')
 }
 
@@ -61,7 +61,7 @@ const roundStart: RoundStartMessage = {
   matchId: 'test-match',
   seatToken: 'test-seat',
   config: {
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
   },
   opponentName: '',
@@ -115,7 +115,7 @@ describe('debuff attack events → toasts', () => {
     expect(text).toContain('enemy debuffed for 12s')
     expect(tone).toBe('success')
     // The attack's icon sits in the toast's icon column, not in the text.
-    const icon = getAttackIcon(getModeFlavor(getModeDefinition('idler')), 'a0')
+    const icon = getAttackIcon(getModeFlavor(getModeDefinition('test')), 'a0')
     expect(opts).toEqual({ icon })
     expect(text).not.toContain(icon)
     expect(shakeScreen).not.toHaveBeenCalled()
@@ -157,7 +157,7 @@ describe('debuff attack events → toasts', () => {
   })
 
   it('tells the attacker their limit blocked a steal, naming the generator', () => {
-    const flavor = getModeFlavor(getModeDefinition('idler'))
+    const flavor = getModeFlavor(getModeDefinition('test'))
     game.handleServerMessage(
       stateUpdate([{ attack: 'a0', direction: 'outgoing', kind: 'none', noRoom: ['g0'], t: 5 }]),
     )
@@ -189,7 +189,7 @@ describe('debuff attack events → toasts', () => {
   })
 
   it('tells the victim their highlight moved, with a light shake', () => {
-    const flavor = getModeFlavor(getModeDefinition('idler'))
+    const flavor = getModeFlavor(getModeDefinition('test'))
     game.handleServerMessage(
       stateUpdate([
         {
@@ -241,13 +241,13 @@ describe('shared pact → toast', () => {
   }
 
   it('announces a treaty the enemy signed once, by its flavor name', () => {
-    const name = getPactName(getModeFlavor(getModeDefinition('idler')), 'p3')
+    const name = getPactName(getModeFlavor(getModeDefinition('test')), 'p3')
     game.handleServerMessage(withSharedPacts(['p3']))
     expect(spawnToast).toHaveBeenCalledTimes(1)
     const [text, tone, opts] = spawnToast.mock.calls[0]
     expect(text).toBe(`${name} signed by the enemy`)
     expect(tone).toBe('info')
-    expect(opts).toEqual({ icon: getPactIcon(getModeFlavor(getModeDefinition('idler')), 'p3') })
+    expect(opts).toEqual({ icon: getPactIcon(getModeFlavor(getModeDefinition('test')), 'p3') })
 
     // Rebroadcast every snapshot: announced only on first appearance.
     game.handleServerMessage(withSharedPacts(['p3']))

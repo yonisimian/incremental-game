@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { getModeDefinition, getModeFlavor } from '@game/shared'
 import { formatPercentChange, renderPurchasePreviewRows } from '../src/ui/purchase-preview.js'
 
-const flavor = getModeFlavor(getModeDefinition('idler'))
+const flavor = getModeFlavor(getModeDefinition('test'))
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 describe('formatPercentChange', () => {

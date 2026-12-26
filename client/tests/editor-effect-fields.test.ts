@@ -6,7 +6,7 @@ import {
   parseTreeFile,
   resolveEffect,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { cloneTree, walkPositioned } from '../src/dev/editor/model.js'
 import {
   describeParamIssue,
@@ -15,26 +15,26 @@ import {
 } from '../src/dev/editor/effects-editor.js'
 import { defaultParamsForEffect, describeEffectSchema } from '../src/dev/editor/effect-schema.js'
 
-const idler = (): ReturnType<typeof parseTreeFile> => cloneTree(parseTreeFile(idlerTreeFile))
+const testTree = (): ReturnType<typeof parseTreeFile> => cloneTree(parseTreeFile(testTreeFile))
 
 describe('effectFieldOptions', () => {
   it('offers the tree’s resources for a stealResource resource', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(effectFieldOptions(tree, 'stealResource', 'resource')).toEqual(tree.resources)
   })
 
   it('tracks resources added to the tree', () => {
-    const tree = idler()
+    const tree = testTree()
     tree.resources.push('r7')
     expect(effectFieldOptions(tree, 'stealResource', 'resource')).toContain('r7')
   })
 
   it('offers only the upgrades with a level limit for an upgradeLimit upgrade', () => {
-    const tree = idler()
+    const tree = testTree()
     const nodes = walkPositioned(tree).map((p) => p.node)
     const limited = nodes.filter((n) => n.purchaseLimit !== null).map((n) => n.id)
     const unlimited = nodes.filter((n) => n.purchaseLimit === null).map((n) => n.id)
-    // The idler tree has both kinds, so the filter is actually exercised.
+    // The test tree has both kinds, so the filter is actually exercised.
     expect(limited.length).toBeGreaterThan(0)
     expect(unlimited.length).toBeGreaterThan(0)
     const options = effectFieldOptions(tree, 'upgradeLimit', 'upgrade')
@@ -50,7 +50,7 @@ describe('effectFieldOptions', () => {
   })
 
   it('offers the tree’s attacks for an attackStat attack', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(effectFieldOptions(tree, 'attackStat', 'attack')).toEqual(tree.attacks.map((a) => a.id))
   })
 
@@ -58,7 +58,7 @@ describe('effectFieldOptions', () => {
   // nothing on it — and `validateModeDefinition` refuses to boot on the pairing.
   // Narrowing the picker is what keeps the author from authoring it at all.
   it('narrows the attackStat stat picker to what the named attack can use', () => {
-    const tree = idler()
+    const tree = testTree()
     const active = tree.attacks.find((a) => a.kind === 'active')!
     const passive = tree.attacks.find((a) => a.kind === 'passive')!
 
@@ -71,7 +71,7 @@ describe('effectFieldOptions', () => {
   })
 
   it('offers every stat until the attackStat names an attack', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(effectFieldOptions(tree, 'attackStat', 'stat')).toEqual([...ATTACK_STATS])
     expect(effectFieldOptions(tree, 'attackStat', 'stat', {})).toEqual([...ATTACK_STATS])
   })
@@ -80,7 +80,7 @@ describe('effectFieldOptions', () => {
   // names what the enemy bought from the purchase-target catalog, a mirrored
   // bonus reads an enemy stat and lands on a debuff target.
   it('offers the purchase-target catalog for a mirrorCostModifier target', () => {
-    const options = effectFieldOptions(idler(), 'mirrorCostModifier', 'target')!
+    const options = effectFieldOptions(testTree(), 'mirrorCostModifier', 'target')!
     const values = options.map((o) => (typeof o === 'string' ? o : o.value))
     expect(values).toContain('upgrades')
     expect(values).toContain('generator:g0')
@@ -88,7 +88,7 @@ describe('effectFieldOptions', () => {
   })
 
   it('offers the enemy-stat catalog for a mirrorStatModifier source and the debuff targets for its field', () => {
-    const tree = idler()
+    const tree = testTree()
     const sources = effectFieldOptions(tree, 'mirrorStatModifier', 'source')!.map((o) =>
       typeof o === 'string' ? o : o.value,
     )
@@ -102,7 +102,7 @@ describe('effectFieldOptions', () => {
   })
 
   it('offers one purchase-target list for both enemyCostModifier and enemyPurchaseLock', () => {
-    const tree = idler()
+    const tree = testTree()
     const pairs = (type: string) =>
       (effectFieldOptions(tree, type, 'target') ?? []).map((o) =>
         typeof o === 'string' ? { value: o, label: o } : o,
@@ -121,7 +121,7 @@ describe('effectFieldOptions', () => {
   })
 
   it('offers only the limited generators for a generatorLimit generator', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([])
     tree.generators[1].limit = 4
     expect(effectFieldOptions(tree, 'generatorLimit', 'generator')).toEqual([tree.generators[1].id])
@@ -135,8 +135,8 @@ describe('effectFieldOptions', () => {
   })
 
   it('leaves an unmapped effect/field pair as free text', () => {
-    expect(effectFieldOptions(idler(), 'stealResource', 'fraction')).toBeUndefined()
-    expect(effectFieldOptions(idler(), 'highlightMultiplier', 'multiplier')).toBeUndefined()
+    expect(effectFieldOptions(testTree(), 'stealResource', 'fraction')).toBeUndefined()
+    expect(effectFieldOptions(testTree(), 'highlightMultiplier', 'multiplier')).toBeUndefined()
   })
 
   // Every string param of a registered effect names something the boot-time
@@ -145,7 +145,7 @@ describe('effectFieldOptions', () => {
   // saves and the game then refuses to boot on. Enum fields carry their own
   // members via the schema, so they need no mapping here.
   it('gives every string param of every registered effect a picker', () => {
-    const tree = idler()
+    const tree = testTree()
     const freeText: string[] = []
     for (const type of listEffectTypes()) {
       const def = resolveEffect(type)

@@ -4,13 +4,13 @@ import type { PlayerState } from '@game/shared'
 import { generateStrategies } from '../src/dev/strategies.js'
 import { stubMode } from './_stub-mode.js'
 
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 const timedUpgrades = modeDef.upgrades.filter((u) => !u.goalType)
-const IDLER_STRATEGIES = generateStrategies(modeDef)
+const TEST_STRATEGIES = generateStrategies(modeDef)
 
-describe('IDLER_STRATEGIES — auto-generated', () => {
+describe('TEST_STRATEGIES — auto-generated', () => {
   it('includes baseline strategies (no upgrades)', () => {
-    const baselines = IDLER_STRATEGIES.filter((s) => s.name.startsWith('No upgrades'))
+    const baselines = TEST_STRATEGIES.filter((s) => s.name.startsWith('No upgrades'))
     expect(baselines.length).toBeGreaterThanOrEqual(1)
   })
 
@@ -23,7 +23,7 @@ describe('IDLER_STRATEGIES — auto-generated', () => {
   })
 
   it('every strategy starts with a set_highlight action', () => {
-    for (const s of IDLER_STRATEGIES) {
+    for (const s of TEST_STRATEGIES) {
       expect(s.actions[0].type).toBe('set_highlight')
       expect(s.actions[0].highlight).toBeDefined()
     }
@@ -31,7 +31,7 @@ describe('IDLER_STRATEGIES — auto-generated', () => {
 
   it('every buy action references a valid upgrade ID', () => {
     const validIds = new Set(modeDef.upgrades.map((u) => u.id))
-    for (const s of IDLER_STRATEGIES) {
+    for (const s of TEST_STRATEGIES) {
       for (const a of s.actions) {
         if (a.type === 'buy') {
           expect(validIds.has(a.upgradeId!), `${s.name}: unknown upgrade ${a.upgradeId}`).toBe(true)
@@ -41,14 +41,14 @@ describe('IDLER_STRATEGIES — auto-generated', () => {
   })
 
   it('no strategy buys the same upgrade twice', () => {
-    for (const s of IDLER_STRATEGIES) {
+    for (const s of TEST_STRATEGIES) {
       const buyIds = s.actions.filter((a) => a.type === 'buy').map((a) => a.upgradeId)
       expect(new Set(buyIds).size, `${s.name}: duplicate buys`).toBe(buyIds.length)
     }
   })
 
   it('prerequisites are purchased before dependents', () => {
-    for (const s of IDLER_STRATEGIES) {
+    for (const s of TEST_STRATEGIES) {
       const purchased = new Set<string>()
       for (const a of s.actions) {
         if (a.type !== 'buy') continue
@@ -85,7 +85,7 @@ describe('IDLER_STRATEGIES — auto-generated', () => {
       }
     }
 
-    for (const s of IDLER_STRATEGIES) {
+    for (const s of TEST_STRATEGIES) {
       const buyIds = new Set(s.actions.filter((a) => a.type === 'buy').map((a) => a.upgradeId))
       for (const [group, members] of choiceGroups) {
         const count = members.filter((id) => buyIds.has(id)).length
@@ -98,7 +98,7 @@ describe('IDLER_STRATEGIES — auto-generated', () => {
 
   it('no trophy upgrades are included (filtered to timed-goal only)', () => {
     const trophyIds = new Set(modeDef.upgrades.filter((u) => u.goalType).map((u) => u.id))
-    for (const s of IDLER_STRATEGIES) {
+    for (const s of TEST_STRATEGIES) {
       for (const a of s.actions) {
         if (a.type === 'buy') {
           expect(trophyIds.has(a.upgradeId!), `${s.name}: includes trophy ${a.upgradeId}`).toBe(
@@ -110,7 +110,7 @@ describe('IDLER_STRATEGIES — auto-generated', () => {
   })
 
   it('strategy names are unique', () => {
-    const names = IDLER_STRATEGIES.map((s) => s.name)
+    const names = TEST_STRATEGIES.map((s) => s.name)
     expect(new Set(names).size).toBe(names.length)
   })
 })

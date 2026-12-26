@@ -2,14 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   addressableSources,
   addressableSourcesFor,
-  ATTACK_STAT_DIRECTION,
-  ATTACK_STATS,
   addressableTargets,
   addressableTargetsFor,
   applyEffect,
   applyGeneratorSell,
+  ATTACK_STAT_DIRECTION,
+  ATTACK_STATS,
   collectModifiers,
   createInitialState,
+  DEFAULT_MODE,
   enemyDebuffTargets,
   enemyDebuffTargetsFor,
   getGeneratorRefundRate,
@@ -20,13 +21,13 @@ import {
   isClickUnlocked,
   isDynamicEffect,
   isEffectAllowedOn,
-  isPartnerDirectedEffect,
-  MAX_CPS,
   isGeneratorUnlocked,
   isHighlightBatteryActive,
   isPactUnlocked,
   isPanelUnlocked,
+  isPartnerDirectedEffect,
   listEffectTypes,
+  MAX_CPS,
   registerEffect,
   resolveEffect,
   unlockedAttacks,
@@ -53,7 +54,7 @@ describe('effect registry', () => {
   })
 
   it('throws when applying an unknown effect type', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     expect(() => applyEffect({ type: 'doesNotExist' }, state, mode)).toThrow(
       /unknown effect type/iu,
@@ -142,7 +143,7 @@ describe('effect registry', () => {
 
 describe('highlightMultiplier params', () => {
   function applyHighlight(ref: EffectRef): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     return applyEffect(ref, state, mode)
   }
@@ -175,20 +176,20 @@ describe('highlightMultiplier params', () => {
 // ─── Golden parity: highlight behavior must match the pre-effect closure ──
 
 describe('highlightMultiplier behavior (golden)', () => {
-  function idlerState(): PlayerState {
-    return createInitialState(getModeDefinition('idler'))
+  function testModeState(): PlayerState {
+    return createInitialState(getModeDefinition('test'))
   }
 
   it('emits no highlight multiplier before the unlock upgrade is owned', () => {
-    const def = getModeDefinition('idler')
-    const state = idlerState()
+    const def = getModeDefinition('test')
+    const state = testModeState()
     const mods = collectModifiers(state, def)
     expect(mods.some((m) => m.stage === 'multiplicative')).toBe(false)
   })
 
   it('doubles the highlighted resource (r0) once the unlock is owned', () => {
-    const def = getModeDefinition('idler')
-    const state = idlerState()
+    const def = getModeDefinition('test')
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.meta.highlight = 'r0'
     const mods = collectModifiers(state, def)
@@ -196,8 +197,8 @@ describe('highlightMultiplier behavior (golden)', () => {
   })
 
   it('follows the highlighted resource when it changes (r1)', () => {
-    const def = getModeDefinition('idler')
-    const state = idlerState()
+    const def = getModeDefinition('test')
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.meta.highlight = 'r1'
     const mods = collectModifiers(state, def)
@@ -206,8 +207,8 @@ describe('highlightMultiplier behavior (golden)', () => {
   })
 
   it('contributes nothing when no resource is highlighted', () => {
-    const def = getModeDefinition('idler')
-    const state = idlerState()
+    const def = getModeDefinition('test')
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     for (const highlight of [null, undefined]) {
       state.meta.highlight = highlight
@@ -217,8 +218,8 @@ describe('highlightMultiplier behavior (golden)', () => {
   })
 
   it('raises the highlight to ×2.2 once the boost upgrade (sh-mf-hp) is owned', () => {
-    const def = getModeDefinition('idler')
-    const state = idlerState()
+    const def = getModeDefinition('test')
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.upgrades['sh-mf-hp'] = 1
     state.meta.highlight = 'r0'
@@ -233,8 +234,8 @@ describe('highlightMultiplier behavior (golden)', () => {
   })
 
   it('compounds the highlight boost across repeated purchases of sh-mf-hp', () => {
-    const def = getModeDefinition('idler')
-    const state = idlerState()
+    const def = getModeDefinition('test')
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.upgrades['sh-mf-hp'] = 2
     state.meta.highlight = 'r0'
@@ -246,8 +247,8 @@ describe('highlightMultiplier behavior (golden)', () => {
   })
 
   it('applies the ×2.2 boost to the highlighted resource when it changes (r1)', () => {
-    const def = getModeDefinition('idler')
-    const state = idlerState()
+    const def = getModeDefinition('test')
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.upgrades['sh-mf-hp'] = 1
     state.meta.highlight = 'r1'
@@ -260,8 +261,8 @@ describe('highlightMultiplier behavior (golden)', () => {
   })
 
   it('does not boost when sh-mf-hp is owned but the unlock (sh-unlock) is not', () => {
-    const def = getModeDefinition('idler')
-    const state = idlerState()
+    const def = getModeDefinition('test')
+    const state = testModeState()
     state.upgrades['sh-mf-hp'] = 1
     state.meta.highlight = 'r0'
     const mods = collectModifiers(state, def)
@@ -275,7 +276,7 @@ describe('highlightMultiplier behavior (golden)', () => {
 
 describe('collectModifiers effect wiring', () => {
   it('rejects a baseModifier with a non-positive value', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     expect(() =>
       applyEffect(
         { type: 'baseModifier', stage: 'multiplicative', field: 'r0', value: 0 },
@@ -286,7 +287,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('rejects a multiplicative baseModifier that is a no-op or self-penalty', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     for (const value of [1, 0.5]) {
       expect(() =>
         applyEffect(
@@ -299,7 +300,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('rejects a non-positive additive baseModifier but accepts a positive one', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     expect(() =>
       applyEffect(
         { type: 'baseModifier', stage: 'additive', field: 'r0', value: -1 },
@@ -316,8 +317,28 @@ describe('collectModifiers effect wiring', () => {
     ).toEqual({ kind: 'baseModifier', stage: 'additive', field: 'r0', value: 0.5 })
   })
 
+  it('rejects a non-positive increased baseModifier but accepts a positive fraction', () => {
+    const base = getModeDefinition('test')
+    for (const value of [0, -0.1]) {
+      expect(() =>
+        applyEffect(
+          { type: 'baseModifier', stage: 'increased', field: 'g1', value },
+          createInitialState(base),
+          base,
+        ),
+      ).toThrow(/greater than 0/u)
+    }
+    expect(
+      applyEffect(
+        { type: 'baseModifier', stage: 'increased', field: 'g1', value: 0.1 },
+        createInitialState(base),
+        base,
+      ),
+    ).toEqual({ kind: 'baseModifier', stage: 'increased', field: 'g1', value: 0.1 })
+  })
+
   it('rejects a relativeModifier with a non-positive factor', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     expect(() =>
       applyEffect(
         {
@@ -334,7 +355,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('applies per-upgrade effects only when the upgrade is owned', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const customUpgrade: UpgradeDefinition = {
       id: 'uEffect',
       cost: { r0: { baseCost: 10 } },
@@ -358,7 +379,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('routes generator-targeted effect modifiers into generator output', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const sumAdditive = (
       mods: readonly { field: string; stage: string; value: number }[],
       f: string,
@@ -387,7 +408,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('compounds a multiplicative baseModifier as value ** owned', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const up: UpgradeDefinition = {
       id: 'uMul',
       cost: { r0: { baseCost: 10 } },
@@ -406,7 +427,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('folds a generator-targeted baseModifier into generator output (not leaked)', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const gen = base.generators[0]
     const up: UpgradeDefinition = {
       id: 'uGen',
@@ -437,7 +458,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('fans out an allResources baseModifier to every resource, with compounding', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const up: UpgradeDefinition = {
       id: 'uAllRes',
       cost: { r0: { baseCost: 10 } },
@@ -458,7 +479,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('fans out an allGenerators baseModifier into every owned generator output', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const gen = base.generators[0]
     const up: UpgradeDefinition = {
       id: 'uAllGen',
@@ -488,7 +509,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('applies mode-level effects regardless of upgrade ownership', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     // A mode-level effect is ungated by upgrade ownership — it always runs.
     const def: ModeDefinition = {
       ...base,
@@ -504,7 +525,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('applies a mode-level baseModifier exactly once (owned defaults to 1)', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     // Mode-level effects carry no owning-upgrade count, so a baseModifier there
     // applies with an implicit count of 1 (`owned ?? 1`) rather than being dropped.
     const def: ModeDefinition = {
@@ -527,7 +548,7 @@ describe('collectModifiers effect wiring', () => {
 
 describe('enemyProductionModifier params', () => {
   function apply(ref: EffectRef): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     return applyEffect(ref, createInitialState(mode), mode)
   }
 
@@ -560,11 +581,26 @@ describe('enemyProductionModifier params', () => {
   })
 })
 
+// ─── enemyProductionModifier: no increased debuffs ───────────────────
+
+describe('enemyProductionModifier stages', () => {
+  it('rejects an increased debuff — debuffs are a flat drain or a factor', () => {
+    const mode = getModeDefinition('test')
+    expect(() =>
+      applyEffect(
+        { type: 'enemyProductionModifier', stage: 'increased', field: 'r0', value: -0.1 },
+        createInitialState(mode),
+        mode,
+      ),
+    ).toThrow(/stage/u)
+  })
+})
+
 // ─── enemyCostModifier ───────────────────────────────────────────────
 
 describe('enemyCostModifier params', () => {
   function apply(ref: EffectRef): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     return applyEffect(ref, createInitialState(mode), mode)
   }
 
@@ -653,7 +689,7 @@ describe('enemyCostModifier params', () => {
 
 describe('mirrorCostModifier params', () => {
   function apply(ref: EffectRef): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     return applyEffect(ref, createInitialState(mode), mode)
   }
 
@@ -719,7 +755,7 @@ describe('mirrorCostModifier params', () => {
 
 describe('mirrorStatModifier params', () => {
   function apply(ref: EffectRef): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     return applyEffect(ref, createInitialState(mode), mode)
   }
   const rule = {
@@ -776,7 +812,7 @@ describe('mirrorStatModifier params', () => {
 
 describe('pactProductionModifier params', () => {
   function apply(ref: EffectRef): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     return applyEffect(ref, createInitialState(mode), mode)
   }
 
@@ -819,7 +855,7 @@ describe('pactProductionModifier params', () => {
 
 describe('partnerAutoClick params', () => {
   function apply(ref: EffectRef): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     return applyEffect(ref, createInitialState(mode), mode)
   }
 
@@ -849,7 +885,7 @@ describe('partnerAutoClick params', () => {
 
 describe('pactSlots params', () => {
   function apply(ref: EffectRef): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     return applyEffect(ref, createInitialState(mode), mode)
   }
 
@@ -882,7 +918,7 @@ describe('pactSlots params', () => {
 
 describe('enemyPurchaseLock params', () => {
   function apply(ref: EffectRef): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     return applyEffect(ref, createInitialState(mode), mode)
   }
 
@@ -930,14 +966,14 @@ describe('enemyPurchaseLock params', () => {
 
 describe('lowerTierBoost effect', () => {
   it('rejects a non-positive perUnit value', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(() =>
       applyEffect({ type: 'lowerTierBoost', perUnit: 0 }, createInitialState(mode), mode),
     ).toThrow(/perUnit/u)
   })
 
   it('boosts higher tiers by the units owned in lower tiers', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     const [g0, g1] = mode.generators.map((g) => g.id)
     state.generators[g0] = 2
@@ -950,7 +986,7 @@ describe('lowerTierBoost effect', () => {
   })
 
   it('emits nothing when no lower-tier units are owned', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const out = applyEffect({ type: 'lowerTierBoost', perUnit: 1 }, createInitialState(mode), mode)
     expect(out).toEqual([])
   })
@@ -958,14 +994,14 @@ describe('lowerTierBoost effect', () => {
 
 describe('dominantGenerator effect', () => {
   it('rejects a multiplier less than or equal to 1', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(() =>
       applyEffect({ type: 'dominantGenerator', multiplier: 1 }, createInitialState(mode), mode),
     ).toThrow(/multiplier/u)
   })
 
   it('boosts only the single generator at the maximum owned count', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     const [g0, g1] = mode.generators.map((g) => g.id)
     state.generators[g0] = 5
@@ -975,7 +1011,7 @@ describe('dominantGenerator effect', () => {
   })
 
   it('breaks ties at the maximum by definition order, boosting only the earliest generator', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     const [g0, g1] = mode.generators.map((g) => g.id)
     state.generators[g0] = 5
@@ -985,7 +1021,7 @@ describe('dominantGenerator effect', () => {
   })
 
   it('returns null when no generators are owned', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(
       applyEffect({ type: 'dominantGenerator', multiplier: 3 }, createInitialState(mode), mode),
     ).toBeNull()
@@ -994,14 +1030,14 @@ describe('dominantGenerator effect', () => {
 
 describe('balancedGenerators effect', () => {
   it('rejects a multiplier less than or equal to 1', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(() =>
       applyEffect({ type: 'balancedGenerators', multiplier: 1 }, createInitialState(mode), mode),
     ).toThrow(/multiplier/u)
   })
 
   it('emits a per-resource multiplicative bonus when all generators are owned equally', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     for (const gen of mode.generators) state.generators[gen.id] = 4
     expect(applyEffect({ type: 'balancedGenerators', multiplier: 2 }, state, mode)).toEqual(
@@ -1014,7 +1050,7 @@ describe('balancedGenerators effect', () => {
   })
 
   it('scales the bonus when generator ownership is partially balanced', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     // All generators equal except one unowned. Derive the expected value from
     // the generator count so the test survives adding/removing generators.
@@ -1038,7 +1074,7 @@ describe('balancedGenerators effect', () => {
   })
 
   it('returns null when ownership is too skewed for any bonus', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     // A single generator carrying everything drives balanceRatio to <= 0.
     state.generators[mode.generators[0].id] = 10
@@ -1046,7 +1082,7 @@ describe('balancedGenerators effect', () => {
   })
 
   it('returns null when no generators are owned', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(
       applyEffect({ type: 'balancedGenerators', multiplier: 2 }, createInitialState(mode), mode),
     ).toBeNull()
@@ -1055,7 +1091,7 @@ describe('balancedGenerators effect', () => {
 
 describe('generatorCost effect', () => {
   it('rejects a generatorCost with a non-positive factor', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(() =>
       applyEffect(
         { type: 'generatorCost', generator: mode.generators[0].id, costFactor: 0 },
@@ -1066,7 +1102,7 @@ describe('generatorCost effect', () => {
   })
 
   it('emits a generatorCost output carrying both factors', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const gen = mode.generators[0].id
     expect(
       applyEffect(
@@ -1078,7 +1114,7 @@ describe('generatorCost effect', () => {
   })
 
   it('is ignored by the production pipeline (collectModifiers drops cost outputs)', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const gen = base.generators[0].id
     const withEffect: ModeDefinition = {
       ...base,
@@ -1094,14 +1130,14 @@ describe('generatorCost effect', () => {
 
 describe('panelUnlock effect', () => {
   it('emits a panelUnlock output naming the panel', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(
       applyEffect({ type: 'panelUnlock', panel: 'generators' }, createInitialState(mode), mode),
     ).toEqual({ kind: 'panelUnlock', panel: 'generators' })
   })
 
   it('is ignored by the production pipeline', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const withEffect: ModeDefinition = {
       ...base,
       effects: [...(base.effects ?? []), { type: 'panelUnlock', panel: 'generators' }],
@@ -1113,14 +1149,14 @@ describe('panelUnlock effect', () => {
 
 describe('generatorUnlock effect', () => {
   it('emits a generatorUnlock output naming the generator', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(
       applyEffect({ type: 'generatorUnlock', generator: 'g1' }, createInitialState(mode), mode),
     ).toEqual({ kind: 'generatorUnlock', generator: 'g1' })
   })
 
   it('is ignored by the production pipeline', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const withEffect: ModeDefinition = {
       ...base,
       effects: [...(base.effects ?? []), { type: 'generatorUnlock', generator: 'g1' }],
@@ -1132,14 +1168,14 @@ describe('generatorUnlock effect', () => {
 
 describe('systemUnlock effect', () => {
   it('emits a systemUnlock output naming the system', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(
       applyEffect({ type: 'systemUnlock', system: 'click' }, createInitialState(mode), mode),
     ).toEqual({ kind: 'systemUnlock', system: 'click' })
   })
 
   it('is ignored by the production pipeline', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const withEffect: ModeDefinition = {
       ...base,
       effects: [...(base.effects ?? []), { type: 'systemUnlock', system: 'highlight' }],
@@ -1149,7 +1185,7 @@ describe('systemUnlock effect', () => {
   })
 
   it('rejects a system outside the unlockable set (closed enum)', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(() =>
       applyEffect({ type: 'systemUnlock', system: 'highlite' }, createInitialState(mode), mode),
     ).toThrow()
@@ -1157,9 +1193,9 @@ describe('systemUnlock effect', () => {
 })
 
 describe('unlockAttack effect', () => {
-  /** Extend idler with an upgrade whose `unlockAttack` effect names `attackId`. */
+  /** Extend the test mode with an upgrade whose `unlockAttack` effect names `attackId`. */
   function modeWithAttackUpgrade(upgradeId: string, attackId: string): ModeDefinition {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const upgrade: UpgradeDefinition = {
       id: upgradeId,
       cost: { r0: { baseCost: 10 } },
@@ -1170,14 +1206,14 @@ describe('unlockAttack effect', () => {
   }
 
   it('emits an attackUnlock output naming the attack', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(
       applyEffect({ type: 'unlockAttack', attack: 'a0' }, createInitialState(mode), mode),
     ).toEqual({ kind: 'attackUnlock', attack: 'a0' })
   })
 
   it('is ignored by the production pipeline', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const withEffect: ModeDefinition = {
       ...base,
       effects: [...(base.effects ?? []), { type: 'unlockAttack', attack: 'a0' }],
@@ -1200,7 +1236,7 @@ describe('unlockAttack effect', () => {
   })
 
   it('reports an attack no upgrade names as locked', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(isAttackUnlocked(createInitialState(mode), mode, 'nope')).toBe(false)
   })
 })
@@ -1208,7 +1244,7 @@ describe('unlockAttack effect', () => {
 // ─── attackStat param validation ─────────────────────────────────────
 
 describe('attackStat params', () => {
-  const mode = getModeDefinition('idler')
+  const mode = getModeDefinition('test')
   const state = createInitialState(mode)
 
   it('echoes the authored adjustment, attack included', () => {
@@ -1362,7 +1398,7 @@ describe('attackStat params', () => {
 // buys nothing an error rather than a disappointment.
 
 describe('attackStat value direction', () => {
-  const mode = getModeDefinition('idler')
+  const mode = getModeDefinition('test')
   const state = createInitialState(mode)
 
   const attempt = (stat: string, op: string, value: unknown): (() => unknown) => {
@@ -1435,9 +1471,9 @@ describe('attackStat value direction', () => {
 })
 
 describe('unlockPact effect', () => {
-  /** Extend idler with an upgrade whose `unlockPact` effect names `pactId`. */
+  /** Extend the test mode with an upgrade whose `unlockPact` effect names `pactId`. */
   function modeWithPactUpgrade(upgradeId: string, pactId: string): ModeDefinition {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const upgrade: UpgradeDefinition = {
       id: upgradeId,
       cost: { r0: { baseCost: 10 } },
@@ -1448,14 +1484,14 @@ describe('unlockPact effect', () => {
   }
 
   it('emits a pactUnlock output naming the pact', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(applyEffect({ type: 'unlockPact', pact: 'p0' }, createInitialState(mode), mode)).toEqual(
       { kind: 'pactUnlock', pact: 'p0' },
     )
   })
 
   it('is ignored by the production pipeline', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const withEffect: ModeDefinition = {
       ...base,
       effects: [...(base.effects ?? []), { type: 'unlockPact', pact: 'p0' }],
@@ -1478,7 +1514,7 @@ describe('unlockPact effect', () => {
   })
 
   it('reports a pact no upgrade names as locked', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(isPactUnlocked(createInitialState(mode), mode, 'nope')).toBe(false)
   })
 })
@@ -1493,13 +1529,13 @@ describe('unlockPact effect', () => {
 
 describe('unlock gates granted by mode-level starting effects', () => {
   /**
-   * Idler with its own `startingEffects` cleared: the un-granted baseline. Its
+   * The test mode with its own `startingEffects` cleared: the un-granted baseline. Its
    * upgrade gates are kept (they're what makes each gate start closed), but the
    * mode-level list is emptied so these tests assert the mechanism rather than
    * whatever the evolving tree happens to author there.
    */
   function baseline(): ModeDefinition {
-    return { ...getModeDefinition('idler'), effects: [] }
+    return { ...getModeDefinition('test'), effects: [] }
   }
 
   /** The baseline plus `refs` as its mode-level starting effects. */
@@ -1509,7 +1545,7 @@ describe('unlock gates granted by mode-level starting effects', () => {
 
   it('panelUnlock opens a panel an upgrade otherwise gates', () => {
     const base = baseline()
-    // The idler tree gates the generators panel behind an upgrade, so an empty
+    // The test tree gates the generators panel behind an upgrade, so an empty
     // state must not see it — this is the case a mode-level grant has to change.
     expect(isPanelUnlocked(createInitialState(base), base, 'generators')).toBe(false)
 
@@ -1602,7 +1638,7 @@ describe('collectModifiers routes multi-modifier effects', () => {
     mods.filter((m) => m.field === field && m.stage === 'additive').reduce((s, m) => s + m.value, 0)
 
   it('folds a synergy effect that returns several modifiers into generator output', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const [g0, g1] = base.generators.map((g) => g.id)
     const g1Resource = base.generators[1].production.resource
 
@@ -1631,7 +1667,7 @@ describe('collectModifiers routes multi-modifier effects', () => {
 
 describe('relativeModifier effect', () => {
   function applyRel(ref: EffectRef, mutate?: (s: PlayerState) => void): unknown {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     mutate?.(state)
     return applyEffect(ref, state, mode)
@@ -1666,6 +1702,23 @@ describe('relativeModifier effect', () => {
         },
       ),
     ).toEqual({ stage: 'additive', field: 'clickIncome', value: 20 })
+  })
+
+  it('increased: feeds the bare fraction source × factor', () => {
+    expect(
+      applyRel(
+        {
+          type: 'relativeModifier',
+          source: 'resource:r0',
+          field: 'r1',
+          stage: 'increased',
+          factor: 0.01,
+        },
+        (s) => {
+          s.resources.r0 = 30
+        },
+      ),
+    ).toEqual({ stage: 'increased', field: 'r1', value: 0.3 })
   })
 
   it('multiplicative: feeds 1 + source × factor (so 0 source is a no-op, not a wipe)', () => {
@@ -1726,7 +1779,7 @@ describe('relativeModifier effect', () => {
   })
 
   it('rejects malformed params (unknown key / bad stage)', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const state = createInitialState(mode)
     expect(() =>
       applyEffect(
@@ -1806,7 +1859,7 @@ describe('relativeModifier effect', () => {
       expect(sold('sales:sold:g1', twoGenerators)).toBeNull()
     })
 
-    // idler: g0–g2 are paid (and refund) in r1, g3 in r0.
+    // g0–g2 are paid (and refund) in r1, g3 in r0.
     it('sales:refunded:<res> sums only the generators paid in that resource', () => {
       expect(sold('sales:refunded:r1', twoGenerators)).toEqual({
         stage: 'multiplicative',
@@ -1834,7 +1887,7 @@ describe('relativeModifier effect', () => {
       expect(
         sold('sales:sold:g0', (s) => {
           s.generators.g0 = 4
-          const mode = getModeDefinition('idler')
+          const mode = getModeDefinition('test')
           applyGeneratorSell(s, 'g0', mode)
           applyGeneratorSell(s, 'g0', mode)
         }),
@@ -1843,7 +1896,7 @@ describe('relativeModifier effect', () => {
   })
 
   it('feeds a stockpile-relative bonus through collectModifiers when owned', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const customUpgrade: UpgradeDefinition = {
       id: 'uRel',
       cost: { r0: { baseCost: 10 } },
@@ -1875,7 +1928,7 @@ describe('relativeModifier effect', () => {
 
 describe('relativeModifier mode validation', () => {
   function withUpgrade(effect: EffectRef): ModeDefinition {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const u: UpgradeDefinition = {
       id: 'uBad',
       category: base.upgrades[0].category,
@@ -1895,7 +1948,7 @@ describe('relativeModifier mode validation', () => {
   it('accepts catalog source/field keys', () => {
     expect(() => {
       validateModeDefinition(
-        'idler',
+        'test',
         withUpgrade({
           type: 'relativeModifier',
           source: 'resource:r1',
@@ -1909,7 +1962,7 @@ describe('relativeModifier mode validation', () => {
   it('throws on an unknown source', () => {
     expect(() => {
       validateModeDefinition(
-        'idler',
+        'test',
         withUpgrade({
           type: 'relativeModifier',
           source: 'resource:r9',
@@ -1929,20 +1982,20 @@ describe('relativeModifier mode validation', () => {
       factor: 0.01,
     })
     expect(() => {
-      validateModeDefinition('idler', withUpgrade(ref('sales:sold')))
+      validateModeDefinition('test', withUpgrade(ref('sales:sold')))
     }).not.toThrow()
     expect(() => {
-      validateModeDefinition('idler', withUpgrade(ref('sales:sold:g3')))
+      validateModeDefinition('test', withUpgrade(ref('sales:sold:g3')))
     }).not.toThrow()
     expect(() => {
-      validateModeDefinition('idler', withUpgrade(ref('sales:sold:g99')))
+      validateModeDefinition('test', withUpgrade(ref('sales:sold:g99')))
     }).toThrow(/unknown source 'sales:sold:g99'/u)
   })
 
   it('accepts refund sources and rejects an unknown suffix', () => {
     const check = (source: string): void => {
       validateModeDefinition(
-        'idler',
+        'test',
         withUpgrade({
           type: 'relativeModifier',
           source,
@@ -1964,7 +2017,7 @@ describe('relativeModifier mode validation', () => {
   })
 
   it('rejects a generator id equal to a resource key', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     // A fresh generator, kept in every flavor so flavor validation doesn't trip first.
     const def: ModeDefinition = {
       ...base,
@@ -1978,14 +2031,14 @@ describe('relativeModifier mode validation', () => {
       })),
     }
     expect(() => {
-      validateModeDefinition('idler', def)
+      validateModeDefinition('test', def)
     }).toThrow(/collides with a resource key/u)
   })
 
   it('throws on an unknown target field', () => {
     expect(() => {
       validateModeDefinition(
-        'idler',
+        'test',
         withUpgrade({
           type: 'relativeModifier',
           source: 'meta:peakCps',
@@ -2001,7 +2054,7 @@ describe('relativeModifier mode validation', () => {
 
 describe('production field mode validation', () => {
   function withUpgrade(effect: EffectRef): ModeDefinition {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const u: UpgradeDefinition = {
       id: 'uProd',
       category: base.upgrades[0].category,
@@ -2019,7 +2072,7 @@ describe('production field mode validation', () => {
   it('accepts a base-producer field (bK)', () => {
     expect(() => {
       validateModeDefinition(
-        'idler',
+        'test',
         withUpgrade({ type: 'baseModifier', field: 'b0', stage: 'additive', value: 1 }),
       )
     }).not.toThrow()
@@ -2028,7 +2081,7 @@ describe('production field mode validation', () => {
   it('throws on an out-of-range base-producer field', () => {
     expect(() => {
       validateModeDefinition(
-        'idler',
+        'test',
         withUpgrade({ type: 'baseModifier', field: 'b9', stage: 'additive', value: 1 }),
       )
     }).toThrow(/baseModifier targets unknown production field 'b9'/u)
@@ -2037,7 +2090,7 @@ describe('production field mode validation', () => {
   it('throws on a baseModifier targeting an unknown field', () => {
     expect(() => {
       validateModeDefinition(
-        'idler',
+        'test',
         withUpgrade({ type: 'baseModifier', field: 'nope', stage: 'additive', value: 1 }),
       )
     }).toThrow(/baseModifier targets unknown production field 'nope'/u)
@@ -2047,7 +2100,7 @@ describe('production field mode validation', () => {
     for (const field of ['allResources', 'allGenerators']) {
       expect(() => {
         validateModeDefinition(
-          'idler',
+          'test',
           withUpgrade({ type: 'baseModifier', field, stage: 'additive', value: 1 }),
         )
       }).not.toThrow()
@@ -2055,7 +2108,7 @@ describe('production field mode validation', () => {
   })
 
   it('throws when a resource id collides with an aggregate sentinel', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const def: ModeDefinition = {
       ...base,
       resources: [...base.resources, 'allResources'],
@@ -2065,12 +2118,12 @@ describe('production field mode validation', () => {
       })),
     }
     expect(() => {
-      validateModeDefinition('idler', def)
+      validateModeDefinition('test', def)
     }).toThrow(/aggregate-target sentinel/u)
   })
 
   it('throws when a generator id collides with an aggregate sentinel', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const def: ModeDefinition = {
       ...base,
       generators: [
@@ -2087,12 +2140,12 @@ describe('production field mode validation', () => {
       })),
     }
     expect(() => {
-      validateModeDefinition('idler', def)
+      validateModeDefinition('test', def)
     }).toThrow(/aggregate-target sentinel/u)
   })
 
   it('throws on a mode-level baseModifier targeting an unknown field', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const def: ModeDefinition = {
       ...base,
       effects: [
@@ -2101,12 +2154,12 @@ describe('production field mode validation', () => {
       ],
     }
     expect(() => {
-      validateModeDefinition('idler', def)
+      validateModeDefinition('test', def)
     }).toThrow(/mode-level baseModifier targets unknown production field 'b9'/u)
   })
 
   it('throws when a generator id collides with the base-producer namespace', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     // Append a fresh generator whose id shadows the `bK` field namespace. Kept
     // in sync across every flavor so flavor validation doesn't trip first.
     const def: ModeDefinition = {
@@ -2121,17 +2174,17 @@ describe('production field mode validation', () => {
       })),
     }
     expect(() => {
-      validateModeDefinition('idler', def)
+      validateModeDefinition('test', def)
     }).toThrow(/collides with the base-producer field namespace/u)
   })
 })
 
 describe('accessEnemyData mode validation', () => {
-  // Build an idler variant whose extra upgrade reveals `data`, with a matching
+  // Build a test-mode variant whose extra upgrade reveals `data`, with a matching
   // flavor upgrade entry so flavor validation doesn't trip before the intel
   // checks.
   function withAccess(data: string): ModeDefinition {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const u: UpgradeDefinition = {
       id: 'uIntel',
       category: base.upgrades[0].category,
@@ -2148,18 +2201,18 @@ describe('accessEnemyData mode validation', () => {
 
   it('accepts the non-resource peak-CPS intel key', () => {
     expect(() => {
-      validateModeDefinition('idler', withAccess('peakCps'))
+      validateModeDefinition('test', withAccess('peakCps'))
     }).not.toThrow()
   })
 
   it('throws on an unknown resource key', () => {
     expect(() => {
-      validateModeDefinition('idler', withAccess('r9'))
+      validateModeDefinition('test', withAccess('r9'))
     }).toThrow(/unknown resource 'r9'/u)
   })
 
   it('throws if a resource key collides with a reserved intel key', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const def: ModeDefinition = {
       ...base,
       resources: [...base.resources, 'peakCps'],
@@ -2169,7 +2222,7 @@ describe('accessEnemyData mode validation', () => {
       })),
     }
     expect(() => {
-      validateModeDefinition('idler', def)
+      validateModeDefinition('test', def)
     }).toThrow(/collides with a reserved/u)
   })
 })
@@ -2238,7 +2291,7 @@ describe('addressable-field catalog', () => {
   })
 
   it('the mode-level helpers delegate to the primitive ones', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(addressableSources(mode)).toEqual(
       addressableSourcesFor(
         mode.resources,
@@ -2258,7 +2311,7 @@ describe('addressable-field catalog', () => {
 // ─── idler tree wiring (the upgrades that use relativeModifier) ───────
 
 describe('idler relativeModifier upgrades', () => {
-  const mode = getModeDefinition('idler')
+  const mode = getModeDefinition(DEFAULT_MODE)
 
   it('be-mr-bank gives +1% r0 base production per 1000 r0 held (multiplicative)', () => {
     const s = createInitialState(mode)
@@ -2306,7 +2359,7 @@ describe('idler relativeModifier upgrades', () => {
 // ─── idler tree wiring (the sell upgrades) ────────────────────────────
 
 describe('idler sell upgrades', () => {
-  const mode = getModeDefinition('idler')
+  const mode = getModeDefinition(DEFAULT_MODE)
 
   /** A player owning `g0` and `g3` copies and the given sell upgrades. */
   function seller(upgrades: Record<string, number>): PlayerState {

@@ -7,7 +7,7 @@ import type {
   StateUpdateMessage,
 } from '@game/shared'
 import { ROUND_DURATION_SEC } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 
 // ─── Module-level mocks ──────────────────────────────────────────────
 
@@ -77,7 +77,7 @@ function roundStart(): RoundStartMessage {
     type: 'ROUND_START',
     matchId: 'match-1',
     seatToken: 'seat-1',
-    config: { mode: 'idler', goal },
+    config: { mode: 'test', goal },
     opponentName: 'Rival',
     vsBot: false,
     serverTime: Date.now(),
@@ -132,7 +132,7 @@ describe('resume a match after reconnecting', () => {
     vi.stubGlobal('sessionStorage', fakeStorage())
     vi.resetModules()
     const shared = await import('@game/shared')
-    shared.loadTree('idler', idlerTreeFile)
+    shared.loadTree('test', testTreeFile)
     network = await import('../src/network.js')
     vi.mocked(network.sendResume).mockClear()
     vi.mocked(network.resetSeq).mockClear()
@@ -176,7 +176,7 @@ describe('resume a match after reconnecting', () => {
         type: 'PERK_OFFER',
         matchId: 'match-1',
         seatToken: 'seat-1',
-        mode: 'idler',
+        mode: 'test',
         opponentName: 'Rival',
         vsBot: false,
         offer: ['a', 'b', 'c'],
@@ -218,7 +218,7 @@ describe('resume a match after reconnecting', () => {
 
       const s = game.getState()
       expect(s.screen).toBe('playing')
-      expect(s).toMatchObject({ matchId: 'match-1', seatToken: 'seat-1', mode: 'idler' })
+      expect(s).toMatchObject({ matchId: 'match-1', seatToken: 'seat-1', mode: 'test' })
       expect(s.opponentName).toBe('Rival')
       expect(s.upgrades.length).toBeGreaterThan(0)
       expect(s.player.score).toBe(80)

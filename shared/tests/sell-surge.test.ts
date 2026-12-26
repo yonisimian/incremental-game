@@ -199,6 +199,14 @@ describe('sellSurge', () => {
     expect(out.value).toBeCloseTo(1.2)
   })
 
+  it('an increased surge feeds the bare fraction, not 1 + fraction', () => {
+    const state = makeState()
+    sellAt(state, 'g1', 0)
+    sellAt(state, 'g1', 1)
+    const out = applyEffect({ ...G1_SURGE, stage: 'increased' }, state, MODE) as { value: number }
+    expect(out.value).toBeCloseTo(0.2)
+  })
+
   it('raises click income while a window is open', () => {
     const state = makeState()
     const base = clickIncome(state)

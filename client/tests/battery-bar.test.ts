@@ -14,8 +14,8 @@ import {
 // ─── Fixtures ────────────────────────────────────────────────────────
 
 /**
- * A playing state on the *real* idler mode (the stub tree has no battery node),
- * so the gate is exercised through `shb-unlock` exactly as it ships.
+ * A playing state on the test mode (the stub tree has no battery node), so the
+ * gate is exercised through `shb-unlock` as a tree authors it.
  */
 function makeState(
   upgrades: Record<string, number>,
@@ -23,7 +23,7 @@ function makeState(
 ): GameState {
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player: { score: 0, resources: {}, upgrades, generators: {}, pendingAttacks: [], meta },
     opponent: { score: 0, resources: {}, rates: {} },

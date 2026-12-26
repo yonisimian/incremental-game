@@ -208,6 +208,7 @@ describe('collectGeneratorOutputs', () => {
       owned: 3,
       ratePerUnit: 2,
       additivePerUnit: 0,
+      increased: 0,
       multiplier: 1,
       effective: 6,
     })
@@ -229,6 +230,42 @@ describe('collectGeneratorOutputs', () => {
     expect(out.additivePerUnit).toBeCloseTo(1)
     expect(out.multiplier).toBeCloseTo(2.25)
     expect(out.effective).toBeCloseTo((2 + 1) * 4 * 2.25)
+  })
+
+  it('sums increased levels linearly and reconciles with the pipeline', () => {
+    const mode = makeMode({
+      generators: [makeGen('g0', 'r0', 2)],
+      upgrades: [
+        makeBoost('u0', [{ type: 'baseModifier', stage: 'increased', field: 'g0', value: 0.1 }]),
+        makeBoost('u1', [{ type: 'baseModifier', stage: 'increased', field: 'g0', value: 0.2 }]),
+        makeBoost('u2', [{ type: 'baseModifier', stage: 'multiplicative', field: 'g0', value: 2 }]),
+      ],
+    })
+    const state = makeState({ generators: { g0: 4 }, upgrades: { u0: 3, u1: 1, u2: 1 } })
+    const out = collectGeneratorOutputs(state, mode).g0
+    // 3 levels × 0.1 + 1 level × 0.2 = +50%, summed — not 1.1³ × 1.2.
+    expect(out.increased).toBeCloseTo(0.5)
+    expect(out.multiplier).toBeCloseTo(2)
+    expect(out.effective).toBeCloseTo(2 * 4 * 1.5 * 2)
+    expect(out.effective).toBeCloseTo(truthRate(state, mode, 'r0'))
+  })
+
+  it('fans an allGenerators increased bonus into each generator’s own bucket', () => {
+    const mode = makeMode({
+      generators: [makeGen('g0', 'r0', 2), makeGen('g1', 'r0', 5)],
+      upgrades: [
+        makeBoost('u0', [
+          { type: 'baseModifier', stage: 'increased', field: 'allGenerators', value: 0.5 },
+        ]),
+        makeBoost('u1', [{ type: 'baseModifier', stage: 'increased', field: 'g0', value: 0.5 }]),
+      ],
+    })
+    const state = makeState({ generators: { g0: 1, g1: 1 }, upgrades: { u0: 1, u1: 1 } })
+    const outputs = collectGeneratorOutputs(state, mode)
+    expect(outputs.g0.increased).toBeCloseTo(1)
+    expect(outputs.g1.increased).toBeCloseTo(0.5)
+    // 2 × 2 + 5 × 1.5 = 11.5.
+    expect(truthRate(state, mode, 'r0')).toBeCloseTo(11.5)
   })
 
   it('reports every generator, including unowned ones', () => {

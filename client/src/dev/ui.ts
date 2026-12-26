@@ -156,9 +156,9 @@ export function initDevPanel(root: HTMLElement): void {
     const option = document.createElement('option')
     option.value = mode
     option.textContent = `${name} (${mode}.json)`
-    option.selected = mode === activeMode
     treeSelect.append(option)
   }
+  treeSelect.value = activeMode
   treeSelect.addEventListener('change', () => {
     if (!isAvailableMode(treeSelect.value)) return
     activeMode = treeSelect.value

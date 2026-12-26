@@ -28,7 +28,7 @@ vi.mock('../src/game.js', async (importOriginal) => ({
 const { openUpgradeDetail, closeUpgradeDetail, updateUpgradeDetail } =
   await import('../src/ui/upgrade-detail.js')
 
-const base = getModeDefinition('idler')
+const base = getModeDefinition('test')
 /** A finite multi-level upgrade, and a test node that adds two levels to it. */
 const LEVELLED = base.upgrades.find(
   (u) => u.purchaseLimit > 1 && u.purchaseLimit !== Infinity && !u.comingSoon,
@@ -39,7 +39,7 @@ const RAISER: UpgradeDefinition = {
   purchaseLimit: 1,
   effects: [{ type: 'upgradeLimit', upgrade: LEVELLED.id, value: 2 }],
 }
-registerMode('idler', {
+registerMode('test', {
   ...base,
   upgrades: [...base.upgrades, RAISER],
   effects: [
@@ -47,7 +47,7 @@ registerMode('idler', {
     { type: 'attackSlots', attackKind: 'active', value: 1 },
   ],
 })
-const mode = getModeDefinition('idler')
+const mode = getModeDefinition('test')
 
 function unlockOf(attack: string): string {
   return mode.upgrades.find((u) =>
@@ -70,7 +70,7 @@ function makeState(owned: Record<string, number>): GameState {
   Object.assign(player.upgrades, owned)
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player,
     opponent: { score: 0, resources: {}, rates: {} },

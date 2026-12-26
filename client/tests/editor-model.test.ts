@@ -8,7 +8,7 @@ import {
   type TreeFile,
   type TreeUpgradeNode,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import {
   cloneTree,
   walkPositioned,
@@ -102,9 +102,9 @@ function setRoots(tree: TreeFile, roots: TreeUpgradeNode[]): void {
 /** Every category's top-level node ids. */
 const rootIds = (tree: TreeFile) => tree.categories.flatMap((c) => c.upgrades).map((n) => n.id)
 
-/** A tree with known offsets: A→B→C plus a sibling D, all under the idler shell. */
+/** A tree with known offsets: A→B→C plus a sibling D, all under the test tree's shell. */
 function makeTree(): TreeFile {
-  const tree = cloneTree(parseTreeFile(idlerTreeFile))
+  const tree = cloneTree(parseTreeFile(testTreeFile))
   setRoots(tree, [
     node(
       'a',
@@ -591,7 +591,7 @@ describe('renderCanvas', () => {
   })
 
   it('escapes html in node ids', () => {
-    const tree = cloneTree(parseTreeFile(idlerTreeFile))
+    const tree = cloneTree(parseTreeFile(testTreeFile))
     setRoots(tree, [node('<script>', { x: 0, y: 0 })])
     expect(renderCanvas(tree, null).nodes).not.toContain('<script>')
   })
@@ -599,21 +599,21 @@ describe('renderCanvas', () => {
 
 // ─── Resources ───────────────────────────────────────────────────────
 
-/** A pristine, loadable idler tree (full resources/generators/effects intact). */
-function idler(): TreeFile {
-  return cloneTree(parseTreeFile(idlerTreeFile))
+/** A pristine, loadable test tree (full resources/generators/effects intact). */
+function testTree(): TreeFile {
+  return cloneTree(parseTreeFile(testTreeFile))
 }
 
 describe('resources', () => {
   it('lists resources joined with their primary flavor, flagging the score one', () => {
-    const rows = listResources(idler())
+    const rows = listResources(testTree())
     expect(rows.length).toBeGreaterThan(0)
     expect(rows.filter((r) => r.isScore)).toHaveLength(1)
     for (const r of rows) expect(r.icon).toBeTruthy()
   })
 
   it('addResource appends a unique key in every flavor and stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     const before = tree.resources.length
     const key = addResource(tree)
     expect(tree.resources).toContain(key)
@@ -623,7 +623,7 @@ describe('resources', () => {
   })
 
   it('renameResource cascades the score resource and stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     const score = tree.scoreResource
     expect(renameResource(tree, score, 'gold')).toBe(true)
     expect(tree.scoreResource).toBe('gold')
@@ -633,7 +633,7 @@ describe('resources', () => {
   })
 
   it('renameResource rejects blank or duplicate keys', () => {
-    const tree = idler()
+    const tree = testTree()
     const [a, b] = tree.resources
     expect(renameResource(tree, a, '')).toBe(false)
     expect(renameResource(tree, a, b)).toBe(false)
@@ -641,7 +641,7 @@ describe('resources', () => {
   })
 
   it('removeResource is blocked while the key is referenced', () => {
-    const tree = idler()
+    const tree = testTree()
     const score = tree.scoreResource
     expect(resourceReferences(tree, score)).toContain('the score resource')
     expect(removeResource(tree, score).ok).toBe(false)
@@ -652,7 +652,7 @@ describe('resources', () => {
   // cover per-upgrade and per-attack effects must reach it — otherwise editing a
   // resource leaves a starting effect pointing at a key the runtime rejects.
   it('renameResource rewrites a startingEffects baseModifier field', () => {
-    const tree = idler()
+    const tree = testTree()
     tree.startingEffects = [
       ...tree.startingEffects,
       { type: 'baseModifier', stage: 'additive', field: 'r0', value: 1 },
@@ -668,7 +668,7 @@ describe('resources', () => {
   })
 
   it('resource removal is blocked by a startingEffects baseModifier field', () => {
-    const tree = idler()
+    const tree = testTree()
     const key = addResource(tree)
     tree.startingEffects = [
       ...tree.startingEffects,
@@ -679,7 +679,7 @@ describe('resources', () => {
   })
 
   it('removeResource drops an unreferenced resource and stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     const key = addResource(tree)
     expect(removeResource(tree, key).ok).toBe(true)
     expect(tree.resources).not.toContain(key)
@@ -688,7 +688,7 @@ describe('resources', () => {
   })
 
   it('renameResource rewrites a sales refund source, which blocks removal', () => {
-    const tree = idler()
+    const tree = testTree()
     const ref = {
       type: 'relativeModifier',
       source: 'sales:refunded:r1',
@@ -704,7 +704,7 @@ describe('resources', () => {
   })
 
   it('setInitialResource and setScoreResource update the tree', () => {
-    const tree = idler()
+    const tree = testTree()
     const key = addResource(tree)
     setInitialResource(tree, key, 25)
     expect(tree.initialResources[key]).toBe(25)
@@ -717,7 +717,7 @@ describe('resources', () => {
 
 describe('generators', () => {
   it('lists generators joined with their primary flavor', () => {
-    const rows = listGenerators(idler())
+    const rows = listGenerators(testTree())
     for (const g of rows) {
       expect(g.icon).toBeTruthy()
       expect(g.costCurrency).toBeTruthy()
@@ -726,7 +726,7 @@ describe('generators', () => {
   })
 
   it('addGenerator appends defaults in every flavor and stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     const before = tree.generators.length
     const id = addGenerator(tree)
     expect(tree.generators.some((g) => g.id === id)).toBe(true)
@@ -736,7 +736,7 @@ describe('generators', () => {
   })
 
   it('renameGenerator cascades effect references and stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = tree.generators[0].id
     expect(renameGenerator(tree, id, 'gmega')).toBe(true)
     expect(tree.generators.some((g) => g.id === 'gmega')).toBe(true)
@@ -745,7 +745,7 @@ describe('generators', () => {
   })
 
   it('renameGenerator rejects blank or duplicate ids', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = tree.generators[0].id
     const other = tree.generators[1]?.id
     expect(renameGenerator(tree, id, '')).toBe(false)
@@ -753,17 +753,17 @@ describe('generators', () => {
   })
 
   it('renameGenerator rejects an id equal to a resource key', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(renameGenerator(tree, tree.generators[0].id, tree.resources[0])).toBe(false)
   })
 
   it('renameGenerator rejects the reserved id "all"', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(renameGenerator(tree, tree.generators[0].id, 'all')).toBe(false)
   })
 
   it('renameGenerator rewrites sales sources, which block removal', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = tree.generators[0].id
     const sold = {
       type: 'relativeModifier',
@@ -783,7 +783,7 @@ describe('generators', () => {
   })
 
   it('setGeneratorField patches mechanics in place', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = tree.generators[0].id
     setGeneratorField(tree, id, { baseCost: 999, scaleType: 'exponential', scaleFactor: 2 })
     const gen = tree.generators.find((g) => g.id === id)!
@@ -793,7 +793,7 @@ describe('generators', () => {
   })
 
   it('setGeneratorField sets a limit, and null clears it', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = tree.generators[0].id
     setGeneratorField(tree, id, { limit: 10 })
     expect(tree.generators[0].limit).toBe(10)
@@ -804,7 +804,7 @@ describe('generators', () => {
   })
 
   it('renameGenerator rewrites a generatorLimit reference, which blocks removal', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = tree.generators[0].id
     tree.generators[0].limit = 5
     // Upgrade-only: the first node is an upgrade, so the tree stays loadable.
@@ -826,7 +826,7 @@ describe('generators', () => {
   // `generatorCost`/`generatorUnlock` do, so it must cascade on rename and block
   // deletion — otherwise the edit leaves a dangling id the loader rejects.
   it('renameGenerator rewrites a stealGenerator reference', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = tree.generators[0].id
     tree.attacks[0].effects = [
       ...(tree.attacks[0].effects ?? []),
@@ -839,7 +839,7 @@ describe('generators', () => {
   })
 
   it('removeGenerator refuses a generator a stealGenerator still names', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = tree.generators[0].id
     tree.attacks[0].effects = [
       ...(tree.attacks[0].effects ?? []),
@@ -851,7 +851,7 @@ describe('generators', () => {
   })
 
   it('removeGenerator drops an unreferenced generator and stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = addGenerator(tree)
     expect(removeGenerator(tree, id).ok).toBe(true)
     expect(tree.generators.some((g) => g.id === id)).toBe(false)
@@ -865,7 +865,7 @@ describe('attacks', () => {
   const OFFENSIVE_ATTACK = 'a2'
 
   it('lists attacks joined with their primary flavor', () => {
-    const rows = listAttacks(idler())
+    const rows = listAttacks(testTree())
     expect(rows.length).toBeGreaterThan(0)
     for (const a of rows) {
       expect(a.icon).toBeTruthy()
@@ -875,7 +875,7 @@ describe('attacks', () => {
   })
 
   it('addAttack appends a passive attack with flavor in every flavor and stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     const before = tree.attacks.length
     const id = addAttack(tree)
     const added = tree.attacks.find((a) => a.id === id)
@@ -886,7 +886,7 @@ describe('attacks', () => {
   })
 
   it('renameAttack cascades unlockAttack references and stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(renameAttack(tree, OFFENSIVE_ATTACK, 'aRenamed')).toBe(true)
     expect(tree.attacks.some((a) => a.id === 'aRenamed')).toBe(true)
     expect(tree.attacks.some((a) => a.id === OFFENSIVE_ATTACK)).toBe(false)
@@ -894,27 +894,27 @@ describe('attacks', () => {
   })
 
   it('renameAttack rejects blank or duplicate ids', () => {
-    const tree = idler()
+    const tree = testTree()
     const other = tree.attacks[1]?.id
     expect(renameAttack(tree, OFFENSIVE_ATTACK, '')).toBe(false)
     if (other) expect(renameAttack(tree, OFFENSIVE_ATTACK, other)).toBe(false)
   })
 
   it('removeAttack is blocked while an unlockAttack effect references it', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(attackReferences(tree, OFFENSIVE_ATTACK).length).toBeGreaterThan(0)
     expect(removeAttack(tree, OFFENSIVE_ATTACK).ok).toBe(false)
     expect(tree.attacks.some((a) => a.id === OFFENSIVE_ATTACK)).toBe(true)
   })
 
   it('setAttackKind switches an attack between passive and active', () => {
-    const tree = idler()
+    const tree = testTree()
     setAttackKind(tree, 'a2', 'active')
     expect(tree.attacks.find((a) => a.id === 'a2')?.kind).toBe('active')
   })
 
   it('renameResource rewrites an attack enemyProductionModifier field', () => {
-    const tree = idler()
+    const tree = testTree()
     // a2 carries `enemyProductionModifier { field: 'r0' }`; renaming r0 must follow.
     expect(renameResource(tree, 'r0', 'gold')).toBe(true)
     const attack = tree.attacks.find((a) => a.id === OFFENSIVE_ATTACK)!
@@ -924,7 +924,7 @@ describe('attacks', () => {
   })
 
   it('resource removal is blocked by an attack enemyProductionModifier field', () => {
-    const tree = idler()
+    const tree = testTree()
     // Point a2's offensive effect at the spare resource r1, then it must block r1's removal.
     setAttackEffects(tree, OFFENSIVE_ATTACK, [
       { type: 'enemyProductionModifier', stage: 'multiplicative', field: 'r1', value: 0.9 },
@@ -942,10 +942,10 @@ describe('attacks', () => {
   ]
 
   /** The seed attack's authored r0 cost — read, not hard-coded, so tuning the tree can't break these. */
-  const seedCost = prepareCostOf(idler())[0].baseCost
+  const seedCost = prepareCostOf(testTree())[0].baseCost
 
   it('surfaces an active attack prepare cost and time', () => {
-    const active = listAttacks(idler()).find((a) => a.id === ACTIVE_ATTACK)!
+    const active = listAttacks(testTree()).find((a) => a.id === ACTIVE_ATTACK)!
     expect(active.kind).toBe('active')
     expect(active.prepareTimeSec).toBeGreaterThan(0)
     expect(active.prepareCost).toHaveLength(1)
@@ -954,7 +954,7 @@ describe('attacks', () => {
   })
 
   it('setAttackPrepareCost/Time update one currency and the lead time', () => {
-    const tree = idler()
+    const tree = testTree()
     setAttackPrepareCost(tree, ACTIVE_ATTACK, 'r0', 500)
     setAttackPrepareTime(tree, ACTIVE_ATTACK, 5)
     const active = listAttacks(tree).find((a) => a.id === ACTIVE_ATTACK)!
@@ -973,7 +973,7 @@ describe('attacks', () => {
   }
 
   it('surfaces a duration only on the attacks that author a window', () => {
-    const rows = listAttacks(idler())
+    const rows = listAttacks(testTree())
     // The seed steal opens no window; the tree's duration attacks report theirs.
     expect(rows.find((a) => a.id === ACTIVE_ATTACK)!.durationSec).toBeNull()
     expect(rows.find((a) => a.id === 'numb-hands')!.durationSec).toBe(15)
@@ -983,7 +983,7 @@ describe('attacks', () => {
   })
 
   it('setAttackDuration turns a steal into a raid the runtime accepts', () => {
-    const tree = idler()
+    const tree = testTree()
     const steal = tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.effects ?? []
     setAttackEffects(tree, ACTIVE_ATTACK, [...steal, WINDOW_DEBUFF])
     // A debuff with no window is the validator's first complaint...
@@ -996,7 +996,7 @@ describe('attacks', () => {
   })
 
   it('setAttackDuration clears on null or zero, keeping the tree loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     setAttackDuration(tree, ACTIVE_ATTACK, 8)
     setAttackDuration(tree, ACTIVE_ATTACK, null)
     expect(tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.durationSec).toBeUndefined()
@@ -1007,14 +1007,14 @@ describe('attacks', () => {
   })
 
   it('setAttackDuration keeps a negative value so export reports it', () => {
-    const tree = idler()
+    const tree = testTree()
     setAttackDuration(tree, ACTIVE_ATTACK, -3)
     expect(tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.durationSec).toBe(-3)
     expect(() => toModeDefinition(tree)).toThrow()
   })
 
   it('switching to passive strips the duration along with the prepare data', () => {
-    const tree = idler()
+    const tree = testTree()
     setAttackDuration(tree, ACTIVE_ATTACK, 8)
     setAttackKind(tree, ACTIVE_ATTACK, 'passive')
     const attack = tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!
@@ -1023,7 +1023,7 @@ describe('attacks', () => {
   })
 
   it('surfaces the authored cooldown (null without one) and carries an edit into a loadable mode', () => {
-    const tree = idler()
+    const tree = testTree()
     const authored = tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.cooldownSec ?? null
     expect(listAttacks(tree).find((a) => a.id === ACTIVE_ATTACK)!.cooldownSec).toBe(authored)
     const bare = tree.attacks.find((a) => a.kind === 'active' && a.cooldownSec === undefined)!
@@ -1035,7 +1035,7 @@ describe('attacks', () => {
   })
 
   it('setAttackCooldown clears on null or zero, keeping the tree loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     for (const cleared of [null, 0]) {
       setAttackCooldown(tree, ACTIVE_ATTACK, 12)
       setAttackCooldown(tree, ACTIVE_ATTACK, cleared)
@@ -1045,21 +1045,21 @@ describe('attacks', () => {
   })
 
   it('setAttackCooldown keeps a negative value so export reports it', () => {
-    const tree = idler()
+    const tree = testTree()
     setAttackCooldown(tree, ACTIVE_ATTACK, -3)
     expect(tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.cooldownSec).toBe(-3)
     expect(() => toModeDefinition(tree)).toThrow()
   })
 
   it('switching to passive strips the cooldown', () => {
-    const tree = idler()
+    const tree = testTree()
     setAttackCooldown(tree, ACTIVE_ATTACK, 12)
     setAttackKind(tree, ACTIVE_ATTACK, 'passive')
     expect(tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.cooldownSec).toBeUndefined()
   })
 
   it('charges several currencies at once and keeps the tree loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(addAttackPrepareCurrency(tree, ACTIVE_ATTACK)).toBe('r1')
     setAttackPrepareCost(tree, ACTIVE_ATTACK, 'r1', 250)
     expect(prepareCostOf(tree)).toEqual([
@@ -1072,7 +1072,7 @@ describe('attacks', () => {
   })
 
   it('editing one currency leaves the attack’s other currencies untouched', () => {
-    const tree = idler()
+    const tree = testTree()
     addAttackPrepareCurrency(tree, ACTIVE_ATTACK)
     setAttackPrepareCost(tree, ACTIVE_ATTACK, 'r1', 250)
     setAttackPrepareCost(tree, ACTIVE_ATTACK, 'r0', 42)
@@ -1083,7 +1083,7 @@ describe('attacks', () => {
   })
 
   it('addAttackPrepareCurrency returns null once every resource is charged', () => {
-    const tree = idler()
+    const tree = testTree()
     while (addAttackPrepareCurrency(tree, ACTIVE_ATTACK) !== null) {
       // charge every remaining resource
     }
@@ -1092,7 +1092,7 @@ describe('attacks', () => {
   })
 
   it('setAttackPrepareCurrency moves an entry in place and refuses to merge two', () => {
-    const tree = idler()
+    const tree = testTree()
     const spare = addResource(tree)
     addAttackPrepareCurrency(tree, ACTIVE_ATTACK)
     setAttackPrepareCost(tree, ACTIVE_ATTACK, 'r1', 250)
@@ -1111,7 +1111,7 @@ describe('attacks', () => {
   })
 
   it('removeAttackPrepareCurrency drops one currency but never the last of an armed attack', () => {
-    const tree = idler()
+    const tree = testTree()
     addAttackPrepareCurrency(tree, ACTIVE_ATTACK)
     expect(removeAttackPrepareCurrency(tree, ACTIVE_ATTACK, 'r1').ok).toBe(true)
     expect(prepareCostOf(tree)).toEqual([{ currency: 'r0', baseCost: seedCost }])
@@ -1129,7 +1129,7 @@ describe('attacks', () => {
   })
 
   it('setAttackKind to passive strips prepare data so the tree stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     // The seed `stealResource` is only valid on an active attack, so clear the
     // effects before demoting; the prepare cost/time must fall away on its own.
     setAttackEffects(tree, ACTIVE_ATTACK, [])
@@ -1141,7 +1141,7 @@ describe('attacks', () => {
   })
 
   it('renameResource rewrites an attack prepare-cost currency and stealResource resource', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(renameResource(tree, 'r0', 'gold')).toBe(true)
     const attack = tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!
     expect(attack.prepareCost && 'gold' in attack.prepareCost).toBe(true)
@@ -1152,7 +1152,7 @@ describe('attacks', () => {
   })
 
   it('resourceReferences reports attack prepare cost and stealResource', () => {
-    const refs = resourceReferences(idler(), 'r0')
+    const refs = resourceReferences(testTree(), 'r0')
     expect(refs).toContain(`attack '${ACTIVE_ATTACK}' prepare cost`)
     expect(refs).toContain('a stealResource effect')
   })
@@ -1161,11 +1161,11 @@ describe('attacks', () => {
 // ─── Pact effects ride every cascade ─────────────────────────────────
 
 describe('pact effect references', () => {
-  /** The idler's trade route: `mirrorStatModifier` reading `generator:g0`, feeding `r0`. */
+  /** The test tree's trade route: `mirrorStatModifier` reading `generator:g0`, feeding `r0`. */
   const route = (tree: TreeFile) => tree.pacts.find((p) => p.id === 'p3')!.effects![0]
 
   it('renameGenerator rewrites a pact mirror’s namespaced source', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(route(tree).source).toBe('generator:g0')
     expect(renameGenerator(tree, 'g0', 'gmega')).toBe(true)
     expect(route(tree).source).toBe('generator:gmega')
@@ -1173,7 +1173,7 @@ describe('pact effect references', () => {
   })
 
   it('renameResource rewrites a pact mirror’s field, and a :rate source', () => {
-    const tree = idler()
+    const tree = testTree()
     tree.pacts
       .find((p) => p.id === 'p3')!
       .effects!.push({
@@ -1191,13 +1191,13 @@ describe('pact effect references', () => {
   })
 
   it('blocks deleting a generator or resource a pact mirror still names', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(removeGenerator(tree, 'g0')).toMatchObject({ ok: false })
     expect(resourceReferences(tree, 'r0')).toContain('a mirrorStatModifier field')
   })
 
   it('renameNode rewrites an upgrade:<id> key on a cost effect or a pact source, and removeNode drops it', () => {
-    const tree = idler()
+    const tree = testTree()
     const [target] = collectIds(tree).filter((id) => id !== 'ir-unlock' && id !== 'pact-node-3')
     tree.pacts
       .find((p) => p.id === 'p2')!
@@ -1230,7 +1230,7 @@ describe('pact effect references', () => {
 
 describe('pacts', () => {
   it('lists pacts joined with their primary flavor, mutual defaulting to false', () => {
-    const rows = listPacts(idler())
+    const rows = listPacts(testTree())
     expect(rows.map((r) => r.id)).toEqual([
       'highlighted-clicks',
       'p1',
@@ -1247,7 +1247,7 @@ describe('pacts', () => {
   })
 
   it('addPact appends a passive pact with a flavor entry in every flavor, and stays loadable', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = addPact(tree)
     expect(tree.pacts.at(-1)).toEqual({ id, kind: 'passive' })
     for (const f of tree.flavors) expect(f.pacts.some((p) => p.id === id)).toBe(true)
@@ -1255,7 +1255,7 @@ describe('pacts', () => {
   })
 
   it('renamePact cascades unlockPact references and the flavor entry', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(pactReferences(tree, 'p3')).toEqual(['an unlockPact effect'])
     expect(renamePact(tree, 'p3', 'trade')).toBe(true)
     expect(tree.pacts.some((p) => p.id === 'trade')).toBe(true)
@@ -1267,7 +1267,7 @@ describe('pacts', () => {
   })
 
   it('removePact is blocked while an unlockPact names it, and cascades otherwise', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(removePact(tree, 'p3')).toMatchObject({ ok: false })
     const id = addPact(tree)
     expect(removePact(tree, id)).toEqual({ ok: true })
@@ -1276,7 +1276,7 @@ describe('pacts', () => {
   })
 
   it('round-trips kind, mutual and effects through the codec', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = addPact(tree)
     setPactKind(tree, id, 'active')
     setPactMutual(tree, id, true)
@@ -1306,7 +1306,7 @@ describe('pacts', () => {
   })
 
   it('authors an active pact’s activation cost, preparation, duration and cooldown into a loadable mode', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = addPact(tree)
     setPactKind(tree, id, 'active')
     setPactEffects(tree, id, [{ type: 'mirrorCostModifier', target: 'upgrades', costFactor: 0.75 }])
@@ -1336,7 +1336,7 @@ describe('pacts', () => {
   })
 
   it('moves and removes activation currencies, keeping the last one on an active pact with effects', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = addPact(tree)
     setPactKind(tree, id, 'active')
     setPactActivationCost(tree, id, 'r0', 300)
@@ -1350,7 +1350,7 @@ describe('pacts', () => {
   })
 
   it('clears a non-positive preparation, duration or cooldown, and strips them all on a switch to passive', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = addPact(tree)
     setPactKind(tree, id, 'active')
     setPactDuration(tree, id, 15)
@@ -1370,7 +1370,7 @@ describe('pacts', () => {
   })
 
   it('refuses a switch to passive while the pact carries an active-only effect', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = addPact(tree)
     setPactKind(tree, id, 'active')
     setPactActivationCost(tree, id, 'r0', 300)
@@ -1396,7 +1396,7 @@ describe('pacts', () => {
   })
 
   it('a resource rename rewrites activation costs and pact bonus fields', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = addPact(tree)
     setPactKind(tree, id, 'active')
     setPactActivationCost(tree, id, 'r1', 20)
@@ -1411,7 +1411,7 @@ describe('pacts', () => {
   })
 
   it('writes a whole slot cost above 1 on attacks and pacts, and clears the default', () => {
-    const tree = idler()
+    const tree = testTree()
     expect(setAttackSlotCost(tree, 'a0', 2)).toEqual({ ok: true })
     expect(tree.attacks.find((a) => a.id === 'a0')!.slotCost).toBe(2)
     expect(listAttacks(tree).find((a) => a.id === 'a0')!.slotCost).toBe(2)
@@ -1427,7 +1427,7 @@ describe('pacts', () => {
   })
 
   it('refuses a slot cost below 1 or fractional, leaving the attack or pact as it was', () => {
-    const tree = idler()
+    const tree = testTree()
     setAttackSlotCost(tree, 'a0', 2)
     setPactSlotCost(tree, 'p3', 2)
     const before = structuredClone({ attacks: tree.attacks, pacts: tree.pacts })

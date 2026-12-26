@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { MODIFIER_STAGES, type Modifier } from '../../modifiers/types.js'
 import type { ModeDefinition } from '../../modes/types.js'
-import { sellSurgeStacks, sellSurgeValue } from '../../sell-surge.js'
+import { sellSurgeModifier, sellSurgeStacks } from '../../sell-surge.js'
 import type { PlayerState } from '../../types.js'
 import type { EffectDef } from '../types.js'
 
@@ -18,7 +18,7 @@ import type { EffectDef } from '../types.js'
  * would otherwise farm the bonus without limit.
  *
  * `field` is an addressable target, validated at boot like `relativeModifier`'s.
- * Additive adds `perSold × n`; multiplicative and global multiply by
+ * Additive and increased add `perSold × n`; multiplicative multiplies by
  * `1 + perSold × n`. A raw {@link Modifier}, so the owning upgrade's level does
  * not compound it.
  */
@@ -46,7 +46,7 @@ function apply(
 ): Modifier | null {
   const open = sellSurgeStacks(state, mode, p)
   if (!open) return null
-  return { stage: p.stage, field: p.field, value: sellSurgeValue(p, open.stacks) }
+  return sellSurgeModifier(p, open.stacks)
 }
 
 export const sellSurge: EffectDef<SellSurgeParams> = {

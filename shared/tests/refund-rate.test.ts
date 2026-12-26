@@ -3,6 +3,7 @@ import {
   applyEffect,
   applyGeneratorSell,
   baseGeneratorRefundRate,
+  DEFAULT_MODE,
   GENERATOR_SELL_REFUND_RATE,
   getGeneratorRefundRate,
   getGeneratorSellRefund,
@@ -233,7 +234,7 @@ describe('sellRefund validation', () => {
   })
 
   it('the tree schema bounds sellRefund', () => {
-    const idler = getModeDefinition('idler')
+    const idler = getModeDefinition(DEFAULT_MODE)
     expect(idler.sellRefund).toEqual({ rate: 0.5, max: 0.8 })
     const file = (sellRefund: unknown): unknown => ({ ...idlerTreeFile, sellRefund })
     expect(() => parseTreeFile(file({ rate: 0.5, max: 1.2 }))).toThrow()

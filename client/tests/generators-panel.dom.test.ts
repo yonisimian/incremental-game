@@ -29,7 +29,7 @@ vi.mock('../src/game.js', async (importOriginal) => ({
 
 const { generatorsPanel } = await import('../src/ui/panels/generators-panel.js')
 
-const mode = getModeDefinition('idler')
+const mode = getModeDefinition('test')
 const G0 = mode.generators[0]
 /** A repeatable ×1.1 on the first generator's output. */
 const G0_BOOST = 'g1-mf'
@@ -39,7 +39,7 @@ const G0_UNLOCK = 'g1-g2'
 function makeState(player: Partial<PlayerState>): GameState {
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player: {
       score: 0,
@@ -150,14 +150,14 @@ describe('generators panel — live rates', () => {
 describe('generators panel — limits', () => {
   /** Run `fn` with the first generator capped at `limit` copies. */
   function withLimit(limit: number, fn: () => void): void {
-    registerMode('idler', {
+    registerMode('test', {
       ...mode,
       generators: mode.generators.map((g) => (g.id === G0.id ? { ...g, limit } : g)),
     })
     try {
       fn()
     } finally {
-      registerMode('idler', mode)
+      registerMode('test', mode)
     }
   }
 
@@ -270,8 +270,9 @@ describe('generators panel — rebuilding the cards', () => {
 describe('generators panel — refund rate', () => {
   /** Run `fn` with the panel-unlock upgrade also raising every refund by +20%. */
   function withRefundRaise(fn: () => void): void {
-    registerMode('idler', {
+    registerMode('test', {
       ...mode,
+      sellRefund: { rate: 0.5, max: 0.8 },
       upgrades: mode.upgrades.map((u) =>
         u.id === G0_UNLOCK
           ? {
@@ -287,7 +288,7 @@ describe('generators panel — refund rate', () => {
     try {
       fn()
     } finally {
-      registerMode('idler', mode)
+      registerMode('test', mode)
     }
   }
 
