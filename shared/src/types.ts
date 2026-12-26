@@ -352,6 +352,17 @@ export interface PlayerState {
    */
   incomingPurchaseLocks?: PurchaseLock[]
   /**
+   * What the opponent's passive attacks currently multiply this player's
+   * generator sell refund by (see `collectEnemyRefundFactor`), in `(0, 1)`,
+   * stamped by the server beside `incomingCostFactors` and absent when no cut
+   * is in force, which is the default (read as `1`).
+   *
+   * Read by every refund path — `applyGeneratorSell` on the server and in the
+   * client's optimistic sell and reconcile replay, and the card's Sell label —
+   * so both sides credit the same integer.
+   */
+  incomingRefundFactor?: number
+  /**
    * Discounts the pacts in force grant on this player's prices (see
    * `collectPactCostFactors`), stamped by the server on the same cadence as
    * `incomingCostFactors` and read by every price path through

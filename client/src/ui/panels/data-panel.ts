@@ -55,6 +55,7 @@ import {
   computeRateBreakdown,
   debuffedHighlightFactor,
   getHighlightMultiplier,
+  incomingRefundFactor,
   isHighlightBatteryActive,
   readBatteryCharge,
   readHighlight,
@@ -493,7 +494,8 @@ function renderNowRow(name: string, value: string): string {
 
 /**
  * What the enemy's attacks are doing to this player right now — debuffs on
- * their production, inflated prices, purchase locks — or empty when nothing is.
+ * their production, inflated prices, a cut sell refund, purchase locks — or
+ * empty when nothing is.
  */
 function renderIncomingNow(
   state: Readonly<GameState>,
@@ -511,6 +513,9 @@ function renderIncomingNow(
     if (entry.scalingFactor !== undefined && entry.scalingFactor !== 1)
       rows.push(renderNowRow(what, `+${formatPercentChange(entry.scalingFactor)}% growth`))
   }
+  const refundCut = incomingRefundFactor(state.player)
+  if (refundCut < 1)
+    rows.push(renderNowRow('🪙 Generator refunds', `−${formatPercentChange(refundCut)}% refund`))
   for (const lock of state.player.incomingPurchaseLocks ?? []) {
     rows.push(
       renderNowRow(
@@ -530,7 +535,8 @@ function isAttackedNow(state: Readonly<GameState>): boolean {
     readAttacksSuffered(player) > 0 ||
     state.debuffs.length > 0 ||
     (player.incomingCostFactors?.length ?? 0) > 0 ||
-    (player.incomingPurchaseLocks?.length ?? 0) > 0
+    (player.incomingPurchaseLocks?.length ?? 0) > 0 ||
+    player.incomingRefundFactor !== undefined
   )
 }
 

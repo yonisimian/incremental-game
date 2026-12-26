@@ -1622,6 +1622,10 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
     // Same reasoning: a replayed buy must be refused under the same lock the
     // server refused it under.
     ...(s.incomingPurchaseLocks ? { incomingPurchaseLocks: [...s.incomingPurchaseLocks] } : {}),
+    // And a replayed sell must be refunded with the cut the server applied.
+    ...(s.incomingRefundFactor !== undefined
+      ? { incomingRefundFactor: s.incomingRefundFactor }
+      : {}),
     // And priced with the same pact discount the server granted.
     ...(s.pactCostFactors ? { pactCostFactors: [...s.pactCostFactors] } : {}),
     // Never predicted, only carried: the strike that opens a window lands

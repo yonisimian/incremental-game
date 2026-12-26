@@ -449,7 +449,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       if (change.autoClicksPerSec !== undefined) autoClicksPerSec = change.autoClicksPerSec
       // Stamped on the state, where every price check reads them — as the
       // server's `syncCostFactors` does. Absent rather than empty, likewise.
-      const { incomingCostFactors, incomingPurchaseLocks, pactCostFactors } = change
+      const { incomingCostFactors, incomingPurchaseLocks, incomingRefundFactor, pactCostFactors } =
+        change
       if (incomingCostFactors) {
         if (incomingCostFactors.length > 0) state.incomingCostFactors = incomingCostFactors
         else delete state.incomingCostFactors
@@ -457,6 +458,10 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       if (incomingPurchaseLocks) {
         if (incomingPurchaseLocks.length > 0) state.incomingPurchaseLocks = incomingPurchaseLocks
         else delete state.incomingPurchaseLocks
+      }
+      if (incomingRefundFactor !== undefined) {
+        if (incomingRefundFactor < 1) state.incomingRefundFactor = incomingRefundFactor
+        else delete state.incomingRefundFactor
       }
       if (pactCostFactors) {
         if (pactCostFactors.length > 0) state.pactCostFactors = pactCostFactors

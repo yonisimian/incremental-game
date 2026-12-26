@@ -4,11 +4,11 @@ trello: https://trello.com/c/ZQFVY7XM
 
 # More attacks ideas
 
-**Status (2026-12-19):** None of these exist yet.
+**Status (2026-12-22):** The generator-refund passive attack exists (🪙 Crooked Pawnbroker); the others don't yet.
 
 ## Passive Attacks
 
-- [ ] Passive attack: Decrease the generator refund
+- [x] Passive attack: Decrease the generator refund
 
 ## Active Attacks
 

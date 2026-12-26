@@ -160,6 +160,13 @@ describe('data panel — attacks section', () => {
     expect(now).toContain('💸 upgrades +25% cost')
   })
 
+  it('shows for an enemy refund cut alone, listing it as on the player now', () => {
+    const el = render(withUpgrades({}, 0, { incomingRefundFactor: 0.5 }))
+    expect(sectionOf(el, 'data-attacks').style.display).toBe('')
+    const now = el.querySelector('#data-atk-now')!.textContent.replace(/\s+/g, ' ')
+    expect(now).toContain('🪙 Generator refunds −50% refund')
+  })
+
   it('is left out of a mode without attacks, even with nothing gating the tab', () => {
     withoutAttacksOrPacts(() => {
       const el = render(withUpgrades({}, 0, { meta: { attacksSuffered: 1 } }))

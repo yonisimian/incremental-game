@@ -710,6 +710,7 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
       'shiftEnemyHighlight',
       'enemyCostModifier',
       'enemyPurchaseLock',
+      'enemyRefundModifier',
       'attackStat',
       'attackSlots',
     ],

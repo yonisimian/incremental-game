@@ -23,6 +23,7 @@ import {
   collectModifiers,
   collectEnemyDebuffs,
   collectEnemyCostFactors,
+  collectEnemyRefundFactor,
   collectEnemyPurchaseLocks,
   collectPactBonuses,
   collectPactCostFactors,
@@ -799,6 +800,7 @@ export class Match {
         pactBonuses: player.pactBonuses.map((b) => ({ pact: b.pact, modifiers: [...b.modifiers] })),
         incomingCostFactors: state.incomingCostFactors ?? [],
         incomingPurchaseLocks: state.incomingPurchaseLocks ?? [],
+        incomingRefundFactor: state.incomingRefundFactor ?? 1,
         pactCostFactors: state.pactCostFactors ?? [],
         autoClicksPerSec: player.incomingAutoClicksPerSec,
       })
@@ -830,10 +832,10 @@ export class Match {
   // ─── Private: action processing ────────────────────────────────────
 
   /**
-   * Stamp each player's incoming cost inflation and purchase locks from the
-   * *other* player's attacks in force (see `collectEnemyCostFactors` and
-   * `collectEnemyPurchaseLocks`), and the discounts the pacts in force grant
-   * them (see `collectPactCostFactors`).
+   * Stamp each player's incoming cost inflation, purchase locks and refund cut
+   * from the *other* player's attacks in force (see `collectEnemyCostFactors`,
+   * `collectEnemyPurchaseLocks` and `collectEnemyRefundFactor`), and the
+   * discounts the pacts in force grant them (see `collectPactCostFactors`).
    *
    * Every price path — server validation, the client's optimistic purchase, the
    * card the player reads — resolves the factors off `PlayerState`, so this is
@@ -843,6 +845,7 @@ export class Match {
    * purchase against factors up to one tick stale), before the bot's actions,
    * and before each broadcast. The lock rides the same stamp for the same
    * reason: a buy must be judged against the windows open *now*. So does the
+   * refund cut, so a sell credits what the card quoted. So does the
    * pact discount: it hinges on the partner's level, which can change on any
    * message, and this is the one place that already handles that.
    */
@@ -858,6 +861,9 @@ export class Match {
       const locks = collectEnemyPurchaseLocks(opponent, this.modeDef)
       if (locks.length > 0) player.state.incomingPurchaseLocks = locks
       else delete player.state.incomingPurchaseLocks
+      const refundFactor = collectEnemyRefundFactor(opponent, this.modeDef)
+      if (refundFactor < 1) player.state.incomingRefundFactor = refundFactor
+      else delete player.state.incomingRefundFactor
       const discounts = collectPactCostFactors(player.state, opponent, this.modeDef)
       if (discounts.length > 0) player.state.pactCostFactors = discounts
       else delete player.state.pactCostFactors

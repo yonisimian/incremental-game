@@ -278,13 +278,13 @@ describe('applyGeneratorPurchase', () => {
 describe('getGeneratorSellRefund', () => {
   it('returns 0 when no generator is owned', () => {
     const def = makeDef({ baseCost: 10, costScaling: 2 })
-    expect(getGeneratorSellRefund(def, 0)).toBe(0)
+    expect(getGeneratorSellRefund(def, 0, 1)).toBe(0)
   })
 
   it('returns 50% of the copy being sold, floored', () => {
     const def = makeDef({ baseCost: 10, costScaling: 2 })
-    expect(getGeneratorSellRefund(def, 1)).toBe(5) // sell first copy at cost 10
-    expect(getGeneratorSellRefund(def, 2)).toBe(10) // sell second copy at cost 20
+    expect(getGeneratorSellRefund(def, 1, 1)).toBe(5) // sell first copy at cost 10
+    expect(getGeneratorSellRefund(def, 2, 1)).toBe(10) // sell second copy at cost 20
   })
 })
 
