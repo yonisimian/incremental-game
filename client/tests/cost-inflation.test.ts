@@ -29,7 +29,7 @@ import { formatNumber } from '../src/ui/format-number.js'
 import { espionagePanel } from '../src/ui/panels/espionage-panel.js'
 import { generatorsPanel } from '../src/ui/panels/generators-panel.js'
 
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 const flavor = getModeFlavor(modeDef)
 
 /** A ×2 inflation on everything the player might buy. */
@@ -57,7 +57,7 @@ function makeState(incoming?: EnemyCostFactor[], discounts?: PactCostFactor[]): 
   if (discounts) player.pactCostFactors = discounts
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: 60 },
     player,
     opponent: { resources: {}, rates: {} },

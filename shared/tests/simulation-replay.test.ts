@@ -79,7 +79,7 @@ function strat(
   actions: QueueStrategy['actions'],
   extra: Partial<QueueStrategy> = {},
 ): QueueStrategy {
-  return { version: 1, name: 't', mode: 'idler', actions, ...extra }
+  return { version: 1, name: 't', mode: 'test', actions, ...extra }
 }
 
 function run(strategy: QueueStrategy, timing: SimTiming = 'timestamps', modeDef = mode): SimResult {
@@ -273,7 +273,7 @@ function makeLog(): MatchLog {
   const empty = { actions: [], clicks: [], strikes: [], inbound: [], samples: [] }
   return {
     version: 1,
-    mode: 'idler',
+    mode: 'test',
     matchId: 'abcdef1234567890',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: 20 },
     durationSec: 20,
@@ -303,7 +303,7 @@ describe('matchLogToStrategy', () => {
     expect(matchLogToStrategy(log, 0)).toEqual({
       version: 1,
       name: 'abcdef12 P1',
-      mode: 'idler',
+      mode: 'test',
       actions: [{ kind: 'buy', upgradeId: 'cA', at: 2.5 }],
       clicks: log.players[0].clicks,
       outcomes: log.players[0].strikes,

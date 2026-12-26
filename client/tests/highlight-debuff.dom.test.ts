@@ -19,7 +19,7 @@ import type { GameState } from '../src/game.js'
 import { dataPanel } from '../src/ui/panels/data-panel.js'
 import { espionagePanel } from '../src/ui/panels/espionage-panel.js'
 
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 
 const HL_DEBUFF: Modifier = { stage: 'multiplicative', field: 'highlightFactor', value: 0.9 }
 const HL_MULT_05: Modifier = { stage: 'multiplicative', field: 'highlightFactor', value: 0.5 }
@@ -35,7 +35,7 @@ function makeState(highlight: string | null, debuffs: Modifier[]): GameState {
   player.upgrades['sh-unlock'] = 1
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: 60 },
     player,
     opponent: { resources: {}, rates: {} },

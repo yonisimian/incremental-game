@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseTreeFile, serializeTree, type TreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { exportTree, importTreeFromFile, treeToJson } from '../src/dev/editor/io.js'
 import { cloneTree, collectIds, findNode } from '../src/dev/editor/model.js'
 
@@ -9,7 +9,7 @@ function fileOf(contents: string, name = 'tree.json'): File {
 }
 
 function idlerTree(): TreeFile {
-  return cloneTree(parseTreeFile(idlerTreeFile))
+  return cloneTree(parseTreeFile(testTreeFile))
 }
 
 /**
@@ -38,7 +38,7 @@ function treeWithOverLeveledPrereq(): TreeFile {
 
 describe('importTreeFromFile', () => {
   it('round-trips a serialized idler tree back to an equal TreeFile', async () => {
-    const original = parseTreeFile(idlerTreeFile)
+    const original = parseTreeFile(testTreeFile)
     const imported = await importTreeFromFile(fileOf(serializeTree(original)))
     expect(imported).toEqual(original)
   })
@@ -85,7 +85,7 @@ describe('treeToJson / exportTree validation', () => {
 
   it('exportTree also refuses an invalid tree before producing a download', () => {
     expect(() => {
-      exportTree(treeWithOverLeveledPrereq(), 'idler')
+      exportTree(treeWithOverLeveledPrereq(), 'test')
     }).toThrow(/greater than max level/)
   })
 })

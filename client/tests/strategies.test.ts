@@ -4,7 +4,7 @@ import type { PlayerState } from '@game/shared'
 import { generateStrategies } from '../src/dev/strategies.js'
 import { stubMode } from './_stub-mode.js'
 
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 const timedUpgrades = modeDef.upgrades.filter((u) => !u.goalType)
 const IDLER_STRATEGIES = generateStrategies(modeDef)
 

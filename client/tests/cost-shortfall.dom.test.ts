@@ -11,7 +11,7 @@ import { paintCounters, syncCounters } from '../src/ui/counters.js'
 import { attackPanel } from '../src/ui/panels/attack-panel.js'
 import { internationalRelationshipPanel } from '../src/ui/panels/international-relationship-panel.js'
 
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 
 /** The upgrade carrying an effect of `type` whose `key` param is `value`. */
 function upgradeWith(type: string, key: string, value: string): string {
@@ -30,7 +30,7 @@ function makeState(wood: number): GameState {
   player.meta.gameSec = 10
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: 60 },
     player,
     opponent: { resources: {}, rates: {} },

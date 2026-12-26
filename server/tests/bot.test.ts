@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
 import type { GameMode, Goal, ModeDefinition, PlayerState, UpgradeDefinition } from '@game/shared'
 import {
+  DEFAULT_MODE,
   COUNTDOWN_SEC,
   RECONNECT_GRACE_SEC,
   ROUND_DURATION_SEC,
@@ -20,7 +21,7 @@ import { createMockWs, sentOfType, latestUpdate } from './_helpers.js'
  * idler mode.
  */
 function stubMode(upgrades: UpgradeDefinition[]): ModeDefinition {
-  return { ...getModeDefinition('idler'), upgrades, generators: [] }
+  return { ...getModeDefinition('test'), upgrades, generators: [] }
 }
 
 // ─── Tests ───────────────────────────────────────────────────────────
@@ -68,8 +69,8 @@ describe('Bot', () => {
     // ── Lantern duty cycle ────────────────────────────────────────
 
     describe('lantern duty cycle', () => {
-      /** The real idler mode (its tree carries the lantern nodes), no generators. */
-      const mode: ModeDefinition = { ...getModeDefinition('idler'), generators: [] }
+      /** The test mode (its tree carries the lantern nodes), no generators. */
+      const mode: ModeDefinition = { ...getModeDefinition('test'), generators: [] }
 
       function stateWith(upgrades: Record<string, number>, meta: Record<string, unknown>) {
         return {
@@ -340,8 +341,8 @@ describe('Bot', () => {
       expect(clicks.every((a) => a.resource === 'r0')).toBe(true)
     })
 
-    it('buys an unlocked, affordable generator (real idler mode)', () => {
-      const mode = getModeDefinition('idler')
+    it('buys an unlocked, affordable generator (test mode)', () => {
+      const mode = getModeDefinition('test')
       const bot = new IdlerBot(mode)
       // g1-g2 owned unlocks g0/g1 (both r1-funded); fund r1 generously.
       const state = {
@@ -357,7 +358,7 @@ describe('Bot', () => {
     })
 
     it('buys action-system unlocks before depending on their actions', () => {
-      const mode = getModeDefinition('idler')
+      const mode = getModeDefinition('test')
       const bot = new IdlerBot(mode)
       const state = {
         score: 0,
@@ -372,7 +373,7 @@ describe('Bot', () => {
     })
 
     // The bot fires one active attack so a solo player meets the
-    // early warning. The stub keeps the real idler's attacks (a0 costs 1000 r0)
+    // early warning. The stub keeps the test tree's attacks (a0 costs 1000 r0)
     // and swaps in a tiny tree: the base plan step, the attack's unlock chain,
     // and an expensive trophy to make "don't starve the plan" observable.
     describe('active attacks', () => {
@@ -590,7 +591,7 @@ describe('Bot', () => {
     })
 
     it('does not buy generators that are still locked', () => {
-      const mode = getModeDefinition('idler')
+      const mode = getModeDefinition('test')
       const bot = new IdlerBot(mode)
       // No unlock upgrades owned → every generator is gated.
       const state = {
@@ -608,7 +609,7 @@ describe('Bot', () => {
 
   describe('createBot', () => {
     it('returns IdlerBot for idler mode', () => {
-      const bot = createBot('idler', getModeDefinition('idler'))
+      const bot = createBot('test', getModeDefinition('test'))
       expect(bot).toBeInstanceOf(IdlerBot)
     })
   })
@@ -616,7 +617,7 @@ describe('Bot', () => {
   // ── Bot Match Integration Tests ────────────────────────────────
 
   describe('Match with bot', () => {
-    function createBotMatch(mode: GameMode = 'idler', bot?: BotStrategy, goal?: Goal) {
+    function createBotMatch(mode: GameMode = 'test', bot?: BotStrategy, goal?: Goal) {
       // As in main.ts, the bot only sees the goal-filtered upgrades (a timed
       // match hides the trophy; a bot planning for it would never get there).
       const modeDef = getModeDefinition(mode)
@@ -638,7 +639,7 @@ describe('Bot', () => {
       // Timed goal so the bot's (opponent's) score is broadcast — it's hidden
       // under the default buy-upgrade goal.
       const timedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
-      const m = createBotMatch('idler', undefined, timedGoal)
+      const m = createBotMatch('test', undefined, timedGoal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
 
@@ -652,7 +653,7 @@ describe('Bot', () => {
 
     it('bot raids the human once funded, and the hit is counted on the human', () => {
       const timedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
-      const m = createBotMatch('idler', undefined, timedGoal)
+      const m = createBotMatch('test', undefined, timedGoal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       // Fund the bot in both currencies so every plan step (some cost Ale) and
@@ -665,7 +666,7 @@ describe('Bot', () => {
       // The plan buys one step per tick; give it a few seconds, then the
       // strike's own preparation time.
       vi.advanceTimersByTime(8000)
-      const a0 = getModeDefinition('idler').attacks.find((a) => a.id === 'a0')!
+      const a0 = getModeDefinition('test').attacks.find((a) => a.id === 'a0')!
       vi.advanceTimersByTime(a0.prepareTimeSec! * 1000 + 1000)
 
       const incoming = sentOfType(ws1, 'STATE_UPDATE').flatMap((u) => u.attackEvents ?? [])
@@ -677,12 +678,12 @@ describe('Bot', () => {
 
     it('bot goes on with its plan past a time-gated attack unlock, then raids', () => {
       const timedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
-      const m = createBotMatch('idler', undefined, timedGoal)
+      const m = createBotMatch('test', undefined, timedGoal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       m.grantResourcesForTest('bot-1', { r0: 50_000, r1: 50_000 })
       m.grantResourcesForTest('human', { r0: 5000 })
-      const a0 = getModeDefinition('idler').attacks.find((a) => a.id === 'a0')!
+      const a0 = getModeDefinition('test').attacks.find((a) => a.id === 'a0')!
       const raids = () =>
         sentOfType(ws1, 'STATE_UPDATE')
           .flatMap((u) => u.attackEvents ?? [])
@@ -702,7 +703,7 @@ describe('Bot', () => {
 
     it('bot signs the mutual pacts, which the human sees as shared treaties', () => {
       const timedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
-      const m = createBotMatch('idler', undefined, timedGoal)
+      const m = createBotMatch('test', undefined, timedGoal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       // Fund the plan's steps so the pact nodes are reached quickly.
@@ -713,7 +714,7 @@ describe('Bot', () => {
 
     it('match ends normally with a bot (timed)', () => {
       const timedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
-      const m = createBotMatch('idler', undefined, timedGoal)
+      const m = createBotMatch('test', undefined, timedGoal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000) // enter playing
       vi.advanceTimersByTime(ROUND_DURATION_SEC * 1000) // round ends
@@ -769,7 +770,7 @@ describe('Bot', () => {
       // Passive bot (no purchases) so idler base income (1/s) climbs monotonically
       // to the low target without spending the score resource.
       const passiveBot: BotStrategy = { decide: () => [] }
-      const m = createBotMatch('idler', passiveBot, goal)
+      const m = createBotMatch('test', passiveBot, goal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000) // enter playing
 
@@ -790,7 +791,7 @@ describe('Bot', () => {
         label: '🏆 Race to Buy',
         safetyCapSec: 600,
       }
-      const m = createBotMatch('idler', undefined, goal)
+      const m = createBotMatch(DEFAULT_MODE, undefined, goal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       vi.advanceTimersByTime(goal.safetyCapSec * 1000)

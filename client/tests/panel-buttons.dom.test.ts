@@ -25,7 +25,7 @@ const { attackPanel } = await import('../src/ui/panels/attack-panel.js')
 const { internationalRelationshipPanel } =
   await import('../src/ui/panels/international-relationship-panel.js')
 
-const mode = getModeDefinition('idler')
+const mode = getModeDefinition('test')
 
 /** The upgrades whose effects include `{ type, [field]: id }`. */
 const grantersOf = (type: string, field: string, id: string): string[] =>
@@ -49,7 +49,7 @@ function makeState(wood: number, owned: readonly string[]): GameState {
   for (const id of owned) player.upgrades[id] = 1
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: 60 },
     player,
     opponent: { resources: {}, rates: {} },

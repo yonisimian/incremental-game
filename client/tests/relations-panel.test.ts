@@ -16,7 +16,7 @@ import type { ActivePact, ModeDefinition, PactBonus, PactCostFactor } from '@gam
 import type { GameState } from '../src/game.js'
 import { internationalRelationshipPanel } from '../src/ui/panels/international-relationship-panel.js'
 
-const base = getModeDefinition('idler')
+const base = getModeDefinition('test')
 const flavor = getModeFlavor(base)
 
 /**
@@ -54,7 +54,7 @@ function withPactBehavior(): ModeDefinition {
             : p,
     ),
   }
-  validateModeDefinition('idler', patched)
+  validateModeDefinition('test', patched)
   return patched
 }
 
@@ -78,7 +78,7 @@ function makeState(opts: {
   if (opts.discounts) player.pactCostFactors = opts.discounts
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: 60 },
     player,
     opponent: { resources: {}, rates: {} },
@@ -123,7 +123,7 @@ const ROUTE_WORTH: PactBonus = {
 
 describe('relations panel', () => {
   afterEach(() => {
-    registerMode('idler', base)
+    registerMode('test', base)
   })
 
   it('shows the locked placeholder with nothing signed and nothing shared', () => {
@@ -133,7 +133,7 @@ describe('relations panel', () => {
   })
 
   it('renders a card per unlocked passive pact and keeps active pacts as disabled buttons', () => {
-    registerMode('idler', withPactBehavior())
+    registerMode('test', withPactBehavior())
     const html = render(makeState({ signed: ['highlighted-clicks', 'p2', 'p3'] }))
     expect(html.match(/class="pact-item/g)).toHaveLength(3)
     expect(html).toContain(getPactName(flavor, 'p2'))
@@ -146,7 +146,7 @@ describe('relations panel', () => {
 
   it('shows held / limit on a capped kind’s heading, and nothing on an uncapped one', () => {
     const patched = withPactBehavior()
-    registerMode('idler', {
+    registerMode('test', {
       ...patched,
       effects: [
         ...(patched.effects ?? []).filter((e) => e.type !== 'pactSlots'),
@@ -159,20 +159,20 @@ describe('relations panel', () => {
   })
 
   it('lists what a pact is worth from the resolved bonuses', () => {
-    registerMode('idler', withPactBehavior())
+    registerMode('test', withPactBehavior())
     const html = render(makeState({ signed: ['p3'], bonuses: [ROUTE_WORTH] }))
     expect(html).toContain('+12% 🪵 production')
     expect(html).not.toContain('no bonus yet')
   })
 
   it('says "no bonus yet" for a pact with effects that resolve to nothing', () => {
-    registerMode('idler', withPactBehavior())
+    registerMode('test', withPactBehavior())
     const html = render(makeState({ signed: ['p3'] }))
     expect(html).toContain('no bonus yet')
   })
 
   it('counts the discount line from the stamped factors tagged with the pact', () => {
-    registerMode('idler', withPactBehavior())
+    registerMode('test', withPactBehavior())
     const discounts: PactCostFactor[] = [
       { pact: 'p2', scope: 'upgrade', id: 'be-af-mr', costFactor: 0.75 },
       { pact: 'p2', scope: 'upgrade', id: 'sh-unlock', costFactor: 0.75 },
@@ -184,7 +184,7 @@ describe('relations panel', () => {
   })
 
   it('badges a mutual pact', () => {
-    registerMode('idler', withPactBehavior())
+    registerMode('test', withPactBehavior())
     const both = render(makeState({ signed: ['p2', 'p3'] }))
     expect(both.match(/pact-mutual/g)).toHaveLength(1)
     const oneSided = render(makeState({ signed: ['p2'] }))
@@ -192,7 +192,7 @@ describe('relations panel', () => {
   })
 
   it('lists the opponent’s shared treaties with their worth, and only when there are any', () => {
-    registerMode('idler', withPactBehavior())
+    registerMode('test', withPactBehavior())
     const html = render(makeState({ shared: ['p3'], bonuses: [ROUTE_WORTH] }))
     expect(html).toContain('Shared treaties')
     expect(html).toContain(getPactName(flavor, 'p3'))
@@ -249,7 +249,7 @@ describe('relations panel', () => {
           upgrades: [...f.upgrades, { id: SIGN_DRUMS, name: 'Drums', icon: '🥁', description: '' }],
         })),
       }
-      validateModeDefinition('idler', def)
+      validateModeDefinition('test', def)
       return def
     }
 
@@ -269,7 +269,7 @@ describe('relations panel', () => {
     }
 
     it('quotes the price on an enabled button when the pact can be signed', () => {
-      registerMode('idler', withDrums())
+      registerMode('test', withDrums())
       const card = drumsCard(render(signerState(1000)))
       expect(card).toContain('300 🪵')
       expect(card).toContain('class="pact-btn" type="button">')
@@ -277,7 +277,7 @@ describe('relations panel', () => {
     })
 
     it('quotes the window and the rest as timing chips, in every phase', () => {
-      registerMode('idler', withDrums())
+      registerMode('test', withDrums())
       const chips = (state: GameState): string[] =>
         [...drumsCard(render(state)).matchAll(/data-timing="(\w+)"[^>]*>([^<]*)</g)].map(
           (m) => `${m[1]} ${m[2]}`,
@@ -298,7 +298,7 @@ describe('relations panel', () => {
 
     it('leads with a prepare chip when the pact has a prepare time', () => {
       const def = withDrums()
-      registerMode('idler', {
+      registerMode('test', {
         ...def,
         pacts: def.pacts.map((p) => (p.id === DRUMS ? { ...p, prepareTimeSec: 5 } : p)),
       })
@@ -308,7 +308,7 @@ describe('relations panel', () => {
 
     it('shows no cooldown chip for a pact that never rests, and no chips on passive pacts', () => {
       const def = withDrums()
-      registerMode('idler', {
+      registerMode('test', {
         ...def,
         pacts: def.pacts.map((p) => (p.id === DRUMS ? { ...p, cooldownSec: undefined } : p)),
       })
@@ -321,7 +321,7 @@ describe('relations panel', () => {
     })
 
     it('shows the shortfall and disables the button when short', () => {
-      registerMode('idler', withDrums())
+      registerMode('test', withDrums())
       const card = drumsCard(render(signerState(120)))
       expect(card).toContain(
         '<span class="pact-cost-part" data-covers="r0:300"><span data-counter="own:r0">120</span>/300 🪵',
@@ -331,7 +331,7 @@ describe('relations panel', () => {
     })
 
     it('counts the open window down with what it is worth, disabled', () => {
-      registerMode('idler', withDrums())
+      registerMode('test', withDrums())
       const state = signerState(1000, {
         activePacts: [{ pact: DRUMS, opensAtSec: 0, expiresAtSec: 17.4 }],
       })
@@ -347,7 +347,7 @@ describe('relations panel', () => {
     })
 
     it('counts the rest down after the window, disabled however rich', () => {
-      registerMode('idler', withDrums())
+      registerMode('test', withDrums())
       const state = signerState(1e9, { cooldowns: [{ kind: 'pact', id: DRUMS, untilSec: 22.5 }] })
       const card = drumsCard(render(state))
       expect(card).toContain('Ready in 12.5s')
@@ -356,7 +356,7 @@ describe('relations panel', () => {
     })
 
     it('shows the enemy’s gift window as a shared treaty, with its countdown and rate', () => {
-      registerMode('idler', withDrums())
+      registerMode('test', withDrums())
       const window = { pact: DRUMS, opensAtSec: 0, expiresAtSec: 17.4 }
       const receiving = makeState({ shared: [DRUMS], windows: [window], autoClicks: 3 })
       receiving.player.meta.gameSec = 10
@@ -371,7 +371,7 @@ describe('relations panel', () => {
     })
 
     it('shows the enemy’s open window on the viewer’s own card when both have signed', () => {
-      registerMode('idler', withDrums())
+      registerMode('test', withDrums())
       // Both signed Drum Accord; only the enemy's window is open, gifting 3 clicks/s.
       const state = signerState(1000)
       state.opponentPacts = [DRUMS]

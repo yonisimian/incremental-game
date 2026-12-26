@@ -23,7 +23,7 @@ import { canBuy, purchaseLockCountdown } from '../src/ui/helpers.js'
 import { espionagePanel } from '../src/ui/panels/espionage-panel.js'
 import { generatorsPanel } from '../src/ui/panels/generators-panel.js'
 
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 const flavor = getModeFlavor(modeDef)
 
 /** The victim's clock, so a lock `untilSec` of 27.5 reads as 7.5s left. */
@@ -50,7 +50,7 @@ function makeState(locks?: PurchaseLock[]): GameState {
   if (locks) player.incomingPurchaseLocks = locks
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: 60 },
     player,
     opponent: { resources: {}, rates: {} },

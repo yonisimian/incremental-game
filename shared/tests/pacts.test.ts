@@ -8,16 +8,17 @@ import {
   activePactExpiresAtSec,
   applyGeneratorPurchase,
   applyPactActivation,
-  collectModifiers,
-  computeClickIncome,
-  computePassiveRates,
   applyPurchase,
   collectEnemyCostFactors,
   collectGeneratorCostFactors,
+  collectModifiers,
   collectPactBonuses,
   collectPactCostFactors,
   collectPartnerAutoClicks,
+  computeClickIncome,
+  computePassiveRates,
   createInitialState,
+  DEFAULT_MODE,
   ENEMY_STAT_SCORE_KEY,
   enemyStatKeys,
   enemyStatKeysFor,
@@ -25,19 +26,19 @@ import {
   getGeneratorSellRefund,
   getModeDefinition,
   getPactActivationCost,
+  getUpgradeNextCost,
   hasPactSlotsFor,
   isPactKindCapped,
-  pactLimit,
-  pactSlotsHeld,
-  getUpgradeNextCost,
   isValidPactActivation,
   NEUTRAL_COST_FACTORS,
-  pactCostFactors,
   openPactWindows,
   pactBlockReason,
-  preparingPactOpensAtSec,
+  pactCostFactors,
+  pactLimit,
   pactModifiers,
   pactsInForce,
+  pactSlotsHeld,
+  preparingPactOpensAtSec,
   purchaseBlockReason,
   readEnemyStat,
   registerEffect,
@@ -80,7 +81,7 @@ describe('enemyStatKeys', () => {
   })
 
   it('derives the idler catalog from its resources, upgrades and generators', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition(DEFAULT_MODE)
     const keys = enemyStatKeys(mode).map((f) => f.key)
     for (const r of mode.resources) expect(keys).toContain(r)
     for (const g of mode.generators) expect(keys).toContain(`generator:${g.id}`)
@@ -133,7 +134,7 @@ describe('readEnemyStat', () => {
   })
 
   it('reads a stat the partner has nothing under as 0', () => {
-    const fresh = { state: createInitialState(getModeDefinition('idler')), rates: {} }
+    const fresh = { state: createInitialState(getModeDefinition('test')), rates: {} }
     expect(readEnemyStat(fresh, 'peakCps')).toBe(0)
     expect(readEnemyStat(fresh, 'generator:g0')).toBe(0)
     expect(readEnemyStat(fresh, 'generators')).toBe(0)
@@ -1157,7 +1158,7 @@ describe('collectPactBonuses', () => {
 // ─── Idler authoring ─────────────────────────────────────────────────
 
 describe('the idler’s authored pacts', () => {
-  const idler = getModeDefinition('idler')
+  const idler = getModeDefinition(DEFAULT_MODE)
   const pact = (id: string) => idler.pacts.find((p) => p.id === id)!
 
   it('boots with every pact carrying effects, p1 and p3 mutual', () => {

@@ -21,14 +21,14 @@ vi.mock('../src/game.js', async (importOriginal) => ({
   doActivatePact: vi.fn(),
 }))
 
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
 
 /** An idler player at `gameSec` who has signed Drum Accord, with `patch` on top. */
 function signerState(gameSec: number, patch: Partial<PlayerState> = {}): GameState {
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player: {
       score: 0,

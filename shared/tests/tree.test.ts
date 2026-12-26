@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   CURRENT_TREE_VERSION,
+  DEFAULT_MODE,
   getCategoryColor,
   getCategoryName,
   getModeDefinition,
@@ -13,16 +14,18 @@ import {
 } from '../src/index.js'
 import type { TreeFile, TreeUpgradeNode } from '../src/index.js'
 import idlerTreeFile from '../trees/idler.json' with { type: 'json' }
+import testTreeFile from '../test-trees/test.json' with { type: 'json' }
 
 // ─── Fixtures ────────────────────────────────────────────────────────
 
 /**
- * The canonical idler tree file (single source of truth, shared with the
- * server). Returned as `unknown` so the codec validates it like real input.
+ * Each registered tree's file: the shipped idler and the test-only tree. Typed
+ * `unknown` so the codec validates them like real input.
  */
-function idlerTreeFileInput(): unknown {
-  return idlerTreeFile
-}
+const TREE_FILES: (readonly [string, unknown])[] = [
+  [DEFAULT_MODE, idlerTreeFile],
+  ['test', testTreeFile],
+]
 
 /** A minimal, valid single-resource tree file used as a base for failure cases. */
 function minimalTree(): TreeFile {
@@ -67,21 +70,21 @@ function withRoots(tree: TreeFile, roots: unknown[]): unknown {
 
 const flavorFor = (id: string) => ({ id, name: id, icon: 'x', description: 'd' })
 
-// ─── Idler parity + round-trip ───────────────────────────────────────
+// ─── Parity + round-trip ─────────────────────────────────────────────
 
-describe('tree codec — idler parity', () => {
-  it('parses the canonical idler tree into a definition matching the registered mode', () => {
-    expect(parseTree(idlerTreeFileInput())).toEqual(getModeDefinition('idler'))
+describe.each(TREE_FILES)('tree codec — %s parity', (mode, file) => {
+  it('parses the tree file into a definition matching the registered mode', () => {
+    expect(parseTree(file)).toEqual(getModeDefinition(mode))
   })
 
-  it('round-trips the idler tree through serialize → parse without loss', () => {
-    const tree = parseTreeFile(idlerTreeFileInput())
+  it('round-trips the tree through serialize → parse without loss', () => {
+    const tree = parseTreeFile(file)
     const json = serializeTree(tree)
     expect(parseTreeFile(JSON.parse(json) as unknown)).toEqual(tree)
   })
 
   it('serializes deterministically (re-serializing a parsed file is byte-identical)', () => {
-    const json = serializeTree(parseTreeFile(idlerTreeFileInput()))
+    const json = serializeTree(parseTreeFile(file))
     expect(serializeTree(parseTreeFile(JSON.parse(json) as unknown))).toBe(json)
   })
 })
@@ -216,7 +219,7 @@ describe('tree codec — categories', () => {
   })
 
   it('gives the idler its 9 categories', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition(DEFAULT_MODE)
     const flavor = getModeFlavor(def)
     expect(def.categories?.map((c) => getCategoryName(flavor, c.id))).toEqual([
       'Goal',

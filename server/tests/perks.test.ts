@@ -35,7 +35,7 @@ const PERKS: PerkDefinition[] = [
 const PERK_IDS = PERKS.map((p) => p.id)
 
 beforeAll(() => {
-  const base = getModeDefinition('idler')
+  const base = getModeDefinition('test')
   const patched: ModeDefinition = {
     ...base,
     perks: PERKS,
@@ -44,8 +44,8 @@ beforeAll(() => {
       perks: PERKS.map((p) => ({ id: p.id, name: p.id, icon: '✨', description: '' })),
     })),
   }
-  validateModeDefinition('idler', patched)
-  registerMode('idler', patched)
+  validateModeDefinition('test', patched)
+  registerMode('test', patched)
 })
 
 const TWO_OF_THREE: PerkPickSettings = { on: true, pick: 2, offered: 3 }
@@ -71,7 +71,7 @@ describe('perk pick', () => {
     const m = new Match(
       { id: 'p1', ws: ws1, name: 'One' },
       { id: 'p2', ws: ws2, name: 'Two' },
-      'idler',
+      'test',
       TIMED,
       { perkPick, quickPick },
     )
@@ -87,7 +87,7 @@ describe('perk pick', () => {
   it('offers both players the same perks, and waits', () => {
     startMatch()
     const offer = offerOf(ws1)
-    expect(offer).toMatchObject({ mode: 'idler', pick: 2, opponentName: 'Two', vsBot: false })
+    expect(offer).toMatchObject({ mode: 'test', pick: 2, opponentName: 'Two', vsBot: false })
     expect(offer.deadlineSec).toBe(PERK_PICK_SEC)
     expect(offer.preselected).toEqual([])
     expect(offer.offer).toHaveLength(3)
@@ -250,7 +250,7 @@ describe('perk pick', () => {
 
     ws1 = createMockWs()
     ws2 = createMockWs()
-    const rematch = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', TIMED, {
+    const rematch = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', TIMED, {
       perkPick: TWO_OF_THREE,
       lastPerks: last,
     })
@@ -268,7 +268,7 @@ describe('perk pick', () => {
     m.handleMessage('p1', pickMsg(['p-rich']))
     m.handleMessage('p2', pickMsg(['p-ale']))
     vi.advanceTimersByTime(COUNTDOWN_SEC * 1000 + BROADCAST_INTERVAL_MS)
-    const { r0, r1 } = getModeDefinition('idler').initialResources
+    const { r0, r1 } = getModeDefinition('test').initialResources
     const p1 = latestUpdate(ws1).player.resources
     const p2 = latestUpdate(ws2).player.resources
     // Income since the start only adds, so the grant shows as a floor.
@@ -285,7 +285,7 @@ describe('perk pick', () => {
   })
 
   it('plays without perks when the match is given no perk pick', () => {
-    new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', TIMED).start()
+    new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', TIMED).start()
     expect(offerOf(ws1)).toBeUndefined()
     expect(roundStart(ws1).perks).toEqual([])
   })
@@ -306,7 +306,7 @@ describe('perk pick', () => {
   })
 
   it('lets the bot pick at once, so the round starts on the human’s pick', () => {
-    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', TIMED, {
+    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'test', TIMED, {
       bot: { decide: () => [] },
       perkPick: TWO_OF_THREE,
     })

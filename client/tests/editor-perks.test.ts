@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { parseTreeFile, toModeDefinition, type TreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import {
   addCategory,
   addGenerator,
@@ -30,7 +30,7 @@ import {
 } from '../src/dev/editor/model.js'
 
 function idler(): TreeFile {
-  return cloneTree(parseTreeFile(idlerTreeFile))
+  return cloneTree(parseTreeFile(testTreeFile))
 }
 
 /** An idler tree holding one perk, `p`, that grants r0 ×100 and the `sh-unlock` upgrade. */

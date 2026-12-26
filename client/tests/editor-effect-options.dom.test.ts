@@ -17,7 +17,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parseTreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { cloneTree, walkPositioned } from '../src/dev/editor/model.js'
 import { buildEffectsSection } from '../src/dev/editor/effects-editor.js'
 
@@ -28,7 +28,7 @@ interface EffectEntry {
 
 type Tree = ReturnType<typeof parseTreeFile>
 
-const idler = (): Tree => cloneTree(parseTreeFile(idlerTreeFile))
+const idler = (): Tree => cloneTree(parseTreeFile(testTreeFile))
 
 const activeId = (tree: Tree): string => tree.attacks.find((a) => a.kind === 'active')!.id
 const passiveId = (tree: Tree): string => tree.attacks.find((a) => a.kind === 'passive')!.id

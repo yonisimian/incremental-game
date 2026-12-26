@@ -5,7 +5,7 @@ import {
   type GeneratorCardNums,
 } from '../src/ui/panels/generators-panel.js'
 
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 const flavor = getModeFlavor(modeDef)
 const def = modeDef.generators[0]
 

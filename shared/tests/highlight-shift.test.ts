@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { resolveAttackStrike, shiftHighlight } from '../src/attacks.js'
-import { getModeDefinition, validateModeDefinition } from '../src/modes/index.js'
+import { DEFAULT_MODE, getModeDefinition, validateModeDefinition } from '../src/modes/index.js'
 import type { ModeDefinition } from '../src/modes/types.js'
 import { simulate } from '../src/simulation/index.js'
 import type { AttackDefinition, PlayerState, UpgradeDefinition } from '../src/types.js'
@@ -181,7 +181,7 @@ describe('shiftEnemyHighlight authoring', () => {
   })
 
   it('ships in the idler as a cheap, quick active attack', () => {
-    const idler = getModeDefinition('idler')
+    const idler = getModeDefinition(DEFAULT_MODE)
     const attack = idler.attacks.find((a) =>
       a.effects?.some((e) => e.type === 'shiftEnemyHighlight'),
     )
@@ -200,7 +200,7 @@ describe('simulate — an incoming highlight shift', () => {
       {
         version: 1,
         name: 't',
-        mode: 'idler',
+        mode: 'test',
         actions: [],
         incoming: {
           strikes: [{ t: 5, attack: 'shift', power: 1, held: { resources: {}, generators: {} } }],

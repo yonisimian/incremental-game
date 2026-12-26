@@ -23,7 +23,7 @@ function makeState(
 ): GameState {
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player: { score: 0, resources: {}, upgrades, generators: {}, pendingAttacks: [], meta },
     opponent: { score: 0, resources: {}, rates: {} },

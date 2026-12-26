@@ -10,7 +10,7 @@ import type {
   PerkOfferMessage,
   RoundStartMessage,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 
 vi.mock('../src/network.js', () => ({
   getSeq: vi.fn(() => 0),
@@ -50,8 +50,8 @@ beforeEach(async () => {
   vi.resetModules()
   // resetModules wipes the mode registry: load the tree again, then patch it.
   const shared = await import('@game/shared')
-  shared.loadTree('idler', idlerTreeFile)
-  const base = shared.getModeDefinition('idler')
+  shared.loadTree('test', testTreeFile)
+  const base = shared.getModeDefinition('test')
   const patched: ModeDefinition = {
     ...base,
     perks: PERKS,
@@ -60,7 +60,7 @@ beforeEach(async () => {
       perks: PERKS.map((p) => ({ id: p.id, name: p.id, icon: '✨', description: '' })),
     })),
   }
-  shared.registerMode('idler', patched)
+  shared.registerMode('test', patched)
   game = await import('../src/game.js')
   network = await import('../src/network.js')
 })
@@ -70,7 +70,7 @@ function offer(overrides: Partial<PerkOfferMessage> = {}): PerkOfferMessage {
     type: 'PERK_OFFER',
     matchId: 'm-1',
     seatToken: 'seat-1',
-    mode: 'idler',
+    mode: 'test',
     opponentName: 'Rival',
     vsBot: false,
     offer: ['p-rich', 'p-ale', 'p-click'],
@@ -86,7 +86,7 @@ function roundStart(perks: string[]): RoundStartMessage {
     type: 'ROUND_START',
     matchId: 'm-1',
     seatToken: 'seat-1',
-    config: { mode: 'idler', goal: { type: 'timed', label: 'Timed', durationSec: 60 } },
+    config: { mode: 'test', goal: { type: 'timed', label: 'Timed', durationSec: 60 } },
     opponentName: 'Rival',
     vsBot: false,
     serverTime: Date.now(),
@@ -183,14 +183,14 @@ describe('perk pick (client)', () => {
     expect(s.screen).toBe('countdown')
     expect(s.perkPick).toBeNull()
     expect(s.player.perks).toEqual(['p-rich', 'p-click'])
-    const base = game.startingPlayer(shared.getModeDefinition('idler'))
+    const base = game.startingPlayer(shared.getModeDefinition('test'))
     expect(s.player.resources.r0).toBe(base.resources.r0 + 1000)
   })
 
   it('keeps the perks through reconciliation with a server snapshot', async () => {
     const shared = await import('@game/shared')
     game.handleServerMessage(roundStart(['p-click']))
-    const player = shared.createInitialState(shared.getModeDefinition('idler'), ['p-click'])
+    const player = shared.createInitialState(shared.getModeDefinition('test'), ['p-click'])
     game.handleServerMessage({
       type: 'STATE_UPDATE',
       tick: 1,
@@ -216,8 +216,8 @@ describe('perk pick (client)', () => {
       type: 'ROOM_CREATED',
       code: 'ABCDEF',
       settings: {
-        mode: 'idler',
-        goal: shared.getDefaultGoal('idler'),
+        mode: 'test',
+        goal: shared.getDefaultGoal('test'),
         perkPick: { on: false, pick: 1, offered: 3 },
         visibility: 'private',
       },

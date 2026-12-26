@@ -13,6 +13,7 @@ import {
 import { isValidPurchase, purchaseBlockReason } from '../src/purchase-validation.js'
 import {
   createInitialState,
+  DEFAULT_MODE,
   getModeDefinition,
   unlockedAttacks,
   validateModeDefinition,
@@ -536,7 +537,7 @@ describe('attackSlots params', () => {
 
 describe('idler attack slots', () => {
   it('opens the round with 3 active and 4 passive slots, none held', () => {
-    const idler = getModeDefinition('idler')
+    const idler = getModeDefinition(DEFAULT_MODE)
     const state = createInitialState(idler)
     expect(attackLimit(state, idler, 'active')).toBe(3)
     expect(attackLimit(state, idler, 'passive')).toBe(4)
