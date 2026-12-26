@@ -1,10 +1,18 @@
 import './style.css'
-import { setMessageHandler, setConnectionStateHandler, connect, sendRoomJoin } from './network.js'
+import {
+  setMessageHandler,
+  setConnectionStateHandler,
+  setSeatReplacedHandler,
+  connect,
+  sendRoomJoin,
+} from './network.js'
 import {
   handleServerMessage,
   setStateChangeHandler,
   getState,
   setRoomJoinResolvedCallback,
+  resumeMatch,
+  seatReplaced,
 } from './game.js'
 import { render, handleConnectionChange } from './ui/index.js'
 import { initDevRecorder } from './dev-recorder.js'
@@ -26,11 +34,15 @@ function clearRoomParam(): void {
 setMessageHandler(handleServerMessage)
 setStateChangeHandler(render)
 setRoomJoinResolvedCallback(clearRoomParam)
+setSeatReplacedHandler(seatReplaced)
 setConnectionStateHandler((connState) => {
+  // A tab that was in a match (reloaded, or its connection dropped) asks for
+  // its seat back first, so the menu never flashes up in between.
+  const resuming = connState === 'connected' && resumeMatch()
   handleConnectionChange(connState)
 
   // Auto-join room when connected, if a ?room= param was present
-  if (connState === 'connected' && pendingRoomCode) {
+  if (connState === 'connected' && pendingRoomCode && !resuming) {
     // Defer to next microtask so the first render completes before the
     // server can respond with ROOM_JOINED / ROOM_ERROR.
     queueMicrotask(() => {

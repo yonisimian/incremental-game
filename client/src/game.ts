@@ -12,9 +12,13 @@ import {
   type PurchaseEvent,
   type PurchaseBlockReason,
   type AttackEvent,
+  type PublicRoom,
   type RoomSettings,
   type RoomErrorReason,
+  type RoomVisibility,
   type RoundEndMessage,
+  type MatchResumedMessage,
+  type OpponentConnectionMessage,
   type PerkOfferMessage,
   type PerkPickSettings,
   type RoundStartMessage,
@@ -54,7 +58,9 @@ import {
   applyHighlightSelection,
   isValidAttackActivation,
   applyAttackActivation,
+  attackSteals,
   applyPactActivation,
+  getPactPrepareTimeSec,
   isValidPactActivation,
   getModeFlavor,
   getAttackName,
@@ -62,6 +68,7 @@ import {
   getPactIcon,
   getPactName,
   getResourceIcon,
+  getResourceName,
   getGeneratorIcon,
   getGeneratorName,
 } from '@game/shared'
@@ -71,6 +78,7 @@ import {
   resetSeq,
   sendQuickMatch,
   sendRematch,
+  sendRoomBrowse,
   sendRoomCreate,
   sendRoomJoin,
   sendRoomStart,
@@ -82,7 +90,9 @@ import {
   sendPause,
   sendUnpause,
   sendBotRequest,
+  sendResume,
 } from './network.js'
+import { clearResumeToken, loadResumeToken, saveResumeToken } from './resume-token.js'
 import {
   spawnClickPopup,
   spawnClickRipple,
@@ -100,8 +110,10 @@ import { formatCountdown, formatDecimal, formatNumber } from './ui/format-number
 
 export type Screen =
   | 'lobby' // connected, choosing game mode
+  | 'browse' // listing the public rooms to join one
   | 'room' // in a room, waiting for opponent / adjusting settings
   | 'waiting' // in quick-match queue, looking for opponent
+  | 'resuming' // reconnected mid-match, asking the server for the seat back
   | 'perks' // matched, picking perks before the round
   | 'countdown' // matched, counting down 3-2-1
   | 'playing' // active round
@@ -203,6 +215,8 @@ export interface GameState {
   serverActiveRooms: number
   /** Last room error reason (shown as toast, cleared on next action). */
   roomError: RoomErrorReason | null
+  /** The public rooms (the `'browse'` screen); `null` until the first list arrives. */
+  publicRooms: PublicRoom[] | null
   /** The perk pick in progress (the `'perks'` screen); absent or `null` otherwise. */
   perkPick?: PerkPickState | null
 }
@@ -294,6 +308,7 @@ const state: GameState = {
   isRoomCreator: false,
   serverActiveRooms: 0,
   roomError: null,
+  publicRooms: null,
   perkPick: null,
 }
 
@@ -307,9 +322,14 @@ const pendingBatches: PendingBatch[] = []
  */
 export const RESIGN_TIMEOUT_MS = 3000
 let resignTimer: ReturnType<typeof setTimeout> | null = null
+/** The match whose round this page has set up, so a resume into it keeps what the page built. */
+let roundOnPage: string | null = null
 let onChange: StateChangeHandler = () => {}
 let onRoomJoinResolved: (() => void) | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
+/** How often the browse screen asks for the public rooms again. */
+export const BROWSE_POLL_MS = 3000
+let browseTimer: ReturnType<typeof setInterval> | null = null
 
 /**
  * Client-only: which resource the Space hotkey clicks. `null` falls back to the
@@ -399,6 +419,19 @@ export function handleServerMessage(msg: ServerMessage): void {
       onRoomJoinResolved?.()
       handleRoundStart(msg)
       break
+    case 'MATCH_RESUMED':
+      handleMatchResumed(msg)
+      break
+    case 'RESUME_FAILED':
+      clearResumeToken()
+      if (state.screen === 'resuming') {
+        resetForMatch()
+        spawnToast('That match is over', 'info')
+      }
+      break
+    case 'OPPONENT_CONNECTION':
+      handleOpponentConnection(msg)
+      break
     case 'STATE_UPDATE':
       handleStateUpdate(msg)
       break
@@ -412,6 +445,7 @@ export function handleServerMessage(msg: ServerMessage): void {
       state.roomPlayers = msg.players
       state.isRoomCreator = true
       state.roomError = null
+      state.publicRooms = null
       notify()
       break
     case 'ROOM_JOINED':
@@ -421,6 +455,7 @@ export function handleServerMessage(msg: ServerMessage): void {
       state.roomPlayers = msg.players
       state.isRoomCreator = false
       state.roomError = null
+      state.publicRooms = null
       onRoomJoinResolved?.()
       notify()
       break
@@ -444,16 +479,24 @@ export function handleServerMessage(msg: ServerMessage): void {
     }
     case 'ROOM_CLOSED':
       resetRoom()
-      state.screen = 'lobby'
-      notify()
+      openBrowse()
       break
     case 'ROOM_ERROR':
       state.roomError = msg.reason
-      // If the player was trying to join/create, stay on lobby
-      if (state.screen !== 'room') {
+      if (state.screen === 'browse') {
+        // A room picked from the list filled or closed: show why, drop it from the list.
+        sendRoomBrowse()
+      } else if (state.screen !== 'room') {
+        // If the player was trying to join/create, stay on lobby
         state.screen = 'lobby'
       }
       onRoomJoinResolved?.()
+      notify()
+      break
+    case 'ROOM_LIST':
+      if (state.screen !== 'browse') break // a late answer after leaving the screen
+      state.publicRooms = msg.rooms
+      state.serverActiveRooms = msg.activeRooms
       notify()
       break
     case 'SERVER_STATUS':
@@ -484,20 +527,64 @@ export function rematch(): void {
   notify()
 }
 
-/** Create a new room. */
-export function createRoom(): void {
-  if (state.screen !== 'lobby') return
-  if (!sendRoomCreate(state.playerName)) return // not connected
+/** Create a room from the Rooms screen. Returns whether the request went out. */
+export function createRoom(): boolean {
+  if (state.screen !== 'browse') return false
+  if (!sendRoomCreate(state.playerName)) return false // not connected
   state.roomError = null
   // Screen will change to 'room' when ROOM_CREATED arrives
+  return true
 }
 
-/** Join an existing room by code. */
-export function joinRoom(code: string): void {
-  if (state.screen !== 'lobby') return
-  if (!sendRoomJoin(code, state.playerName)) return // not connected
+/** Join a room by code, typed or picked from the list. Returns whether the request went out. */
+export function joinRoom(code: string): boolean {
+  if (state.screen !== 'browse') return false
+  if (!sendRoomJoin(code, state.playerName)) return false // not connected
   state.roomError = null
-  // Screen will change to 'room' when ROOM_JOINED arrives
+  // Screen will change to 'room' when ROOM_JOINED arrives, or stay with an error.
+  return true
+}
+
+/** Open the Rooms screen from the lobby. */
+export function browseRooms(): void {
+  if (state.screen !== 'lobby') return
+  openBrowse()
+}
+
+/**
+ * Show the Rooms screen: ask for the public rooms now and every
+ * `BROWSE_POLL_MS` while it stays open. Polling, not a server push: one
+ * request/response and no subscriber state on the server, and the list is at
+ * most `MAX_ROOMS` long. A stale entry is caught by the join's `ROOM_ERROR`.
+ */
+function openBrowse(): void {
+  state.roomError = null
+  state.publicRooms = null
+  state.screen = 'browse'
+  stopBrowsePoll()
+  sendRoomBrowse()
+  browseTimer = setInterval(() => {
+    if (state.screen === 'browse') sendRoomBrowse()
+    else stopBrowsePoll()
+  }, BROWSE_POLL_MS)
+  notify()
+}
+
+/** Back from the browse screen to the lobby. */
+export function leaveBrowse(): void {
+  if (state.screen !== 'browse') return
+  stopBrowsePoll()
+  state.screen = 'lobby'
+  state.publicRooms = null
+  state.roomError = null
+  notify()
+}
+
+function stopBrowsePoll(): void {
+  if (browseTimer) {
+    clearInterval(browseTimer)
+    browseTimer = null
+  }
 }
 
 /** Update room settings (creator only). Optimistically updates local state. */
@@ -505,6 +592,7 @@ export function updateRoomSettings(update: {
   mode?: GameMode
   goal?: GoalChoice
   perkPick?: Partial<PerkPickSettings>
+  visibility?: RoomVisibility
 }): void {
   if (state.screen !== 'room') return
   if (!state.isRoomCreator) return
@@ -532,6 +620,9 @@ export function updateRoomSettings(update: {
       ...state.roomSettings,
       perkPick: updatePerkPick(getModeDefinition(mode), perkPick, update.perkPick),
     }
+  }
+  if (update.visibility !== undefined) {
+    state.roomSettings = { ...state.roomSettings, visibility: update.visibility }
   }
   notify()
 }
@@ -753,10 +844,11 @@ export function doActivateAttack(attackId: string): void {
 }
 
 /**
- * Activate an active pact (optimistic) — pays the activation cost and opens its
- * window on the spot. Unlike an attack there is no strike to wait for, so the
- * window (and the cooldown behind it) is predicted exactly as the server will
- * apply it.
+ * Activate an active pact (optimistic) — pays the activation cost and stamps
+ * its window: opening after the pact's preparation, closing `durationSec`
+ * later. Unlike an attack there is no strike to resolve against the opponent,
+ * so the window (and the cooldown behind it) is predicted exactly as the
+ * server will apply it.
  */
 export function doActivatePact(pactId: string): void {
   if (!canAct() || !state.mode) return
@@ -765,7 +857,9 @@ export function doActivatePact(pactId: string): void {
   applyPactActivation(state.player, pactId, modeDef)
   const def = modeDef.pacts.find((p) => p.id === pactId)
   const flavor = getModeFlavor(modeDef)
-  spawnToast(`${getPactName(flavor, pactId)} signed — ${def?.durationSec ?? 0}s`, 'success', {
+  const prepareSec = def ? getPactPrepareTimeSec(def) : 0
+  const timing = `${prepareSec > 0 ? `starts in ${prepareSec}s, lasts ` : ''}${def?.durationSec ?? 0}s`
+  spawnToast(`${getPactName(flavor, pactId)} signed — ${timing}`, 'success', {
     icon: getPactIcon(flavor, pactId),
   })
   queueAction({ type: 'activate_pact', timestamp: Date.now(), pactId })
@@ -773,12 +867,45 @@ export function doActivatePact(pactId: string): void {
   notify()
 }
 
-/** Cancel matchmaking queue or leave the room and return to lobby. */
+/**
+ * On a fresh connection: if this tab was in a match (a reload, or the old
+ * connection dropped), ask the server for the seat back and wait on the
+ * resuming screen. Returns whether it asked. Whatever was queued for the dead
+ * connection is dropped — the server's snapshot is the truth now.
+ */
+export function resumeMatch(): boolean {
+  const token = loadResumeToken()
+  if (!token) return false
+  if (!sendResume(token.matchId, token.seatToken)) return false
+  resetSeq()
+  state.matchId = token.matchId
+  state.seatToken = token.seatToken
+  state.screen = 'resuming'
+  clearResign()
+  notify()
+  return true
+}
+
+/**
+ * The server closed this connection because the match was resumed elsewhere
+ * (a duplicated tab). Give the match up here, so this tab doesn't take the
+ * seat back when it reconnects.
+ */
+export function seatReplaced(): void {
+  clearResumeToken()
+  if (state.matchId === null) return
+  resetForMatch()
+  spawnToast('This match continued in another tab', 'warning')
+}
+
+/** Leave the matchmaking queue (back to the lobby) or the room (back to the Rooms screen). */
 export function cancelQueue(): void {
   if (state.screen !== 'waiting' && state.screen !== 'room') return
+  const fromRoom = state.screen === 'room'
   sendQuit()
-  resetRoom()
-  resetForMatch()
+  clearMatch()
+  if (fromRoom) openBrowse()
+  else notify()
 }
 
 /** Request a bot opponent while waiting in queue or in a room. */
@@ -836,6 +963,12 @@ export function togglePause(): void {
 
 /** Reset for a fresh match (e.g., rematch). */
 export function resetForMatch(): void {
+  clearMatch()
+  notify()
+}
+
+/** Clear match and room state back to the lobby screen, without rendering. */
+function clearMatch(): void {
   clickTarget = null
   state.screen = 'lobby'
   state.mode = null
@@ -858,17 +991,21 @@ export function resetForMatch(): void {
   state.endData = null
   state.opponentName = ''
   state.perkPick = null
+  roundOnPage = null
+  clearOpponentAway()
+  clearResumeToken()
   clearResign()
   roundStats.reset()
   resetRoom()
   pendingBatches.length = 0
   resetSeq()
   stopCountdown()
-  notify()
 }
 
 /** Clear room-related state. */
 function resetRoom(): void {
+  stopBrowsePoll()
+  state.publicRooms = null
   state.roomCode = null
   state.roomSettings = null
   state.roomPlayers = []
@@ -921,6 +1058,7 @@ function handlePerkOffer(msg: PerkOfferMessage): void {
   state.screen = 'perks'
   state.matchId = msg.matchId
   state.seatToken = msg.seatToken
+  saveResumeToken({ matchId: msg.matchId, seatToken: msg.seatToken })
   state.mode = msg.mode
   state.opponentName = msg.opponentName
   state.vsBot = msg.vsBot
@@ -930,18 +1068,118 @@ function handlePerkOffer(msg: PerkOfferMessage): void {
     pick: msg.pick,
     deadlineAt: Date.now() + msg.deadlineSec * 1000,
     selected: [...msg.preselected],
-    confirmed: false,
+    confirmed: msg.confirmed === true,
     opponentReady: false,
   }
+  clearOpponentAway() // resumed pick: the server says again if they are still away
   clearResign()
   notify()
 }
 
 function handleRoundStart(msg: RoundStartMessage): void {
+  enterRound(msg)
   state.screen = 'countdown'
+  state.countdown = COUNTDOWN_SEC
+  notify()
+
+  recorderRoundStart(msg.config.mode, state.timeLeft)
+  startCountdown()
+}
+
+/**
+ * Pick a match back up after reconnecting. A page that was already showing
+ * this match (the connection dropped, the tab stayed) keeps what it built up —
+ * the espionage feed, the round stats, its toasts; a reloaded one starts the
+ * round's state afresh. Either way the server's snapshot follows, the
+ * unacknowledged predictions are dropped, and batches number on from the
+ * server's last ack.
+ */
+function handleMatchResumed(msg: MatchResumedMessage): void {
+  if (state.screen !== 'resuming') return
+  if (roundOnPage !== msg.matchId) {
+    enterRound(msg)
+    recorderRoundStart(msg.config.mode, state.timeLeft)
+  }
+  // The server says again if the opponent is still away; a return missed while
+  // this connection was down must not leave the notice up.
+  clearOpponentAway()
+  pendingBatches.length = 0
+  resetSeq(msg.ackSeq)
+  stopCountdown()
+  if (msg.countdownSec > 0) {
+    state.screen = 'countdown'
+    state.countdown = msg.countdownSec
+    startCountdown()
+  } else {
+    state.screen = 'playing'
+  }
+  notify()
+}
+
+/**
+ * Show that the opponent's connection dropped — a sticky warning, counting
+ * down the grace on the round clock while the round runs — or that they came back.
+ */
+function handleOpponentConnection(msg: OpponentConnectionMessage): void {
+  clearOpponentAway()
+  if (msg.connected) {
+    spawnToast(`${opponentLabel()} reconnected`, 'success', { icon: '🔌' })
+  } else {
+    opponentAwayUntilMs = Date.now() + (msg.graceSec ?? 0) * 1000
+    showOpponentAway()
+  }
+  notify()
+}
+
+function opponentLabel(): string {
+  return state.opponentName.trim() || 'Your opponent'
+}
+
+/** When the away opponent forfeits (`Date.now()` ms); `null` while they are connected. */
+let opponentAwayUntilMs: number | null = null
+/** The sticky "opponent disconnected" toast, while it is up. */
+let opponentAwayToast: ToastHandle | null = null
+
+/**
+ * (Re)draw the sticky "opponent disconnected" toast. Its forfeit countdown
+ * runs on the round clock, so before play starts it only says they are away.
+ */
+function showOpponentAway(): void {
+  if (opponentAwayUntilMs === null) return
+  opponentAwayToast?.dismiss()
+  const name = opponentLabel()
+  const nowSec = readGameSec(state.player)
+  const countdown =
+    state.screen === 'playing'
+      ? {
+          template: `${name} disconnected — forfeits in {}s`,
+          untilSec: nowSec + Math.max(0, opponentAwayUntilMs - Date.now()) / 1000,
+        }
+      : undefined
+  const text = countdown
+    ? formatCountdown(countdown, nowSec)
+    : `${name} disconnected — waiting for them to come back`
+  opponentAwayToast = spawnToast(text, 'warning', { icon: '🔌', sticky: true, countdown })
+}
+
+/** Forget the opponent's disconnect and take its toast down. */
+function clearOpponentAway(): void {
+  opponentAwayUntilMs = null
+  opponentAwayToast?.dismiss()
+  opponentAwayToast = null
+}
+
+/**
+ * Set up the state a round starts from, for `ROUND_START` and for a reloaded
+ * page resuming the round: the match, its mode and goal, a fresh player and
+ * opponent, and nothing carried over from an earlier round.
+ */
+function enterRound(msg: RoundStartMessage | MatchResumedMessage): void {
   state.perkPick = null
   state.matchId = msg.matchId
+  roundOnPage = msg.matchId
   state.seatToken = msg.seatToken
+  saveResumeToken({ matchId: msg.matchId, seatToken: msg.seatToken })
   state.mode = msg.config.mode
   state.goal = msg.config.goal
   const modeDef = getModeDefinition(msg.config.mode)
@@ -962,16 +1200,11 @@ function handleRoundStart(msg: RoundStartMessage): void {
   state.paused = false
   clearResign()
   state.vsBot = msg.vsBot
-  state.countdown = COUNTDOWN_SEC
   state.endData = null
   roundStats.reset()
   pendingBatches.length = 0
   clickTarget = null
   resetSeq()
-  notify()
-
-  recorderRoundStart(msg.config.mode, state.timeLeft)
-  startCountdown()
 }
 
 function handleStateUpdate(msg: StateUpdateMessage): void {
@@ -1093,7 +1326,7 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
   if (modeDef) {
     roundStats.recordTick(reconciled, modeDef)
     // The server's windows, not `reconciled`'s: see `recordPactWindows`.
-    roundStats.recordPactWindows(msg.player, modeDef)
+    roundStats.recordPactWindows(msg.player)
   }
   recorderTick(reconciled, state.timeLeft)
   notify()
@@ -1102,10 +1335,18 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
 function handleRoundEnd(msg: RoundEndMessage): void {
   // A resign fallback may already have left the match (or a new one may be
   // underway); a late answer for that old match has nothing to end.
-  if (state.screen !== 'playing' && state.screen !== 'countdown' && state.screen !== 'perks') return
+  if (
+    state.screen !== 'playing' &&
+    state.screen !== 'countdown' &&
+    state.screen !== 'perks' &&
+    state.screen !== 'resuming'
+  )
+    return
   if (msg.matchId !== undefined && msg.matchId !== state.matchId) return
   state.perkPick = null
   clearResign()
+  clearOpponentAway()
+  clearResumeToken()
   state.screen = 'ended'
   state.endData = msg
   state.paused = false
@@ -1145,6 +1386,7 @@ function startCountdown(): void {
     if (state.countdown <= 0) {
       state.screen = 'playing'
       stopCountdown()
+      showOpponentAway()
     }
     notify()
   }, 1000)
@@ -1185,10 +1427,16 @@ function showAttackEvents(
         const full = (ev.noRoom ?? []).map(
           (g) => `${getGeneratorIcon(flavor, g)} ${getGeneratorName(flavor, g)}`,
         )
+        // An attack that steals nothing (a highlight shift) missed because
+        // there was nothing to act on, not nothing to take.
+        const def = modeDef.attacks.find((a) => a.id === ev.attack)
+        const steals = def ? attackSteals(def, state.player, modeDef).length > 0 : true
         spawnToast(
           full.length > 0
             ? `${name}: no room for more ${full.join(', ')}`
-            : `${name}: nothing to steal`,
+            : steals
+              ? `${name}: nothing to steal`
+              : `${name}: no effect`,
           'info',
           { icon },
         )
@@ -1208,6 +1456,21 @@ function showAttackEvents(
       } else {
         spawnToast(`${name}: debuffed for ${span}`, 'danger', { icon })
         shakeScreen('medium')
+      }
+      continue
+    }
+    if (ev.kind === 'highlight') {
+      // The snapshot already shows where the highlight went; the toast says
+      // why. The attacker is not told where it landed.
+      if (ev.direction === 'outgoing') {
+        spawnToast(`${name}: enemy highlight moved`, 'success', { icon })
+      } else {
+        const to =
+          ev.to === undefined
+            ? ''
+            : ` to ${getResourceIcon(flavor, ev.to)} ${getResourceName(flavor, ev.to)}`
+        spawnToast(`${name}: your highlight moved${to}`, 'danger', { icon })
+        shakeScreen('light')
       }
       continue
     }
@@ -1327,7 +1590,7 @@ function isPactWindowClosing(pactId: string, player: Readonly<PlayerState>): boo
   if (windows.length === 0) return false
   const leadSec = state.paused ? 0 : Math.max(0, performance.now() - snapshotAtMs) / 1000
   const cutoffSec = readGameSec(player) + leadSec + PACT_CLOSE_MARGIN_SEC
-  return windows.every((w) => w.expiresAtSec <= cutoffSec)
+  return windows.every((w) => w.expiresAtSec <= cutoffSec || w.opensAtSec > cutoffSec)
 }
 
 function computeClickIncome(player: PlayerState): number {
@@ -1359,6 +1622,10 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
     // Same reasoning: a replayed buy must be refused under the same lock the
     // server refused it under.
     ...(s.incomingPurchaseLocks ? { incomingPurchaseLocks: [...s.incomingPurchaseLocks] } : {}),
+    // And a replayed sell must be refunded with the cut the server applied.
+    ...(s.incomingRefundFactor !== undefined
+      ? { incomingRefundFactor: s.incomingRefundFactor }
+      : {}),
     // And priced with the same pact discount the server granted.
     ...(s.pactCostFactors ? { pactCostFactors: [...s.pactCostFactors] } : {}),
     // Never predicted, only carried: the strike that opens a window lands

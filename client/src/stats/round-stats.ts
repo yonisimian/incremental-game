@@ -3,7 +3,6 @@ import {
   type ModeDefinition,
   type PlayerState,
   isHighlightActive,
-  pactWindowOpenedAtSec,
   readGameSec,
   readHighlight,
 } from '@game/shared'
@@ -197,18 +196,19 @@ class RoundStats {
   }
 
   /**
-   * Note the active-pact windows open in an **authoritative** snapshot (never
-   * the reconciled state: a replayed optimistic activation carries a window the
-   * client timed, not the server). A window is identified by its pact and
-   * closing time, so a repeated snapshot never counts it twice. Its opening
-   * comes from `pactWindowOpenedAtSec`, so time active is exact without
-   * sampling every tick.
+   * Note the active-pact windows — preparing or open — in an **authoritative**
+   * snapshot (never the reconciled state: a replayed optimistic activation
+   * carries a window the client timed, not the server). A window is
+   * identified by its pact and closing time, so a repeated snapshot never
+   * counts it twice. It carries its own opening (`opensAtSec`), so time active
+   * is exact without sampling every tick, and a preparing window counts as an
+   * activation with no time active yet.
    */
-  recordPactWindows(player: Readonly<PlayerState>, modeDef: ModeDefinition): void {
+  recordPactWindows(player: Readonly<PlayerState>): void {
     for (const w of player.activePacts ?? []) {
       const seen = this.pactWindows.get(w.pact) ?? []
       if (seen.some((s) => s.endSec === w.expiresAtSec)) continue
-      seen.push({ startSec: pactWindowOpenedAtSec(w, modeDef), endSec: w.expiresAtSec })
+      seen.push({ startSec: w.opensAtSec, endSec: w.expiresAtSec })
       this.pactWindows.set(w.pact, seen)
     }
   }

@@ -3,6 +3,8 @@ import WebSocket from 'ws'
 import {
   BROADCAST_INTERVAL_MS,
   COUNTDOWN_SEC,
+  RECONNECT_GRACE_SEC,
+  SEAT_REPLACED_CLOSE_CODE,
   PERK_PICK_SEC,
   PERKS_OFF,
   QUICK_PERK_PICK_SEC,
@@ -21,6 +23,7 @@ import {
   collectModifiers,
   collectEnemyDebuffs,
   collectEnemyCostFactors,
+  collectEnemyRefundFactor,
   collectEnemyPurchaseLocks,
   collectPactBonuses,
   collectPactCostFactors,
@@ -82,8 +85,12 @@ import type {
   PurchaseEvent,
   AttackEvent,
   PlayerState,
+  MatchResumedMessage,
+  RoundEndMessage,
   RoundEndReason,
+  RoundStartMessage,
   ServerMessage,
+  StateUpdateMessage,
   UpgradeDefinition,
 } from '@game/shared'
 import {
@@ -103,7 +110,15 @@ import { elapsedGameSeconds, realTimeDelay } from './runtime-config.js'
 interface MatchPlayer {
   readonly id: string
   readonly name: string
+  /** `null` while their connection is down (see {@link Match.handleDisconnect}), and for the bot. */
   ws: WebSocket | null
+  /**
+   * While their connection is down: forfeits the match when the reconnect
+   * grace runs out. `null` while connected.
+   */
+  graceTimer: ReturnType<typeof setTimeout> | null
+  /** When {@link graceTimer} fires (`performance.now()` ms), to tell the opponent what is left. */
+  graceEndsAtMs: number
   state: PlayerState
   ackSeq: number
   recentClickTimestamps: number[]
@@ -182,6 +197,15 @@ export interface PerkPickResult {
   picks: [string[], string[]]
 }
 
+/** What {@link Match.resume} did with a seat token. */
+export type ResumeResult =
+  /** The socket holds the seat again; `replaced` is the live socket it took the seat from. */
+  | { kind: 'resumed'; playerId: string; replaced: WebSocket | null }
+  /** The round already ended; the socket got the seat's `ROUND_END`. */
+  | { kind: 'ended' }
+  /** No seat to take: an unknown token, the bot's seat, or a seat that forfeited. */
+  | { kind: 'invalid' }
+
 /** What a match plays with beyond its players, mode and goal. */
 export interface MatchOptions {
   /** Drives the second seat; absent = two humans. */
@@ -253,7 +277,17 @@ export class Match {
   private perkSelections: [string[], string[]] = [[], []]
   /** Fires at the pick deadline, picking at random for whoever hasn't. */
   private perkTimer: ReturnType<typeof setTimeout> | null = null
+  /** When {@link perkTimer} fires (`Date.now()` ms), for a player resuming during the pick. */
+  private perkDeadlineAt = 0
   private phase: MatchPhase = 'countdown'
+  /** When the countdown ends (`Date.now()` ms), for a player resuming during it. */
+  private countdownEndsAt = 0
+  /**
+   * Each seat's `ROUND_END`, kept once the round is over so a player whose
+   * connection was down when it ended still gets it on resume. `null` for a
+   * seat that got none (the loser of a forfeit).
+   */
+  private readonly roundEnds: [RoundEndMessage | null, RoundEndMessage | null] = [null, null]
   private tick = 0
   private timeLeftSec: number
   /** Game seconds the round started with (timed duration or safety cap). */
@@ -365,20 +399,8 @@ export class Match {
       return
     }
     const deadlineSec = this.quickPick ? QUICK_PERK_PICK_SEC : PERK_PICK_SEC
-    for (let i = 0; i < this.players.length; i++) {
-      this.send(this.players[i], {
-        type: 'PERK_OFFER',
-        matchId: this.id,
-        seatToken: this.seatTokens[i],
-        mode: this.mode,
-        opponentName: this.players[1 - i].name,
-        vsBot: this.bot !== null,
-        offer: this.perkOffer,
-        pick,
-        preselected: this.perkSelections[i],
-        deadlineSec,
-      })
-    }
+    this.perkDeadlineAt = Date.now() + realTimeDelay(deadlineSec * 1000)
+    for (const seat of [0, 1] as const) this.sendPerkOffer(seat, deadlineSec)
     this.perkTimer = setTimeout(
       () => {
         this.finishPerkPick()
@@ -388,6 +410,27 @@ export class Match {
     if (this.bot) {
       this.acceptPerkPick(1, completePerkPick(this.perkOffer, pick, this.perkSelections[1]))
     }
+  }
+
+  /**
+   * Send a seat the perk offer: at the start of the pick, and again to a
+   * player resuming during it, with what they selected (or confirmed) so far.
+   */
+  private sendPerkOffer(seat: Seat, deadlineSec: number): void {
+    const picked = this.perkPicks[seat]
+    this.send(this.players[seat], {
+      type: 'PERK_OFFER',
+      matchId: this.id,
+      seatToken: this.seatTokens[seat],
+      mode: this.mode,
+      opponentName: this.players[1 - seat].name,
+      vsBot: this.bot !== null,
+      offer: this.perkOffer,
+      pick: this.perkPick.pick,
+      preselected: picked ?? this.perkSelections[seat],
+      deadlineSec,
+      ...(picked ? { confirmed: true } : {}),
+    })
   }
 
   /** A player's `PERK_SELECT`: their selection so far, kept until they confirm. */
@@ -435,21 +478,9 @@ export class Match {
 
   /** Send ROUND_START to both, then begin the game loop after countdown. */
   private beginCountdown(): void {
-    const config = { mode: this.mode, goal: this.goal }
-
-    for (let i = 0; i < this.players.length; i++) {
-      const player = this.players[i]
-      const opponent = this.players[1 - i]
-      this.send(player, {
-        type: 'ROUND_START',
-        matchId: this.id,
-        seatToken: this.seatTokens[i],
-        config,
-        opponentName: opponent.name,
-        vsBot: this.bot !== null,
-        serverTime: Date.now(),
-        perks: this.perkPicks[i] ?? [],
-      })
+    this.countdownEndsAt = Date.now() + COUNTDOWN_SEC * 1000
+    for (const seat of [0, 1] as const) {
+      this.send(this.players[seat], { type: 'ROUND_START', ...this.roundStartFor(seat) })
     }
 
     setTimeout(() => {
@@ -457,6 +488,19 @@ export class Match {
       this.phase = 'playing'
       this.beginGameLoop()
     }, COUNTDOWN_SEC * 1000)
+  }
+
+  /** What `ROUND_START` (and `MATCH_RESUMED`) tells a seat about the round. */
+  private roundStartFor(seat: Seat): Omit<RoundStartMessage, 'type'> {
+    return {
+      matchId: this.id,
+      seatToken: this.seatTokens[seat],
+      config: { mode: this.mode, goal: this.goal },
+      opponentName: this.players[1 - seat].name,
+      vsBot: this.bot !== null,
+      serverTime: Date.now(),
+      perks: this.perkPicks[seat] ?? [],
+    }
   }
 
   /** Route an incoming WebSocket message to the correct handler. */
@@ -496,7 +540,7 @@ export class Match {
 
     if (msg.type === 'UNPAUSE') {
       if (!this.bot) return // pause is only allowed in bot matches
-      this.resume()
+      this.unpause()
       return
     }
 
@@ -519,7 +563,7 @@ export class Match {
     const opponent = this.players[1 - quitterIdx]
     const log = this.finishLog('quit', quitterIdx === 0 ? 1 : 0)
 
-    this.send(quitter, {
+    this.sendRoundEnd(quitter, {
       type: 'ROUND_END',
       matchId: this.id,
       winner: 'opponent',
@@ -530,7 +574,7 @@ export class Match {
       log,
     })
 
-    this.send(opponent, {
+    this.sendRoundEnd(opponent, {
       type: 'ROUND_END',
       matchId: this.id,
       winner: 'player',
@@ -544,16 +588,93 @@ export class Match {
     this.onEndCallback?.()
   }
 
-  /** Handle player disconnect.
-   * TODO: implement 10s grace period per docs/DESIGN.md — currently forfeits immediately.
+  /**
+   * A player's connection closed. Their seat is held for
+   * {@link RECONNECT_GRACE_SEC} while the round runs on (their state keeps
+   * producing), and the opponent is told; they forfeit if they don't
+   * {@link resume} by then. `ws` is the socket that closed: a socket that no
+   * longer holds the seat (one a resume replaced) is ignored.
    */
-  handleDisconnect(playerId: string): void {
+  handleDisconnect(playerId: string, ws: WebSocket): void {
     if (this.phase === 'ended') return
-
     const player = this.players.find((p) => p.id === playerId)
-    if (player) player.ws = null
+    if (player?.ws !== ws) return
 
-    this.forfeit(playerId)
+    player.ws = null
+    const graceMs = realTimeDelay(RECONNECT_GRACE_SEC * 1000)
+    player.graceEndsAtMs = performance.now() + graceMs
+    player.graceTimer = setTimeout(() => {
+      player.graceTimer = null
+      this.forfeit(playerId)
+    }, graceMs)
+    this.send(this.opponentOf(player), {
+      type: 'OPPONENT_CONNECTION',
+      connected: false,
+      graceSec: RECONNECT_GRACE_SEC,
+    })
+  }
+
+  /**
+   * Put `ws` in the seat `seatToken` names: a player coming back after their
+   * connection dropped, or the same match opened again in another tab (which
+   * takes the seat from the live socket, closed here). The player gets
+   * everything their screen needs to pick up where the match is — the perk
+   * offer, or the round and a fresh `STATE_UPDATE` — and the opponent learns
+   * they are back. After the round, the round and the seat's `ROUND_END`
+   * instead, so a reloaded page can draw the end screen.
+   */
+  resume(seatToken: string, ws: WebSocket): ResumeResult {
+    const seat = this.seatTokens.indexOf(seatToken)
+    if (seat === -1 || (seat === 1 && this.bot !== null)) return { kind: 'invalid' }
+    const at = seat as Seat
+    if (this.phase === 'ended') {
+      const end = this.roundEnds[at]
+      if (!end || ws.readyState !== WebSocket.OPEN) return { kind: 'invalid' }
+      const resumed: MatchResumedMessage = {
+        type: 'MATCH_RESUMED',
+        ...this.roundStartFor(at),
+        ackSeq: this.players[at].ackSeq,
+        countdownSec: 0,
+      }
+      ws.send(JSON.stringify(resumed))
+      ws.send(JSON.stringify(end))
+      return { kind: 'ended' }
+    }
+
+    const player = this.players[at]
+    const opponent = this.players[1 - at]
+    const replaced = player.ws
+    player.ws = ws
+    if (player.graceTimer) clearTimeout(player.graceTimer)
+    player.graceTimer = null
+    if (replaced) replaced.close(SEAT_REPLACED_CLOSE_CODE, 'seat taken by another connection')
+    else this.send(opponent, { type: 'OPPONENT_CONNECTION', connected: true })
+
+    if (this.phase === 'picking') {
+      const leftSec = Math.max(0, Math.ceil((this.perkDeadlineAt - Date.now()) / 1000))
+      this.sendPerkOffer(at, leftSec)
+      if (this.perkPicks[1 - at] !== null) this.send(player, { type: 'PERK_READY' })
+    } else {
+      this.syncCostFactors()
+      this.send(player, {
+        type: 'MATCH_RESUMED',
+        ...this.roundStartFor(at),
+        ackSeq: player.ackSeq,
+        countdownSec:
+          this.phase === 'countdown'
+            ? Math.max(0, Math.ceil((this.countdownEndsAt - Date.now()) / 1000))
+            : 0,
+      })
+      this.send(player, this.stateUpdateFor(player, opponent))
+    }
+    if (opponent.ws === null && opponent.graceTimer) {
+      this.send(player, {
+        type: 'OPPONENT_CONNECTION',
+        connected: false,
+        graceSec: elapsedGameSeconds(opponent.graceEndsAtMs - performance.now()),
+      })
+    }
+    return { kind: 'resumed', playerId: player.id, replaced }
   }
 
   // ─── Private: setup ────────────────────────────────────────────────
@@ -563,6 +684,8 @@ export class Match {
       id: p.id,
       name: p.name ?? '',
       ws: p.ws,
+      graceTimer: null,
+      graceEndsAtMs: 0,
       state: createInitialState(this.modeDef),
       ackSeq: 0,
       recentClickTimestamps: [],
@@ -677,6 +800,7 @@ export class Match {
         pactBonuses: player.pactBonuses.map((b) => ({ pact: b.pact, modifiers: [...b.modifiers] })),
         incomingCostFactors: state.incomingCostFactors ?? [],
         incomingPurchaseLocks: state.incomingPurchaseLocks ?? [],
+        incomingRefundFactor: state.incomingRefundFactor ?? 1,
         pactCostFactors: state.pactCostFactors ?? [],
         autoClicksPerSec: player.incomingAutoClicksPerSec,
       })
@@ -708,10 +832,10 @@ export class Match {
   // ─── Private: action processing ────────────────────────────────────
 
   /**
-   * Stamp each player's incoming cost inflation and purchase locks from the
-   * *other* player's attacks in force (see `collectEnemyCostFactors` and
-   * `collectEnemyPurchaseLocks`), and the discounts the pacts in force grant
-   * them (see `collectPactCostFactors`).
+   * Stamp each player's incoming cost inflation, purchase locks and refund cut
+   * from the *other* player's attacks in force (see `collectEnemyCostFactors`,
+   * `collectEnemyPurchaseLocks` and `collectEnemyRefundFactor`), and the
+   * discounts the pacts in force grant them (see `collectPactCostFactors`).
    *
    * Every price path — server validation, the client's optimistic purchase, the
    * card the player reads — resolves the factors off `PlayerState`, so this is
@@ -721,6 +845,7 @@ export class Match {
    * purchase against factors up to one tick stale), before the bot's actions,
    * and before each broadcast. The lock rides the same stamp for the same
    * reason: a buy must be judged against the windows open *now*. So does the
+   * refund cut, so a sell credits what the card quoted. So does the
    * pact discount: it hinges on the partner's level, which can change on any
    * message, and this is the one place that already handles that.
    */
@@ -736,6 +861,9 @@ export class Match {
       const locks = collectEnemyPurchaseLocks(opponent, this.modeDef)
       if (locks.length > 0) player.state.incomingPurchaseLocks = locks
       else delete player.state.incomingPurchaseLocks
+      const refundFactor = collectEnemyRefundFactor(opponent, this.modeDef)
+      if (refundFactor < 1) player.state.incomingRefundFactor = refundFactor
+      else delete player.state.incomingRefundFactor
       const discounts = collectPactCostFactors(player.state, opponent, this.modeDef)
       if (discounts.length > 0) player.state.pactCostFactors = discounts
       else delete player.state.pactCostFactors
@@ -774,7 +902,9 @@ export class Match {
         if (!isValidPactActivation(player.state, action.pactId, this.modeDef)) continue
         applyPactActivation(player.state, action.pactId, this.modeDef)
         this.logAction(player, { kind: 'activate_pact', pactId: action.pactId })
-        // So the clicks after it in this batch are paid at the window's rate, not the last tick's.
+        // So the clicks after it in this batch are paid at the window's rate, not the last
+        // tick's — when the window opens at once. A window still preparing is in force
+        // from the first tick that reaches its `opensAtSec`, like every bonus change.
         this.syncPactBonuses()
       }
     }
@@ -1062,17 +1192,20 @@ export class Match {
         }
         for (const result of moved) {
           // The same result, described once per side: `direction` is the only
-          // field that differs between the attacker's and the victim's copy.
+          // field that differs, except that a highlight shift hides where the
+          // victim's highlight landed from the attacker.
           const what =
             result.kind === 'resource'
               ? { kind: result.kind, resource: result.resource, amount: result.amount }
               : result.kind === 'generator'
                 ? { kind: result.kind, generator: result.generator, count: result.count }
-                : { kind: result.kind, durationSec: result.durationSec }
+                : result.kind === 'highlight'
+                  ? { kind: result.kind, to: result.to }
+                  : { kind: result.kind, durationSec: result.durationSec }
           attacker.attackEvents.push({
             attack: pending.attack,
             direction: 'outgoing',
-            ...what,
+            ...(what.kind === 'highlight' ? { kind: what.kind } : what),
             t: gameSec,
           })
           victim.attackEvents.push({
@@ -1098,7 +1231,7 @@ export class Match {
     this.broadcastState()
   }
 
-  private resume(): void {
+  private unpause(): void {
     if (this.phase !== 'playing' || !this.paused) return
     this.paused = false
     if (this.timeLeftSec <= 0) {
@@ -1212,65 +1345,52 @@ export class Match {
   // ─── Private: broadcasting ─────────────────────────────────────────
 
   private broadcastState(): void {
-    const [p1, p2] = this.players
-
     // Refresh each side's incoming cost inflation so the snapshot carries the
     // prices the client is about to quote and predict against.
     this.syncCostFactors()
+    const [p1, p2] = this.players
+    // Building an update drains events; an away player's are kept for their resume.
+    if (!p1.graceTimer) this.send(p1, this.stateUpdateFor(p1, p2))
+    if (!p2.graceTimer) this.send(p2, this.stateUpdateFor(p2, p1))
+  }
 
+  /**
+   * `player`'s `STATE_UPDATE`, for the broadcast and for a player resuming.
+   * Drains their pending attack events into it (a delta, sent once). The
+   * caller syncs the cost factors first.
+   */
+  private stateUpdateFor(player: MatchPlayer, opponent: MatchPlayer): StateUpdateMessage {
     // Offensive debuffs each player's unlocked passive attacks inflict on the
-    // other, sent so the victim's client can render its true (debuffed) rate —
-    // matching the same debuffs `applyPassiveIncome` applies to real income.
-    // Sent **unresolved** (see `resolveEnemyDebuffs`): the victim's client
-    // resolves them against its own state, which both keeps it exact across a
-    // mid-tick highlight switch and lets its UI tell a highlight-factor debuff
-    // apart from a plain rate debuff in order to report it.
-    const p1Debuffs = collectEnemyDebuffs(p1.state, this.modeDef)
-    const p2Debuffs = collectEnemyDebuffs(p2.state, this.modeDef)
+    // other: the opponent's are sent so this player's client can render its
+    // true (debuffed) rate — matching the same debuffs `applyPassiveIncome`
+    // applies to real income — and this player's own fold into the opponent
+    // view. Sent **unresolved** (see `resolveEnemyDebuffs`): the victim's
+    // client resolves them against its own state, which both keeps it exact
+    // across a mid-tick highlight switch and lets its UI tell a
+    // highlight-factor debuff apart from a plain rate debuff in order to report it.
+    const ownDebuffs = collectEnemyDebuffs(player.state, this.modeDef)
+    const incomingDebuffs = collectEnemyDebuffs(opponent.state, this.modeDef)
 
-    // Drain each player's pending attack events into this broadcast (delta, sent
-    // once). Absent when empty so a quiet round carries no extra payload.
-    const p1Attacks = p1.attackEvents.length ? p1.attackEvents : undefined
-    const p2Attacks = p2.attackEvents.length ? p2.attackEvents : undefined
+    // Absent when empty so a quiet round carries no extra payload.
+    const attackEvents = player.attackEvents.length ? player.attackEvents : undefined
+    player.attackEvents = []
 
-    // What the pacts in force are worth to each side, as cached by the last
-    // tick — resolved here rather than on the client, which never sees the
-    // enemy stats they read. Absent when nothing is in force.
-    const p1Pacts = p1.pactBonuses.length ? p1.pactBonuses : undefined
-    const p2Pacts = p2.pactBonuses.length ? p2.pactBonuses : undefined
-    const p1AutoClicks = this.incomingAutoClicks(p1)
-    const p2AutoClicks = this.incomingAutoClicks(p2)
-
-    this.send(p1, {
+    return {
       type: 'STATE_UPDATE',
       tick: this.tick,
-      ackSeq: p1.ackSeq,
-      player: p1.state,
-      opponent: this.opponentViewFor(p1, p2, p1Debuffs),
-      debuffs: p2Debuffs,
-      attackEvents: p1Attacks,
-      pactBonuses: p1Pacts,
-      incomingAutoClicksPerSec: p1AutoClicks,
+      ackSeq: player.ackSeq,
+      player: player.state,
+      opponent: this.opponentViewFor(player, opponent, ownDebuffs),
+      debuffs: incomingDebuffs,
+      attackEvents,
+      // What the pacts in force are worth to this player, as cached by the
+      // last tick — resolved here rather than on the client, which never sees
+      // the enemy stats they read. Absent when nothing is in force.
+      pactBonuses: player.pactBonuses.length ? player.pactBonuses : undefined,
+      incomingAutoClicksPerSec: this.incomingAutoClicks(player),
       timeLeft: this.timeLeftSec,
       paused: this.paused,
-    })
-
-    this.send(p2, {
-      type: 'STATE_UPDATE',
-      tick: this.tick,
-      ackSeq: p2.ackSeq,
-      player: p2.state,
-      opponent: this.opponentViewFor(p2, p1, p2Debuffs),
-      debuffs: p1Debuffs,
-      attackEvents: p2Attacks,
-      pactBonuses: p2Pacts,
-      incomingAutoClicksPerSec: p2AutoClicks,
-      timeLeft: this.timeLeftSec,
-      paused: this.paused,
-    })
-
-    p1.attackEvents = []
-    p2.attackEvents = []
+    }
   }
 
   /**
@@ -1464,7 +1584,7 @@ export class Match {
     }
     const log = this.finishLog(reason, winnerSeat)
 
-    this.send(p1, {
+    this.sendRoundEnd(p1, {
       type: 'ROUND_END',
       matchId: this.id,
       winner: winnerForP1,
@@ -1475,7 +1595,7 @@ export class Match {
       log,
     })
 
-    this.send(p2, {
+    this.sendRoundEnd(p2, {
       type: 'ROUND_END',
       matchId: this.id,
       winner: winnerForP2,
@@ -1500,7 +1620,7 @@ export class Match {
     const loser = this.players[1 - winnerIdx]
     const log = this.finishLog('forfeit', winnerIdx)
 
-    this.send(winner, {
+    this.sendRoundEnd(winner, {
       type: 'ROUND_END',
       matchId: this.id,
       winner: 'player',
@@ -1540,6 +1660,10 @@ export class Match {
   private clearTimers(): void {
     if (this.perkTimer) clearTimeout(this.perkTimer)
     this.perkTimer = null
+    for (const player of this.players) {
+      if (player.graceTimer) clearTimeout(player.graceTimer)
+      player.graceTimer = null
+    }
     if (this.tickTimer) clearInterval(this.tickTimer)
     if (this.broadcastTimer) clearInterval(this.broadcastTimer)
     this.tickTimer = null
@@ -1547,6 +1671,12 @@ export class Match {
   }
 
   // ─── Private: send ─────────────────────────────────────────────────
+
+  /** Send a seat its `ROUND_END`, keeping it for a resume after the round. */
+  private sendRoundEnd(player: MatchPlayer, msg: RoundEndMessage): void {
+    this.roundEnds[this.seatOf(player)] = msg
+    this.send(player, msg)
+  }
 
   private send(player: MatchPlayer, msg: ServerMessage): void {
     if (player.ws?.readyState === WebSocket.OPEN) {

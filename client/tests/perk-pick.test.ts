@@ -219,6 +219,7 @@ describe('perk pick (client)', () => {
         mode: 'idler',
         goal: shared.getDefaultGoal('idler'),
         perkPick: { on: false, pick: 1, offered: 3 },
+        visibility: 'private',
       },
       players: ['Me'],
     })

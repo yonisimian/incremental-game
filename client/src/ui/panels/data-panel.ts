@@ -1,7 +1,7 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { roundStats } from '../../stats/round-stats.js'
-import { formatDecimal, formatMultiplier, formatNumber } from '../format-number.js'
+import { formatDecimal, formatMultiplier, formatNumber, formatSec } from '../format-number.js'
 import { describePurchaseTarget, formatCostSum, formatPercentChange, setText } from '../helpers.js'
 import { attackLifecycle, pactLifecycle } from '../lifecycle.js'
 import { modifierTargetLabel } from '../modifier-label.js'
@@ -41,8 +41,6 @@ import {
   isAttackKindCapped,
   isPactKindCapped,
   isPanelUnlocked,
-  openPactWindows,
-  pactWindowOpenedAtSec,
   pactBlockReason,
   pactLimit,
   pactSlotsHeld,
@@ -57,6 +55,7 @@ import {
   computeRateBreakdown,
   debuffedHighlightFactor,
   getHighlightMultiplier,
+  incomingRefundFactor,
   isHighlightBatteryActive,
   readBatteryCharge,
   readHighlight,
@@ -328,11 +327,6 @@ function setHidden(id: string, hidden: boolean): void {
   if (el) el.hidden = hidden
 }
 
-/** Seconds as the panel states them ("6s", "7.5s"). */
-function formatSec(sec: number): string {
-  return `${formatDecimal(sec, 1)}s`
-}
-
 /**
  * What a strike haul moved, as parts ("1.2K 🪵", "×2 🪚"), resources first in
  * mode order, then generators.
@@ -423,9 +417,9 @@ function readinessLabel(reason: AttackBlockReason | PactBlockReason | null): str
 }
 
 /**
- * An attack's resolved numbers — every one, not only those an upgrade moved
- * (the attack card's rule): this panel is where a player checks what the
- * multipliers add up to. Passive attacks carry only `power`.
+ * An attack's resolved numbers in one line — cost and power included, which
+ * the card shows only as a price or when an upgrade moved them. Passive
+ * attacks carry only `power`.
  */
 function attackStatsLine(flavor: ModeFlavor, def: AttackDefinition, params: AttackParams): string {
   const parts: string[] = []
@@ -500,7 +494,8 @@ function renderNowRow(name: string, value: string): string {
 
 /**
  * What the enemy's attacks are doing to this player right now — debuffs on
- * their production, inflated prices, purchase locks — or empty when nothing is.
+ * their production, inflated prices, a cut sell refund, purchase locks — or
+ * empty when nothing is.
  */
 function renderIncomingNow(
   state: Readonly<GameState>,
@@ -518,6 +513,9 @@ function renderIncomingNow(
     if (entry.scalingFactor !== undefined && entry.scalingFactor !== 1)
       rows.push(renderNowRow(what, `+${formatPercentChange(entry.scalingFactor)}% growth`))
   }
+  const refundCut = incomingRefundFactor(state.player)
+  if (refundCut < 1)
+    rows.push(renderNowRow('🪙 Generator refunds', `−${formatPercentChange(refundCut)}% refund`))
   for (const lock of state.player.incomingPurchaseLocks ?? []) {
     rows.push(
       renderNowRow(
@@ -537,7 +535,8 @@ function isAttackedNow(state: Readonly<GameState>): boolean {
     readAttacksSuffered(player) > 0 ||
     state.debuffs.length > 0 ||
     (player.incomingCostFactors?.length ?? 0) > 0 ||
-    (player.incomingPurchaseLocks?.length ?? 0) > 0
+    (player.incomingPurchaseLocks?.length ?? 0) > 0 ||
+    player.incomingRefundFactor !== undefined
   )
 }
 
@@ -642,22 +641,19 @@ function pactStatus(
 }
 
 /**
- * What an active pact's windows have come to this round. The window open in
- * the (reconciled) state rides along as `predicted`, so an activation counts
- * the moment the card says "Active", before the server's snapshot confirms it.
+ * What an active pact's windows have come to this round. The window in the
+ * (reconciled) state — preparing or open — rides along as `predicted`, so an
+ * activation counts the moment the player signs, before the server's snapshot
+ * confirms it.
  */
 function pactTallyLine(
   state: Readonly<GameState>,
-  modeDef: ModeDefinition,
   flavor: ModeFlavor,
   pact: PactDefinition,
 ): string {
-  const open = openPactWindows(state.player, readGameSec(state.player)).find(
-    (w) => w.pact === pact.id,
-  )
-  const predicted = open
-    ? { startSec: pactWindowOpenedAtSec(open, modeDef), endSec: open.expiresAtSec }
-    : null
+  const gameSec = readGameSec(state.player)
+  const live = state.player.activePacts?.find((w) => w.pact === pact.id && w.expiresAtSec > gameSec)
+  const predicted = live ? { startSec: live.opensAtSec, endSec: live.expiresAtSec } : null
   const activations = roundStats.pactActivations(pact.id, predicted)
   if (activations === 0) return 'Not activated yet'
   const spent: Record<string, number> = {}
@@ -666,7 +662,7 @@ function pactTallyLine(
   }
   const parts = [
     `${activations} activation${activations === 1 ? '' : 's'}`,
-    `${formatSec(roundStats.pactActiveSec(pact.id, readGameSec(state.player), predicted))} active`,
+    `${formatSec(roundStats.pactActiveSec(pact.id, gameSec, predicted))} active`,
   ]
   const cost = formatCostSum(spent, flavor)
   if (cost !== '') parts.push(`spent ${cost}`)
@@ -692,7 +688,7 @@ function renderPactRows(
       if (worth.length > 0) details.push(worth.join(' · '))
       else if (pact.kind === 'passive' && (pact.effects?.length ?? 0) > 0)
         details.push('no bonus yet')
-      if (pact.kind === 'active') details.push(pactTallyLine(state, modeDef, flavor, pact))
+      if (pact.kind === 'active') details.push(pactTallyLine(state, flavor, pact))
       const mutual = pact.mutual ? ' 🤝' : ''
       return renderItem(
         `${getPactIcon(flavor, pact.id)} ${getPactName(flavor, pact.id)}${mutual}`,

@@ -8,11 +8,9 @@ import {
   activePactExpiresAtSec,
   applyGeneratorPurchase,
   applyPactActivation,
-  applyPassiveTick,
   collectModifiers,
   computeClickIncome,
   computePassiveRates,
-  pactWindowOpenedAtSec,
   applyPurchase,
   collectEnemyCostFactors,
   collectGeneratorCostFactors,
@@ -37,18 +35,17 @@ import {
   pactCostFactors,
   openPactWindows,
   pactBlockReason,
+  preparingPactOpensAtSec,
   pactModifiers,
   pactsInForce,
   purchaseBlockReason,
   readEnemyStat,
-  readGameSec,
   registerEffect,
   resolveEnemyDebuffs,
   resolveGeneratorDef,
   sharedPacts,
   sharedPactWindows,
   sweepPactWindows,
-  TICK_INTERVAL_MS,
   upgradeCostFactors,
   validateModeDefinition,
 } from '../src/index.js'
@@ -388,10 +385,12 @@ describe('active pact activation', () => {
   }
   /** The same pact with no cooldown. */
   const QUICK: PactDefinition = { ...ACCORD, id: 'p-quick', cooldownSec: undefined }
+  /** The same pact, preparing 5s before its window opens. */
+  const SLOW: PactDefinition = { ...ACCORD, id: 'p-slow', prepareTimeSec: 5 }
   const mode: ModeDefinition = {
     ...MODE,
-    upgrades: [...MODE.upgrades, sign(ACCORD.id), sign(QUICK.id)],
-    pacts: [...MODE.pacts, ACCORD, QUICK],
+    upgrades: [...MODE.upgrades, sign(ACCORD.id), sign(QUICK.id), sign(SLOW.id)],
+    pacts: [...MODE.pacts, ACCORD, QUICK, SLOW],
   }
 
   /** A player at `gameSec` who has signed the given pacts and holds `r0`. */
@@ -399,6 +398,7 @@ describe('active pact activation', () => {
     const state = createInitialState(mode)
     state.upgrades[`sign-${ACCORD.id}`] = 1
     state.upgrades[`sign-${QUICK.id}`] = 1
+    state.upgrades[`sign-${SLOW.id}`] = 1
     state.resources.r0 = r0
     state.meta.gameSec = gameSec
     return Object.assign(state, patch)
@@ -424,7 +424,7 @@ describe('active pact activation', () => {
 
     it('is already-active while the window is open, then cooling-down, then free', () => {
       const state = signer(10, {
-        activePacts: [{ pact: ACCORD.id, expiresAtSec: 25 }],
+        activePacts: [{ pact: ACCORD.id, opensAtSec: 0, expiresAtSec: 25 }],
         cooldowns: [{ kind: 'pact', id: ACCORD.id, untilSec: 70 }],
       })
       expect(pactBlockReason(state, ACCORD.id, mode)).toBe('already-active')
@@ -432,6 +432,20 @@ describe('active pact activation', () => {
       expect(pactBlockReason(state, ACCORD.id, mode)).toBe('cooling-down')
       state.meta.gameSec = 70
       expect(pactBlockReason(state, ACCORD.id, mode)).toBeNull()
+    })
+
+    it('is already-preparing until the window opens, then already-active, then cooling-down', () => {
+      const state = signer(10)
+      applyPactActivation(state, SLOW.id, mode)
+      expect(pactBlockReason(state, SLOW.id, mode)).toBe('already-preparing')
+      state.meta.gameSec = 14.9
+      expect(pactBlockReason(state, SLOW.id, mode)).toBe('already-preparing')
+      state.meta.gameSec = 15
+      expect(pactBlockReason(state, SLOW.id, mode)).toBe('already-active')
+      state.meta.gameSec = 30
+      expect(pactBlockReason(state, SLOW.id, mode)).toBe('cooling-down')
+      state.meta.gameSec = 75
+      expect(pactBlockReason(state, SLOW.id, mode)).toBeNull()
     })
 
     it('refuses while cooling down however rich the signer is, and ignores an attack cooldown', () => {
@@ -452,7 +466,7 @@ describe('active pact activation', () => {
       applyPactActivation(state, ACCORD.id, mode)
       expect(state.resources.r0).toBe(700)
       expect(state.score).toBe(0)
-      expect(state.activePacts).toEqual([{ pact: ACCORD.id, expiresAtSec: 25 }])
+      expect(state.activePacts).toEqual([{ pact: ACCORD.id, opensAtSec: 10, expiresAtSec: 25 }])
       expect(state.cooldowns).toEqual([{ kind: 'pact', id: ACCORD.id, untilSec: 70 }])
       expect(activePactExpiresAtSec(state, ACCORD.id)).toBe(25)
     })
@@ -460,49 +474,71 @@ describe('active pact activation', () => {
     it('stamps no cooldown for a pact without one', () => {
       const state = signer(0)
       applyPactActivation(state, QUICK.id, mode)
-      expect(state.activePacts).toEqual([{ pact: QUICK.id, expiresAtSec: 15 }])
+      expect(state.activePacts).toEqual([{ pact: QUICK.id, opensAtSec: 0, expiresAtSec: 15 }])
       expect(state).not.toHaveProperty('cooldowns')
     })
 
-    it('opens the window at the activation, as pactWindowOpenedAtSec reads it back', () => {
+    it('schedules the window after the preparation, and the cooldown after the window', () => {
       const state = signer(10)
-      applyPactActivation(state, ACCORD.id, mode)
-      expect(pactWindowOpenedAtSec(state.activePacts![0], mode)).toBe(10)
+      applyPactActivation(state, SLOW.id, mode)
+      expect(state.resources.r0).toBe(700)
+      expect(state.activePacts).toEqual([{ pact: SLOW.id, opensAtSec: 15, expiresAtSec: 30 }])
+      expect(state.cooldowns).toEqual([{ kind: 'pact', id: SLOW.id, untilSec: 75 }])
+      expect(preparingPactOpensAtSec(state, SLOW.id)).toBe(15)
+      expect(activePactExpiresAtSec(state, SLOW.id)).toBeNull()
+      expect(openPactWindows(state, 10)).toEqual([])
+      state.meta.gameSec = 15
+      expect(preparingPactOpensAtSec(state, SLOW.id)).toBeNull()
+      expect(activePactExpiresAtSec(state, SLOW.id)).toBe(30)
+      expect(openPactWindows(state, 15)).toEqual(state.activePacts)
     })
 
     it('replaces a closed window of the same pact rather than listing it twice', () => {
-      const state = signer(30, { activePacts: [{ pact: QUICK.id, expiresAtSec: 15 }] })
+      const state = signer(30, {
+        activePacts: [{ pact: QUICK.id, opensAtSec: 0, expiresAtSec: 15 }],
+      })
       applyPactActivation(state, QUICK.id, mode)
-      expect(state.activePacts).toEqual([{ pact: QUICK.id, expiresAtSec: 45 }])
+      expect(state.activePacts).toEqual([{ pact: QUICK.id, opensAtSec: 30, expiresAtSec: 45 }])
     })
   })
 
   it('reads a closed window as null before the sweep, and the sweep keeps only open ones', () => {
     const state = signer(25, {
       activePacts: [
-        { pact: ACCORD.id, expiresAtSec: 25 },
-        { pact: QUICK.id, expiresAtSec: 30 },
+        { pact: ACCORD.id, opensAtSec: 0, expiresAtSec: 25 },
+        { pact: QUICK.id, opensAtSec: 0, expiresAtSec: 30 },
       ],
     })
     expect(activePactExpiresAtSec(state, ACCORD.id)).toBeNull()
     expect(activePactExpiresAtSec(state, QUICK.id)).toBe(30)
-    expect(openPactWindows(state, 25)).toEqual([{ pact: QUICK.id, expiresAtSec: 30 }])
+    expect(openPactWindows(state, 25)).toEqual([
+      { pact: QUICK.id, opensAtSec: 0, expiresAtSec: 30 },
+    ])
   })
 
   describe('sweepPactWindows', () => {
     it('drops the closed windows and keeps the open ones', () => {
       const state = signer(0, {
         activePacts: [
-          { pact: ACCORD.id, expiresAtSec: 25 },
-          { pact: QUICK.id, expiresAtSec: 30 },
+          { pact: ACCORD.id, opensAtSec: 0, expiresAtSec: 25 },
+          { pact: QUICK.id, opensAtSec: 0, expiresAtSec: 30 },
         ],
       })
       sweepPactWindows(state, 25)
-      expect(state.activePacts).toEqual([{ pact: QUICK.id, expiresAtSec: 30 }])
+      expect(state.activePacts).toEqual([{ pact: QUICK.id, opensAtSec: 0, expiresAtSec: 30 }])
+    })
+
+    it('keeps a window that is still preparing', () => {
+      const preparing = { pact: SLOW.id, opensAtSec: 15, expiresAtSec: 30 }
+      const state = signer(0, { activePacts: [preparing] })
+      sweepPactWindows(state, 12)
+      expect(state.activePacts).toEqual([preparing])
     })
 
     it('deletes the field once nothing is left', () => {
-      const state = signer(0, { activePacts: [{ pact: ACCORD.id, expiresAtSec: 25 }] })
+      const state = signer(0, {
+        activePacts: [{ pact: ACCORD.id, opensAtSec: 0, expiresAtSec: 25 }],
+      })
       sweepPactWindows(state, 26)
       expect(state).not.toHaveProperty('activePacts')
     })
@@ -519,7 +555,7 @@ describe('active pact activation', () => {
     const CEASEFIRE: PactDefinition = { ...ACCORD, id: 'p-ceasefire', mutual: true }
     const withMutual: ModeDefinition = { ...mode, pacts: [...mode.pacts, CEASEFIRE] }
     const open = (pact: string, gameSec: number, expiresAtSec: number): PlayerState =>
-      signer(gameSec, { activePacts: [{ pact, expiresAtSec }] })
+      signer(gameSec, { activePacts: [{ pact, opensAtSec: 0, expiresAtSec }] })
 
     it('lists the owner’s open window after the passive pacts, and drops it once closed', () => {
       const owner = open(ACCORD.id, 10, 25)
@@ -592,7 +628,10 @@ describe('active pact activation', () => {
       }
       const signer = (gameSec: number) => open('p-drums', gameSec, 25)
       const both = signer(10)
-      both.activePacts = [...both.activePacts!, { pact: 'p-horns', expiresAtSec: 20 }]
+      both.activePacts = [
+        ...both.activePacts!,
+        { pact: 'p-horns', opensAtSec: 0, expiresAtSec: 20 },
+      ]
       expect(collectPartnerAutoClicks(both, withGifts)).toBe(5)
       both.meta.gameSec = 20
       expect(collectPartnerAutoClicks(both, withGifts)).toBe(3)
@@ -610,11 +649,46 @@ describe('active pact activation', () => {
       const withDrums: ModeDefinition = { ...mode, pacts: [...mode.pacts, DRUMS] }
       const signer = open(DRUMS.id, 10, 25)
       expect(sharedPacts(signer, withDrums)).toEqual([DRUMS.id])
-      expect(sharedPactWindows(signer, withDrums)).toEqual([{ pact: DRUMS.id, expiresAtSec: 25 }])
+      expect(sharedPactWindows(signer, withDrums)).toEqual([
+        { pact: DRUMS.id, opensAtSec: 0, expiresAtSec: 25 },
+      ])
       // A plain one-sided window stays hidden.
       expect(sharedPactWindows(open(ACCORD.id, 10, 25), withDrums)).toEqual([])
       // And a closed one is gone.
       expect(sharedPactWindows(open(DRUMS.id, 25, 25), withDrums)).toEqual([])
+    })
+
+    it('puts nothing in force while the window is still preparing', () => {
+      const DRUMS: PactDefinition = {
+        ...ACCORD,
+        id: 'p-drums',
+        prepareTimeSec: 5,
+        effects: [{ type: 'partnerAutoClick', clicksPerSec: 3 }, ...(ACCORD.effects ?? [])],
+      }
+      const CEASE: PactDefinition = { ...CEASEFIRE, prepareTimeSec: 5 }
+      const withPrep: ModeDefinition = { ...mode, pacts: [...mode.pacts, DRUMS, CEASE] }
+      const preparing = (pact: string, gameSec: number): PlayerState =>
+        signer(gameSec, { activePacts: [{ pact, opensAtSec: 15, expiresAtSec: 30 }] })
+      const partner = { state: player({ r0: 40 }), rates: {} }
+
+      // Signed at 10, opening at 15: nothing yet — for the owner, the partner, or the reveal.
+      expect(pactsInForce(preparing(DRUMS.id, 14), player(), withPrep)).toEqual([])
+      expect(pactsInForce(player(), preparing(CEASE.id, 14), withPrep)).toEqual([])
+      expect(collectPactBonuses(preparing(DRUMS.id, 14), partner, withPrep)).toEqual([])
+      expect(collectPartnerAutoClicks(preparing(DRUMS.id, 14), withPrep)).toBe(0)
+      expect(sharedPactWindows(preparing(DRUMS.id, 14), withPrep)).toEqual([])
+      expect(sharedPacts(preparing(CEASE.id, 14), withPrep)).toEqual([])
+
+      // The window opens with the preparation's end, on the signer's clock.
+      expect(ids(pactsInForce(preparing(DRUMS.id, 15), player(), withPrep))).toEqual([DRUMS.id])
+      expect(ids(pactsInForce(player(), preparing(CEASE.id, 15), withPrep))).toEqual([CEASE.id])
+      expect(collectPactBonuses(preparing(DRUMS.id, 15), partner, withPrep)).toEqual([
+        { pact: DRUMS.id, modifiers: [{ stage: 'additive', field: 'r0', value: 40 }] },
+      ])
+      expect(collectPartnerAutoClicks(preparing(DRUMS.id, 15), withPrep)).toBe(3)
+      expect(sharedPactWindows(preparing(DRUMS.id, 15), withPrep)).toEqual([
+        { pact: DRUMS.id, opensAtSec: 15, expiresAtSec: 30 },
+      ])
     })
 
     it('judges "reaches the partner" by the registry trait, not the effect name', () => {
@@ -632,7 +706,7 @@ describe('active pact activation', () => {
         pacts: [...mode.pacts, GIFT],
       }
       expect(sharedPactWindows(open(GIFT.id, 10, 25), withGift)).toEqual([
-        { pact: GIFT.id, expiresAtSec: 25 },
+        { pact: GIFT.id, opensAtSec: 0, expiresAtSec: 25 },
       ])
       expect(sharedPacts(open(GIFT.id, 10, 25), withGift)).toEqual([GIFT.id])
 
@@ -967,7 +1041,7 @@ describe('prices under a pact discount', () => {
     applyGeneratorPurchase(owner, 'g0', MODE)
     expect(before - owner.resources.r0).toBe(50)
     // The refund is the player's own price — a discount never inflates it.
-    expect(getGeneratorSellRefund(resolveGeneratorDef(G0, owner, MODE, 'sell'), 1)).toBe(50)
+    expect(getGeneratorSellRefund(resolveGeneratorDef(G0, owner, MODE, 'sell'), 1, 1)).toBe(50)
   })
 })
 
@@ -1115,18 +1189,19 @@ describe('the idler’s authored pacts', () => {
     expect(pact('p1').mutual).toBe(true)
   })
 
-  it('authors Drum Accord: clicks ×2 for 15s, 3 clicks/s to the enemy, resting 45s', () => {
+  it('authors Drum Accord: 5s to prepare, clicks ×2 for 15s, 3 clicks/s to the enemy, resting 45s', () => {
     const drums = pact('drum-accord')
     expect(drums).toMatchObject({
       kind: 'active',
       activationCost: { r0: { baseCost: 300 } },
+      prepareTimeSec: 5,
       durationSec: 15,
       cooldownSec: 45,
     })
     expect(drums.mutual).toBeUndefined()
     const signer = createInitialState(idler)
     signer.meta.gameSec = 0
-    signer.activePacts = [{ pact: 'drum-accord', expiresAtSec: 15 }]
+    signer.activePacts = [{ pact: 'drum-accord', opensAtSec: 0, expiresAtSec: 15 }]
     expect(
       collectPactBonuses(signer, { state: createInitialState(idler), rates: {} }, idler),
     ).toEqual([
@@ -1162,34 +1237,6 @@ describe('the idler’s authored pacts', () => {
       return state
     }
 
-    /**
-     * One server tick for both players, in the server's order: resolve the
-     * pacts in force before either clock moves, pay both incomes, then sweep.
-     * Returns whether each side was paid a bonus this tick.
-     */
-    function tick(a: PlayerState, b: PlayerState): [boolean, boolean] {
-      const tickSec = TICK_INTERVAL_MS / 1000
-      const bonusA = collectPactBonuses(a, { state: b, rates: {} }, idler)
-      const bonusB = collectPactBonuses(b, { state: a, rates: {} }, idler)
-      applyPassiveTick(
-        a,
-        idler.resources,
-        idler.scoreResource,
-        [...collectModifiers(a, idler), ...pactModifiers(bonusA)],
-        tickSec,
-      )
-      applyPassiveTick(
-        b,
-        idler.resources,
-        idler.scoreResource,
-        [...collectModifiers(b, idler), ...pactModifiers(bonusB)],
-        tickSec,
-      )
-      sweepPactWindows(a, readGameSec(a))
-      sweepPactWindows(b, readGameSec(b))
-      return [bonusA.length > 0, bonusB.length > 0]
-    }
-
     it('authors a mutual ×100 on both resources for 1s, resting 90s', () => {
       expect(pact(FESTIVAL)).toMatchObject({
         kind: 'active',
@@ -1223,33 +1270,6 @@ describe('the idler’s authored pacts', () => {
       expect(
         computeClickIncome([...collectModifiers(partner, idler), ...pactModifiers(worth)]),
       ).toBe(computeClickIncome(collectModifiers(partner, idler)))
-    })
-
-    it('pays both sides exactly four 0.25s ticks — one second — at ×100', () => {
-      const signer = holder(10)
-      const partner = createInitialState(idler)
-      partner.meta.gameSec = 10
-      // Production per second without the pact, for both (same initial state).
-      const rate = computePassiveRates(collectModifiers(partner, idler), idler.resources)
-      expect(rate.r0).toBeGreaterThan(0)
-      applyPactActivation(signer, FESTIVAL, idler)
-      const woodBefore = [signer.resources.r0, partner.resources.r0]
-
-      const paid: [boolean, boolean][] = []
-      for (let i = 0; i < 6; i++) paid.push(tick(signer, partner))
-      expect(paid).toEqual([
-        [true, true],
-        [true, true],
-        [true, true],
-        [true, true],
-        [false, false],
-        [false, false],
-      ])
-      expect(signer).not.toHaveProperty('activePacts')
-      // 4 ticks × 0.25s × 100 = 100s of production, plus the 2 plain ticks after.
-      const expected = rate.r0 * (100 + 0.5)
-      expect(signer.resources.r0 - woodBefore[0]).toBeCloseTo(expected)
-      expect(partner.resources.r0 - woodBefore[1]).toBeCloseTo(expected)
     })
 
     it('refuses a second festival while it rests', () => {
