@@ -34,7 +34,7 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-/** Upgrade ids that open each gate in the idler tree. */
+/** Upgrade ids that open each gate in the test tree. */
 const CLICK = 'sc-unlock'
 const HIGHLIGHT = 'sh-unlock'
 const LANTERN = 'shb-unlock'

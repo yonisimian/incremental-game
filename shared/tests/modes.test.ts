@@ -39,7 +39,7 @@ import type {
 // ─── getModeDefinition ───────────────────────────────────────────────
 
 describe('getModeDefinition', () => {
-  it('returns the idler mode definition', () => {
+  it('returns the test mode definition', () => {
     const def = getModeDefinition('test')
     expect(def.resources).toEqual(['r0', 'r1'])
     expect(def.scoreResource).toBe('r0')
@@ -50,7 +50,7 @@ describe('getModeDefinition', () => {
 // ─── getDefaultGoal ──────────────────────────────────────────────────
 
 describe('getDefaultGoal', () => {
-  it('returns the first goal for idler', () => {
+  it('returns the first goal for the test mode', () => {
     const goal = getDefaultGoal('test')
     expect(goal.type).toBe('buy-upgrade')
   })
@@ -130,10 +130,10 @@ describe('isAvailableGoalChoice', () => {
   })
 
   it('rejects random when the mode has only one goal to roll', () => {
-    const idler = getModeDefinition('test')
-    registerMode('one-goal', { ...idler, goals: [idler.goals[0]] })
+    const test = getModeDefinition('test')
+    registerMode('one-goal', { ...test, goals: [test.goals[0]] })
     expect(isAvailableGoalChoice('one-goal', RANDOM_GOAL)).toBe(false)
-    expect(isAvailableGoalChoice('one-goal', idler.goals[0])).toBe(true)
+    expect(isAvailableGoalChoice('one-goal', test.goals[0])).toBe(true)
   })
 })
 
@@ -251,7 +251,7 @@ describe('getAvailableUpgrades', () => {
 // ─── createInitialState ──────────────────────────────────────────────
 
 describe('createInitialState', () => {
-  it('creates fresh idler state with highlight meta', () => {
+  it('creates fresh test-mode state with highlight meta', () => {
     const def = getModeDefinition('test')
     const state = createInitialState(def)
     expect(state.score).toBe(0)
@@ -288,7 +288,7 @@ describe('isPanelUnlocked', () => {
   it('is locked until the gating upgrade is owned', () => {
     const def = getModeDefinition('test')
     const state = createInitialState(def)
-    // idler gates the generators panel behind the `g1-g2` upgrade.
+    // The test tree gates the generators panel behind the `g1-g2` upgrade.
     expect(isPanelUnlocked(state, def, 'generators')).toBe(false)
     state.upgrades['g1-g2'] = 1
     expect(isPanelUnlocked(state, def, 'generators')).toBe(true)
@@ -362,7 +362,7 @@ describe('hasEnemyDataAccess', () => {
   it('reveals each resource only once its granting upgrade is owned', () => {
     const def = getModeDefinition('test')
     const state = createInitialState(def)
-    // idler grants the main resource (r0) via `e-se-mr`, secondary (r1) via `e-se-sr`.
+    // The test tree grants the main resource (r0) via `e-se-mr`, secondary (r1) via `e-se-sr`.
     expect(hasEnemyDataAccess(state, def, 'r0')).toBe(false)
     expect(hasEnemyDataAccess(state, def, 'r1')).toBe(false)
     state.upgrades['e-se-mr'] = 1
@@ -413,7 +413,7 @@ describe('collectModifiers', () => {
     expect(scaledMod).toBeDefined()
   })
 
-  it('applies the highlight effect (per-upgrade on sh-unlock) for idler mode', () => {
+  it('applies the highlight effect (per-upgrade on sh-unlock) for the test mode', () => {
     const def = getModeDefinition('test')
     const state = createInitialState(def)
     // Highlight requires the unlock upgrade (sh-unlock) to be purchased
@@ -479,7 +479,7 @@ describe('collectEnemyDebuffs', () => {
 
   const WINDOW_DEBUFF: Modifier = { stage: 'multiplicative', field: 'r0', value: 0.5 }
 
-  /** The idler tree plus one duration attack, `a-window`, gated by no upgrade. */
+  /** The test tree plus one duration attack, `a-window`, gated by no upgrade. */
   function withWindowAttack(): ModeDefinition {
     const base = getModeDefinition('test')
     return {
@@ -740,7 +740,7 @@ describe('applyPurchase', () => {
     return createInitialState(def)
   }
 
-  it('deducts cost from the cost-map currencies for idler upgrades', () => {
+  it('deducts cost from the cost-map currencies for test-tree upgrades', () => {
     const def = getModeDefinition('test')
     const state = makeState(def)
     state.resources.r0 = 100

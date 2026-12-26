@@ -139,7 +139,7 @@ describe('attackLimit', () => {
   })
 
   it('is Infinity for both kinds in a mode that authors no slots at all', () => {
-    // Every slot grant stripped — the idler as it was before slots were authored.
+    // Every slot grant stripped.
     const mode = makeMode(
       [],
       UPGRADES.filter((u) => !u.effects.some((e) => e.type === 'attackSlots')),

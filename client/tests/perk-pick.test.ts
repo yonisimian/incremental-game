@@ -1,7 +1,7 @@
 // The client side of the perk pick: the offer opens the `'perks'` screen, a
 // selection never exceeds the pick count, Confirm sends exactly that many, and
-// the round starts from the perks the server echoes back. Runs on the idler
-// mode patched with three perks (no perks ship in the tree file itself).
+// the round starts from the perks the server echoes back. Runs on the test
+// mode patched with three perks.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type {

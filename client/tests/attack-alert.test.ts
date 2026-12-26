@@ -164,7 +164,7 @@ describe('incomingAttacks — state and toasts', () => {
   it('names the attack, with its own icon, when the warning carries its id', () => {
     game.handleServerMessage(snapshot(10, [{ readyAtSec: 12.25, attack: 'a0' }]))
     const [text, , opts] = spawnToast.mock.calls[0]
-    expect(text).toContain('Steal') // the idler's a0 flavor name
+    expect(text).toContain('Steal') // the test tree's a0 flavor name
     expect(text).not.toContain('Enemy attack')
     expect(text).toContain('lands in 2.3s')
     expect(opts?.icon).toBe(getAttackIcon(getModeFlavor(getModeDefinition('test')), 'a0'))

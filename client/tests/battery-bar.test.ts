@@ -14,8 +14,8 @@ import {
 // ─── Fixtures ────────────────────────────────────────────────────────
 
 /**
- * A playing state on the *real* idler mode (the stub tree has no battery node),
- * so the gate is exercised through `shb-unlock` exactly as it ships.
+ * A playing state on the test mode (the stub tree has no battery node), so the
+ * gate is exercised through `shb-unlock` as a tree authors it.
  */
 function makeState(
   upgrades: Record<string, number>,

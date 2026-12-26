@@ -5,7 +5,7 @@
  * Node tier, not DOM: both render by assigning one HTML string, so a stub
  * container is enough to fail truthfully (see testing.instructions.md).
  *
- * The idler is re-registered with its active budget squeezed to one slot so the
+ * The test mode is re-registered with its active budget squeezed to one slot so the
  * cap is reachable with a single free unlock. Vitest isolates test files, so the
  * augmented registration cannot leak into any other suite.
  */
@@ -29,7 +29,7 @@ import { attackPanel } from '../src/ui/panels/attack-panel.js'
 
 const base = getModeDefinition('test')
 
-/** The idler's base grants minus every `attackSlots`, so a test can set its own. */
+/** The test tree's base grants minus every `attackSlots`, so a test can set its own. */
 const uncappedEffects = (base.effects ?? []).filter((e) => e.type !== 'attackSlots')
 
 function register(mode: ModeDefinition): ModeDefinition {
@@ -58,7 +58,7 @@ const UNCAPPED: ModeDefinition = {
   })),
 }
 
-/** The idler's free unlock node for `attack`. */
+/** The test tree's free unlock node for `attack`. */
 function unlockOf(mode: ModeDefinition, attack: string): string {
   return mode.upgrades.find((u) =>
     u.effects?.some((e) => e.type === 'unlockAttack' && e.attack === attack),

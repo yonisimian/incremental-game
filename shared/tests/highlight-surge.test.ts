@@ -36,13 +36,13 @@ function surgeMode(): ModeDefinition {
     { id: 'flare', cost: {}, purchaseLimit: 1, effects: [surge('flare')] },
     { id: 'reflare', cost: {}, purchaseLimit: Infinity, effects: [surge('reflare')] },
   ]
-  const { categories: _categories, ...idler } = getModeDefinition('test')
+  const { categories: _categories, ...test } = getModeDefinition('test')
   return {
-    ...idler,
+    ...test,
     upgrades,
     flavors: [
       {
-        ...idler.flavors[0],
+        ...test.flavors[0],
         upgrades: upgrades.map((u) => ({ id: u.id, name: u.id, icon: '🎇', description: u.id })),
         categories: [],
       },

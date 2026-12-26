@@ -1,7 +1,7 @@
 // The perk pick before the round: one offer for both players, a deadline that
 // keeps each unconfirmed selection topped up at random (a quick match starts
 // from a random one), the bot's instant pick, and the starting state each
-// player gets. Runs on the idler mode patched with four perks (this file's
+// player gets. Runs on the test mode patched with four perks (this file's
 // registry is its own, so nothing leaks into others).
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'

@@ -57,7 +57,7 @@ function wireHazards(node: unknown, path = '$', out: string[] = []): string[] {
   return out
 }
 
-/** Enough of both currencies to walk the idler's unlock chains (attack, pact, espionage). */
+/** Enough of both currencies to walk the test tree's unlock chains (attack, pact, espionage). */
 const UNLOCK_FUNDS = { r0: 20_000, r1: 5_000 }
 
 /** Exactly the authored level-0 price of `upgrades`, summed per currency. */
@@ -68,14 +68,14 @@ function priceOf(...upgrades: UpgradeDefinition[]): Record<string, number> {
   return total
 }
 
-/** The idler's buy-upgrade trophy (the Royal Throne). */
+/** The test tree's buy-upgrade trophy (the Royal Throne). */
 const TROPHY = getModeDefinition('test').upgrades.find((u) => u.id === 'goal')!
 
 /** A test-only attack, unlocked by the free `FIXTURE_UNLOCK` under `a-unlock`. */
 const FIXTURE_ATTACK = 'fx-attack'
 const FIXTURE_UNLOCK = 'fx-unlock'
 
-/** The idler tree plus the fixture attack authored as `attack`. */
+/** The test tree plus the fixture attack authored as `attack`. */
 function withFixtureAttack(attack: Omit<AttackDefinition, 'id'>): ModeDefinition {
   const base = getModeDefinition('test')
   return {
@@ -125,7 +125,7 @@ describe('Match', () => {
   }
 
   /**
-   * Move the round clock past every idler time prerequisite (the attack
+   * Move the round clock past every test-tree time prerequisite (the attack
    * unlocks wait up to 2m), so a test can buy them at once.
    */
   function openTimeGates(m: Match): void {
@@ -1257,22 +1257,22 @@ describe('Match', () => {
     })
   })
 
-  // ── Idler mode ─────────────────────────────────────────────────
-  describe('idler mode', () => {
-    function createIdlerMatch() {
+  // ── Test mode ─────────────────────────────────────────────────
+  describe('test mode', () => {
+    function createTestMatch() {
       return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test')
     }
 
-    function enterIdlerPlaying() {
-      const m = createIdlerMatch()
+    function enterTestPlaying() {
+      const m = createTestMatch()
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       return m
     }
 
-    /** Enter idler and buy the highlight-unlock upgrade (sh-unlock) so highlight tests work. */
-    function enterIdlerWithHighlight() {
-      const m = enterIdlerPlaying()
+    /** Enter test mode and buy the highlight-unlock upgrade (sh-unlock) so highlight tests work. */
+    function enterTestWithHighlight() {
+      const m = enterTestPlaying()
       // Accumulate 5 r0 at base 1/sec (no highlight yet), then buy 'sh-unlock'
       vi.advanceTimersByTime(5000)
       m.handleMessage('p1', buyMsg('sh-unlock', 1))
@@ -1282,12 +1282,12 @@ describe('Match', () => {
     }
 
     /**
-     * Enter idler with the highlight *and* the lantern (shb-unlock) owned, and
+     * Enter test mode with the highlight *and* the lantern (shb-unlock) owned, and
      * `highlight` selected. Resources are granted rather than accumulated so the
      * battery's opening charge isn't spent waiting to afford the unlock.
      */
-    function enterIdlerWithBattery(highlight: string | null = 'r0') {
-      const m = enterIdlerWithHighlight()
+    function enterTestWithBattery(highlight: string | null = 'r0') {
+      const m = enterTestWithHighlight()
       m.grantResourcesForTest('p1', { r0: 1000 })
       m.handleMessage('p1', buyMsg('shb-unlock', 2))
       m.handleMessage('p1', highlightMsg(highlight, 3))
@@ -1312,14 +1312,14 @@ describe('Match', () => {
     }
 
     it('sends mode in ROUND_START config', () => {
-      const m = createIdlerMatch()
+      const m = createTestMatch()
       m.start()
       const msg = sentOfType(ws1, 'ROUND_START')[0]
       expect(msg.config.mode).toBe('test')
     })
 
     it('produces r0 and r1 at 1/sec base rate (no highlight)', () => {
-      enterIdlerPlaying()
+      enterTestPlaying()
       // Players start with seed funds, so assert on the per-second delta rather
       // than absolute balances. Without highlight unlock: both at base 1/sec.
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
@@ -1332,7 +1332,7 @@ describe('Match', () => {
     })
 
     it('highlight doubles production after unlock', () => {
-      enterIdlerWithHighlight()
+      enterTestWithHighlight()
       // Get a baseline by advancing one broadcast interval
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const before = latestUpdate(ws1)
@@ -1347,7 +1347,7 @@ describe('Match', () => {
     })
 
     it('score = total r0 produced (highlight = r0 gives 2x)', () => {
-      enterIdlerWithHighlight()
+      enterTestWithHighlight()
       vi.advanceTimersByTime(1000)
       const u = latestUpdate(ws1)
       // Highlighted r0 → 2/sec → score = r0 produced
@@ -1355,7 +1355,7 @@ describe('Match', () => {
     })
 
     it('highlight toggle changes production rates', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       // Switch to r1 highlight
       m.handleMessage('p1', highlightMsg('r1', 2))
       // Snapshot state after switch
@@ -1372,7 +1372,7 @@ describe('Match', () => {
     })
 
     it('releasing the highlight drops production back to the base rate', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       m.handleMessage('p1', highlightMsg(null, 2))
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const before = latestUpdate(ws1)
@@ -1386,14 +1386,14 @@ describe('Match', () => {
     })
 
     it('ignores a highlight naming an unknown resource', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       m.handleMessage('p1', highlightMsg('nope', 2))
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       expect(latestUpdate(ws1).player.meta.highlight).toBe('r0')
     })
 
     it('seeds the lantern at half capacity and drains it while held', () => {
-      enterIdlerWithBattery('r0')
+      enterTestWithBattery('r0')
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const seeded = latestUpdate(ws1).player.meta.hlCharge as number
       // Default capacity is 20, so it opens at 10 minus whatever already drained.
@@ -1406,7 +1406,7 @@ describe('Match', () => {
     })
 
     it('refills the lantern while the highlight is released', () => {
-      enterIdlerWithBattery(null)
+      enterTestWithBattery(null)
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const seeded = latestUpdate(ws1).player.meta.hlCharge as number
       ;(ws1.send as ReturnType<typeof vi.fn>).mockClear()
@@ -1415,7 +1415,7 @@ describe('Match', () => {
     })
 
     it('boosts the held resource while charged, then snaps back at empty', () => {
-      enterIdlerWithBattery('r0')
+      enterTestWithBattery('r0')
       // Charged: base 1 × 2 (highlight) × 1.5 (lantern) = 3/sec.
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const before = latestUpdate(ws1)
@@ -1437,13 +1437,13 @@ describe('Match', () => {
     })
 
     it('never grows a charge key for a player without the lantern', () => {
-      enterIdlerWithHighlight()
+      enterTestWithHighlight()
       vi.advanceTimersByTime(2000)
       expect(latestUpdate(ws1).player.meta.hlCharge).toBeUndefined()
     })
 
     it('Heavy Logging adds +5 base r0/sec', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       // Wait for enough r0 (u1 costs 25 r0) at 2/sec (highlighted)
       vi.advanceTimersByTime(13_000) // ~26 r0
       m.handleMessage('p1', buyMsg('u1', 2))
@@ -1455,7 +1455,7 @@ describe('Match', () => {
     })
 
     it('cannot buy r0 upgrade with r1', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       // sh-unlock spent the seed r0; build up only r1 by highlighting it. The
       // player ends with ample r1 but little r0.
       m.handleMessage('p1', highlightMsg('r1', 3))
@@ -1468,7 +1468,7 @@ describe('Match', () => {
     })
 
     it('credits a clicked non-score resource without adding to score', () => {
-      const m = enterIdlerPlaying()
+      const m = enterTestPlaying()
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
 
       // Baseline: r0 and r1 share the same passive rate (1/sec, no highlight),
@@ -1486,7 +1486,7 @@ describe('Match', () => {
     })
 
     it('credits the score resource on click (adds to score)', () => {
-      const m = enterIdlerPlaying()
+      const m = enterTestPlaying()
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
 
       const before = latestUpdate(ws1)
@@ -1501,8 +1501,8 @@ describe('Match', () => {
       expect(scoreDelta - r1Delta).toBeCloseTo(1)
     })
 
-    it('r0 resource is present, no extraneous keys in idler mode', () => {
-      enterIdlerPlaying()
+    it('r0 resource is present, no extraneous keys in the test mode', () => {
+      enterTestPlaying()
       vi.advanceTimersByTime(5000)
       const u = latestUpdate(ws1)
       expect(u.player.resources.r0).toBeDefined()
@@ -1754,10 +1754,10 @@ describe('Match', () => {
       ),
     )!
 
-    /** The authored preparation delay of an idler attack, in ms, so the tests track the data. */
+    /** The authored preparation delay of a test-tree attack, in ms, so the tests track the data. */
     const prepareMs = (attackId: string): number =>
       mode.attacks.find((a) => a.id === attackId)!.prepareTimeSec! * 1000
-    /** The authored rest after an idler attack finishes, in ms (`0` when it has none). */
+    /** The authored rest after a test-tree attack finishes, in ms (`0` when it has none). */
     const cooldownMs = (attackId: string): number =>
       (mode.attacks.find((a) => a.id === attackId)!.cooldownSec ?? 0) * 1000
 
@@ -2152,7 +2152,7 @@ describe('Match', () => {
       }
     }
 
-    /** Run `body` with the cooldown fixture registered as the idler. */
+    /** Run `body` with the cooldown fixture registered as the test mode. */
     function withCooldownMode(body: () => void) {
       const base = getModeDefinition('test')
       const patched = withCooldownAttack()
@@ -2366,7 +2366,7 @@ describe('Match', () => {
 
     describe('attack alert', () => {
       /**
-       * The idler plus three free alert nodes for the *victim* (p2): a 4s lead,
+       * The test mode plus three free alert nodes for the *victim* (p2): a 4s lead,
        * a +1s level, and a reveal. Nothing in the tree carries `attackAlert`
        * yet, so the mode is patched here; the tree gets its own authoring pass.
        */
@@ -2505,7 +2505,7 @@ describe('Match', () => {
     const panelUpgrade = mode.upgrades.find((u) =>
       u.effects?.some((e) => e.type === 'panelUnlock' && e.panel === 'attack'),
     )!
-    /** The unlock nodes for the idler's first two active attacks. */
+    /** The unlock nodes for the test tree's first two active attacks. */
     const unlockOf = (attack: string) =>
       mode.upgrades.find((u) =>
         u.effects?.some((e) => e.type === 'unlockAttack' && e.attack === attack),
@@ -2513,7 +2513,7 @@ describe('Match', () => {
     const a0Upgrade = unlockOf('a0')
     const a1Upgrade = unlockOf('a1')
 
-    /** The idler with its active budget squeezed to one slot. */
+    /** The test mode with its active budget squeezed to one slot. */
     function oneActiveSlot(): ModeDefinition {
       return {
         ...mode,
@@ -2551,7 +2551,7 @@ describe('Match', () => {
       }
     })
 
-    it('accepts both unlocks under the authored idler budget', () => {
+    it('accepts both unlocks under the authored test-tree budget', () => {
       const m = enterPlaying()
       openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
@@ -2583,7 +2583,7 @@ describe('Match', () => {
     )!
 
     /**
-     * The idler with `p2` — its effect-less passive pact — re-authored as a
+     * The test mode with `p2` — its effect-less passive pact — re-authored as a
      * shared-research treaty: every upgrade the enemy is ahead on at half
      * price. Patched here so the seam is testable before the tree authors it.
      */
@@ -2933,7 +2933,7 @@ describe('Match', () => {
     const REST_SEC = 5
 
     /**
-     * The idler with `p3` (Trade route: +2% 🪵 per enemy woodcutter, mutual)
+     * The test mode with `p3` (Trade route: +2% 🪵 per enemy woodcutter, mutual)
      * re-authored as an active pact: 10 🪵, open `WINDOW_SEC`, resting `REST_SEC`.
      */
     function withActiveTradeRoute(): ModeDefinition {
@@ -3327,7 +3327,7 @@ describe('Match', () => {
     })
 
     it('Harvest Festival pays both players 100 seconds of production in one second', () => {
-      // The idler as authored: a mutual ×100 on both resources for 1s.
+      // The test tree as authored: a mutual ×100 on both resources for 1s.
       const signFestival = mode.upgrades.find((u) =>
         u.effects?.some(
           (e) => e.type === 'unlockPact' && (e as { pact?: string }).pact === 'harvest-festival',

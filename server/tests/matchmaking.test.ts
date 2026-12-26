@@ -320,21 +320,23 @@ describe('rooms', () => {
   })
 
   it('lets the creator switch the room to another tree', async () => {
-    // Only one tree ships; register the idler tree under a second id (from the
-    // same module instance the reset matchmaking module sees).
+    // Register the test tree under a second id (from the same module instance
+    // the reset matchmaking module sees).
     const { getModeDefinition, registerMode } = await import('@game/shared')
-    registerMode('idler-copy', getModeDefinition('test'))
+    registerMode('test-copy', getModeDefinition('test'))
     createRoom(player('p1'), noop)
-    const res = updateRoomSettings('p1', { mode: 'idler-copy' })
+    const res = updateRoomSettings('p1', { mode: 'test-copy' })
     expect(res.ok).toBe(true)
     if (!res.ok) return
-    expect(res.settings.mode).toBe('idler-copy')
-    expect(getRoomByPlayerId('p1')!.mode).toBe('idler-copy')
+    expect(res.settings.mode).toBe('test-copy')
+    expect(getRoomByPlayerId('p1')!.mode).toBe('test-copy')
   })
 
   it('starts a room on pick 1 of 3 and lets the creator change each field', () => {
     createRoom(player('p1'), noop)
     expect(getRoomByPlayerId('p1')!.perkPick).toEqual({ on: true, pick: 1, offered: 3 })
+    // Rooms open on the shipped tree; the limits below come from the test tree's perks.
+    updateRoomSettings('p1', { mode: 'test' })
     const off = updateRoomSettings('p1', { perkPick: { on: false } })
     expect(off.ok && off.settings.perkPick).toEqual({ on: false, pick: 1, offered: 3 })
     const wide = updateRoomSettings('p1', { perkPick: { on: true, offered: 5, pick: 2 } })
@@ -349,6 +351,7 @@ describe('rooms', () => {
     const { getModeDefinition } = await import('@game/shared')
     const perks = getModeDefinition('test').perks?.length ?? 0
     createRoom(player('p1'), noop)
+    updateRoomSettings('p1', { mode: 'test' })
     // More than the mode has, and a pick above the offer, are pulled down.
     const big = updateRoomSettings('p1', { perkPick: { offered: 99, pick: 99 } })
     expect(big.ok && big.settings.perkPick).toEqual({ on: true, pick: perks, offered: perks })
@@ -364,8 +367,8 @@ describe('rooms', () => {
 
   it('holds the perk pick to a new mode with fewer perks', async () => {
     const { getModeDefinition, registerMode } = await import('@game/shared')
-    const idler = getModeDefinition('test')
-    registerMode('two-perks', { ...idler, perks: idler.perks?.slice(0, 2) })
+    const test = getModeDefinition('test')
+    registerMode('two-perks', { ...test, perks: test.perks?.slice(0, 2) })
     createRoom(player('p1'), noop)
     const res = updateRoomSettings('p1', { mode: 'two-perks' })
     expect(res.ok && res.settings.perkPick).toEqual({ on: true, pick: 1, offered: 2 })
@@ -423,10 +426,10 @@ describe('rooms', () => {
 
   it('keeps the random pick across a mode change', async () => {
     const { getModeDefinition, registerMode } = await import('@game/shared')
-    registerMode('idler-copy', getModeDefinition('test'))
+    registerMode('test-copy', getModeDefinition('test'))
     createRoom(player('p1'), noop)
     updateRoomSettings('p1', { goal: RANDOM_GOAL })
-    const res = updateRoomSettings('p1', { mode: 'idler-copy' })
+    const res = updateRoomSettings('p1', { mode: 'test-copy' })
     expect(res.ok).toBe(true)
     if (!res.ok) return
     expect(res.settings.goal.type).toBe('random')
@@ -434,12 +437,10 @@ describe('rooms', () => {
 
   it('resets goal when mode changes and goal is incompatible', () => {
     createRoom(player('p1'), noop)
-    // Change to idler — goal should auto-reset if the current goal is
-    // not valid for idler.
+    // The goal should auto-reset if the current goal is not valid for the new mode.
     const res = updateRoomSettings('p1', { mode: 'test' })
     expect(res.ok).toBe(true)
     if (!res.ok) return
-    // Result should have a valid goal for idler mode
     expect(res.settings.mode).toBe('test')
     expect(res.settings.goal).toBeDefined()
   })

@@ -15,7 +15,7 @@ import { describeEffectRef } from '../src/dev/editor/effect-preview.js'
 
 type Tree = ReturnType<typeof parseTreeFile>
 
-const idler = (): Tree => cloneTree(parseTreeFile(testTreeFile))
+const testTree = (): Tree => cloneTree(parseTreeFile(testTreeFile))
 
 /** The first active attack that authors both a delay and a cost. */
 function activeAttack(tree: Tree) {
@@ -28,7 +28,7 @@ function activeAttack(tree: Tree) {
 
 describe('describeEffectRef — attackStat', () => {
   it('resolves an offset to the seconds it actually removes', () => {
-    const tree = idler()
+    const tree = testTree()
     const def = activeAttack(tree)
     const authored = def.prepareTimeSec!
     const line = describeEffectRef(tree, {
@@ -44,7 +44,7 @@ describe('describeEffectRef — attackStat', () => {
   })
 
   it('resolves a duration stat against the attack’s window, factor and offset alike', () => {
-    const tree = idler()
+    const tree = testTree()
     const def = activeAttack(tree)
     def.durationSec = 10
     expect(
@@ -68,7 +68,7 @@ describe('describeEffectRef — attackStat', () => {
   })
 
   it('resolves a cooldown stat against the attack’s rest, factor and offset alike', () => {
-    const tree = idler()
+    const tree = testTree()
     const def = activeAttack(tree)
     def.cooldownSec = 20
     const ref = { type: 'attackStat', attack: def.id, stat: 'cooldown' } as const
@@ -81,7 +81,7 @@ describe('describeEffectRef — attackStat', () => {
   })
 
   it('reports a cooldown stat’s shape when the attack authors no cooldown', () => {
-    const tree = idler()
+    const tree = testTree()
     const def = activeAttack(tree)
     delete def.cooldownSec
     expect(
@@ -96,7 +96,7 @@ describe('describeEffectRef — attackStat', () => {
   })
 
   it('shows an add for the multiplier it is, not the seconds it looks like', () => {
-    const tree = idler()
+    const tree = testTree()
     const def = activeAttack(tree)
     const authored = def.prepareTimeSec!
     const line = describeEffectRef(tree, {
@@ -114,7 +114,7 @@ describe('describeEffectRef — attackStat', () => {
   })
 
   it('floors a delay an oversized offset would push below zero', () => {
-    const tree = idler()
+    const tree = testTree()
     const def = activeAttack(tree)
     const line = describeEffectRef(tree, {
       type: 'attackStat',
@@ -127,7 +127,7 @@ describe('describeEffectRef — attackStat', () => {
   })
 
   it('quotes a prepare cost in its own currencies', () => {
-    const tree = idler()
+    const tree = testTree()
     const def = activeAttack(tree)
     const [currency, entry] = Object.entries(def.prepareCost!)[0]
     const line = describeEffectRef(tree, {
@@ -143,7 +143,7 @@ describe('describeEffectRef — attackStat', () => {
   })
 
   it('reports magnitude as a factor — it has no unit of its own', () => {
-    const tree = idler()
+    const tree = testTree()
     const def = activeAttack(tree)
     expect(
       describeEffectRef(tree, {
@@ -157,7 +157,7 @@ describe('describeEffectRef — attackStat', () => {
   })
 
   it('says nothing for another effect, a missing or unknown attack, or invalid params', () => {
-    const tree = idler()
+    const tree = testTree()
     const attack = activeAttack(tree).id
     expect(describeEffectRef(tree, { type: 'baseModifier', field: 'r0', value: 1 })).toBeNull()
     expect(

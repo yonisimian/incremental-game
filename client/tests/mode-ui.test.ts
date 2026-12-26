@@ -41,14 +41,14 @@ describe('getModeUI', () => {
   })
 
   it('locks the attack panel until its unlock upgrade is owned', () => {
-    // The idler tree gates the attack panel behind the `a-unlock` upgrade.
+    // The test tree gates the attack panel behind the `a-unlock` upgrade.
     const attack = getModeUI('test').panels.find((p) => p.panel.id === 'attack')
     expect(attack?.isUnlocked?.(playerWith({}))).toBe(false)
     expect(attack?.isUnlocked?.(playerWith({ 'a-unlock': 1 }))).toBe(true)
   })
 
   it('locks the international-relationship panel until its unlock upgrade is owned', () => {
-    // The idler tree gates the relations panel behind the `ir-unlock` upgrade.
+    // The test tree gates the relations panel behind the `ir-unlock` upgrade.
     const relations = getModeUI('test').panels.find(
       (p) => p.panel.id === 'international-relationship',
     )

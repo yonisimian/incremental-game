@@ -11,10 +11,10 @@ import {
 } from '../src/index.js'
 import type { Modifier, ModeDefinition, PlayerState } from '../src/index.js'
 
-// The clicker branch of the idler tree: `sc-unlock` gates clicking, `sc-af-cp`
+// The clicker branch of the test tree: `sc-unlock` gates clicking, `sc-af-cp`
 // adds flat click power, and `sc-mf-cp` multiplies it.
 
-function idlerState(): { def: ModeDefinition; state: PlayerState } {
+function testModeState(): { def: ModeDefinition; state: PlayerState } {
   const def = getModeDefinition('test')
   return { def, state: createInitialState(def) }
 }
@@ -25,7 +25,7 @@ function clickIncome(state: PlayerState, def: ModeDefinition): number {
 
 describe('isClickUnlocked', () => {
   it('starts unlocked, and gates clicking on owning sc-unlock', () => {
-    const { def, state } = idlerState()
+    const { def, state } = testModeState()
     expect(isClickUnlocked(state, def)).toBe(true)
     state.upgrades['sc-unlock'] = 0
     expect(isClickUnlocked(state, def)).toBe(false)
@@ -34,19 +34,19 @@ describe('isClickUnlocked', () => {
 
 describe('clicker upgrade click income', () => {
   it('yields no click income before clicking is unlocked', () => {
-    const { def, state } = idlerState()
+    const { def, state } = testModeState()
     state.upgrades['sc-unlock'] = 0
     expect(clickIncome(state, def)).toBe(0)
   })
 
   it('grants base click income once unlocked', () => {
-    const { def, state } = idlerState()
+    const { def, state } = testModeState()
     state.upgrades['sc-unlock'] = 1
     expect(clickIncome(state, def)).toBe(1)
   })
 
   it('adds flat click power per level of sc-af-cp', () => {
-    const { def, state } = idlerState()
+    const { def, state } = testModeState()
     state.upgrades['sc-unlock'] = 1
     state.upgrades['sc-af-cp'] = 1
     expect(clickIncome(state, def)).toBe(2) // base 1 + 1 flat
@@ -55,7 +55,7 @@ describe('clicker upgrade click income', () => {
   })
 
   it('compounds the sc-mf-cp multiplier across levels', () => {
-    const { def, state } = idlerState()
+    const { def, state } = testModeState()
     state.upgrades['sc-unlock'] = 1
     state.upgrades['sc-af-cp'] = 1 // click power = 2
     state.upgrades['sc-mf-cp'] = 2 // x1.1 compounded twice
@@ -66,7 +66,7 @@ describe('clicker upgrade click income', () => {
   // array order added its bonus after the multiplier had run (8.84). Every own
   // flat bonus is now multiplied, wherever its node sits.
   it('multiplies sc-pcps like every other flat bonus, regardless of tree order', () => {
-    const { def, state } = idlerState()
+    const { def, state } = testModeState()
     Object.assign(state.upgrades, { 'sc-unlock': 1, 'sc-af-cp': 3, 'sc-mf-cp': 2, 'sc-pcps': 1 })
     state.meta.peakCps = 4
     expect(clickIncome(state, def)).toBeCloseTo((1 + 3 + 4) * 1.1 ** 2, 9) // 9.68
@@ -76,13 +76,13 @@ describe('clicker upgrade click income', () => {
 describe('enemy click debuffs', () => {
   /** A victim with the plan-35 build: 9.68 per click undebuffed. */
   function victim(): { def: ModeDefinition; state: PlayerState } {
-    const { def, state } = idlerState()
+    const { def, state } = testModeState()
     Object.assign(state.upgrades, { 'sc-unlock': 1, 'sc-af-cp': 3, 'sc-mf-cp': 2, 'sc-pcps': 1 })
     state.meta.peakCps = 4
     return { def, state }
   }
 
-  /** The resolved click debuffs of an attacker holding both idler click attacks. */
+  /** The resolved click debuffs of an attacker holding both test-tree click attacks. */
   function bothClickAttacks(def: ModeDefinition, target: PlayerState): Modifier[] {
     const attacker = createInitialState(def)
     Object.assign(attacker.upgrades, { 'a-unlock': 1, 'node-7': 1 })
@@ -97,7 +97,7 @@ describe('enemy click debuffs', () => {
   })
 
   // ×0.5 scales the finished 9.68; the flat −2 comes off last: 9.68 · 0.5 − 2.
-  it('applies both idler click attacks as "halve, then drain 2"', () => {
+  it('applies both click attacks as "halve, then drain 2"', () => {
     const { def, state } = victim()
     const income = computeClickIncome([
       ...collectModifiers(state, def),

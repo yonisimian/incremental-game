@@ -171,20 +171,20 @@ describe('highlightMultiplier params', () => {
 // ─── Golden parity: highlight behavior must match the pre-effect closure ──
 
 describe('highlightMultiplier behavior (golden)', () => {
-  function idlerState(): PlayerState {
+  function testModeState(): PlayerState {
     return createInitialState(getModeDefinition('test'))
   }
 
   it('emits no highlight multiplier before the unlock upgrade is owned', () => {
     const def = getModeDefinition('test')
-    const state = idlerState()
+    const state = testModeState()
     const mods = collectModifiers(state, def)
     expect(mods.some((m) => m.stage === 'multiplicative')).toBe(false)
   })
 
   it('doubles the highlighted resource (r0) once the unlock is owned', () => {
     const def = getModeDefinition('test')
-    const state = idlerState()
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.meta.highlight = 'r0'
     const mods = collectModifiers(state, def)
@@ -193,7 +193,7 @@ describe('highlightMultiplier behavior (golden)', () => {
 
   it('follows the highlighted resource when it changes (r1)', () => {
     const def = getModeDefinition('test')
-    const state = idlerState()
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.meta.highlight = 'r1'
     const mods = collectModifiers(state, def)
@@ -203,7 +203,7 @@ describe('highlightMultiplier behavior (golden)', () => {
 
   it('contributes nothing when no resource is highlighted', () => {
     const def = getModeDefinition('test')
-    const state = idlerState()
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     for (const highlight of [null, undefined]) {
       state.meta.highlight = highlight
@@ -214,7 +214,7 @@ describe('highlightMultiplier behavior (golden)', () => {
 
   it('raises the highlight to ×2.2 once the boost upgrade (sh-mf-hp) is owned', () => {
     const def = getModeDefinition('test')
-    const state = idlerState()
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.upgrades['sh-mf-hp'] = 1
     state.meta.highlight = 'r0'
@@ -230,7 +230,7 @@ describe('highlightMultiplier behavior (golden)', () => {
 
   it('compounds the highlight boost across repeated purchases of sh-mf-hp', () => {
     const def = getModeDefinition('test')
-    const state = idlerState()
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.upgrades['sh-mf-hp'] = 2
     state.meta.highlight = 'r0'
@@ -243,7 +243,7 @@ describe('highlightMultiplier behavior (golden)', () => {
 
   it('applies the ×2.2 boost to the highlighted resource when it changes (r1)', () => {
     const def = getModeDefinition('test')
-    const state = idlerState()
+    const state = testModeState()
     state.upgrades['sh-unlock'] = 1
     state.upgrades['sh-mf-hp'] = 1
     state.meta.highlight = 'r1'
@@ -257,7 +257,7 @@ describe('highlightMultiplier behavior (golden)', () => {
 
   it('does not boost when sh-mf-hp is owned but the unlock (sh-unlock) is not', () => {
     const def = getModeDefinition('test')
-    const state = idlerState()
+    const state = testModeState()
     state.upgrades['sh-mf-hp'] = 1
     state.meta.highlight = 'r0'
     const mods = collectModifiers(state, def)
@@ -1153,7 +1153,7 @@ describe('systemUnlock effect', () => {
 })
 
 describe('unlockAttack effect', () => {
-  /** Extend idler with an upgrade whose `unlockAttack` effect names `attackId`. */
+  /** Extend the test mode with an upgrade whose `unlockAttack` effect names `attackId`. */
   function modeWithAttackUpgrade(upgradeId: string, attackId: string): ModeDefinition {
     const base = getModeDefinition('test')
     const upgrade: UpgradeDefinition = {
@@ -1431,7 +1431,7 @@ describe('attackStat value direction', () => {
 })
 
 describe('unlockPact effect', () => {
-  /** Extend idler with an upgrade whose `unlockPact` effect names `pactId`. */
+  /** Extend the test mode with an upgrade whose `unlockPact` effect names `pactId`. */
   function modeWithPactUpgrade(upgradeId: string, pactId: string): ModeDefinition {
     const base = getModeDefinition('test')
     const upgrade: UpgradeDefinition = {
@@ -1489,7 +1489,7 @@ describe('unlockPact effect', () => {
 
 describe('unlock gates granted by mode-level starting effects', () => {
   /**
-   * Idler with its own `startingEffects` cleared: the un-granted baseline. Its
+   * The test mode with its own `startingEffects` cleared: the un-granted baseline. Its
    * upgrade gates are kept (they're what makes each gate start closed), but the
    * mode-level list is emptied so these tests assert the mechanism rather than
    * whatever the evolving tree happens to author there.
@@ -1505,7 +1505,7 @@ describe('unlock gates granted by mode-level starting effects', () => {
 
   it('panelUnlock opens a panel an upgrade otherwise gates', () => {
     const base = baseline()
-    // The idler tree gates the generators panel behind an upgrade, so an empty
+    // The test tree gates the generators panel behind an upgrade, so an empty
     // state must not see it — this is the case a mode-level grant has to change.
     expect(isPanelUnlocked(createInitialState(base), base, 'generators')).toBe(false)
 
@@ -1993,7 +1993,7 @@ describe('production field mode validation', () => {
 })
 
 describe('accessEnemyData mode validation', () => {
-  // Build an idler variant whose extra upgrade reveals `data`, with a matching
+  // Build a test-mode variant whose extra upgrade reveals `data`, with a matching
   // flavor upgrade entry so flavor validation doesn't trip before the intel
   // checks.
   function withAccess(data: string): ModeDefinition {

@@ -20,7 +20,7 @@ const base = getModeDefinition('test')
 const flavor = getModeFlavor(base)
 
 /**
- * The idler with its two passive placeholders given behavior: `p2` a
+ * The test mode with its two passive placeholders given behavior: `p2` a
  * shared-research discount, `p3` a mutual trade route. Patched here so the
  * panel is testable before (and independent of) the tree's own authoring.
  */
@@ -28,7 +28,7 @@ function withPactBehavior(): ModeDefinition {
   const patched: ModeDefinition = {
     ...base,
     pacts: base.pacts.map((p) =>
-      // The idler authors no active pact, so this one is turned into the placeholder the panel renders.
+      // The test tree authors no active pact, so this one is turned into the placeholder the panel renders.
       p.id === 'highlighted-clicks'
         ? { id: p.id, kind: 'active' }
         : p.id === 'p2'
@@ -210,7 +210,7 @@ describe('relations panel', () => {
     const DRUMS = 'p-drums'
     const SIGN_DRUMS = 'sign-p-drums'
 
-    /** The idler plus Drum Accord: 300 🪵, clicks ×2 for 15s, 3 clicks/s to the enemy, 45s rest. */
+    /** The test mode plus Drum Accord: 300 🪵, clicks ×2 for 15s, 3 clicks/s to the enemy, 45s rest. */
     function withDrums(): ModeDefinition {
       const def: ModeDefinition = {
         ...base,

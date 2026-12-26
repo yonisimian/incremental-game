@@ -15,10 +15,10 @@ import type { BotStrategy } from '../src/bot.js'
 import { createMockWs, sentOfType, latestUpdate } from './_helpers.js'
 
 /**
- * Build a minimal idler-flavored mode whose upgrades are the supplied synthetic
+ * Build a minimal test-mode variant whose upgrades are the supplied synthetic
  * set and which has no generators — enough to unit-test the bot's plan/click
- * logic in isolation. Generator behavior is covered separately against the real
- * idler mode.
+ * logic in isolation. Generator behavior is covered separately against the full
+ * test mode.
  */
 function stubMode(upgrades: UpgradeDefinition[]): ModeDefinition {
   return { ...getModeDefinition('test'), upgrades, generators: [] }
@@ -608,7 +608,7 @@ describe('Bot', () => {
   })
 
   describe('createBot', () => {
-    it('returns IdlerBot for idler mode', () => {
+    it('returns IdlerBot for the test mode', () => {
       const bot = createBot('test', getModeDefinition('test'))
       expect(bot).toBeInstanceOf(IdlerBot)
     })
@@ -635,7 +635,7 @@ describe('Bot', () => {
       expect(starts).toHaveLength(1)
     })
 
-    it('bot earns score over time in idler mode', () => {
+    it('bot earns score over time in the test mode', () => {
       // Timed goal so the bot's (opponent's) score is broadcast — it's hidden
       // under the default buy-upgrade goal.
       const timedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
@@ -767,14 +767,14 @@ describe('Bot', () => {
         target,
         safetyCapSec: 300,
       }
-      // Passive bot (no purchases) so idler base income (1/s) climbs monotonically
+      // Passive bot (no purchases) so the base income (1/s) climbs monotonically
       // to the low target without spending the score resource.
       const passiveBot: BotStrategy = { decide: () => [] }
       const m = createBotMatch('test', passiveBot, goal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000) // enter playing
 
-      // Idler earns r0 passively at 1/s; advance well past the target.
+      // The test mode earns r0 passively at 1/s; advance well past the target.
       vi.advanceTimersByTime(10000)
 
       const ends = sentOfType(ws1, 'ROUND_END')

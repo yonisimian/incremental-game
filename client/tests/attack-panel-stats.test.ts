@@ -5,8 +5,8 @@
  * a stub container is enough to fail truthfully — a happy-dom mount would only
  * re-test string rendering (see testing.instructions.md).
  *
- * The idler tree deliberately authors no `attackStat` node yet, so this file
- * re-registers `idler` with a few synthetic stat upgrades bolted on. Vitest
+ * The test tree authors no `attackStat` node, so this file
+ * re-registers `test` with a few synthetic stat upgrades bolted on. Vitest
  * isolates test files, so the augmented registration cannot leak into any other
  * suite.
  */
@@ -422,7 +422,7 @@ describe('attackPanel — slot cost badge', () => {
       attacks: modeDef.attacks.map((a) => (a.id === 'a0' ? { ...a, slotCost: 2 } : a)),
     })
     try {
-      // The idler caps active attacks, so the weight shows.
+      // The test tree caps active attacks, so the weight shows.
       expect(renderHtml(makeState(a0Cost))).toContain(
         '<span class="slot-cost" title="Takes 2 active slots">◼ 2</span>',
       )
