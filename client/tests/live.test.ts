@@ -9,7 +9,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 
 // ─── BroadcastChannel spy ────────────────────────────────────────────
 
@@ -95,7 +95,7 @@ beforeEach(async () => {
   // afterEach resets modules, wiping the runtime mode registry — re-register
   // the tree on the fresh instance the dynamic imports will resolve to.
   const shared = await import('@game/shared')
-  shared.loadTree('idler', idlerTreeFile)
+  shared.loadTree('test', testTreeFile)
 })
 
 afterEach(() => {
@@ -121,7 +121,7 @@ describe('DevRecorder', () => {
     const mod = await import('../src/dev-recorder.js')
     mod.initDevRecorder()
     // Should not throw when posting
-    mod.recorderRoundStart('idler', 35)
+    mod.recorderRoundStart('test', 35)
     expect(channels.get('dev-panel')).toBeDefined()
   })
 
@@ -132,7 +132,7 @@ describe('DevRecorder', () => {
     })
     const mod = await import('../src/dev-recorder.js')
     mod.initDevRecorder()
-    mod.recorderRoundStart('idler', 35)
+    mod.recorderRoundStart('test', 35)
     expect(channels.get('dev-panel')).toBeDefined()
   })
 
@@ -141,7 +141,7 @@ describe('DevRecorder', () => {
     const mod = await import('../src/dev-recorder.js')
     mod.initDevRecorder()
 
-    mod.recorderRoundStart('idler', 35)
+    mod.recorderRoundStart('test', 35)
     mod.recorderTick(
       {
         score: 5,
@@ -161,7 +161,7 @@ describe('DevRecorder', () => {
     expect(recorderChannel.messages).toHaveLength(3)
     expect(recorderChannel.messages[0]).toEqual({
       kind: 'round-start',
-      mode: 'idler',
+      mode: 'test',
       roundDurationSec: 35,
     })
     expect((recorderChannel.messages[1] as { kind: string }).kind).toBe('tick')
@@ -172,7 +172,7 @@ describe('DevRecorder', () => {
     vi.stubGlobal('window', { location: { search: '?dev' } })
     const mod = await import('../src/dev-recorder.js')
     mod.initDevRecorder()
-    mod.recorderRoundStart('idler', 35)
+    mod.recorderRoundStart('test', 35)
 
     mod.recorderTick(
       {
@@ -218,7 +218,7 @@ describe('DevRecorder', () => {
     const mod = await import('../src/dev-recorder.js')
     mod.initDevRecorder()
 
-    mod.recorderRoundStart('idler', 35)
+    mod.recorderRoundStart('test', 35)
     mod.recorderRoundEnd(50)
 
     // Tick after round-end should be a no-op
@@ -263,10 +263,10 @@ describe('Live listener', () => {
     // Simulate a round-start message arriving
     const group = channels.get('dev-panel')!
     const listenerChannel = group[0]
-    listenerChannel.postMessage({ kind: 'round-start', mode: 'idler', roundDurationSec: 35 })
+    listenerChannel.postMessage({ kind: 'round-start', mode: 'test', roundDurationSec: 35 })
 
     expect(states).toContain('recording')
-    expect(mod.getLiveState().mode).toBe('idler')
+    expect(mod.getLiveState().mode).toBe('test')
     expect(mod.getLiveState().roundDurationSec).toBe(35)
 
     mod.stopLiveListener()
@@ -283,7 +283,7 @@ describe('Live listener', () => {
     const group = channels.get('dev-panel')!
     const ch = group[0]
 
-    ch.postMessage({ kind: 'round-start', mode: 'idler', roundDurationSec: 35 })
+    ch.postMessage({ kind: 'round-start', mode: 'test', roundDurationSec: 35 })
     ch.postMessage({
       kind: 'tick',
       snapshot: {
@@ -291,7 +291,7 @@ describe('Live listener', () => {
         score: 1,
         resources: { r0: 1 },
         incomePerSec: { r0: 2 },
-        mode: 'idler',
+        mode: 'test',
         roundDurationSec: 35,
       },
     })
@@ -302,7 +302,7 @@ describe('Live listener', () => {
         score: 2,
         resources: { r0: 2 },
         incomePerSec: { r0: 2 },
-        mode: 'idler',
+        mode: 'test',
         roundDurationSec: 35,
       },
     })
@@ -327,7 +327,7 @@ describe('Live listener', () => {
     })
 
     const ch = channels.get('dev-panel')![0]
-    ch.postMessage({ kind: 'round-start', mode: 'idler', roundDurationSec: 35 })
+    ch.postMessage({ kind: 'round-start', mode: 'test', roundDurationSec: 35 })
     ch.postMessage({ kind: 'round-end', finalScore: 42 })
 
     expect(statuses).toEqual(['recording', 'ended'])
@@ -341,7 +341,7 @@ describe('Live listener', () => {
     mod.startLiveListener(() => {})
 
     const ch = channels.get('dev-panel')![0]
-    ch.postMessage({ kind: 'round-start', mode: 'idler', roundDurationSec: 35 })
+    ch.postMessage({ kind: 'round-start', mode: 'test', roundDurationSec: 35 })
     ch.postMessage({
       kind: 'tick',
       snapshot: {
@@ -349,14 +349,14 @@ describe('Live listener', () => {
         score: 1,
         resources: { r0: 1 },
         incomePerSec: { r0: 2 },
-        mode: 'idler',
+        mode: 'test',
         roundDurationSec: 35,
       },
     })
     expect(mod.getLiveState().snapshots).toHaveLength(1)
 
     // New round — should reset
-    ch.postMessage({ kind: 'round-start', mode: 'idler', roundDurationSec: 35 })
+    ch.postMessage({ kind: 'round-start', mode: 'test', roundDurationSec: 35 })
     expect(mod.getLiveState().snapshots).toHaveLength(0)
     expect(mod.getLiveState().finalScore).toBeNull()
 
@@ -388,7 +388,7 @@ describe('liveStateToSimResult', () => {
     mod.startLiveListener(() => {})
 
     const ch = channels.get('dev-panel')![0]
-    ch.postMessage({ kind: 'round-start', mode: 'idler', roundDurationSec: 35 })
+    ch.postMessage({ kind: 'round-start', mode: 'test', roundDurationSec: 35 })
     ch.postMessage({
       kind: 'tick',
       snapshot: {
@@ -396,7 +396,7 @@ describe('liveStateToSimResult', () => {
         score: 5,
         resources: { r0: 5 },
         incomePerSec: { r0: 2 },
-        mode: 'idler',
+        mode: 'test',
         roundDurationSec: 35,
       },
     })
@@ -417,7 +417,7 @@ describe('liveStateToSimResult', () => {
     mod.startLiveListener(() => {})
 
     const ch = channels.get('dev-panel')![0]
-    ch.postMessage({ kind: 'round-start', mode: 'idler', roundDurationSec: 35 })
+    ch.postMessage({ kind: 'round-start', mode: 'test', roundDurationSec: 35 })
     ch.postMessage({
       kind: 'tick',
       snapshot: {
@@ -425,7 +425,7 @@ describe('liveStateToSimResult', () => {
         score: 7.5,
         resources: { r0: 7.5 },
         incomePerSec: { r0: 2 },
-        mode: 'idler',
+        mode: 'test',
         roundDurationSec: 35,
       },
     })
@@ -457,7 +457,7 @@ describe('liveStateToSimResult', () => {
 
     // But the handler should be updated to the second one
     const ch = channels.get('dev-panel')![0]
-    ch.postMessage({ kind: 'round-start', mode: 'idler', roundDurationSec: 35 })
+    ch.postMessage({ kind: 'round-start', mode: 'test', roundDurationSec: 35 })
 
     // Second handler receives the message, first does not
     expect(handler2Calls).toHaveLength(1)

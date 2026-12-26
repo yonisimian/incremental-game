@@ -19,6 +19,7 @@ import {
   getGeneratorCost,
   getGeneratorBulkCost,
   getGeneratorSellRefund,
+  incomingRefundFactor,
   getMaxAffordableGeneratorCount,
   canAffordGenerator,
   canSellGenerator,
@@ -64,6 +65,12 @@ export interface GeneratorCardNums {
    * on the buy side only.
    */
   readonly costMarker?: string
+  /**
+   * The marker for a sell refund an opponent's attack is cutting (`⬇`, see
+   * `costChangeMarker`), so a refund below the usual half reads as an attack
+   * rather than a bug. Defaults to none.
+   */
+  readonly refundMarker?: string
   /**
    * The card is shown for a generator this player hasn't unlocked — only
    * possible when copies were stolen from an opponent who had. Buying is barred
@@ -119,6 +126,7 @@ export function renderGeneratorCardView(
   const attackLock = nums.attackLockLabel
   const maxed = nums.limit !== undefined && owned >= nums.limit
   const marker = nums.costMarker ? ` ${nums.costMarker}` : ''
+  const refundMarker = nums.refundMarker ? ` ${nums.refundMarker}` : ''
   const prodIcon = getResourceIcon(flavor, def.production.resource)
   const live = nums.live ?? {
     rate: formatGeneratorRate(def.production.rate * owned, prodIcon),
@@ -170,7 +178,7 @@ export function renderGeneratorCardView(
       </div>
       <div class="generator-actions">
         <button class="generator-buy-btn generator-sell-btn" data-action="sell" ${!canSell ? 'disabled' : ''}>
-          <span>Sell 1 — +${costIcon}${formatNumber(sellRefund)}</span>
+          <span>Sell 1 — +${costIcon}${formatNumber(sellRefund)}${refundMarker}</span>
         </button>
       </div>
     </article>
@@ -278,21 +286,17 @@ function cardEntries(state: Readonly<GameState>, modeDef: ModeDefinition): CardE
         maxAffordable > 0 ? getGeneratorBulkCost(effectiveDef, owned, maxAffordable) : 0
       // Refunds are priced at the player's own factors only (`'sell'`), so the
       // figure shown is the one `applyGeneratorSell` actually credits — an
-      // inflated refund would let a strong attack be sold back at a profit.
-      // Resolved only when there's a copy to sell, so an unowned card doesn't
-      // pay for a second factor collection to print a 0.
-      const sellRefund =
-        owned > 0
-          ? getGeneratorSellRefund(resolveGeneratorDef(def, state.player, modeDef, 'sell'), owned)
-          : 0
+      // inflated refund would let a strong attack be sold back at a profit. The
+      // enemy's refund cut is the one attack a refund does take, so it is
+      // applied here exactly as the sell applies it, and marked.
+      const sellDef = resolveGeneratorDef(def, state.player, modeDef, 'sell')
+      const sellRefund = getGeneratorSellRefund(sellDef, owned, incomingRefundFactor(state.player))
+      const refundMarker = costChangeMarker(sellRefund, getGeneratorSellRefund(sellDef, owned, 1))
       const canSell = canSellGenerator(state.player, effectiveDef)
       // Marked only when the factors in force actually moved this price off the
       // player's own-factor one (which is what `'sell'` resolves): up for an
       // attack's inflation, down for a pact's discount.
-      const costMarker = costChangeMarker(
-        nextCost,
-        getGeneratorCost(resolveGeneratorDef(def, state.player, modeDef, 'sell'), owned),
-      )
+      const costMarker = costChangeMarker(nextCost, getGeneratorCost(sellDef, owned))
       const nums: GeneratorCardNums = {
         owned,
         nextCost,
@@ -302,6 +306,7 @@ function cardEntries(state: Readonly<GameState>, modeDef: ModeDefinition): CardE
         sellRefund,
         canSell,
         costMarker,
+        refundMarker,
         locked: !unlocked,
         ...(limit !== Infinity ? { limit } : {}),
         ...(lock ? { attackLockLabel: countdownSpan(lock, readGameSec(state.player)) } : {}),

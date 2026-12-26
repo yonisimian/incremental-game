@@ -1,4 +1,11 @@
-import type { GameMode, Goal, GoalChoice, PerkPickSettings, RoomSettings } from '@game/shared'
+import type {
+  GameMode,
+  Goal,
+  GoalChoice,
+  PerkPickSettings,
+  RoomSettings,
+  RoomVisibility,
+} from '@game/shared'
 import {
   getModeDefinition,
   getModeFlavor,
@@ -22,6 +29,7 @@ import {
 } from '../game.js'
 import { connect } from '../network.js'
 import { app, escapeAttr } from './helpers.js'
+import { formatNumber } from './format-number.js'
 import { renderResignButton, syncResignButton } from './components.js'
 
 // ─── Shared Fragments ────────────────────────────────────────────────
@@ -79,6 +87,17 @@ export function renderWaitingScreen(): void {
   document.getElementById('bot-btn')!.addEventListener('click', requestBot)
 }
 
+/** Reconnected mid-match: waiting for the server to hand the seat back. */
+export function renderResumingScreen(): void {
+  app.innerHTML = `
+    <div class="screen waiting-screen">
+      <h1>incremen<span class="brand-t">T</span>al</h1>
+      <p class="status-text">Rejoining your match…</p>
+      <div class="spinner"></div>
+    </div>
+  `
+}
+
 export function renderCountdownScreen(state: Readonly<GameState>): void {
   app.innerHTML = `
     <div class="screen countdown-screen">
@@ -106,13 +125,13 @@ export function updateCountdown(state: Readonly<GameState>): void {
 // opponent joining) must not blow away an in-progress edit and steal focus.
 let lastSettingsSig: string | null = null
 
-/** Identifies everything the settings block renders from (role + mode + goal + perks). */
+/** Identifies everything the settings block renders from (role + mode + goal + perks + visibility). */
 function settingsSignature(isCreator: boolean, settings: RoomSettings): string {
-  const { mode, goal, perkPick } = settings
+  const { mode, goal, perkPick, visibility } = settings
   const tunable =
     goal.type === 'target-score' ? goal.target : goal.type === 'timed' ? goal.durationSec : ''
   const perks = `${perkPick.on}:${perkPick.pick}:${perkPick.offered}`
-  return `${isCreator ? 'c' : 'j'}|${mode}|${goal.type}|${tunable}|${perks}`
+  return `${isCreator ? 'c' : 'j'}|${mode}|${goal.type}|${tunable}|${perks}|${visibility}`
 }
 
 function renderSettings(isCreator: boolean, settings: RoomSettings): string {
@@ -253,7 +272,36 @@ function renderPlayerSlot(filled: boolean, label: string, tags: string[]): strin
   return `<div class="player-slot ${filled ? 'filled' : 'empty'}"><span class="player-slot-name">${label}</span>${tagsHtml}</div>`
 }
 
-function renderCreatorSettings({ mode, goal, perkPick }: RoomSettings): string {
+/** The visibility picker's chip labels. */
+const VISIBILITY_LABELS: Record<RoomVisibility, string> = {
+  private: '🔒 Private',
+  public: '🌐 Public',
+}
+
+/**
+ * Who can find the room (creator only): private rooms are joined by code or
+ * link alone; public ones are also listed on the Rooms screen.
+ */
+function renderVisibilityRow(visibility: RoomVisibility): string {
+  const chips = (['private', 'public'] as const)
+    .map((v) => {
+      const selected = v === visibility
+      return `<button class="visibility-chip${selected ? ' selected' : ''}" data-visibility="${v}" aria-pressed="${selected}">${VISIBILITY_LABELS[v]}</button>`
+    })
+    .join('')
+  const hint =
+    visibility === 'public'
+      ? 'Listed in the room browser — anyone can join'
+      : 'Only players with the code or link can join'
+  return `
+      <div class="setting-row">
+        <span class="setting-label">Visibility</span>
+        <div class="visibility-chips" id="visibility-chips">${chips}</div>
+        <span class="setting-hint" id="visibility-hint">${hint}</span>
+      </div>`
+}
+
+function renderCreatorSettings({ mode, goal, perkPick, visibility }: RoomSettings): string {
   const modeDef = getModeDefinition(mode)
   const modes = getAvailableModes()
   // Hide the mode picker entirely when there's only one mode to choose from.
@@ -283,7 +331,7 @@ function renderCreatorSettings({ mode, goal, perkPick }: RoomSettings): string {
     .join('')
 
   return `
-    <div class="room-settings" id="room-settings">${modeRow}
+    <div class="room-settings" id="room-settings">${renderVisibilityRow(visibility)}${modeRow}
       <div class="setting-row">
         <span class="setting-label">Goal</span>
         <div class="goal-chips" id="goal-chips">${goalChips}</div>
@@ -365,16 +413,21 @@ function renderPerkPickRow(mode: GameMode, { on, pick, offered }: PerkPickSettin
 }
 
 /** The perk pick as the joiner sees it, or '' when the mode has no perks. */
-function perkPickLabel(mode: GameMode, { on, pick, offered }: PerkPickSettings): string {
+export function perkPickLabel(mode: GameMode, { on, pick, offered }: PerkPickSettings): string {
   if (perkCount(mode) === 0) return ''
   return on ? `Pick ${pick} of ${offered}` : 'Off'
+}
+
+/** The goal as the joiner sees it: its label, then its target or duration if it has one. */
+export function goalSummary(mode: GameMode, goal: GoalChoice): string {
+  const label = findGoalChoice(mode, goal.type)?.label ?? goal.type
+  const detail = goalDetail(goal)
+  return detail ? `${label} · ${detail}` : label
 }
 
 function renderJoinerSettings({ mode, goal, perkPick }: RoomSettings): string {
   const modeDef = getModeDefinition(mode)
   const perksLabel = perkPickLabel(mode, perkPick)
-  const goalLabel = findGoalChoice(mode, goal.type)?.label ?? goal.type
-  const detail = goalDetail(goal)
   return `
     <div class="room-settings" id="room-settings">
       <div class="setting-row">
@@ -383,7 +436,7 @@ function renderJoinerSettings({ mode, goal, perkPick }: RoomSettings): string {
       </div>
       <div class="setting-row">
         <span class="setting-label">Goal</span>
-        <span class="setting-value">${escapeAttr(goalLabel)}${detail ? ` · ${escapeAttr(detail)}` : ''}</span>
+        <span class="setting-value">${escapeAttr(goalSummary(mode, goal))}</span>
       </div>${
         perksLabel
           ? `
@@ -399,12 +452,22 @@ function renderJoinerSettings({ mode, goal, perkPick }: RoomSettings): string {
 
 /** Human-readable summary of a goal's tunable value, or '' if none. */
 function goalDetail(goal: GoalChoice): string {
-  if (goal.type === 'target-score') return `${goal.target} pts`
+  if (goal.type === 'target-score') return `${formatNumber(goal.target)} pts`
   if (goal.type === 'timed') return `${goal.durationSec}s`
   return ''
 }
 
 function wireCreatorSettings(currentMode: GameMode): void {
+  // Visibility chips
+  document
+    .querySelectorAll<HTMLButtonElement>('#visibility-chips .visibility-chip')
+    .forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const visibility = chip.dataset.visibility
+        if (visibility === 'private' || visibility === 'public') updateRoomSettings({ visibility })
+      })
+    })
+
   // Mode chips
   document.querySelectorAll<HTMLButtonElement>('#mode-chips .mode-chip').forEach((chip) => {
     chip.addEventListener('click', () => {

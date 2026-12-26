@@ -25,16 +25,15 @@ function makePlayer(overrides: Partial<PlayerState> = {}): PlayerState {
   }
 }
 
-/** A mode declaring one active pact whose window lasts `durationSec`. */
-function makePactMode(durationSec = 10): ModeDefinition {
-  return { pacts: [{ id: 'p0', kind: 'active', durationSec }] } as unknown as ModeDefinition
-}
-
-/** A server snapshot at `gameSec` carrying the given open pact windows. */
-function pactSnapshot(gameSec: number, expiries: number[] = []): PlayerState {
+/** A server snapshot at `gameSec` carrying pact `p0`'s windows, as `[opensAtSec, expiresAtSec]`. */
+function pactSnapshot(gameSec: number, windows: [number, number][] = []): PlayerState {
   return makePlayer({
     meta: { gameSec },
-    activePacts: expiries.map((expiresAtSec) => ({ pact: 'p0', expiresAtSec })),
+    activePacts: windows.map(([opensAtSec, expiresAtSec]) => ({
+      pact: 'p0',
+      opensAtSec,
+      expiresAtSec,
+    })),
   })
 }
 
@@ -244,19 +243,17 @@ describe('RoundStats', () => {
 
   describe('recordPactWindows', () => {
     it('counts each window once across repeated snapshots', () => {
-      const mode = makePactMode()
-      roundStats.recordPactWindows(pactSnapshot(1, [11]), mode)
-      roundStats.recordPactWindows(pactSnapshot(2, [11]), mode)
-      roundStats.recordPactWindows(pactSnapshot(30, [40]), mode)
+      roundStats.recordPactWindows(pactSnapshot(1, [[1, 11]]))
+      roundStats.recordPactWindows(pactSnapshot(2, [[1, 11]]))
+      roundStats.recordPactWindows(pactSnapshot(30, [[30, 40]]))
 
       expect(roundStats.pactActivations('p0')).toBe(2)
       expect(roundStats.pactActivations('other')).toBe(0)
     })
 
     it('measures time active from the window bounds, only up to the clock', () => {
-      const mode = makePactMode(10)
       // Opened at 1, first seen at 3 — the opening seconds still count.
-      roundStats.recordPactWindows(pactSnapshot(3, [11]), mode)
+      roundStats.recordPactWindows(pactSnapshot(3, [[1, 11]]))
 
       expect(roundStats.pactActiveSec('p0', 3)).toBeCloseTo(2)
       // A frozen clock (paused match) adds nothing.
@@ -265,14 +262,22 @@ describe('RoundStats', () => {
       expect(roundStats.pactActiveSec('p0', 25)).toBeCloseTo(10)
     })
 
+    it('counts a preparing window as an activation with no time active until it opens', () => {
+      // Signed at 2, opens at 5 (3s of preparation), closes at 15.
+      roundStats.recordPactWindows(pactSnapshot(2, [[5, 15]]))
+
+      expect(roundStats.pactActivations('p0')).toBe(1)
+      expect(roundStats.pactActiveSec('p0', 4)).toBe(0)
+      expect(roundStats.pactActiveSec('p0', 7)).toBeCloseTo(2)
+    })
+
     it('counts a predicted window until the server window for it arrives', () => {
-      const mode = makePactMode(10)
       const predicted = { startSec: 4.2, endSec: 14.2 }
       expect(roundStats.pactActivations('p0', predicted)).toBe(1)
       expect(roundStats.pactActiveSec('p0', 6.2, predicted)).toBeCloseTo(2)
 
       // The server's window (opened at 4) overlaps the prediction: one activation.
-      roundStats.recordPactWindows(pactSnapshot(5, [14]), mode)
+      roundStats.recordPactWindows(pactSnapshot(5, [[4, 14]]))
       expect(roundStats.pactActivations('p0', predicted)).toBe(1)
       expect(roundStats.pactActiveSec('p0', 6, predicted)).toBeCloseTo(2)
     })
@@ -310,7 +315,7 @@ describe('RoundStats', () => {
         { attack: 'a0', direction: 'outgoing', kind: 'none', t: 1 },
         { attack: 'a0', direction: 'incoming', kind: 'resource', resource: 'r0', amount: 5, t: 1 },
       ])
-      roundStats.recordPactWindows(pactSnapshot(1, [11]), makePactMode())
+      roundStats.recordPactWindows(pactSnapshot(1, [[1, 11]]))
 
       roundStats.reset()
 

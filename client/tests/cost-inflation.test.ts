@@ -29,7 +29,7 @@ import { formatNumber } from '../src/ui/format-number.js'
 import { espionagePanel } from '../src/ui/panels/espionage-panel.js'
 import { generatorsPanel } from '../src/ui/panels/generators-panel.js'
 
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 const flavor = getModeFlavor(modeDef)
 
 /** A ×2 inflation on everything the player might buy. */
@@ -57,7 +57,7 @@ function makeState(incoming?: EnemyCostFactor[], discounts?: PactCostFactor[]): 
   if (discounts) player.pactCostFactors = discounts
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: 60 },
     player,
     opponent: { resources: {}, rates: {} },
@@ -85,6 +85,7 @@ function makeState(incoming?: EnemyCostFactor[], discounts?: PactCostFactor[]): 
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 
@@ -166,7 +167,7 @@ describe('generator card', () => {
   const g0 = modeDef.generators[0]
   const costIcon = getResourceIcon(flavor, generatorCostCurrency(g0))
   const basePrice = getGeneratorCost(g0, 0)
-  const baseRefund = getGeneratorSellRefund(g0, 1)
+  const baseRefund = getGeneratorSellRefund(g0, 1, 1)
 
   /** The upgrade whose `generatorUnlock` effect gates `g0`. */
   const unlockId = modeDef.upgrades.find((u) =>
@@ -270,6 +271,12 @@ describe('enemy-data panel — standing inflation warning', () => {
     expect(html).toContain('price growth is 50% steeper')
     expect(html).toContain(flavor.generators[0].name)
     expect(html).not.toContain('% more')
+  })
+
+  it('warns about an enemy refund cut', () => {
+    const state = makeState()
+    state.player.incomingRefundFactor = 0.5
+    expect(render(state)).toContain('Selling a generator refunds 50% less')
   })
 
   it('stays silent when no attack is in force', () => {

@@ -534,7 +534,7 @@ describe('sell refund ignores enemy inflation', () => {
     victim.generators.g0 = 1
 
     const sellDef = resolveGeneratorDef(G0, victim, mode, 'sell')
-    expect(getGeneratorSellRefund(sellDef, 1)).toBe(50) // 50% of the *base* 100
+    expect(getGeneratorSellRefund(sellDef, 1, 1)).toBe(50) // 50% of the *base* 100
 
     const before = victim.resources.r0
     applyGeneratorSell(victim, 'g0', mode)
@@ -564,7 +564,7 @@ describe('sell refund ignores enemy inflation', () => {
     victim.generators.g0 = 1
     // Own ×0.5 applies to the refund; the enemy's ×2 does not.
     const sellDef = resolveGeneratorDef(G0, victim, mode, 'sell')
-    expect(getGeneratorSellRefund(sellDef, 1)).toBe(25)
+    expect(getGeneratorSellRefund(sellDef, 1, 1)).toBe(25)
   })
 })
 
@@ -633,7 +633,7 @@ describe('growth inflation (scalingFactor)', () => {
     const victim = victimOf(mode, 'a-steepen-g0')
     victim.generators.g0 = 2
     // The copy being sold is index 1: 50% of the authored 200, not of 300.
-    expect(getGeneratorSellRefund(resolveGeneratorDef(G0, victim, mode, 'sell'), 2)).toBe(100)
+    expect(getGeneratorSellRefund(resolveGeneratorDef(G0, victim, mode, 'sell'), 2, 1)).toBe(100)
   })
 
   it('cancels against a friendly growth reduction', () => {

@@ -1,5 +1,12 @@
 import type WebSocket from 'ws'
-import type { GameMode, GoalChoice, PerkPickSettings, RoomSettings } from '@game/shared'
+import type {
+  GameMode,
+  GoalChoice,
+  PerkPickSettings,
+  PublicRoom,
+  RoomSettings,
+  RoomVisibility,
+} from '@game/shared'
 import {
   MAX_ROOMS,
   ROOM_TTL_MS,
@@ -34,6 +41,8 @@ export interface Room {
   perkPick: PerkPickSettings
   /** The last match's perks, offered again until the mode, the perk pick or a player changes. */
   lastPerks: PerkPickResult | null
+  /** Whether Browse rooms lists it while it has a free seat. */
+  visibility: RoomVisibility
   createdAt: number
   ttlTimer: ReturnType<typeof setTimeout> | null
   /** Callback invoked when the TTL timer fires. Set at creation time. */
@@ -131,7 +140,7 @@ function openRoom(fields: Omit<Room, 'createdAt' | 'ttlTimer'>): Room {
 
 /**
  * Create a new room. The creator becomes the first player.
- * Default settings: idler + buy-upgrade.
+ * Default settings: the default mode and its default goal, private.
  */
 export function createRoom(player: QueuedPlayer, onExpire: (room: Room) => void): CreateRoomResult {
   if (playerRooms.has(player.id)) return { ok: false, reason: 'already_in_room' }
@@ -145,6 +154,7 @@ export function createRoom(player: QueuedPlayer, onExpire: (room: Room) => void)
     goal: getDefaultGoal(DEFAULT_MODE),
     perkPick: clampPerkPick(getModeDefinition(DEFAULT_MODE), DEFAULT_PERK_PICK),
     lastPerks: null,
+    visibility: 'private',
     onExpire,
   })
   console.info(`[room] created ${room.code} by ${player.id}`)
@@ -158,11 +168,13 @@ export interface RoomSnapshot {
   goal: GoalChoice
   perkPick: PerkPickSettings
   lastPerks: PerkPickResult | null
+  visibility: RoomVisibility
 }
 
 /**
  * Seat two players back in their room after a match, with the mode and goal
- * pick the match was started from (a `random` pick comes back as `random`).
+ * pick the match was started from (a `random` pick comes back as `random`)
+ * and its visibility.
  * The old code is reused while it's free, so the first round's invite link
  * keeps working; the creator keeps the host seat. Full but not started, so the
  * TTL runs until the host presses Start.
@@ -186,6 +198,7 @@ export function reopenRoom(
     goal: snapshot.goal,
     perkPick: snapshot.perkPick,
     lastPerks: snapshot.lastPerks,
+    visibility: snapshot.visibility,
     onExpire,
   })
   console.info(`[room] reopened ${room.code} for a rematch`)
@@ -198,7 +211,8 @@ type JoinRoomResult =
 
 /**
  * Join an existing room by code. A full room stays in the map, waiting for
- * its creator to start the match (`startRoom`).
+ * its creator to start the match (`startRoom`). Any room joins by its code,
+ * whatever its visibility.
  */
 export function joinRoom(player: QueuedPlayer, code: string): JoinRoomResult {
   if (playerRooms.has(player.id)) return { ok: false, reason: 'already_in_room' }
@@ -244,13 +258,13 @@ type UpdateResult = { ok: true; settings: RoomSettings } | { ok: false }
 
 /**
  * Update room settings. Only the creator may call this.
- * Validates mode/goal/perk pick. If mode changes and the current goal pick
+ * Validates mode/goal/perk pick/visibility. If mode changes and the current goal pick
  * isn't available in the new mode, resets it to the new mode's default; the
  * perk pick is held to what the new mode allows.
  */
 export function updateRoomSettings(
   playerId: string,
-  update: { mode?: GameMode; goal?: GoalChoice; perkPick?: unknown },
+  update: { mode?: GameMode; goal?: GoalChoice; perkPick?: unknown; visibility?: unknown },
 ): UpdateResult {
   const code = playerRooms.get(playerId)
   if (!code) return { ok: false }
@@ -282,6 +296,10 @@ export function updateRoomSettings(
     room.perkPick = updatePerkPick(getModeDefinition(room.mode), room.perkPick, update.perkPick)
   }
 
+  if (update.visibility === 'private' || update.visibility === 'public') {
+    room.visibility = update.visibility
+  }
+
   const next = room.perkPick
   if (
     room.mode !== mode ||
@@ -297,7 +315,21 @@ export function updateRoomSettings(
 
 /** What clients are told a room's settings are. */
 export function roomSettings(room: Room): RoomSettings {
-  return { mode: room.mode, goal: room.goal, perkPick: room.perkPick }
+  return { mode: room.mode, goal: room.goal, perkPick: room.perkPick, visibility: room.visibility }
+}
+
+/**
+ * The rooms Browse rooms lists: public, with a free seat, oldest first so the
+ * longest wait is filled first. A room whose match started is already out of
+ * the map (`startRoom`).
+ */
+export function listPublicRooms(): PublicRoom[] {
+  const listed: PublicRoom[] = []
+  for (const room of rooms.values()) {
+    if (room.visibility !== 'public' || room.players.length !== 1) continue
+    listed.push({ code: room.code, host: room.players[0].name, settings: roomSettings(room) })
+  }
+  return listed
 }
 
 type LeaveRoomResult =

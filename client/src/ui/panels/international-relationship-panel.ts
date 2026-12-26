@@ -8,6 +8,7 @@ import {
   getPactDescription,
   getPactIcon,
   getPactName,
+  getPactPrepareTimeSec,
   getResourceIcon,
   pactAutoClicksPerSec,
   pactBlockReason,
@@ -27,11 +28,12 @@ import type {
   PactKind,
 } from '@game/shared'
 import { formatDecimal, formatNumber } from '../format-number.js'
-import { countdownSpan } from '../counters.js'
+import { counterAttr, countdownSpan, coversAttr } from '../counters.js'
 import { patchChildren } from '../patch-dom.js'
 import { pactDiscountTexts, pactWorthText } from '../pact-worth.js'
 import { pactLifecycle } from '../lifecycle.js'
-import { renderSlotCostBadge, renderSlotsBadge } from '../components.js'
+import { renderSlotCostBadge, renderSlotsBadge, renderTimingChips } from '../components.js'
+import type { TimingChip } from '../components.js'
 
 /** Cache of last rendered HTML to avoid unnecessary DOM churn on update(). */
 let prevHtml = ''
@@ -106,7 +108,8 @@ function renderCard(
 /**
  * An active pact's activation cost with resource icons; or, when the player
  * is short, `held/needed` per currency so the shortfall shows — the attack
- * card's two cost states.
+ * card's two cost states, held amounts climbing every frame and covered
+ * currencies marked `data-met` alike.
  */
 function renderPactCost(
   resources: Readonly<Record<string, number>>,
@@ -119,18 +122,34 @@ function renderPactCost(
   const parts = entries
     .map(([res, amt]) => {
       const icon = getResourceIcon(flavor, res)
-      return short
-        ? `${formatNumber(resources[res] ?? 0)}/${formatNumber(amt)} ${icon}`
-        : `${formatNumber(amt)} ${icon}`
+      if (!short) return `${formatNumber(amt)} ${icon}`
+      const held = resources[res] ?? 0
+      return `<span class="pact-cost-part"${coversAttr(res, amt, held)}><span${counterAttr('own', res)}>${formatNumber(held)}</span>/${formatNumber(amt)} ${icon}</span>`
     })
     .join(' + ')
   return `<span class="pact-status${short ? ' pact-status--blocked' : ''}">${parts}</span>`
 }
 
 /**
- * One active-pact card: a button with the attack card's lifecycle — active
- * (window open: countdown plus what it is worth now), cooling down (the rest
- * after it), blocked, short of the cost, or the price. A click activates it.
+ * An active pact's timings as chips, the attack card's way: its prepare time
+ * (only when it has one), how long its window stays open, and how long it rests
+ * after (only for a pact that rests). No upgrade moves any of them, so none is
+ * ever marked as changed.
+ */
+function renderPactTimings(pact: PactDefinition): string {
+  const chips: TimingChip[] = []
+  const prepare = getPactPrepareTimeSec(pact)
+  if (prepare > 0) chips.push({ kind: 'prepare', sec: prepare })
+  if (pact.durationSec !== undefined) chips.push({ kind: 'duration', sec: pact.durationSec })
+  if (pact.cooldownSec !== undefined) chips.push({ kind: 'cooldown', sec: pact.cooldownSec })
+  return renderTimingChips(chips)
+}
+
+/**
+ * One active-pact card: a button with the attack card's lifecycle — preparing
+ * (countdown to the window opening), active (window open: countdown plus what
+ * it is worth now), cooling down (the rest after it), blocked, short of the
+ * cost, or the price — with its timing chips last. A click activates it.
  */
 function renderActiveCard(
   state: Readonly<GameState>,
@@ -150,18 +169,19 @@ function renderActiveCard(
   const phase = life?.phase
   // Class names spelled out per phase (not built from it) so lint:css sees them.
   const status = life
-    ? `<span class="pact-status ${phase === 'active' ? 'pact-status--active' : 'pact-status--cooling'}">${countdownSpan(life, gameSec)}</span>${worthList}`
+    ? `<span class="pact-status ${phase === 'preparing' ? 'pact-status--preparing' : phase === 'active' ? 'pact-status--active' : 'pact-status--cooling'}">${countdownSpan(life, gameSec)}</span>${worthList}`
     : reason === 'no-effects'
       ? `<span class="pact-status pact-status--blocked">No effect yet</span>`
       : renderPactCost(state.player.resources, flavor, pact, reason === 'unaffordable')
   return `
     <li class="pact-item" data-pact="${id}">
-      <button class="pact-btn${phase === 'active' ? ' active' : phase === 'cooling' ? ' cooling' : ''}" type="button"${reason !== null ? ' disabled' : ''}>
+      <button class="pact-btn${phase === 'preparing' ? ' preparing' : phase === 'active' ? ' active' : phase === 'cooling' ? ' cooling' : ''}" type="button"${reason !== null ? ' disabled' : ''}>
         <span class="pact-icon">${getPactIcon(flavor, id)}</span>
         <span class="pact-name">${getPactName(flavor, id)}${renderSlotCost(modeDef, pact)}${pact.mutual ? ' <span class="pact-mutual">🤝 mutual</span>' : ''}</span>
         ${desc ? `<span class="pact-desc">${desc}</span>` : ''}
         ${status}
         ${sharedWindowLines(state, modeDef, pact, 'Enemy’s treaty active for {}s')}
+        ${renderPactTimings(pact)}
       </button>
     </li>
   `

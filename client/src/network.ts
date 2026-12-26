@@ -5,6 +5,8 @@ import type {
   QuickMatchMessage,
   PauseMessage,
   RematchMessage,
+  ResumeMessage,
+  RoomBrowseMessage,
   RoomCreateMessage,
   RoomJoinMessage,
   RoomStartMessage,
@@ -12,11 +14,12 @@ import type {
   PerkPickSettings,
   PerkSelectMessage,
   RoomUpdateMessage,
+  RoomVisibility,
   UnpauseMessage,
   PlayerAction,
   ServerMessage,
 } from '@game/shared'
-import { loadTree } from '@game/shared'
+import { loadTree, SEAT_REPLACED_CLOSE_CODE } from '@game/shared'
 
 // ─── Types ───────────────────────────────────────────────────────────
 
@@ -49,6 +52,7 @@ let treeLoaded = false
 
 let onMessage: ServerMessageHandler = () => {}
 let onConnectionState: ConnectionStateHandler = () => {}
+let onSeatReplaced: () => void = () => {}
 
 // ─── Public API ──────────────────────────────────────────────────────
 
@@ -60,6 +64,14 @@ export function setMessageHandler(handler: ServerMessageHandler): void {
 /** Set the handler for connection state changes. */
 export function setConnectionStateHandler(handler: ConnectionStateHandler): void {
   onConnectionState = handler
+}
+
+/**
+ * Set the handler for the server closing the socket because another connection
+ * took this player's seat (the match resumed in another tab).
+ */
+export function setSeatReplacedHandler(handler: () => void): void {
+  onSeatReplaced = handler
 }
 
 /**
@@ -162,11 +174,20 @@ export function sendRoomJoin(code: string, name: string): boolean {
   return true
 }
 
+/** Ask for the public rooms (answered by `ROOM_LIST`). Returns false if not connected. */
+export function sendRoomBrowse(): boolean {
+  if (ws?.readyState !== WebSocket.OPEN) return false
+  const msg: RoomBrowseMessage = { type: 'ROOM_BROWSE' }
+  ws.send(JSON.stringify(msg))
+  return true
+}
+
 /** Send a room settings update (creator only). */
 export function sendRoomUpdate(update: {
   mode?: GameMode
   goal?: GoalChoice
   perkPick?: Partial<PerkPickSettings>
+  visibility?: RoomVisibility
 }): void {
   if (ws?.readyState !== WebSocket.OPEN) return
   const msg: RoomUpdateMessage = { type: 'ROOM_UPDATE', ...update }
@@ -230,14 +251,25 @@ export function sendRematch(name: string, matchId: string, seatToken: string): b
   return true
 }
 
+/** Ask for this player's seat in a match back, after the connection dropped. */
+export function sendResume(matchId: string, seatToken: string): boolean {
+  if (ws?.readyState !== WebSocket.OPEN) return false
+  const msg: ResumeMessage = { type: 'RESUME', matchId, seatToken }
+  ws.send(JSON.stringify(msg))
+  return true
+}
+
 /** Get the current sequence number (for optimistic reconciliation). */
 export function getSeq(): number {
   return seq
 }
 
-/** Reset sequence counter (call when starting a new match). */
-export function resetSeq(): void {
-  seq = 0
+/**
+ * Reset the sequence counter and drop unsent actions: to 0 when starting a new
+ * match, or to the server's last acknowledged batch when resuming one.
+ */
+export function resetSeq(to = 0): void {
+  seq = to
   pendingActions = []
 }
 
@@ -262,9 +294,10 @@ function openWebSocket(url: string): void {
     }
   })
 
-  ws.addEventListener('close', () => {
+  ws.addEventListener('close', (event) => {
     ws = null
     stopBatching()
+    if (event.code === SEAT_REPLACED_CLOSE_CODE) onSeatReplaced()
     onConnectionState('disconnected')
     if (!intentionalClose) scheduleReconnect()
   })

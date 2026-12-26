@@ -196,10 +196,29 @@ export function getGeneratorBulkCost(
  * attack: at an inflation of ×2 or more a copy would refund more than it cost to
  * buy, turning the attack into a gift and opening a sell/re-buy money pump. The
  * enemy inflates what you *pay*, not what your assets are worth.
+ *
+ * `refundFactor` is the one enemy effect a refund *does* take: the cut an
+ * opponent's `enemyRefundModifier` attacks inflict, read off the seller's state
+ * with {@link incomingRefundFactor} (`1` when none). Required, like `purpose`
+ * on {@link resolveGeneratorDef}, so a new refund site can't quote the uncut
+ * figure while the sell credits the cut one.
  */
-export function getGeneratorSellRefund(def: GeneratorDefinition, owned: number): number {
+export function getGeneratorSellRefund(
+  def: GeneratorDefinition,
+  owned: number,
+  refundFactor: number,
+): number {
   if (owned <= 0) return 0
-  return Math.floor(getGeneratorCost(def, owned - 1) * GENERATOR_SELL_REFUND_RATE)
+  return Math.floor(getGeneratorCost(def, owned - 1) * GENERATOR_SELL_REFUND_RATE * refundFactor)
+}
+
+/**
+ * The factor the opponent's attacks multiply this player's generator sell
+ * refund by — the server-stamped {@link PlayerState.incomingRefundFactor}, or
+ * `1` when no cut is in force.
+ */
+export function incomingRefundFactor(state: Readonly<PlayerState>): number {
+  return state.incomingRefundFactor ?? 1
 }
 
 /** Can the player sell a copy of this generator right now? */
@@ -208,10 +227,11 @@ export function canSellGenerator(state: Readonly<PlayerState>, def: GeneratorDef
 }
 
 /**
- * Decrement the owned count and credit the refund. Mirrors
- * `applyGeneratorPurchase`: resolves cost factors itself, mutates
- * `state.resources` only — never `state.score`. Resolves at `'sell'` so the
- * refund ignores enemy inflation (see {@link getGeneratorSellRefund}).
+ * Decrement the owned count, credit the refund and count the sale in
+ * `state.generatorSales`. Mirrors `applyGeneratorPurchase`: resolves cost
+ * factors itself and credits `state.resources` only — never `state.score`.
+ * Resolves at `'sell'` so the refund ignores enemy inflation, but applies the
+ * enemy's refund cut (see {@link getGeneratorSellRefund}).
  */
 export function applyGeneratorSell(
   state: PlayerState,
@@ -223,10 +243,49 @@ export function applyGeneratorSell(
   const effectiveDef = resolveGeneratorDef(def, state, mode, 'sell')
   const owned = state.generators[def.id] ?? 0
   if (owned <= 0) return
-  const refund = getGeneratorSellRefund(effectiveDef, owned)
+  const refund = getGeneratorSellRefund(effectiveDef, owned, incomingRefundFactor(state))
   const currency = generatorCostCurrency(def)
   state.resources[currency] = (state.resources[currency] ?? 0) + refund
   state.generators[def.id] = owned - 1
+  recordGeneratorSale(state, def.id, refund)
+}
+
+/** Count one sold copy of `generatorId` and its refund in `state.generatorSales`. */
+function recordGeneratorSale(state: PlayerState, generatorId: string, refund: number): void {
+  const prev = state.generatorSales?.[generatorId]
+  state.generatorSales = {
+    ...state.generatorSales,
+    [generatorId]: { sold: (prev?.sold ?? 0) + 1, refunded: (prev?.refunded ?? 0) + refund },
+  }
+}
+
+/** This round's sells across every generator (see {@link getGeneratorSalesTotals}). */
+export interface GeneratorSalesTotals {
+  /** Copies sold, all generators together. */
+  readonly sold: number
+  /**
+   * Refunds keyed by resource. Generators may be paid in different currencies,
+   * so a single sum would add unlike amounts; a resource nothing was refunded
+   * in has no entry.
+   */
+  readonly refunded: Readonly<Record<string, number>>
+}
+
+/** Sum {@link PlayerState.generatorSales} across generators: copies sold, and refunds per currency. */
+export function getGeneratorSalesTotals(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): GeneratorSalesTotals {
+  let sold = 0
+  const refunded: Record<string, number> = {}
+  for (const def of mode.generators) {
+    const sales = state.generatorSales?.[def.id]
+    if (!sales) continue
+    sold += sales.sold
+    const currency = generatorCostCurrency(def)
+    refunded[currency] = (refunded[currency] ?? 0) + sales.refunded
+  }
+  return { sold, refunded }
 }
 
 /**

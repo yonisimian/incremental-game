@@ -12,6 +12,7 @@ import {
   opponentDisplayName,
 } from './helpers.js'
 import { TIME_LEFT_ATTR, counterAttr, scoreFillAttr } from './counters.js'
+import { formatSec } from './format-number.js'
 import {
   getCategoryColor,
   getCategoryIcon,
@@ -47,6 +48,47 @@ export function renderSlotsBadge(held: number, limit: number, className: string)
 export function renderSlotCostBadge(cost: number, kind: string, capped: boolean): string {
   if (cost === 1 || !capped) return ''
   return ` <span class="slot-cost" title="Takes ${cost} ${kind} slots">◼ ${cost}</span>`
+}
+
+// ─── Timing chips ───────────────────────────────────────────────────
+
+/** Which of an attack's or active pact's timings a chip quotes. */
+type TimingKind = 'prepare' | 'duration' | 'cooldown'
+
+/** One timing to quote: its resolved seconds, and the authored ones when an upgrade moved it. */
+export interface TimingChip {
+  readonly kind: TimingKind
+  readonly sec: number
+  /** The authored seconds, when they differ from `sec`; the chip is then marked as changed. */
+  readonly baseSec?: number
+}
+
+/** Icon and name per timing, in the order the chips read. */
+const TIMING_FACE: Readonly<Record<TimingKind, { icon: string; name: string }>> = {
+  prepare: { icon: '⏳', name: 'Prepare time' },
+  duration: { icon: '⏱️', name: 'Duration' },
+  cooldown: { icon: '❄️', name: 'Cooldown' },
+}
+
+/**
+ * A row of small `icon value` chips quoting the static timings of an attack or
+ * active pact card — prepare time, duration, cooldown — so a player can weigh
+ * one before activating it. Only the timings passed in show; nothing at all for
+ * an empty list. A chip whose value an upgrade moved carries `--changed` and
+ * names the authored value in its tooltip.
+ */
+export function renderTimingChips(chips: readonly TimingChip[]): string {
+  if (chips.length === 0) return ''
+  const items = chips.map(({ kind, sec, baseSec }) => {
+    const { icon, name } = TIMING_FACE[kind]
+    const changed = baseSec !== undefined && baseSec !== sec
+    const label = changed
+      ? `${name} ${formatSec(sec)}, ${formatSec(baseSec)} before upgrades`
+      : `${name} ${formatSec(sec)}`
+    const cls = changed ? 'timing-chip timing-chip--changed' : 'timing-chip'
+    return `<span class="${cls}" data-timing="${kind}" title="${label}" aria-label="${label}">${icon} ${formatSec(sec)}</span>`
+  })
+  return `<span class="timing-chips">${items.join('')}</span>`
 }
 
 // ─── Goal Header Components ─────────────────────────────────────────

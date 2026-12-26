@@ -20,6 +20,7 @@ import {
   hasEnemyDataAccess,
   highlightDebuffFactor,
   HIGHLIGHT_FACTOR_TARGET,
+  incomingRefundFactor,
   readGameSec,
 } from '@game/shared'
 import { getAttackIcon, getAttackName } from '@game/shared'
@@ -120,7 +121,7 @@ function describeIncomingAttacks(state: Readonly<GameState>, flavor: ModeFlavor)
 
 /**
  * Standing warning about the passive attacks the opponent holds against this
- * player — a weakened highlight factor, inflated prices, or both.
+ * player — a weakened highlight factor, inflated prices, a cut sell refund.
  *
  * Deliberately **ungated and always shown** while an attack is in force, unlike
  * every other section here: the rest of this panel is intel you research, but
@@ -152,6 +153,9 @@ function renderIncomingDebuffs(state: Readonly<GameState>, flavor: ModeFlavor): 
     lines.push('⚔️ Your ✨ highlight bonus takes a flat cut while the enemy holds this attack.')
   }
   lines.push(...describeCostInflation(state, flavor))
+  const refundCut = incomingRefundFactor(state.player)
+  if (refundCut < 1)
+    lines.push(`🪙 Selling a generator refunds ${formatPercentChange(refundCut)}% less.`)
   lines.push(...describePurchaseLocks(state, flavor))
   lines.push(...describeIncomingAttacks(state, flavor))
   if (lines.length === 0) return ''

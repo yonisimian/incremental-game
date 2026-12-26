@@ -72,3 +72,30 @@ export function recordPurchaseTime(state: PlayerState, upgradeId: string, full: 
   all[upgradeId] = times
   state.meta[PURCHASE_TIMES_KEY] = all
 }
+
+/** Duration units for {@link formatGameDuration}, largest first. */
+const DURATION_UNITS: readonly (readonly [suffix: string, sec: number])[] = [
+  ['d', 86_400],
+  ['h', 3_600],
+  ['m', 60],
+  ['s', 1],
+]
+
+/**
+ * A span of game seconds as a short label: the largest unit and the one after
+ * it, dropping a zero — `30s`, `5m`, `4m 12s`, `1h 30m`, `4d`, `2d 6h`.
+ *
+ * Rounds up to the whole second, so a countdown with a fraction left still
+ * reads `1s` rather than `0s`. Negative or non-finite input reads as `0s`.
+ */
+export function formatGameDuration(sec: number): string {
+  const total = Number.isFinite(sec) ? Math.max(0, Math.ceil(sec)) : 0
+  const first = DURATION_UNITS.findIndex(([, size]) => total >= size)
+  if (first === -1) return '0s'
+  const [unit, size] = DURATION_UNITS[first]
+  const label = `${Math.floor(total / size)}${unit}`
+  if (first === DURATION_UNITS.length - 1) return label // seconds: nothing smaller
+  const next = DURATION_UNITS[first + 1]
+  const rest = Math.floor((total % size) / next[1])
+  return rest > 0 ? `${label} ${rest}${next[0]}` : label
+}

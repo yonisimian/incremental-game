@@ -102,6 +102,16 @@ const DEBUFF_EFFECT_TYPES: ReadonlySet<string> = new Set([
   'enemyPurchaseLock',
 ])
 
+/**
+ * The active-attack effect types with no magnitude for the attacker's `power`
+ * to scale: a purchase lock (its lever is `duration`) and a highlight shift (a
+ * move has no size).
+ */
+const SIZELESS_EFFECT_TYPES: ReadonlySet<string> = new Set([
+  'enemyPurchaseLock',
+  'shiftEnemyHighlight',
+])
+
 /** The debuff effect types as they read in an authoring error message. */
 const DEBUFF_EFFECT_NAMES = [...DEBUFF_EFFECT_TYPES].join(' / ')
 
@@ -551,15 +561,16 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] ${where} attackStat moves 'cooldown' on attack '${target}', which has no cooldown to move`,
       )
-    // A purchase lock has no magnitude, so `power` has nothing to scale on an
-    // attack whose effects are all locks — `duration` is that attack's lever.
-    // An attack with *any* other effect keeps `power` legal, since a raid that
-    // steals and locks still has a steal to scale.
+    // A purchase lock or a highlight shift has no magnitude, so `power` has
+    // nothing to scale on an attack whose effects are all of those —
+    // `duration` is a lock's lever. An attack with *any* other effect keeps
+    // `power` legal, since a raid that steals and locks still has a steal to
+    // scale.
     const effects = attack.effects ?? []
-    const lockOnly = effects.length > 0 && effects.every((e) => e.type === 'enemyPurchaseLock')
-    if (ref.stat === 'power' && lockOnly)
+    const sizeless = effects.length > 0 && effects.every((e) => SIZELESS_EFFECT_TYPES.has(e.type))
+    if (ref.stat === 'power' && sizeless)
       throw new Error(
-        `[${id}] ${where} attackStat moves 'power' on attack '${target}', whose only effects are purchase locks — a lock has no magnitude to scale (use 'duration')`,
+        `[${id}] ${where} attackStat moves 'power' on attack '${target}', whose only effects are purchase locks or highlight shifts — neither has a magnitude to scale`,
       )
     // An offset at least as deep as the authored delay floors it to zero at a
     // single copy, so every later copy is bought and does nothing — the absolute
@@ -726,11 +737,13 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   // Time-clock effects (`timeScaledModifier` / `timeFactorBoost` /
-  // `timeRetroactive`) all name a `clock` — the upgrade whose purchase starts the
-  // timer. It's an upgrade id the generic schema only checks is a string, and a
-  // typo would leave the clock permanently unstarted (a payout that never
-  // activates, a boost nobody reads), so validate it against the tree. The
-  // payout's `field` goes through the same production catalog as `baseModifier`.
+  // `timeRetroactive` / `highlightSurge`) all name a `clock` — the upgrade
+  // whose purchase starts the timer. It's an upgrade id the generic schema
+  // only checks is a string, and a typo would leave the clock permanently
+  // unstarted (a payout that never activates, a boost nobody reads), so
+  // validate it against the tree. The payout's `field` goes through the same
+  // production catalog as `baseModifier`. A surge must be its own clock, or a
+  // copied node would fire when the original is bought.
   const upgradeIds = new Set(def.upgrades.map((u) => u.id))
   const checkTimeEffect = (where: string, ref: EffectRef): void => {
     if (!isTimeEffectType(ref.type)) return
@@ -743,7 +756,13 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
   for (const ref of def.effects ?? []) checkTimeEffect('mode-level', ref)
   for (const u of def.upgrades) {
-    for (const ref of u.effects ?? []) checkTimeEffect(`upgrade '${u.id}'`, ref)
+    for (const ref of u.effects ?? []) {
+      checkTimeEffect(`upgrade '${u.id}'`, ref)
+      if (ref.type === 'highlightSurge' && ref.clock !== u.id)
+        throw new Error(
+          `[${id}] upgrade '${u.id}' highlightSurge effect's clock must be '${u.id}', not '${String(ref.clock)}'`,
+        )
+    }
   }
 
   // Effect placement. Each host is read by different code and keeps different
@@ -922,19 +941,21 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   // Active-pact cost/timing — the attack rules below with the strike removed. An
-  // active pact that carries effects is *activated* (pay `activationCost`, stay
-  // in force `durationSec`), so both must be present; a passive pact is
-  // always-on and never activated, so declaring any timing field is a mistake.
-  // Effect-less active pacts stay legal — they're placeholders.
+  // active pact that carries effects is *activated* (pay `activationCost`, wait
+  // the optional `prepareTimeSec`, stay in force `durationSec`), so cost and
+  // duration must be present; a passive pact is always-on and never activated,
+  // so declaring any timing field is a mistake. Effect-less active pacts stay
+  // legal — they're placeholders.
   for (const pact of def.pacts) {
     const timing =
       pact.activationCost !== undefined ||
+      pact.prepareTimeSec !== undefined ||
       pact.durationSec !== undefined ||
       pact.cooldownSec !== undefined
     if (pact.kind === 'passive') {
       if (timing)
         throw new Error(
-          `[${id}] passive pact '${pact.id}' declares activationCost/durationSec/cooldownSec, but a passive pact is always-on and never activated`,
+          `[${id}] passive pact '${pact.id}' declares activationCost/prepareTimeSec/durationSec/cooldownSec, but a passive pact is always-on and never activated`,
         )
       continue
     }
@@ -946,8 +967,10 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       if (pact.durationSec === undefined)
         throw new Error(`[${id}] active pact '${pact.id}' carries effects but has no durationSec`)
     }
-    // The schema's `.positive()` covers the file path; these cover a
-    // programmatically built mode.
+    // The schema's bounds cover the file path; these cover a programmatically
+    // built mode.
+    if (pact.prepareTimeSec !== undefined && !(pact.prepareTimeSec >= 0))
+      throw new Error(`[${id}] active pact '${pact.id}' has a negative prepareTimeSec`)
     if (pact.durationSec !== undefined && !(pact.durationSec > 0))
       throw new Error(`[${id}] active pact '${pact.id}' has a non-positive durationSec`)
     if (pact.cooldownSec !== undefined && !(pact.cooldownSec > 0))
@@ -1457,7 +1480,8 @@ export function applyHighlightSelection(
  * The multiplicative bonus currently applied to the highlighted resource:
  * `highlightMultiplier` effects — mode-level (always on) and owned upgrades
  * (compounding `multiplier ^ owned`, matching `collectModifiers`) — times the
- * highlight battery's current factor.
+ * highlight battery's current factor, times every open `highlightSurge` window
+ * (a raw modifier, so applied verbatim).
  *
  * Returns `1` when nothing boosts the highlight, and also while nothing is
  * highlighted, since the effects go inactive with no resource to land on.
@@ -1473,6 +1497,9 @@ export function getHighlightMultiplier(state: Readonly<PlayerState>, mode: ModeD
     if ('kind' in out && out.kind === 'baseModifier' && out.stage === 'multiplicative') {
       mult *= out.value ** owned
     }
+  })
+  forEachHeldEffectOutput(state, mode, 'highlightSurge', (out) => {
+    if (!('kind' in out) && out.stage === 'multiplicative') mult *= out.value
   })
   return mult
 }
@@ -1980,7 +2007,8 @@ export const HIGHLIGHT_DEBUFF_FLOOR = 1
  * its **bonus**, not the whole factor.
  *
  * `factor` is the composite F (`getHighlightMultiplier`: battery × every
- * `highlightMultiplier`). The highlight-factor debuffs fold as
+ * `highlightMultiplier` × any open `highlightSurge`). The highlight-factor
+ * debuffs fold as
  *
  *   F' = max(1, 1 + (F − 1)·∏vₘ + Σvₐ)
  *
@@ -2131,6 +2159,36 @@ export function collectEnemyCostFactors(
     }
   }
   return factors
+}
+
+/**
+ * Collect the *refund cut* a player's attacks currently inflict on the
+ * **opponent**: the factor the other player's generator sell refund is
+ * multiplied by, `1` when nothing is in force.
+ *
+ * The same {@link attacksInForce} walk as its siblings (`enemyRefundModifier`
+ * is passive-only, so in practice only the unlocked passive attacks
+ * contribute). Each cut is scaled by the attacker's `power` the way a
+ * multiplicative production debuff is ({@link scaleDebuffValue}: the distance
+ * from neutral, floored at `MIN_DEBUFF_FACTOR`), with no owned-count
+ * compounding, and several cuts multiply. The result is stamped onto the
+ * victim's {@link PlayerState.incomingRefundFactor} by the server.
+ */
+export function collectEnemyRefundFactor(
+  attacker: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): number {
+  let factor = 1
+  for (const attack of attacksInForce(attacker, mode)) {
+    const { power } = collectAttackParams(attacker, mode, attack.id)
+    for (const ref of attack.effects ?? []) {
+      for (const out of normalizeEffectOutputs(applyEffect(ref, attacker, mode))) {
+        if (!('kind' in out) || out.kind !== 'enemyRefund') continue
+        factor *= scaleDebuffValue('multiplicative', out.refundFactor, power)
+      }
+    }
+  }
+  return factor
 }
 
 /**

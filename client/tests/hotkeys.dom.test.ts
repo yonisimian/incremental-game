@@ -37,7 +37,7 @@ function press(key: string, target: EventTarget = document.body): void {
 }
 
 beforeEach(() => {
-  current = { screen: 'playing', mode: 'idler' }
+  current = { screen: 'playing', mode: 'test' }
   resignMatch.mockClear()
   switchToPanel.mockClear()
 })
@@ -64,7 +64,7 @@ describe('Escape hotkey', () => {
   })
 
   it('still resigns during the countdown, which has no panels', () => {
-    current = { screen: 'countdown', mode: 'idler' }
+    current = { screen: 'countdown', mode: 'test' }
     press('Escape')
     expect(resignMatch).toHaveBeenCalledTimes(1)
   })
