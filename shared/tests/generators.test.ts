@@ -13,8 +13,8 @@ import {
   collectGeneratorCostFactors,
   applyGeneratorCostFactors,
   resolveGeneratorDef,
-  getGeneratorSalesTotals,
 } from '../src/generators.js'
+import { getGeneratorSalesTotals } from '../src/generator-sales.js'
 import type { GeneratorDefinition, PlayerState, UpgradeDefinition } from '../src/types.js'
 import { MAX_RESOURCE } from '../src/game-config.js'
 import { scaledCost } from '../src/cost.js'

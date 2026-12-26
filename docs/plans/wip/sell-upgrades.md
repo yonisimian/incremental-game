@@ -6,7 +6,7 @@
 
 ## Problem
 
-Selling a generator ([sell generators](../done/26-sell-generators.md)) always refunds a fixed 50% (`GENERATOR_SELL_REFUND_RATE` in [game-config.ts](../../../shared/src/game-config.ts)), and nothing in the tree cares whether you sell. Selling is a pure escape hatch, never a strategy. Sell data tracking landed in #239 (`PlayerState.generatorSales`, `getGeneratorSalesTotals` in [generators.ts](../../../shared/src/generators.ts)), and its card already anticipated upgrades reading that data. This plan adds four kinds of upgrade that make selling a build:
+Selling a generator ([sell generators](../done/26-sell-generators.md)) always refunds a fixed 50% (`GENERATOR_SELL_REFUND_RATE` in [game-config.ts](../../../shared/src/game-config.ts)), and nothing in the tree cares whether you sell. Selling is a pure escape hatch, never a strategy. Sell data tracking landed in #239 (`PlayerState.generatorSales`, `getGeneratorSalesTotals`, now in [generator-sales.ts](../../../shared/src/generator-sales.ts) so the effect sources can read it), and its card already anticipated upgrades reading that data. This plan adds four kinds of upgrade that make selling a build:
 
 1. **Better refund**: raise the refund rate for one generator or all of them.
 2. **Sell surge**: each sale opens a short timed bonus, e.g. +1 click power per generator sold, for 10 s.
@@ -127,7 +127,7 @@ Sells have no timestamps today (`generatorSales` is just `{sold, refunded}`). Fo
 
 ### UI
 
-A countdown line like Flare's in its own Play panel slot under the highlight row, e.g. `💸 +2 👆 · 7.0s` (the bonus at the current stacks, then the time until the oldest open window closes). Driven by an `activeSellSurges(state, mode)` helper (the `activeHighlightSurges` equivalent).
+A countdown line like Flare's in its own Play panel slot under the highlight row, e.g. `💸 per click +2 · 7.0s` (the bonus at the current stacks in the data panel's wording, then the time until the oldest open window closes). Driven by an `activeSellSurges(state, mode)` helper (the `activeHighlightSurges` equivalent).
 
 ### Tests
 

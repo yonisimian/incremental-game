@@ -20,6 +20,7 @@
 
 import type { CostScope, PlayerState, PurchaseTarget } from '../types.js'
 import type { ModeDefinition } from '../modes/types.js'
+import { getGeneratorSalesTotals } from '../generator-sales.js'
 import {
   ALL_GENERATORS_FIELD,
   ALL_RESOURCES_FIELD,
@@ -305,11 +306,7 @@ export function readSourceValue(
   state: Readonly<PlayerState>,
   mode: ModeDefinition,
 ): number | null {
-  if (source === SALES_SOLD_SOURCE) {
-    let sold = 0
-    for (const sales of Object.values(state.generatorSales ?? {})) sold += sales.sold
-    return sold
-  }
+  if (source === SALES_SOLD_SOURCE) return getGeneratorSalesTotals(state, mode).sold
   if (source.startsWith(`${SALES_SOLD_SOURCE}:`)) {
     const id = source.slice(SALES_SOLD_SOURCE.length + 1)
     return state.generatorSales?.[id]?.sold ?? 0
@@ -317,11 +314,7 @@ export function readSourceValue(
   if (source.startsWith(SALES_REFUNDED_PREFIX)) {
     const key = source.slice(SALES_REFUNDED_PREFIX.length)
     if (!mode.resources.includes(key)) return state.generatorSales?.[key]?.refunded ?? 0
-    let refunded = 0
-    for (const def of mode.generators)
-      if (Object.keys(def.cost)[0] === key)
-        refunded += state.generatorSales?.[def.id]?.refunded ?? 0
-    return refunded
+    return getGeneratorSalesTotals(state, mode).refunded[key] ?? 0
   }
   if (source === PEAK_CPS_SOURCE) {
     const v = state.meta.peakCps
