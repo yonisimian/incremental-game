@@ -190,15 +190,18 @@ test('SYS-04 wire redaction progresses from generic to kind and concrete ID', as
   )
 })
 
-test('SYS-05 passive attack debuff reaches victim header and Data panel', async ({ players }) => {
-  // Dry Rot (node-3) unlocks after 1m of game time: the test waits it out.
+// Extended: Dry Rot (node-3) unlocks after 1m of game time, which the accelerated clock makes short.
+test('SYS-05 @extended passive attack debuff reaches victim header and Data panel', async ({
+  players,
+}) => {
   const DRY_ROT_GATE_SEC = 60
   test.setTimeout(extendedTimeout(DRY_ROT_GATE_SEC * 1000, 90_000))
   const attacker = await players.create('Debuff-A')
   const victim = await players.create('Debuff-B')
   const attackerWire = new WireObserver(attacker.page)
   await Promise.all([attacker.open(), victim.open()])
-  await startRoomMatch(attacker, victim, { type: 'timed', durationSec: 90 })
+  // Long enough that the accelerated round can't end before the debuff is checked.
+  await startRoomMatch(attacker, victim, { type: 'timed', durationSec: 600 })
   await openClicker(attacker.page)
   await earn(attacker.page, 130) // a-unlock + node-3
 
