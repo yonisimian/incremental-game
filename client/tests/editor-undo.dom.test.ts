@@ -6,6 +6,7 @@
 // in with its selection kept.
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_MODE } from '@game/shared'
 import { initEditor } from '../src/dev/editor/index.js'
 
 let teardown: (() => void) | null = null
@@ -13,7 +14,7 @@ let teardown: (() => void) | null = null
 function mount(): HTMLElement {
   const pane = document.createElement('div')
   document.body.appendChild(pane)
-  teardown = initEditor(pane, 'idler')
+  teardown = initEditor(pane, DEFAULT_MODE)
   return pane
 }
 
@@ -216,7 +217,7 @@ describe('editor undo / redo', () => {
     document.body.appendChild(pane)
     const added = vi.spyOn(pane, 'addEventListener')
     const removed = vi.spyOn(pane, 'removeEventListener')
-    initEditor(pane, 'idler')()
+    initEditor(pane, DEFAULT_MODE)()
     expect(removed.mock.calls).toEqual(added.mock.calls)
   })
 })
