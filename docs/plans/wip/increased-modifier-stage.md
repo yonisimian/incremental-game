@@ -1,6 +1,6 @@
 # `increased` modifier stage: percent bonuses that add up within a target
 
-## Status: WIP · `feat/increased-modifier-stage`
+## Status: WIP · `feat/increased-modifier-stage` · [#242](https://github.com/yonisimian/incremental-game/pull/242)
 
 Grows from the board card _Pipeline v2 add categories_ (deleted in this branch).
 
