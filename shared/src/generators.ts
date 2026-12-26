@@ -3,7 +3,8 @@ import type { ModeDefinition } from './modes/types.js'
 import type { EffectOutput, GeneratorCostOutput, GeneratorRefundOutput } from './effects/index.js'
 // Importing from the effects barrel ensures seed effects (incl. `generatorCost`)
 // are registered whenever cost factors are collected.
-import { ALL_GENERATORS_ID, forEachHeldEffectOutput } from './effects/index.js'
+import { forEachHeldEffectOutput } from './effects/index.js'
+import { ALL_GENERATORS_FIELD } from './modifiers/types.js'
 import type { CostFactors } from './cost.js'
 import {
   applyCostFactors,
@@ -237,7 +238,7 @@ function isRefundOutput(out: EffectOutput): out is GeneratorRefundOutput {
 
 /**
  * The share of `generatorId`'s price this player's sale refunds: the mode's base
- * rate plus every held `generatorRefund` naming that generator or `'all'` (each
+ * rate plus every held `generatorRefund` naming that generator or `'allGenerators'` (each
  * `add × owned`), capped at the mode's `sellRefund.max`. Without a
  * `sellRefund`, the max is the base rate, so nothing raises it (boot rejects a
  * `generatorRefund` in such a mode).
@@ -251,7 +252,7 @@ export function getGeneratorRefundRate(
   let rate = base
   forEachHeldEffectOutput(state, mode, 'generatorRefund', (o, owned) => {
     if (!isRefundOutput(o)) return
-    if (o.generator === ALL_GENERATORS_ID || o.generator === generatorId) rate += o.add * owned
+    if (o.generator === ALL_GENERATORS_FIELD || o.generator === generatorId) rate += o.add * owned
   })
   return Math.min(rate, mode.sellRefund?.max ?? base)
 }

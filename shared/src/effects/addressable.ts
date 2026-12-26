@@ -215,12 +215,6 @@ export function enemyDebuffTargets(mode: ModeDefinition): AddressableField[] {
 export const ALL_UPGRADES_TARGET = 'upgrades'
 /** Target naming *every* generator the victim might buy. */
 export const ALL_GENERATORS_TARGET = 'generators'
-/**
- * The `generator` value of `generatorRefund` and `sellSurge` that names every
- * generator, so the param is always set and a tree file says "all" outright.
- * `validateModeDefinition` rejects a generator with this id.
- */
-export const ALL_GENERATORS_ID = 'all'
 /** Target naming every upgrade *and* every generator. */
 export const ALL_PURCHASES_TARGET = 'purchases'
 /** Namespace prefix for a single-upgrade target (e.g. `upgrade:u3`). */

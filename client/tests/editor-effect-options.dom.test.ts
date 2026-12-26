@@ -239,10 +239,10 @@ describe('effects editor — generatorLimit generator picker', () => {
   })
 })
 
-describe('effects editor — generator picker with "all"', () => {
-  // `generatorRefund`'s `generator` is required: a generator id, or `'all'` for
-  // every generator, offered first as "All generators".
-  it('offers All generators first, as a required field, and saves "all"', () => {
+describe('effects editor — generator picker with "allGenerators"', () => {
+  // `generatorRefund`'s `generator` is required: a generator id, or
+  // `'allGenerators'` for every generator, offered first as "All generators".
+  it('offers All generators first, as a required field, and saves "allGenerators"', () => {
     const {
       attackSelect: generatorSelect,
       saved,
@@ -254,23 +254,23 @@ describe('effects editor — generator picker with "all"', () => {
     })
     const select = generatorSelect()
     expect(labels()[0]).toBe('generator')
-    expect(select.options[0].value).toBe('all')
+    expect(select.options[0].value).toBe('allGenerators')
     expect(select.options[0].textContent).toBe('All generators')
     expect(select.value).toBe('g0')
 
-    select.value = 'all'
+    select.value = 'allGenerators'
     select.dispatchEvent(new Event('change'))
-    expect(saved()).toEqual({ type: 'generatorRefund', generator: 'all', add: 0.1 })
+    expect(saved()).toEqual({ type: 'generatorRefund', generator: 'allGenerators', add: 0.1 })
   })
 
-  it('offers no "all" where an effect needs one generator', () => {
+  it('offers no "allGenerators" where an effect needs one generator', () => {
     const { attackSelect: generatorSelect } = mount(testTree(), {
       type: 'generatorCost',
       generator: 'g0',
       costFactor: 0.9,
     })
     const values = [...generatorSelect().options].map((o) => o.value)
-    expect(values).not.toContain('all')
+    expect(values).not.toContain('allGenerators')
     expect(values).not.toContain('')
   })
 })

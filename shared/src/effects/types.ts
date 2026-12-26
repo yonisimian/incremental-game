@@ -46,11 +46,11 @@ export interface GeneratorCostOutput {
  * Raises the share of a generator's price a sale refunds. Emitted by the
  * `generatorRefund` effect and consumed by `getGeneratorRefundRate`, which adds
  * `add × owned` to the mode's base rate for `generator` (every generator when
- * it is `'all'`) and caps the total at the mode's `sellRefund.max`.
+ * it is `'allGenerators'`) and caps the total at the mode's `sellRefund.max`.
  */
 export interface GeneratorRefundOutput {
   readonly kind: 'generatorRefund'
-  /** The generator whose refund rises, or `'all'` for every generator. */
+  /** The generator whose refund rises, or `'allGenerators'` for every generator. */
   readonly generator: string
   /** Percentage points added to the refund rate per level (`0.1` = +10%). */
   readonly add: number

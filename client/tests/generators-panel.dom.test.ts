@@ -279,7 +279,7 @@ describe('generators panel — refund rate', () => {
               ...u,
               effects: [
                 ...(u.effects ?? []),
-                { type: 'generatorRefund', generator: 'all', add: 0.2 },
+                { type: 'generatorRefund', generator: 'allGenerators', add: 0.2 },
               ],
             }
           : u,

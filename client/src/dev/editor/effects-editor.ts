@@ -9,7 +9,7 @@
 
 import {
   addressableSourcesFor,
-  ALL_GENERATORS_ID,
+  ALL_GENERATORS_FIELD,
   addressableTargetsFor,
   ATTACK_STATS,
   attackStatOpsFor,
@@ -209,13 +209,13 @@ export function effectFieldOptions(
   ) {
     return tree.generators.map((g) => g.id)
   }
-  // These two may also name every generator at once, as `'all'`.
+  // These two may also name every generator at once, as `'allGenerators'`.
   if (
     (effectType === 'generatorRefund' || effectType === 'sellSurge') &&
     fieldKey === 'generator'
   ) {
     return [
-      { value: ALL_GENERATORS_ID, label: 'All generators' },
+      { value: ALL_GENERATORS_FIELD, label: 'All generators' },
       ...tree.generators.map((g) => ({ value: g.id, label: g.id })),
     ]
   }

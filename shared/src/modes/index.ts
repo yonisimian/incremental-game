@@ -54,7 +54,6 @@ import {
 } from '../effects/index.js'
 import {
   addressableSources,
-  ALL_GENERATORS_ID,
   addressableTargets,
   ENEMY_STAT_SCORE_KEY,
   enemyDebuffTargets,
@@ -449,7 +448,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       const target = ref.generator
       if (typeof target !== 'string') continue
       if (
-        target === ALL_GENERATORS_ID &&
+        target === ALL_GENERATORS_FIELD &&
         (ref.type === 'generatorRefund' || ref.type === 'sellSurge')
       )
         continue
@@ -490,13 +489,6 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         `[${id}] generator '${g.id}' has limit ${g.limit} — it must be a positive whole number of copies`,
       )
   }
-
-  // `generatorRefund` and `sellSurge` name every generator as `'all'`, so a
-  // generator with that id would be unreachable by name.
-  if (def.generators.some((g) => g.id === ALL_GENERATORS_ID))
-    throw new Error(
-      `[${id}] generator id '${ALL_GENERATORS_ID}' is reserved for "every generator"; rename it`,
-    )
 
   // A generator id equal to a resource key would make `sales:refunded:<x>`
   // ambiguous (one resource's refunds, or one generator's), and the target

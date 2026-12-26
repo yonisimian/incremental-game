@@ -31,7 +31,7 @@ const flat = (id: string): GeneratorDefinition => ({
 /** +1 click income per sale of any generator, 10 s each, at most 3. */
 const CLICK_SURGE: EffectRef = {
   type: 'sellSurge',
-  generator: 'all',
+  generator: 'allGenerators',
   field: 'clickIncome',
   stage: 'additive',
   perSold: 1,

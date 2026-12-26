@@ -14,12 +14,11 @@
  * and {@link activeSellSurges}, which the UI reads to show what is running.
  */
 
-import { ALL_GENERATORS_ID } from './effects/addressable.js'
 import { forEachHeldEffectSource, prepareEffect } from './effects/registry.js'
 import type { SellSurgeParams } from './effects/seed/sell-surge.js'
 import { readGameSec, readSellTimes } from './game-clock.js'
 import { bonusModifier } from './modifiers/pipeline.js'
-import type { Modifier } from './modifiers/types.js'
+import { ALL_GENERATORS_FIELD, type Modifier } from './modifiers/types.js'
 import type { ModeDefinition } from './modes/types.js'
 import type { PlayerState } from './types.js'
 
@@ -33,7 +32,7 @@ export interface SellSurgeStacks {
 
 /**
  * The open windows of a surge: sales of `generator` (every generator when it
- * is `'all'`) at game second `t` with `now < t + durationSec`, newest `maxStacks`
+ * is `'allGenerators'`) at game second `t` with `now < t + durationSec`, newest `maxStacks`
  * of them. `null` when none is open.
  */
 export function sellSurgeStacks(
@@ -42,7 +41,8 @@ export function sellSurgeStacks(
   p: Pick<SellSurgeParams, 'generator' | 'durationSec' | 'maxStacks'>,
 ): SellSurgeStacks | null {
   const now = readGameSec(state)
-  const ids = p.generator === ALL_GENERATORS_ID ? mode.generators.map((g) => g.id) : [p.generator]
+  const ids =
+    p.generator === ALL_GENERATORS_FIELD ? mode.generators.map((g) => g.id) : [p.generator]
   const open = ids
     .flatMap((id) => readSellTimes(state, id))
     .filter((t) => now < t + p.durationSec)

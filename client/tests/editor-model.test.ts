@@ -757,9 +757,10 @@ describe('generators', () => {
     expect(renameGenerator(tree, tree.generators[0].id, tree.resources[0])).toBe(false)
   })
 
-  it('renameGenerator rejects the reserved id "all"', () => {
+  it('renameGenerator rejects an aggregate-target sentinel', () => {
     const tree = testTree()
-    expect(renameGenerator(tree, tree.generators[0].id, 'all')).toBe(false)
+    expect(renameGenerator(tree, tree.generators[0].id, 'allGenerators')).toBe(false)
+    expect(renameGenerator(tree, tree.generators[0].id, 'allResources')).toBe(false)
   })
 
   it('renameGenerator rewrites sales sources, which block removal', () => {
