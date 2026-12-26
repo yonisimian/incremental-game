@@ -29,7 +29,7 @@ r rate     = (base layer + Σ generators + global.add) × (1 + global.inc) × gl
 click      = own.add × (1 + own.inc) × own.mult × incoming.mult + incoming.add
 ```
 
-**Code only.** No authored data changes: the tree keeps its `multiplicative` upgrades, and moving g2-mf and similar upgrades to `increased` is a later balance pass.
+**One upgrade moved.** g2-mf (⚙️ Efficient Brewers, on g1) goes from `multiplicative 1.1` to `increased 0.1`: +10% per level, summed, so 10 levels give ×2.0 instead of ×2.59. The tree's other `multiplicative` upgrades are unchanged, and moving them is a later balance pass.
 
 ### Out of scope: debuffs
 
@@ -90,4 +90,4 @@ The highlight factor stays multiplicative-only, as boot validation already enfor
 ## Open questions
 
 - **Name:** `increased` is used here, with fractional values. If it reads poorly in the editor, the rename is one string.
-- **Rebalance:** which tree upgrades move to `increased` (g2-mf and the other per-level ×-bonuses are the obvious candidates). That's a follow-up branch.
+- **Rebalance:** which other tree upgrades move to `increased` (the remaining per-level ×-bonuses are the obvious candidates). That's a follow-up branch.
