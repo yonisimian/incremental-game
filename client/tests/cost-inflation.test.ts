@@ -167,7 +167,7 @@ describe('generator card', () => {
   const g0 = modeDef.generators[0]
   const costIcon = getResourceIcon(flavor, generatorCostCurrency(g0))
   const basePrice = getGeneratorCost(g0, 0)
-  const baseRefund = getGeneratorSellRefund(g0, 1, 1)
+  const baseRefund = getGeneratorSellRefund(g0, 1, 0.5, 1)
 
   /** The upgrade whose `generatorUnlock` effect gates `g0`. */
   const unlockId = modeDef.upgrades.find((u) =>

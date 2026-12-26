@@ -1756,8 +1756,8 @@ describe('game.ts', () => {
       enterIdlerPlaying(game)
       game.handleServerMessage(snapshot())
       const shared = await import('@game/shared')
-      const full = shared.getGeneratorSellRefund(g0, 3, 1)
-      const cut = shared.getGeneratorSellRefund(g0, 3, 0.5)
+      const full = shared.getGeneratorSellRefund(g0, 3, 0.5, 1)
+      const cut = shared.getGeneratorSellRefund(g0, 3, 0.5, 0.5)
       expect(cut).toBeLessThan(full)
 
       // The card quotes the cut refund, marked down.
@@ -1787,7 +1787,9 @@ describe('game.ts', () => {
       game.handleServerMessage(snapshot(0))
       const shared = await import('@game/shared')
       expect(game.getState().player.generators.g0).toBe(2)
-      expect(game.getState().player.resources.r1).toBe(shared.getGeneratorSellRefund(g0, 3, 0.5))
+      expect(game.getState().player.resources.r1).toBe(
+        shared.getGeneratorSellRefund(g0, 3, 0.5, 0.5),
+      )
     })
   })
 

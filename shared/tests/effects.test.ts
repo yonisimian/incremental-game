@@ -83,6 +83,7 @@ describe('effect registry', () => {
       'enemyRefundModifier',
       'generatorCost',
       'generatorLimit',
+      'generatorRefund',
       'generatorUnlock',
       'highlightMultiplier',
       'highlightSurge',

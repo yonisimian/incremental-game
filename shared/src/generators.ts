@@ -1,6 +1,6 @@
 import type { CostEntry, GeneratorDefinition, PlayerState } from './types.js'
 import type { ModeDefinition } from './modes/types.js'
-import type { EffectOutput, GeneratorCostOutput } from './effects/index.js'
+import type { EffectOutput, GeneratorCostOutput, GeneratorRefundOutput } from './effects/index.js'
 // Importing from the effects barrel ensures seed effects (incl. `generatorCost`)
 // are registered whenever cost factors are collected.
 import { forEachHeldEffectOutput } from './effects/index.js'
@@ -197,19 +197,52 @@ export function getGeneratorBulkCost(
  * buy, turning the attack into a gift and opening a sell/re-buy money pump. The
  * enemy inflates what you *pay*, not what your assets are worth.
  *
- * `refundFactor` is the one enemy effect a refund *does* take: the cut an
- * opponent's `enemyRefundModifier` attacks inflict, read off the seller's state
- * with {@link incomingRefundFactor} (`1` when none). Required, like `purpose`
- * on {@link resolveGeneratorDef}, so a new refund site can't quote the uncut
- * figure while the sell credits the cut one.
+ * `rate` is the share of the price refunded, the player's own
+ * {@link getGeneratorRefundRate}. `refundFactor` is the one enemy effect a
+ * refund *does* take: the cut an opponent's `enemyRefundModifier` attacks
+ * inflict, read off the seller's state with {@link incomingRefundFactor} (`1`
+ * when none). Both required, like `purpose` on {@link resolveGeneratorDef}, so
+ * a new refund site can't quote one figure while the sell credits another.
  */
 export function getGeneratorSellRefund(
   def: GeneratorDefinition,
   owned: number,
+  rate: number,
   refundFactor: number,
 ): number {
   if (owned <= 0) return 0
-  return Math.floor(getGeneratorCost(def, owned - 1) * GENERATOR_SELL_REFUND_RATE * refundFactor)
+  return Math.floor(getGeneratorCost(def, owned - 1) * rate * refundFactor)
+}
+
+/** The mode's refund rate before any upgrade (`sellRefund.rate`, or the default). */
+export function baseGeneratorRefundRate(mode: ModeDefinition): number {
+  return mode.sellRefund?.rate ?? GENERATOR_SELL_REFUND_RATE
+}
+
+/** Whether an effect output raises a generator refund. */
+function isRefundOutput(out: EffectOutput): out is GeneratorRefundOutput {
+  return 'kind' in out && out.kind === 'generatorRefund'
+}
+
+/**
+ * The share of `generatorId`'s price this player's sale refunds: the mode's base
+ * rate plus every held `generatorRefund` naming that generator or none (each
+ * `add × owned`), capped at the mode's `sellRefund.max`. Without a
+ * `sellRefund`, the max is the base rate, so nothing raises it (boot rejects a
+ * `generatorRefund` in such a mode).
+ */
+export function getGeneratorRefundRate(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+  generatorId: string,
+): number {
+  const base = baseGeneratorRefundRate(mode)
+  let rate = base
+  forEachHeldEffectOutput(state, mode, 'generatorRefund', (o, owned) => {
+    if (!isRefundOutput(o)) return
+    if (o.generator === undefined || o.generator === generatorId) rate += o.add * owned
+  })
+  return Math.min(rate, mode.sellRefund?.max ?? base)
 }
 
 /**
@@ -230,8 +263,9 @@ export function canSellGenerator(state: Readonly<PlayerState>, def: GeneratorDef
  * Decrement the owned count, credit the refund and count the sale in
  * `state.generatorSales`. Mirrors `applyGeneratorPurchase`: resolves cost
  * factors itself and credits `state.resources` only — never `state.score`.
- * Resolves at `'sell'` so the refund ignores enemy inflation, but applies the
- * enemy's refund cut (see {@link getGeneratorSellRefund}).
+ * Resolves at `'sell'` so the refund ignores enemy inflation, refunds at the
+ * player's own {@link getGeneratorRefundRate}, and applies the enemy's refund
+ * cut (see {@link getGeneratorSellRefund}).
  */
 export function applyGeneratorSell(
   state: PlayerState,
@@ -243,7 +277,12 @@ export function applyGeneratorSell(
   const effectiveDef = resolveGeneratorDef(def, state, mode, 'sell')
   const owned = state.generators[def.id] ?? 0
   if (owned <= 0) return
-  const refund = getGeneratorSellRefund(effectiveDef, owned, incomingRefundFactor(state))
+  const refund = getGeneratorSellRefund(
+    effectiveDef,
+    owned,
+    getGeneratorRefundRate(state, mode, def.id),
+    incomingRefundFactor(state),
+  )
   const currency = generatorCostCurrency(def)
   state.resources[currency] = (state.resources[currency] ?? 0) + refund
   state.generators[def.id] = owned - 1

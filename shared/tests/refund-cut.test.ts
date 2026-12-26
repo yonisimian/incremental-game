@@ -218,10 +218,10 @@ describe('refund under a cut', () => {
 
   it('multiplies the usual half refund, floored', () => {
     // Last of three copies costs 400; the usual refund is 200.
-    expect(getGeneratorSellRefund(G0, 3, 1)).toBe(200)
-    expect(getGeneratorSellRefund(G0, 3, 0.5)).toBe(100)
-    expect(getGeneratorSellRefund(G0, 1, 0.33)).toBe(16) // 100 × 0.5 × 0.33 = 16.5
-    expect(getGeneratorSellRefund(G0, 0, 0.5)).toBe(0)
+    expect(getGeneratorSellRefund(G0, 3, 0.5, 1)).toBe(200)
+    expect(getGeneratorSellRefund(G0, 3, 0.5, 0.5)).toBe(100)
+    expect(getGeneratorSellRefund(G0, 1, 0.5, 0.33)).toBe(16) // 100 × 0.5 × 0.33 = 16.5
+    expect(getGeneratorSellRefund(G0, 0, 0.5, 0.5)).toBe(0)
   })
 
   it('credits the cut refund on a sell, and the full one without the attack', () => {

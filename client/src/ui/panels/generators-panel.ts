@@ -18,6 +18,8 @@ import {
   generatorCostCurrency,
   getGeneratorCost,
   getGeneratorBulkCost,
+  baseGeneratorRefundRate,
+  getGeneratorRefundRate,
   getGeneratorSellRefund,
   incomingRefundFactor,
   getMaxAffordableGeneratorCount,
@@ -66,9 +68,10 @@ export interface GeneratorCardNums {
    */
   readonly costMarker?: string
   /**
-   * The marker for a sell refund an opponent's attack is cutting (`⬇`, see
-   * `costChangeMarker`), so a refund below the usual half reads as an attack
-   * rather than a bug. Defaults to none.
+   * The marker for a sell refund off the mode's base rate (see
+   * `costChangeMarker`): `⬆` for a refund upgrade, `⬇` for an opponent's attack
+   * cutting it, so a refund off the usual share reads as one of those rather
+   * than a bug. Defaults to none.
    */
   readonly refundMarker?: string
   /**
@@ -288,10 +291,20 @@ function cardEntries(state: Readonly<GameState>, modeDef: ModeDefinition): CardE
       // figure shown is the one `applyGeneratorSell` actually credits — an
       // inflated refund would let a strong attack be sold back at a profit. The
       // enemy's refund cut is the one attack a refund does take, so it is
-      // applied here exactly as the sell applies it, and marked.
+      // applied here exactly as the sell applies it, at the player's own refund
+      // rate. Marked against the mode's base rate uncut: up for a refund
+      // upgrade, down for an attack's cut.
       const sellDef = resolveGeneratorDef(def, state.player, modeDef, 'sell')
-      const sellRefund = getGeneratorSellRefund(sellDef, owned, incomingRefundFactor(state.player))
-      const refundMarker = costChangeMarker(sellRefund, getGeneratorSellRefund(sellDef, owned, 1))
+      const sellRefund = getGeneratorSellRefund(
+        sellDef,
+        owned,
+        getGeneratorRefundRate(state.player, modeDef, def.id),
+        incomingRefundFactor(state.player),
+      )
+      const refundMarker = costChangeMarker(
+        sellRefund,
+        getGeneratorSellRefund(sellDef, owned, baseGeneratorRefundRate(modeDef), 1),
+      )
       const canSell = canSellGenerator(state.player, effectiveDef)
       // Marked only when the factors in force actually moved this price off the
       // player's own-factor one (which is what `'sell'` resolves): up for an

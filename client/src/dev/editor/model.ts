@@ -1029,6 +1029,7 @@ const GENERATOR_PARAM_EFFECTS: ReadonlySet<string> = new Set([
   'generatorCost',
   'generatorUnlock',
   'generatorLimit',
+  'generatorRefund',
   'stealGenerator',
 ])
 

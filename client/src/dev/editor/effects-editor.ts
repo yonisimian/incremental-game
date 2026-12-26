@@ -203,7 +203,9 @@ export function effectFieldOptions(
     ).map((f) => ({ value: f.key, label: f.label }))
   }
   if (
-    (effectType === 'generatorCost' || effectType === 'generatorUnlock') &&
+    (effectType === 'generatorCost' ||
+      effectType === 'generatorUnlock' ||
+      effectType === 'generatorRefund') &&
     fieldKey === 'generator'
   ) {
     return tree.generators.map((g) => g.id)
@@ -692,6 +694,7 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
       'generatorCost',
       'generatorUnlock',
       'generatorLimit',
+      'generatorRefund',
       'lowerTierBoost',
       'dominantGenerator',
       'balancedGenerators',

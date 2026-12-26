@@ -126,6 +126,21 @@ export interface CategoryDefinition {
 
 // ─── Mode Definition ─────────────────────────────────────────────────
 
+/**
+ * A mode's generator sell refund: the share of a copy's price a sale pays back
+ * (`rate`), and the most `generatorRefund` effects may raise it to (`max`).
+ * Both in `(0, 1)` with `rate ≤ max`. The cap must stay below 1, and below the
+ * deepest buy discount a pact can grant: a sold copy is rebought at the price
+ * its refund is based on, so a refund at or above what a rebuy costs prints
+ * money.
+ */
+interface SellRefundSettings {
+  /** Share of a copy's price a sale refunds before any upgrade (`0.5` = half). */
+  readonly rate: number
+  /** The most upgrades may raise the refund to. */
+  readonly max: number
+}
+
 /** Full definition of a game mode — replaces ModeConfig. */
 export interface ModeDefinition {
   /** Resource keys this mode uses (e.g., ['r0'] or ['r0', 'r1']). */
@@ -152,6 +167,11 @@ export interface ModeDefinition {
   readonly initialMeta: Readonly<Record<string, unknown>>
   /** Generator buildings available in this mode (may be empty). */
   readonly generators: readonly GeneratorDefinition[]
+  /**
+   * How much of a generator's price a sale refunds (see {@link SellRefundSettings}).
+   * Absent = `GENERATOR_SELL_REFUND_RATE`, with nothing able to raise it.
+   */
+  readonly sellRefund?: SellRefundSettings
   /** Attacks available in this mode (may be empty). Unlock-gated; see `attacks.ts`. */
   readonly attacks: readonly AttackDefinition[]
   /** Pacts available in this mode (may be empty). Unlock-gated; see `pacts.ts`. */

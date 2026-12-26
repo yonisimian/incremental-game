@@ -405,8 +405,18 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   if (def.highlightEnabled && !('highlight' in def.initialMeta))
     throw new Error(`[${id}] highlightEnabled is true but initialMeta has no 'highlight' key`)
 
+  // The sell refund must stay below a rebuy's price (see `SellRefundSettings`).
+  // The schema bounds a tree file; this covers a mode built in code too.
+  if (def.sellRefund) {
+    const { rate, max } = def.sellRefund
+    if (!(rate > 0 && rate <= max && max < 1))
+      throw new Error(
+        `[${id}] sellRefund needs 0 < rate ≤ max < 1 (has rate ${rate}, max ${max}): a refund at or above the price lets a sell and rebuy make money`,
+      )
+  }
+
   // Referential integrity for generator-targeting effects: `generatorCost`,
-  // `generatorUnlock` and `generatorLimit` all name a generator by id (the
+  // `generatorUnlock`, `generatorLimit` and `generatorRefund` all name a generator by id (the
   // generic effect schema only checks it's a string), so a typo would otherwise
   // be silently ignored at runtime. These are the effects that point at another
   // mechanic, so the check is targeted by type.
@@ -421,9 +431,19 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       if (
         ref.type !== 'generatorCost' &&
         ref.type !== 'generatorUnlock' &&
-        ref.type !== 'generatorLimit'
+        ref.type !== 'generatorLimit' &&
+        ref.type !== 'generatorRefund'
       )
         continue
+      // A refund raise with no room under the cap would be bought and do
+      // nothing, the `generatorLimit` reasoning below.
+      if (
+        ref.type === 'generatorRefund' &&
+        (def.sellRefund?.max ?? 0) <= (def.sellRefund?.rate ?? 1)
+      )
+        throw new Error(
+          `[${id}] ${where} generatorRefund has no room to raise the refund: set the mode's sellRefund.max above its rate`,
+        )
       const target = ref.generator
       if (typeof target !== 'string') continue
       const gen = generatorsById.get(target)
