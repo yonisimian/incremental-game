@@ -73,9 +73,11 @@ Additive percentage points, not a multiplier: "+10% refund" reads the same on th
 
 ### Collector and cap
 
-`collectGeneratorRefundRate(state, mode, generatorId)` in [generators.ts](../../../shared/src/generators.ts): `GENERATOR_SELL_REFUND_RATE` + the sum of held `generatorRefund` outputs naming that generator or none, clamped to `GENERATOR_SELL_REFUND_MAX` (new, in [game-config.ts](../../../shared/src/game-config.ts)). Walks `forEachHeldEffectSource`, so the effect may also sit on a perk (`hosts: ['upgrade', 'perk']`).
+The refund settings move into the tree: an optional mode-level `sellRefund: { rate, max }` (idler: `{ rate: 0.5, max: 0.8 }`). Absent, the rate is `GENERATOR_SELL_REFUND_RATE` and the max equals it, and boot validation rejects a `generatorRefund` effect in a mode whose max leaves it no room (the `generatorLimit` reasoning: an upgrade that can never do anything is an authoring error). Optional, so the tree `version` does not change.
 
-**The cap is a hard requirement, not a tuning knob.** A sold copy is rebought at exactly the price its refund is based on (see the money-pump analysis in [sell generators](../done/26-sell-generators.md)), so a rate ≥ 100% prints money. Pacts can discount what you pay without touching the refund, so the safe ceiling sits below `100% × the deepest buy discount`. Proposed `GENERATOR_SELL_REFUND_MAX = 0.8`, below any pact discount in idler today.
+`getGeneratorRefundRate(state, mode, generatorId)` in [generators.ts](../../../shared/src/generators.ts): the mode's `rate` + the sum of held `generatorRefund` outputs naming that generator or none, clamped to the mode's `max`. Walks `forEachHeldEffectSource`, so the effect may also sit on a perk (`hosts: ['upgrade', 'perk']`).
+
+**The cap is a hard requirement, not a tuning knob.** A sold copy is rebought at exactly the price its refund is based on (see the money-pump analysis in [sell generators](../done/26-sell-generators.md)), so a rate ≥ 100% prints money. Pacts can discount what you pay without touching the refund, so the safe ceiling sits below `100% × the deepest buy discount`. Idler sets `max: 0.8`, below any pact discount in idler today, and boot validation rejects a `max` of 1 or more.
 
 ### Wiring
 
@@ -155,14 +157,14 @@ The new upgrades go into [idler.json](../../../shared/trees/idler.json) through 
 
 - **New state:** `meta.sellTimes` (part 2 only). Justified: a timed bonus needs event times, and `generatorSales` keeps none. Pruned, so bounded by `maxStacks`.
 - **New effects:** `generatorRefund`, `sellSurge`. Parts 3 and 4 add no effect, only catalog keys.
-- **New constant:** `GENERATOR_SELL_REFUND_MAX`.
+- **New tree field:** `sellRefund` (optional).
 - **Signature changes:** `readSourceValue` gains `mode`; `addressableSourcesFor` gains generator ids; `getGeneratorSellRefund` gains `rate`. All internal, few call sites.
 - Not doing: a generic "event timeline" for every action kind, a refund-rate source for `relativeModifier`, sell bonuses that pay in score (a refund never touches score; that invariant from [sell generators](../done/26-sell-generators.md) stands).
 
-## Open questions
+## Decisions
 
-1. **Surge timing:** each sale its own window (proposed), or one shared window that every sale restarts, with the stack growing?
-2. **Refund cap:** is 80% right, and should the cap be per mode (a tree field) instead of a global constant? A deeper pact discount added later would reopen the pump, so either a boot check ties the two together or the cap's doc comment warns about it.
-3. **Generator steals:** a generator taken by an enemy attack is not a sale and counts toward nothing here. Should any of these upgrades also fire on losing a generator to an attack?
-4. **Bot:** should [bot.ts](../../../server/src/bot.ts) learn to sell for these bonuses, or stay a non-seller for now?
-5. **Steps or smooth?** `relativeModifier` is linear, so "+1% per 100 ale refunded" pays 0.01% per ale, not a full 1% at each 100. A stepped version is the [Enhance Relative Modifier](../../trello/editor/enhance-relative-modifier.md) card (a step size on the effect). Smooth is fine for parts 3 and 4; if steps are wanted, do that card first.
+1. **Surge timing:** each sale opens its own window.
+2. **Refund cap:** set in the tree (`sellRefund.max`), not a global constant.
+3. **Generator steals:** don't count. Only sales feed these upgrades.
+4. **Bot:** teach it to sell only if that's easy.
+5. **Steps or smooth:** smooth for now. Steps stay on the [Enhance Relative Modifier](../../trello/editor/enhance-relative-modifier.md) card.
