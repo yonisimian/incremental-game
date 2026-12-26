@@ -1614,6 +1614,8 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
     generators: { ...s.generators },
     // A replayed generator buy must be priced from the server's anchored curve.
     ...(s.generatorCostBases ? { generatorCostBases: { ...s.generatorCostBases } } : {}),
+    // A replayed sell adds to the server's tally.
+    ...(s.generatorSales ? { generatorSales: { ...s.generatorSales } } : {}),
     pendingAttacks: [...s.pendingAttacks],
     // Carried through reconciliation: a re-applied optimistic purchase must be
     // priced with the same inflation the server charged (entries are readonly,

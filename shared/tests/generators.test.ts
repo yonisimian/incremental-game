@@ -13,6 +13,7 @@ import {
   collectGeneratorCostFactors,
   applyGeneratorCostFactors,
   resolveGeneratorDef,
+  getGeneratorSalesTotals,
 } from '../src/generators.js'
 import type { GeneratorDefinition, PlayerState, UpgradeDefinition } from '../src/types.js'
 import { MAX_RESOURCE } from '../src/game-config.js'
@@ -314,6 +315,68 @@ describe('applyGeneratorSell', () => {
     expect(state.resources.r0).toBe(10)
     expect(state.generators.g0).toBe(1)
     expect(state.score).toBe(100)
+  })
+
+  it('counts each sold copy and its refund per generator', () => {
+    const g0 = makeDef({ id: 'g0', baseCost: 10, costScaling: 2 })
+    const g1 = makeDef({ id: 'g1', baseCost: 4, costScaling: 1 })
+    const mode = makeMode([g0, g1])
+    const state = makeState({ resources: { r0: 0 }, generators: { g0: 2, g1: 1 } })
+
+    expect(state.generatorSales).toBeUndefined()
+    applyGeneratorSell(state, 'g0', mode) // floor(20 * 0.5) = 10
+    applyGeneratorSell(state, 'g0', mode) // floor(10 * 0.5) = 5
+    applyGeneratorSell(state, 'g1', mode) // floor(4 * 0.5) = 2
+
+    expect(state.generatorSales).toEqual({
+      g0: { sold: 2, refunded: 15 },
+      g1: { sold: 1, refunded: 2 },
+    })
+  })
+
+  it('counts nothing when there is no copy to sell', () => {
+    const mode = makeMode([makeDef()])
+    const state = makeState({ generators: { g0: 0 } })
+
+    applyGeneratorSell(state, 'g0', mode)
+
+    expect(state.generatorSales).toBeUndefined()
+  })
+
+  it('replaces the sales entry rather than mutating it', () => {
+    const mode = makeMode([makeDef({ baseCost: 10, costScaling: 1 })])
+    const state = makeState({ generators: { g0: 2 } })
+    applyGeneratorSell(state, 'g0', mode)
+    const before = state.generatorSales?.g0
+
+    applyGeneratorSell(state, 'g0', mode)
+
+    expect(before).toEqual({ sold: 1, refunded: 5 })
+    expect(state.generatorSales?.g0).toEqual({ sold: 2, refunded: 10 })
+  })
+})
+
+describe('getGeneratorSalesTotals', () => {
+  it('is empty before anything is sold', () => {
+    const mode = makeMode([makeDef()])
+    expect(getGeneratorSalesTotals(makeState(), mode)).toEqual({ sold: 0, refunded: {} })
+  })
+
+  it('sums copies sold and keeps refunds apart by currency', () => {
+    const mode = makeMode([
+      makeDef({ id: 'g0', costCurrency: 'r0' }),
+      makeDef({ id: 'g1', costCurrency: 'r1' }),
+      makeDef({ id: 'g2', costCurrency: 'r1' }),
+    ])
+    const state = makeState({
+      generatorSales: {
+        g0: { sold: 3, refunded: 30 },
+        g1: { sold: 1, refunded: 7 },
+        g2: { sold: 2, refunded: 11 },
+      },
+    })
+
+    expect(getGeneratorSalesTotals(state, mode)).toEqual({ sold: 6, refunded: { r0: 30, r1: 18 } })
   })
 })
 

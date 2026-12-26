@@ -298,6 +298,14 @@ export interface PactDefinition {
   readonly slotCost?: number
 }
 
+/** One generator's sells this round (`PlayerState.generatorSales`). */
+export interface GeneratorSales {
+  /** Copies sold. */
+  readonly sold: number
+  /** Total refunded for them, in the generator's cost currency. */
+  readonly refunded: number
+}
+
 /** Full state of a single player within a match. */
 export interface PlayerState {
   /** Total score. */
@@ -315,6 +323,8 @@ export interface PlayerState {
    * repricing copies already bought. Absent (the default) = the authored base.
    */
   generatorCostBases?: Record<string, number>
+  /** This round's sells by generator ID, written by `applyGeneratorSell`. Absent until the first sell. */
+  generatorSales?: Record<string, GeneratorSales>
   /** Active attacks that have been paid for and are waiting out their preparation. */
   pendingAttacks: PendingAttack[]
   /**

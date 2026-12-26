@@ -315,3 +315,32 @@ describe('data panel — pacts section', () => {
     expect(el.querySelector('#data-pact-autoclicks')?.textContent).toBe('+2.5/s')
   })
 })
+
+describe('data panel — sales', () => {
+  it('hides the section until something is sold', () => {
+    const el = render(makeIdlerState())
+    expect(sectionOf(el, 'data-sales').style.display).toBe('none')
+  })
+
+  it('shows copies sold and refunds per currency, with a row per generator', () => {
+    // g0 and g2 are paid in r1, g3 in r0 (see shared/trees/idler.json).
+    const el = render(
+      withUpgrades({}, 0, {
+        generatorSales: {
+          g0: { sold: 2, refunded: 11 },
+          g2: { sold: 1, refunded: 25 },
+          g3: { sold: 1, refunded: 300 },
+        },
+      }),
+    )
+    expect(sectionOf(el, 'data-sales').style.display).toBe('')
+    expect(el.querySelector('#data-sales-sold')!.textContent).toBe('4')
+    expect(el.querySelector('#data-sales-refunded-r0')!.textContent).toBe('300')
+    expect(el.querySelector('#data-sales-refunded-r1')!.textContent).toBe('36')
+
+    const rows = el.querySelectorAll<HTMLElement>('#data-sales-list .data-item')
+    expect(rows).toHaveLength(3)
+    expect(rows[0].querySelector('.data-item-status')!.textContent).toBe('×2 sold')
+    expect(rows[0].querySelector('.data-item-detail')!.textContent).toContain('+11')
+  })
+})

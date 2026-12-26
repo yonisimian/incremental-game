@@ -1654,6 +1654,38 @@ describe('game.ts', () => {
     })
   })
 
+  // ── Idler: sell data ───────────────────────────────────────────────
+
+  describe('idler sell data', () => {
+    it('replays an unacked sell onto the server tally without counting it twice', () => {
+      enterIdlerPlaying(game)
+      const server = makeStateUpdate({
+        ackSeq: 0,
+        player: {
+          score: 0,
+          resources: { r0: 0, r1: 0 },
+          upgrades: { ...defaultUpgrades },
+          generators: { g0: 3 },
+          generatorSales: { g0: { sold: 1, refunded: 5 } },
+          pendingAttacks: [],
+          meta: { highlight: 'r0', gameSec: 20 },
+        },
+      })
+      game.handleServerMessage(server)
+
+      game.doSellGenerator('g0')
+      const predicted = structuredClone(game.getState().player)
+      expect(predicted.generatorSales?.g0.sold).toBe(2)
+      expect(predicted.generatorSales?.g0.refunded).toBe(5 + predicted.resources.r1)
+
+      // Unacked: the replay re-applies the sell on top of the server's tally,
+      // and must not have mutated the snapshot it was replayed from.
+      game.handleServerMessage(server)
+      expect(game.getState().player.generatorSales).toEqual(predicted.generatorSales)
+      expect(server.player.generatorSales).toEqual({ g0: { sold: 1, refunded: 5 } })
+    })
+  })
+
   // ── Idler: pact discount ───────────────────────────────────────────
 
   describe('idler pact discount', () => {

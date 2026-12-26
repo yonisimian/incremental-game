@@ -64,8 +64,10 @@ import {
   resolveEnemyDebuffs,
   getModeDefinition,
   getModeFlavor,
+  generatorCostCurrency,
   getGeneratorIcon,
   getGeneratorName,
+  getGeneratorSalesTotals,
   getResourceIcon,
   getResourceName,
   getUpgradeName,
@@ -988,6 +990,7 @@ function renderSkeleton(
       ${renderAttacksSection(modeDef, flavor)}
       ${renderPactsSection(modeDef)}
       ${inventory}
+      ${modeDef.generators.length > 0 ? renderSalesSection(modeDef, flavor) : ''}
     </div>
   `
 }
@@ -1105,6 +1108,7 @@ function updateNumbers(state: Readonly<GameState>): void {
 
   updateAttacks(state, modeDef)
   updatePacts(state, modeDef)
+  updateSales(state, modeDef)
 }
 
 /**
@@ -1152,6 +1156,79 @@ function sumCounts(counts: Readonly<Record<string, number>>): number {
   let total = 0
   for (const n of Object.values(counts)) total += n
   return total
+}
+
+// ─── Sales ───────────────────────────────────────────────────────────
+//
+// What this player has sold back this round (`PlayerState.generatorSales`),
+// hidden until the first sell. Refunds are totalled per resource, since
+// generators may be paid in different currencies.
+
+/** The resources any generator is paid in, in mode order. */
+function saleCurrencies(modeDef: ModeDefinition): string[] {
+  const paid = new Set(modeDef.generators.map(generatorCostCurrency))
+  return modeDef.resources.filter((r) => paid.has(r))
+}
+
+/** The 💸 Sales section skeleton (shown by {@link updateSales} once something is sold). */
+function renderSalesSection(modeDef: ModeDefinition, flavor: ModeFlavor): string {
+  const refundRows = saleCurrencies(modeDef)
+    .map(
+      (r) => `
+          <div class="data-stat">
+            <span class="data-stat-label">${getResourceIcon(flavor, r)} ${getResourceName(flavor, r)} refunded</span>
+            <span class="data-stat-value" id="data-sales-refunded-${r}">—</span>
+          </div>`,
+    )
+    .join('')
+  return renderSection(
+    'sales',
+    '💸 Sales',
+    `
+        <div id="data-sales">
+          <div class="data-stat-grid">
+            <div class="data-stat">
+              <span class="data-stat-label">🏭 Generators sold</span>
+              <span class="data-stat-value" id="data-sales-sold">—</span>
+            </div>
+            ${refundRows}
+          </div>
+          <div class="data-item-list" id="data-sales-list"></div>
+        </div>`,
+  )
+}
+
+/** One row per generator sold this round, in mode order. */
+function renderSalesRows(
+  player: Readonly<PlayerState>,
+  modeDef: ModeDefinition,
+  flavor: ModeFlavor,
+): string {
+  return modeDef.generators
+    .map((g) => {
+      const sales = player.generatorSales?.[g.id]
+      if (!sales) return ''
+      const icon = getResourceIcon(flavor, generatorCostCurrency(g))
+      return renderItem(
+        `${getGeneratorIcon(flavor, g.id)} ${getGeneratorName(flavor, g.id)}`,
+        `×${formatNumber(sales.sold)} sold`,
+        [`+${formatNumber(sales.refunded)} ${icon} refunded`],
+      )
+    })
+    .join('')
+}
+
+/** Fill the 💸 Sales section, or hide it while nothing has been sold. */
+function updateSales(state: Readonly<GameState>, modeDef: ModeDefinition): void {
+  if (!document.getElementById('data-sales')) return
+  const totals = getGeneratorSalesTotals(state.player, modeDef)
+  setSectionShown('data-sales', totals.sold > 0)
+  if (totals.sold === 0) return
+  setText('data-sales-sold', formatNumber(totals.sold))
+  for (const r of saleCurrencies(modeDef)) {
+    setText(`data-sales-refunded-${r}`, formatNumber(totals.refunded[r] ?? 0))
+  }
+  setListHtml('data-sales-list', renderSalesRows(state.player, modeDef, getModeFlavor(modeDef)))
 }
 
 // ─── Panel ───────────────────────────────────────────────────────────
