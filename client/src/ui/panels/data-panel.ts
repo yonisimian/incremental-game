@@ -220,11 +220,12 @@ function renderGeneratorRow(modeDef: ModeDefinition, flavor: ModeFlavor, resourc
 
 /**
  * The parts behind a generator's rate, as one line:
- * `base 2/s ea · add +0.5/s ea · mult ×1.6 · shared ×1.43`.
+ * `base 2/s ea · add +0.5/s ea · inc +30% · mult ×1.6 · shared ×1.43`.
  *
- * The first three are the generator's own numbers, per unit owned, so they stay
- * readable as the count grows: `(base + add) × owned × mult` is what it feeds
- * the pipeline. `shared` is what the resource-wide stages (highlight, global
+ * The first four are the generator's own numbers, per unit owned, so they stay
+ * readable as the count grows: `(base + add) × owned × (1 + inc) × mult` is what
+ * it feeds the pipeline. `inc` is shown only when the generator has an
+ * `increased` bonus. `shared` is what the resource-wide stages (highlight, global
  * bonuses, enemy debuffs) then do to it — shown only when it isn't ×1, so the
  * row's rate always reconciles with the parts.
  */
@@ -232,6 +233,7 @@ function generatorDetail(out: GeneratorOutput, delivered: number): string {
   const parts = [
     `base ${formatDecimal(out.ratePerUnit)}/s ea`,
     `add +${formatDecimal(out.additivePerUnit)}/s ea`,
+    ...(out.increased === 0 ? [] : [`inc +${formatDecimal(out.increased * 100, 1)}%`]),
     `mult ×${formatMultiplier(out.multiplier)}`,
   ]
   const shared = out.effective > 0 ? delivered / out.effective : 1
@@ -247,9 +249,11 @@ function generatorDetail(out: GeneratorOutput, delivered: number): string {
 // paying right now. Rows are rebuilt (not patched) because both the upgrades on
 // show and the fields they hit change during a round.
 
-/** A modifier's current value ("×1.04", "+3"). */
+/** A modifier's current value ("×1.04", "+3", "+12%"). */
 function formatModifierValue(m: Modifier): string {
-  return m.stage === 'additive' ? `+${formatAmount(m.value)}` : `×${formatMultiplier(m.value)}`
+  if (m.stage === 'additive') return `+${formatAmount(m.value)}`
+  if (m.stage === 'increased') return `+${formatDecimal(m.value * 100, 1)}%`
+  return `×${formatMultiplier(m.value)}`
 }
 
 /**

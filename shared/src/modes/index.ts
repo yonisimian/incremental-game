@@ -1,5 +1,5 @@
-import type { Modifier, ModifierStage } from '../modifiers/types.js'
-import { computePassiveRates } from '../modifiers/pipeline.js'
+import type { LayerAccumulator, Modifier } from '../modifiers/types.js'
+import { accumulate, computePassiveRates, freshLayer, layerFactor } from '../modifiers/pipeline.js'
 import {
   ALL_GENERATORS_FIELD,
   ALL_RESOURCES_FIELD,
@@ -1582,18 +1582,15 @@ export function hasEnemyDataAccess(
 
 // ─── Modifier Collection ─────────────────────────────────────────────
 
-/** Generator-targeted bonuses accumulated for one generator, before its owned count. */
-interface GeneratorAccumulator {
-  additive: number
-  multiplicative: number
-}
-
 /** The modifier pass's raw result, before generator output is folded into resources. */
 interface CollectedModifiers {
   /** Everything the pipeline consumes directly (resource + click tracks). */
   readonly modifiers: Modifier[]
-  /** Per-generator bonuses, keyed by generator id (an entry per declared generator). */
-  readonly generatorModifiers: Map<string, GeneratorAccumulator>
+  /**
+   * Per-generator bonuses, keyed by generator id (an entry per declared
+   * generator): `add` is per unit, before the owned count.
+   */
+  readonly generatorModifiers: Map<string, LayerAccumulator>
 }
 
 /**
@@ -1623,23 +1620,13 @@ function collectRawModifiers(
   const modifiers: Modifier[] = []
 
   const generatorIds = new Set(mode.generators.map((g) => g.id))
-  const generatorModifiers = new Map<string, { additive: number; multiplicative: number }>()
-  for (const gen of mode.generators) {
-    generatorModifiers.set(gen.id, { additive: 0, multiplicative: 1 })
-  }
+  const generatorModifiers = new Map<string, LayerAccumulator>()
+  for (const gen of mode.generators) generatorModifiers.set(gen.id, freshLayer())
 
   // Route a single state-derived modifier: an aggregate sentinel fans out into
   // one call per concrete target; generator-targeted ones accumulate into the
   // per-generator totals; everything else is pushed directly. Sentinels are
   // expanded here, so the pure pipeline never sees one.
-  const applyToGenerator = (
-    acc: GeneratorAccumulator,
-    stage: ModifierStage,
-    value: number,
-  ): void => {
-    if (stage === 'additive') acc.additive += value
-    else acc.multiplicative *= value
-  }
   const routeModifier = (mod: Modifier): void => {
     const expanded = expandAggregateField(mod.field, mode)
     if (expanded) {
@@ -1647,14 +1634,15 @@ function collectRawModifiers(
       return
     }
     if (generatorIds.has(mod.field)) {
-      applyToGenerator(generatorModifiers.get(mod.field)!, mod.stage, mod.value)
+      accumulate(generatorModifiers.get(mod.field)!, mod.stage, mod.value)
     } else {
       modifiers.push(mod)
     }
   }
 
   // Route a `baseModifier` output with the owning upgrade's owned-count
-  // compounding: additive scales linearly (× owned), multiplicative compounds
+  // compounding: additive and increased scale linearly (× owned) — the point of
+  // `increased` is that levels add up — while multiplicative compounds
   // (^ owned). An aggregate sentinel fans out after compounding; generator-
   // targeted bonuses feed the per-generator accumulator (additive per-unit ×
   // owned, applied again per generator below); everything else is pushed to the
@@ -1665,9 +1653,9 @@ function collectRawModifiers(
       for (const field of expanded) routeBaseModifier({ ...o, field }, owned)
       return
     }
-    const value = o.stage === 'additive' ? o.value * owned : o.value ** owned
+    const value = o.stage === 'multiplicative' ? o.value ** owned : o.value * owned
     if (generatorIds.has(o.field)) {
-      applyToGenerator(generatorModifiers.get(o.field)!, o.stage, value)
+      accumulate(generatorModifiers.get(o.field)!, o.stage, value)
     } else {
       modifiers.push({ stage: o.stage, field: o.field, value })
     }
@@ -1719,7 +1707,7 @@ function collectRawModifiers(
 
 /**
  * How much one generator produces, broken into the parts that compose it:
- * `effective = (ratePerUnit + additivePerUnit) × owned × multiplier`.
+ * `effective = (ratePerUnit + additivePerUnit) × owned × (1 + increased) × multiplier`.
  *
  * These are the generator's *own* numbers — resource-wide stages (highlight,
  * global multipliers, enemy debuffs) apply afterwards to the resource as a
@@ -1732,6 +1720,8 @@ export interface GeneratorOutput {
   readonly ratePerUnit: number
   /** Additive bonuses granted to this generator, per unit. */
   readonly additivePerUnit: number
+  /** Summed `increased` fractions on this generator's output (0 = none; 0.3 = +30%). */
+  readonly increased: number
   /** Multiplicative bonuses on this generator's total output (1 = none). */
   readonly multiplier: number
   /** What this generator feeds the pipeline, before resource-wide stages. */
@@ -1742,15 +1732,16 @@ export interface GeneratorOutput {
 function generatorOutput(
   gen: GeneratorDefinition,
   owned: number,
-  acc: GeneratorAccumulator,
+  acc: Readonly<LayerAccumulator>,
 ): GeneratorOutput {
   const ratePerUnit = gen.production.rate
   return {
     owned,
     ratePerUnit,
-    additivePerUnit: acc.additive,
-    multiplier: acc.multiplicative,
-    effective: (ratePerUnit + acc.additive) * owned * acc.multiplicative,
+    additivePerUnit: acc.add,
+    increased: acc.inc,
+    multiplier: acc.mult,
+    effective: (ratePerUnit + acc.add) * owned * layerFactor(acc),
   }
 }
 
@@ -2029,8 +2020,8 @@ export function debuffedHighlightFactor(factor: number, debuffs: readonly Modifi
   let add = 0
   for (const debuff of debuffs) {
     if (debuff.field !== HIGHLIGHT_FACTOR_TARGET) continue
-    if (debuff.stage === 'additive') add += debuff.value
-    else mult *= debuff.value
+    if (debuff.stage === 'multiplicative') mult *= debuff.value
+    else add += debuff.value
   }
   return Math.max(HIGHLIGHT_DEBUFF_FLOOR, 1 + (factor - 1) * mult + add)
 }
