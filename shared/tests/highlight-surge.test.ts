@@ -206,22 +206,33 @@ describe('highlight surge window', () => {
     expect(collectDynamicBonuses(state, mode)).toEqual([])
   })
 
-  it('refuses to boot on an unknown clock', () => {
+  it.each([
+    ['an unknown clock', 'nope', /unknown clock upgrade 'nope'/u],
+    ["another upgrade's clock", 'reflare', /clock must be 'flare', not 'reflare'/u],
+  ])('refuses to boot on %s', (_label, clock, error) => {
     const mode = surgeMode()
     const bad = {
       ...mode,
       upgrades: mode.upgrades.map((u) =>
         u.id === 'flare'
-          ? {
-              ...u,
-              effects: [{ type: 'highlightSurge', clock: 'nope', factor: 10, durationSec: 60 }],
-            }
+          ? { ...u, effects: [{ type: 'highlightSurge', clock, factor: 10, durationSec: 60 }] }
           : u,
       ),
     }
     expect(() => {
       validateModeDefinition('test', bad)
-    }).toThrow(/unknown clock upgrade 'nope'/u)
+    }).toThrow(error)
+  })
+
+  it('refuses to boot on a mode-level surge', () => {
+    const mode = surgeMode()
+    const bad = {
+      ...mode,
+      effects: [{ type: 'highlightSurge', clock: 'flare', factor: 10, durationSec: 60 }],
+    }
+    expect(() => {
+      validateModeDefinition('test', bad)
+    }).toThrow(/highlightSurge/u)
   })
 
   it('rejects a factor that is not a boost and a non-positive duration', () => {

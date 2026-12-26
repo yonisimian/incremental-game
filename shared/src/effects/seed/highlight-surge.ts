@@ -14,11 +14,10 @@ import type { EffectDef } from '../types.js'
  * `×factor` — the highlight's whole factor is multiplied, so a ×2 highlight
  * surges to ×20 at `factor: 10`. Afterwards it pays nothing.
  *
- * `clock` names the upgrade whose purchase starts the window — normally the one
- * carrying this very effect, like a time clock's (it is one of
- * `TIME_EFFECT_TYPES`, so boot validation checks the id and the editor offers a
- * picker). Each purchase of the clock restarts the window from that purchase;
- * levels never stack the factor.
+ * `clock` names the upgrade whose purchase starts the window, and boot
+ * validation requires it to be the upgrade carrying this very effect (`apply`
+ * can't see its owner, so the id is spelled out). Each purchase of the clock
+ * restarts the window from that purchase; levels never stack the factor.
  */
 const schema = z.strictObject({
   clock: z.string(),
@@ -46,4 +45,5 @@ export const highlightSurge: EffectDef<HighlightSurgeParams> = {
   schema,
   apply,
   dynamic: true,
+  hosts: ['upgrade'],
 }

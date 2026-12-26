@@ -741,8 +741,9 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   // whose purchase starts the timer. It's an upgrade id the generic schema
   // only checks is a string, and a typo would leave the clock permanently
   // unstarted (a payout that never activates, a boost nobody reads), so
-  // validate it against the tree. The
-  // payout's `field` goes through the same production catalog as `baseModifier`.
+  // validate it against the tree. The payout's `field` goes through the same
+  // production catalog as `baseModifier`. A surge must be its own clock, or a
+  // copied node would fire when the original is bought.
   const upgradeIds = new Set(def.upgrades.map((u) => u.id))
   const checkTimeEffect = (where: string, ref: EffectRef): void => {
     if (!isTimeEffectType(ref.type)) return
@@ -755,7 +756,13 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
   for (const ref of def.effects ?? []) checkTimeEffect('mode-level', ref)
   for (const u of def.upgrades) {
-    for (const ref of u.effects ?? []) checkTimeEffect(`upgrade '${u.id}'`, ref)
+    for (const ref of u.effects ?? []) {
+      checkTimeEffect(`upgrade '${u.id}'`, ref)
+      if (ref.type === 'highlightSurge' && ref.clock !== u.id)
+        throw new Error(
+          `[${id}] upgrade '${u.id}' highlightSurge effect's clock must be '${u.id}', not '${String(ref.clock)}'`,
+        )
+    }
   }
 
   // Effect placement. Each host is read by different code and keeps different
