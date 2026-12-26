@@ -685,7 +685,7 @@
           "id": "g2-mf",
           "name": "⚙️ Efficient Brewers",
           "icon": "⚙️",
-          "description": "×1.1 Brewer output per level."
+          "description": "+10% Brewer output per level."
         },
         {
           "id": "g2-af",
@@ -1858,9 +1858,9 @@
                   "effects": [
                     {
                       "type": "baseModifier",
-                      "stage": "multiplicative",
+                      "stage": "increased",
                       "field": "g1",
-                      "value": 1.1
+                      "value": 0.1
                     }
                   ],
                   "offset": {

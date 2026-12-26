@@ -9,7 +9,7 @@ import type { Modifier } from '../src/modifiers/types.js'
 import { INCOMING_CLICK_INCOME_FIELD } from '../src/modifiers/types.js'
 import type { PlayerState } from '../src/types.js'
 
-const NEUTRAL_CLICK = { own: { add: 0, mult: 1 }, incoming: { add: 0, mult: 1 } }
+const NEUTRAL_CLICK = { own: { add: 0, inc: 0, mult: 1 }, incoming: { add: 0, inc: 0, mult: 1 } }
 
 // ─── computeIncome ───────────────────────────────────────────────────
 
@@ -46,8 +46,8 @@ describe('computeIncome', () => {
       { stage: 'additive', field: INCOMING_CLICK_INCOME_FIELD, value: -1 },
     ]
     expect(computeIncome(mods).clickIncome).toEqual({
-      own: { add: 2, mult: 2 },
-      incoming: { add: -1, mult: 0.5 },
+      own: { add: 2, inc: 0, mult: 2 },
+      incoming: { add: -1, inc: 0, mult: 0.5 },
     })
   })
 
@@ -83,7 +83,10 @@ describe('computeIncome', () => {
       { stage: 'additive', field: 'b9', value: 9 }, // out-of-range base producer
     ]
     const ctx = computeIncome(mods, ['r0'])
-    expect(ctx.resources.r0).toEqual({ base: { add: 0, mult: 1 }, global: { add: 0, mult: 1 } })
+    expect(ctx.resources.r0).toEqual({
+      base: { add: 0, inc: 0, mult: 1 },
+      global: { add: 0, inc: 0, mult: 1 },
+    })
   })
 })
 
@@ -128,6 +131,72 @@ describe('base / global production layers', () => {
     ]
     // ((10*2) + 100) * 3 = 360.
     expect(computePassiveRates(mods, ['r0']).r0).toBe(360)
+  })
+})
+
+// ─── increased: summed percent buckets ───────────────────────────────
+
+describe('increased stage', () => {
+  it('sums increased fractions on one target instead of compounding them', () => {
+    const mods: Modifier[] = [
+      { stage: 'additive', field: 'r0', value: 100 },
+      { stage: 'increased', field: 'r0', value: 0.1 },
+      { stage: 'increased', field: 'r0', value: 0.2 },
+    ]
+    const ctx = computeIncome(mods, ['r0'])
+    expect(ctx.resources.r0.global.inc).toBeCloseTo(0.3)
+    // 100 × (1 + 0.1 + 0.2) = 130, not 100 × 1.1 × 1.2 = 132.
+    expect(computePassiveRates(mods, ['r0']).r0).toBeCloseTo(130)
+  })
+
+  it('multiplies an increased bucket with multiplicative factors', () => {
+    const mods: Modifier[] = [
+      { stage: 'additive', field: 'r0', value: 100 },
+      { stage: 'increased', field: 'r0', value: 0.5 },
+      { stage: 'multiplicative', field: 'r0', value: 2 },
+    ]
+    // 100 × 1.5 × 2 = 300.
+    expect(computePassiveRates(mods, ['r0']).r0).toBeCloseTo(300)
+  })
+
+  it('keeps the base and global buckets apart, and multiplies them', () => {
+    const mods: Modifier[] = [
+      { stage: 'additive', field: 'b0', value: 10 },
+      { stage: 'additive', field: 'r0', value: 100 }, // generator output
+      { stage: 'increased', field: 'b0', value: 1 }, // base +100%
+      { stage: 'increased', field: 'r0', value: 0.5 }, // everything +50%
+    ]
+    // (10 × 2 + 100) × 1.5 = 180.
+    expect(computePassiveRates(mods, ['r0']).r0).toBeCloseTo(180)
+  })
+
+  it('keeps each resource its own bucket', () => {
+    const mods: Modifier[] = [
+      { stage: 'additive', field: 'r0', value: 10 },
+      { stage: 'additive', field: 'r1', value: 10 },
+      { stage: 'increased', field: 'r0', value: 1 },
+    ]
+    expect(computePassiveRates(mods, ['r0', 'r1'])).toEqual({ r0: 20, r1: 10 })
+  })
+
+  it('applies to the own click track', () => {
+    const mods: Modifier[] = [
+      { stage: 'additive', field: 'clickIncome', value: 2 },
+      { stage: 'increased', field: 'clickIncome', value: 0.25 },
+      { stage: 'increased', field: 'clickIncome', value: 0.25 },
+      { stage: 'multiplicative', field: 'clickIncome', value: 2 },
+      { stage: 'multiplicative', field: INCOMING_CLICK_INCOME_FIELD, value: 0.5 },
+    ]
+    // 2 × 1.5 × 2 × 0.5 = 3.
+    expect(computeClickIncome(mods)).toBeCloseTo(3)
+  })
+
+  it('floors a net-negative bucket at zero rather than going negative', () => {
+    const mods: Modifier[] = [
+      { stage: 'additive', field: 'r0', value: 100 },
+      { stage: 'increased', field: 'r0', value: -1.5 },
+    ]
+    expect(computePassiveRates(mods, ['r0']).r0).toBe(0)
   })
 })
 

@@ -273,6 +273,15 @@ describe('data panel — pacts section', () => {
     expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^\+12% .* production$/)
   })
 
+  it('shows an increased pact bonus as its fraction in percent', () => {
+    const state = withUpgrades({ 'ir-unlock': 1, 'pact-node': 1 })
+    state.pactBonuses = [
+      { pact: 'highlighted-clicks', modifiers: [{ stage: 'increased', field: 'r0', value: 0.12 }] },
+    ]
+    const row = firstRow(render(state), 'data-pact-list')
+    expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^\+12% .* production$/)
+  })
+
   it("counts an active pact's activations, time active and spend", () => {
     const modeDef = getModeDefinition('idler')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
@@ -340,6 +349,32 @@ describe('data panel — pacts section', () => {
       firstRow(el, 'data-pact-shared-list').querySelector('.data-item-status')?.textContent,
     ).toBe('Active for 7.0s')
     expect(el.querySelector('#data-pact-autoclicks')?.textContent).toBe('+2.5/s')
+  })
+})
+
+describe('data panel — generator breakdown', () => {
+  const detail = (el: HTMLElement): string =>
+    el.querySelector('#data-gen-detail-r1-g1')!.textContent
+
+  it('leaves the increased part out while a generator has none', () => {
+    expect(detail(render(withUpgrades({}, 0, { generators: { g1: 2 } })))).not.toContain('inc')
+  })
+
+  it('shows a generator’s summed increased bonus', () => {
+    const modeDef = getModeDefinition('idler')
+    registerMode('idler', {
+      ...modeDef,
+      effects: [
+        ...(modeDef.effects ?? []),
+        { type: 'baseModifier', stage: 'increased', field: 'g1', value: 0.3 },
+      ],
+    })
+    try {
+      const text = detail(render(withUpgrades({}, 0, { generators: { g1: 2 } })))
+      expect(text).toContain('inc +30%')
+    } finally {
+      registerMode('idler', modeDef)
+    }
   })
 })
 

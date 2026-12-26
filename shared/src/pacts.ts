@@ -239,7 +239,8 @@ export interface PactBonus {
 /**
  * Turn one mirrored rule into the modifier it is worth against `partner`:
  * `perUnit × stat`, bounded by `cap`, applied at the rule's stage — additive
- * adds the bonus, multiplicative scales by `1 + bonus`. `null` when the bonus is
+ * adds the bonus, increased adds it to the target's bucket as a fraction,
+ * multiplicative scales by `1 + bonus`. `null` when the bonus is
  * nothing (the partner has none of the source), so a worthless pact reports and
  * applies nothing rather than a neutral modifier.
  */
@@ -254,7 +255,7 @@ function resolveMirroredModifier(
   return {
     stage: out.stage,
     field: out.field,
-    value: out.stage === 'additive' ? bonus : 1 + bonus,
+    value: out.stage === 'multiplicative' ? 1 + bonus : bonus,
   }
 }
 

@@ -33,6 +33,7 @@ payback_period = cost / benefit_increase_per_second
 **Caveat: not all upgrades are additive rate boosts.** The payback formula cleanly applies to upgrades that add a fixed amount per second ($+N$/s). Two other upgrade types need different analysis:
 
 - **Multipliers** (e.g., Sharpened Axes: highlight boost 2× → 4×). The benefit depends on the current base rate _and_ game state (which currency is highlighted). Payback period varies — compute it at the specific game state where the upgrade will be purchased.
+- **`increased` vs `multiplicative` percent bonuses.** A repeatable `multiplicative 1.1` compounds with its own levels and with every other multiplier on the target: 10 levels give 1.1¹⁰ ≈ ×2.59. The same bonus authored as `increased 0.1` adds into its target's bucket: 10 levels give ×2.0, and further `increased` bonuses on that target keep adding (+10% each) instead of compounding. Use `increased` for common, stackable percent upgrades so growth stays roughly linear in levels, and keep `multiplicative` for rare jumps meant to compound.
 - **One-time conversions** (e.g., Liquid Courage: convert all ale → wood). There is no ongoing `benefit_per_sec`, so the payback formula doesn't apply. Instead, evaluate the **conversion value** at the intended purchase time: how much ale will the player have, and is that converted amount worth the cost + opportunity cost of farming the ale?
 
 ### Upgrade Chain Traces

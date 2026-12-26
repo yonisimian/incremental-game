@@ -1,4 +1,10 @@
-import type { LayerAccumulator, Modifier, ModifierContext, ResourceLayers } from './types.js'
+import type {
+  LayerAccumulator,
+  Modifier,
+  ModifierContext,
+  ModifierStage,
+  ResourceLayers,
+} from './types.js'
 import { INCOMING_CLICK_INCOME_FIELD } from './types.js'
 import type { PlayerState } from '../types.js'
 import { advanceGameSec } from '../game-clock.js'
@@ -6,12 +12,34 @@ import { MAX_RESOURCE } from '../game-config.js'
 
 // ─── Pipeline Core ───────────────────────────────────────────────────
 
-/** A fresh set of production layers for one resource (neutral: add 0, mult 1). */
+/** A neutral accumulator: adds nothing, scales by 1. */
+export function freshLayer(): LayerAccumulator {
+  return { add: 0, inc: 0, mult: 1 }
+}
+
+/** A fresh set of production layers for one resource. */
 function freshLayers(): ResourceLayers {
-  return {
-    base: { add: 0, mult: 1 },
-    global: { add: 0, mult: 1 },
-  }
+  return { base: freshLayer(), global: freshLayer() }
+}
+
+/**
+ * Fold one modifier's `value` into `layer` at its `stage`. The single stacking
+ * rule, shared with the per-generator accumulators in `collectModifiers`.
+ */
+export function accumulate(layer: LayerAccumulator, stage: ModifierStage, value: number): void {
+  if (stage === 'additive') layer.add += value
+  else if (stage === 'increased') layer.inc += value
+  else layer.mult *= value
+}
+
+/**
+ * The factor a layer scales its additive total by: its summed `increased`
+ * bucket times its multipliers, `(1 + inc) · mult`. The bucket is floored at 0
+ * so a net-negative `increased` total zeros the layer rather than flipping it
+ * negative.
+ */
+export function layerFactor(layer: Readonly<LayerAccumulator>): number {
+  return Math.max(0, 1 + layer.inc) * layer.mult
 }
 
 /** Matches a base-producer field `bK` (K = resource index), capturing K. */
@@ -49,7 +77,7 @@ export function computeIncome(
   resources: readonly string[] = [],
 ): ModifierContext {
   const ctx: ModifierContext = {
-    clickIncome: { own: { add: 0, mult: 1 }, incoming: { add: 0, mult: 1 } },
+    clickIncome: { own: freshLayer(), incoming: freshLayer() },
     resources: {},
   }
   // Seed every declared resource so each key is always present downstream.
@@ -65,27 +93,19 @@ export function computeIncome(
           ? ctx.clickIncome.incoming
           : null
     if (clickLayer) {
-      if (m.stage === 'additive') clickLayer.add += m.value
-      else clickLayer.mult *= m.value
+      accumulate(clickLayer, m.stage, m.value)
       continue
     }
     // Resource field: route into the base or global layer.
     const target = resolveField(m.field, resources)
     if (!target) continue
     const layer: LayerAccumulator = (ctx.resources[target.key] ??= freshLayers())[target.layer]
-    if (m.stage === 'additive') layer.add += m.value
-    else layer.mult *= m.value
+    accumulate(layer, m.stage, m.value)
   }
 
   return ctx
 }
 
-/**
- * Combine one resource's layers into its per-second rate:
- * `(base.add·base.mult + global.add) · global.mult`.
- * The `global` layer (per-resource multiplier + folded generator output) wraps
- * the base subtotal.
- */
 function saturateRate(value: number): number {
   if (value === Infinity) return MAX_RESOURCE
   if (value === -Infinity) return -MAX_RESOURCE
@@ -93,10 +113,16 @@ function saturateRate(value: number): number {
   return Math.min(MAX_RESOURCE, value)
 }
 
+/**
+ * Combine one resource's layers into its per-second rate:
+ * `(base.add·F(base) + global.add) · F(global)`, with `F` = {@link layerFactor}.
+ * The `global` layer (per-resource bonuses + folded generator output) wraps the
+ * base subtotal.
+ */
 function finalizeRate(layers: ResourceLayers | undefined): number {
   if (!layers) return 0
-  const base = layers.base.add * layers.base.mult
-  return saturateRate((base + layers.global.add) * layers.global.mult)
+  const base = layers.base.add * layerFactor(layers.base)
+  return saturateRate((base + layers.global.add) * layerFactor(layers.global))
 }
 
 /**
@@ -122,7 +148,9 @@ export function creditResource(
 
 /**
  * Compute the income from a single click:
- * `own.add · own.mult · incoming.mult + incoming.add` (see `ClickLayers`).
+ * `own.add · F(own) · incoming.mult + incoming.add` (see `ClickLayers`), with
+ * `F` = {@link layerFactor}. Incoming debuffs are never `increased` (see
+ * `DEBUFF_STAGES`), so the incoming side reads only `mult` and `add`.
  *
  * The player's own click power is built first; an incoming multiplier scales it
  * and an incoming flat drain comes off last, unscaled — so a `−2` debuff always
@@ -135,7 +163,7 @@ export function creditResource(
  */
 export function computeClickIncome(modifiers: readonly Modifier[]): number {
   const { own, incoming } = computeIncome(modifiers).clickIncome
-  return Math.max(0, saturateRate(own.add * own.mult * incoming.mult + incoming.add))
+  return Math.max(0, saturateRate(own.add * layerFactor(own) * incoming.mult + incoming.add))
 }
 
 /**

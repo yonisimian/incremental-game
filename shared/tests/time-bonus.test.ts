@@ -95,6 +95,18 @@ describe('time clock', () => {
     expect(factorOn(state, mode)).toBeCloseTo(1.3, 10)
   })
 
+  it('pays an increased clock as the bare fraction, summed into the bucket', () => {
+    const mode = clockMode({ stage: 'increased' })
+    const state = createInitialState(mode)
+    buyAt(state, mode, 'clock', 60)
+    state.meta.gameSec = 240 // three minutes later
+    const payout = collectModifiers(state, mode).filter(
+      (m) => m.field === 'r0' && m.stage === 'increased',
+    )
+    expect(payout).toHaveLength(1)
+    expect(payout[0].value).toBeCloseTo(0.3, 10)
+  })
+
   it('is neutral on the tick it is bought', () => {
     const mode = clockMode()
     const state = createInitialState(mode)

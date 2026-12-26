@@ -2,8 +2,25 @@
  * The pipeline stages a modifier can target, in application order. The single
  * source of truth for the stage set — the `Modifier.stage` type and every schema
  * enum derive from this, so adding a stage is a one-line change here.
+ *
+ *  - `additive` — a flat amount, summed.
+ *  - `increased` — a fractional bonus (`0.1` = +10%), **summed** per target into
+ *    one bucket that applies as `(1 + Σ)`. Many percent bonuses on one target
+ *    add up rather than compound.
+ *  - `multiplicative` — a true factor, multiplied into every other factor.
  */
-export const MODIFIER_STAGES = ['additive', 'multiplicative'] as const
+export const MODIFIER_STAGES = ['additive', 'increased', 'multiplicative'] as const
+
+/**
+ * The stages an enemy debuff may use — a subset of {@link MODIFIER_STAGES}.
+ * The debuff paths (power scaling, the highlight-factor cut, the incoming click
+ * track) are built for a flat drain and a factor only, so an `increased` debuff
+ * is refused at the schema rather than half-supported.
+ */
+export const DEBUFF_STAGES = [
+  'additive',
+  'multiplicative',
+] as const satisfies readonly ModifierStage[]
 
 /** A pipeline stage a modifier targets, derived from {@link MODIFIER_STAGES}. */
 export type ModifierStage = (typeof MODIFIER_STAGES)[number]
@@ -54,31 +71,34 @@ export interface Modifier {
   readonly field: string
   /**
    * For additive: the flat value to add.
-   * For multiplicative/global: the factor to multiply by.
+   * For increased: the fraction to add to the target's bucket (`0.1` = +10%).
+   * For multiplicative: the factor to multiply by.
    */
   readonly value: number
 }
 
 /**
- * The additive + multiplicative accumulators for one production layer of a
- * resource. Neutral element is `{ add: 0, mult: 1 }`; a layer contributes
- * `add · mult`.
+ * The additive, increased and multiplicative accumulators for one production
+ * layer (or the click track). Neutral element is `{ add: 0, inc: 0, mult: 1 }`;
+ * a layer contributes `add · (1 + inc) · mult` (see `layerFactor`).
  */
 export interface LayerAccumulator {
   add: number
+  /** Summed `increased` fractions — one bucket per layer. */
+  inc: number
   mult: number
 }
 
 /**
  * The two production layers of a single resource. The final rate combines them:
- * `(base.add·base.mult + global.add) · global.mult`.
+ * `(base.add·F(base) + global.add) · F(global)`, where `F(l) = (1 + l.inc)·l.mult`.
  *
  * - `base`: the isolated **base producer** — native floor plus `bK`-targeted
- *   modifiers. `base.mult` scales *only* this layer, so a base boost cannot
+ *   modifiers. `base`'s factor scales *only* this layer, so a base boost cannot
  *   reach generator output.
  * - `global`: everything else that is production of this resource — folded
  *   generator output and `rK`-targeted ("affect everything") modifiers.
- *   `global.mult` wraps the base subtotal too, so a global boost scales base
+ *   `global`'s factor wraps the base subtotal too, so a global boost scales base
  *   *and* generators.
  *
  * There is deliberately no separate "generator" layer: no effect targets the
@@ -93,7 +113,8 @@ export interface ResourceLayers {
 
 /**
  * The click track's two accumulators, composed as
- * `own.add · own.mult · incoming.mult + incoming.add` (floored at 0).
+ * `own.add · (1 + own.inc) · own.mult · incoming.mult + incoming.add` (floored
+ * at 0).
  *
  * The player's own modifiers build their click power; an incoming multiplier
  * then scales the finished figure, and an incoming flat drain comes off last,
