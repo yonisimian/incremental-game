@@ -170,37 +170,32 @@ describe('debuff attack events → toasts', () => {
     expect(tone).toBe('info')
   })
 
-  it('tells the attacker where the enemy highlight went', () => {
-    const flavor = getModeFlavor(getModeDefinition('idler'))
+  it('tells the attacker the enemy highlight moved', () => {
     game.handleServerMessage(
       stateUpdate([
         {
           attack: 'misdirection',
           direction: 'outgoing',
           kind: 'highlight',
-          from: 'r0',
-          to: 'r1',
           t: 5,
         },
       ]),
     )
     expect(spawnToast).toHaveBeenCalledTimes(1)
     const [text, tone] = spawnToast.mock.calls[0]
-    expect(text).toContain(
-      `enemy highlight moved to ${getResourceIcon(flavor, 'r1')} ${getResourceName(flavor, 'r1')}`,
-    )
+    expect(text).toContain('enemy highlight moved')
     expect(tone).toBe('success')
     expect(shakeScreen).not.toHaveBeenCalled()
   })
 
   it('tells the victim their highlight moved, with a light shake', () => {
+    const flavor = getModeFlavor(getModeDefinition('idler'))
     game.handleServerMessage(
       stateUpdate([
         {
           attack: 'misdirection',
           direction: 'incoming',
           kind: 'highlight',
-          from: null,
           to: 'r0',
           t: 5,
         },
@@ -208,7 +203,9 @@ describe('debuff attack events → toasts', () => {
     )
     expect(spawnToast).toHaveBeenCalledTimes(1)
     const [text, tone] = spawnToast.mock.calls[0]
-    expect(text).toContain('your highlight moved to')
+    expect(text).toContain(
+      `your highlight moved to ${getResourceIcon(flavor, 'r0')} ${getResourceName(flavor, 'r0')}`,
+    )
     expect(tone).toBe('danger')
     expect(shakeScreen).toHaveBeenCalledWith('light')
   })

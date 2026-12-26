@@ -885,10 +885,8 @@ describe('game.ts', () => {
       pendingAttacks: [],
       meta: { highlight },
     })
-    const moved = (from: string | null, to: string) =>
-      [
-        { attack: 'misdirection', direction: 'incoming', kind: 'highlight', from, to, t: 5 },
-      ] as const
+    const moved = (to: string) =>
+      [{ attack: 'misdirection', direction: 'incoming', kind: 'highlight', to, t: 5 }] as const
 
     it("adopts the server's moved highlight once the player's own switch is acked", () => {
       enterIdlerPlaying(game)
@@ -902,7 +900,7 @@ describe('game.ts', () => {
         makeStateUpdate({
           ackSeq: 1,
           player: highlightPlayer('r0'),
-          attackEvents: [...moved('r1', 'r0')],
+          attackEvents: [...moved('r0')],
         }),
       )
       expect(game.getState().player.meta.highlight).toBe('r0')
@@ -918,7 +916,7 @@ describe('game.ts', () => {
         makeStateUpdate({
           ackSeq: 0,
           player: highlightPlayer('r0'),
-          attackEvents: [...moved('r1', 'r0')],
+          attackEvents: [...moved('r0')],
         }),
       )
       expect(game.getState().player.meta.highlight).toBe('r0')

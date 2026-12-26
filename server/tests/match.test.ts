@@ -1650,21 +1650,14 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS + prepareMs('misdirection'))
 
         expect(latestUpdate(ws2).player.meta.highlight).toBe('r1')
-        expect(highlightEvents(ws1)).toEqual([
-          expect.objectContaining({
-            direction: 'outgoing',
-            kind: 'highlight',
-            from: 'r0',
-            to: 'r1',
-          }),
+        // The attacker learns the strike landed, not where the highlight went.
+        const outgoing = highlightEvents(ws1)
+        expect(outgoing).toEqual([
+          expect.objectContaining({ direction: 'outgoing', kind: 'highlight' }),
         ])
+        expect(outgoing[0]).not.toHaveProperty('to')
         expect(highlightEvents(ws2)).toEqual([
-          expect.objectContaining({
-            direction: 'incoming',
-            kind: 'highlight',
-            from: 'r0',
-            to: 'r1',
-          }),
+          expect.objectContaining({ direction: 'incoming', kind: 'highlight', to: 'r1' }),
         ])
         expect(latestUpdate(ws2).player.meta.attacksSuffered).toBe(1)
 
@@ -1682,7 +1675,7 @@ describe('Match', () => {
 
         expect(latestUpdate(ws2).player.meta.highlight).toBe(mode.resources[0])
         expect(highlightEvents(ws2)).toEqual([
-          expect.objectContaining({ kind: 'highlight', from: null, to: mode.resources[0] }),
+          expect.objectContaining({ kind: 'highlight', to: mode.resources[0] }),
         ])
       })
 

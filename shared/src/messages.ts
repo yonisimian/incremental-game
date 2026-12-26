@@ -202,14 +202,15 @@ export interface GeneratorAttackEvent extends AttackEventBase {
 /**
  * A strike that moved the victim's highlight (see `shiftHighlight`). The
  * victim's own snapshot already carries the new highlight; this tells both
- * sides that it happened, and where it went.
+ * sides that it happened.
  */
 export interface HighlightAttackEvent extends AttackEventBase {
   kind: 'highlight'
-  /** Abstract resource id the victim highlighted before, or `null` for none. */
-  from: string | null
-  /** Abstract resource id the victim highlights now. */
-  to: string
+  /**
+   * Incoming only: abstract resource id the victim highlights now. Withheld
+   * from the attacker, since it would reveal what the victim highlighted.
+   */
+  to?: string
 }
 
 /**

@@ -602,16 +602,17 @@ export function shiftHighlight(
 
 /**
  * Whether an attack's strike shifts the victim's highlight (carries a
- * `highlightShift` output, evaluated against `attacker`). What a replay of an
- * incoming strike checks to re-apply {@link shiftHighlight}.
+ * `highlightShift` output). What a replay of an incoming strike checks to
+ * re-apply {@link shiftHighlight}. The output reads no state, so any player's
+ * `state` will do; the replay passes the victim's.
  */
 export function attackShiftsHighlight(
   def: AttackDefinition,
-  attacker: Readonly<PlayerState>,
+  state: Readonly<PlayerState>,
   mode: ModeDefinition,
 ): boolean {
   return (def.effects ?? []).some((ref) =>
-    normalizeEffectOutputs(applyEffect(ref, attacker, mode)).some(
+    normalizeEffectOutputs(applyEffect(ref, state, mode)).some(
       (out) => 'kind' in out && out.kind === 'highlightShift',
     ),
   )
