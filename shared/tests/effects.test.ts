@@ -1802,6 +1802,30 @@ describe('relativeModifier effect', () => {
       expect(sold('sales:sold:g1', twoGenerators)).toBeNull()
     })
 
+    // idler: g0–g2 are paid (and refund) in r1, g3 in r0.
+    it('sales:refunded:<res> sums only the generators paid in that resource', () => {
+      expect(sold('sales:refunded:r1', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 30 * 0.02,
+      })
+      expect(sold('sales:refunded:r0', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 900 * 0.02,
+      })
+    })
+
+    it('sales:refunded:<gen> reads one generator', () => {
+      expect(sold('sales:refunded:g3', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 900 * 0.02,
+      })
+      expect(sold('sales:refunded:g1', twoGenerators)).toBeNull()
+      expect(sold('sales:refunded:r0')).toBeNull()
+    })
+
     it('follows real sells through applyGeneratorSell', () => {
       expect(
         sold('sales:sold:g0', (s) => {
@@ -1900,11 +1924,58 @@ describe('relativeModifier mode validation', () => {
       stage: 'multiplicative',
       factor: 0.01,
     })
-    expect(() => { validateModeDefinition('idler', withUpgrade(ref('sales:sold'))); }).not.toThrow()
-    expect(() => { validateModeDefinition('idler', withUpgrade(ref('sales:sold:g3'))); }).not.toThrow()
-    expect(() => { validateModeDefinition('idler', withUpgrade(ref('sales:sold:g99'))); }).toThrow(
-      /unknown source 'sales:sold:g99'/u,
-    )
+    expect(() => {
+      validateModeDefinition('idler', withUpgrade(ref('sales:sold')))
+    }).not.toThrow()
+    expect(() => {
+      validateModeDefinition('idler', withUpgrade(ref('sales:sold:g3')))
+    }).not.toThrow()
+    expect(() => {
+      validateModeDefinition('idler', withUpgrade(ref('sales:sold:g99')))
+    }).toThrow(/unknown source 'sales:sold:g99'/u)
+  })
+
+  it('accepts refund sources and rejects an unknown suffix', () => {
+    const check = (source: string): void => {
+      validateModeDefinition(
+        'idler',
+        withUpgrade({
+          type: 'relativeModifier',
+          source,
+          field: 'r0',
+          stage: 'multiplicative',
+          factor: 0.0001,
+        }),
+      )
+    }
+    expect(() => {
+      check('sales:refunded:r1')
+    }).not.toThrow()
+    expect(() => {
+      check('sales:refunded:g2')
+    }).not.toThrow()
+    expect(() => {
+      check('sales:refunded:r9')
+    }).toThrow(/unknown source 'sales:refunded:r9'/u)
+  })
+
+  it('rejects a generator id equal to a resource key', () => {
+    const base = getModeDefinition('idler')
+    // A fresh generator, kept in every flavor so flavor validation doesn't trip first.
+    const def: ModeDefinition = {
+      ...base,
+      generators: [
+        ...base.generators,
+        { id: 'r1', cost: { r0: { baseCost: 1 } }, production: { resource: 'r0', rate: 1 } },
+      ],
+      flavors: base.flavors.map((f) => ({
+        ...f,
+        generators: [...f.generators, { id: 'r1', name: 'Shadow', icon: '?' }],
+      })),
+    }
+    expect(() => {
+      validateModeDefinition('idler', def)
+    }).toThrow(/collides with a resource key/u)
   })
 
   it('throws on an unknown target field', () => {
@@ -2110,6 +2181,10 @@ describe('addressable-field catalog', () => {
       { key: 'sales:sold', label: 'Generators sold (all)' },
       { key: 'sales:sold:g0', label: 'g0 sold' },
       { key: 'sales:sold:g1', label: 'g1 sold' },
+      { key: 'sales:refunded:r0', label: 'r0 refunded (all generators)' },
+      { key: 'sales:refunded:r1', label: 'r1 refunded (all generators)' },
+      { key: 'sales:refunded:g0', label: 'g0 refunded' },
+      { key: 'sales:refunded:g1', label: 'g1 refunded' },
     ])
   })
 

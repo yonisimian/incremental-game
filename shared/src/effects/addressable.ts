@@ -35,6 +35,14 @@ const PEAK_CPS_SOURCE = 'meta:peakCps'
  * generator id appended (`sales:sold:g0`) just that one.
  */
 const SALES_SOLD_SOURCE = 'sales:sold'
+/**
+ * Refunded this round, with a resource or a generator id appended:
+ * `sales:refunded:r1` sums every generator paid in `r1`, `sales:refunded:g0`
+ * is one generator's refunds (in its cost currency). Never one sum over all
+ * resources, which would add unlike amounts. Resource keys and generator ids
+ * can't collide (`validateModeDefinition`), so the suffix is unambiguous.
+ */
+const SALES_REFUNDED_PREFIX = 'sales:refunded:'
 
 /**
  * Reserved enemy-debuff target: the victim's *highlight factor*.
@@ -90,6 +98,16 @@ export function addressableSourcesFor(
       ? [{ key: SALES_SOLD_SOURCE, label: 'Generators sold (all)' }]
       : []),
     ...generatorIds.map((id) => ({ key: `${SALES_SOLD_SOURCE}:${id}`, label: `${id} sold` })),
+    ...(generatorIds.length > 0
+      ? resourceKeys.map((key) => ({
+          key: `${SALES_REFUNDED_PREFIX}${key}`,
+          label: `${key} refunded (all generators)`,
+        }))
+      : []),
+    ...generatorIds.map((id) => ({
+      key: `${SALES_REFUNDED_PREFIX}${id}`,
+      label: `${id} refunded`,
+    })),
   ]
 }
 
@@ -263,7 +281,11 @@ export function listAddressableFields(mode: ModeDefinition): AddressableFields {
  * `validateModeDefinition` already rejects one at boot). A missing resource /
  * meta value, or a generator never sold, reads as `0`.
  */
-export function readSourceValue(source: string, state: Readonly<PlayerState>): number | null {
+export function readSourceValue(
+  source: string,
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): number | null {
   if (source === SALES_SOLD_SOURCE) {
     let sold = 0
     for (const sales of Object.values(state.generatorSales ?? {})) sold += sales.sold
@@ -272,6 +294,15 @@ export function readSourceValue(source: string, state: Readonly<PlayerState>): n
   if (source.startsWith(`${SALES_SOLD_SOURCE}:`)) {
     const id = source.slice(SALES_SOLD_SOURCE.length + 1)
     return state.generatorSales?.[id]?.sold ?? 0
+  }
+  if (source.startsWith(SALES_REFUNDED_PREFIX)) {
+    const key = source.slice(SALES_REFUNDED_PREFIX.length)
+    if (!mode.resources.includes(key)) return state.generatorSales?.[key]?.refunded ?? 0
+    let refunded = 0
+    for (const def of mode.generators)
+      if (Object.keys(def.cost)[0] === key)
+        refunded += state.generatorSales?.[def.id]?.refunded ?? 0
+    return refunded
   }
   if (source === PEAK_CPS_SOURCE) {
     const v = state.meta.peakCps

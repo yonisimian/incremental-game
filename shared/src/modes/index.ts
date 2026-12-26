@@ -464,6 +464,14 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       )
   }
 
+  // A generator id equal to a resource key would make `sales:refunded:<x>`
+  // ambiguous (one resource's refunds, or one generator's), and the target
+  // catalog lists both as plain keys too.
+  for (const g of def.generators) {
+    if (def.resources.includes(g.id))
+      throw new Error(`[${id}] generator id '${g.id}' collides with a resource key; rename it`)
+  }
+
   // A resource or generator id equal to an aggregate sentinel would be shadowed
   // by the fan-out branch in `collectRawModifiers`, making a modifier ambiguous
   // between "this one target" and "all of them". Reject it like the `bK`

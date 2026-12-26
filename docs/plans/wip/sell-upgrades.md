@@ -43,7 +43,7 @@ Refunds are keyed per resource, never summed across resources: in idler g0–g2 
 - Boot validation in [modes/index.ts](../../../shared/src/modes/index.ts) needs no change: it already checks `source` against `addressableSources(def)`.
 - `relativeModifier` is already `dynamic: true`, so the live bonus shows in the data panel's Live bonuses with no extra work.
 
-The resource/generator key spaces don't collide (`r*` vs `g*`, and validation already rejects ambiguous ids), so `sales:refunded:<x>` resolves by checking `mode.resources` first, then `mode.generators`.
+`sales:refunded:<x>` is a resource total when `x` is a resource key, otherwise one generator's. A new boot check rejects a generator id equal to a resource key, so the suffix is never ambiguous.
 
 ### Tests
 

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { MODIFIER_STAGES, type Modifier } from '../../modifiers/types.js'
+import type { ModeDefinition } from '../../modes/types.js'
 import type { PlayerState } from '../../types.js'
 import type { EffectDef } from '../types.js'
 import { readSourceValue } from '../addressable.js'
@@ -14,7 +15,7 @@ import { readSourceValue } from '../addressable.js'
  * or "+1% rate per 1000 of a resource held".)
  *
  * `source` is a namespaced key (`resource:r0` = a stockpile, `meta:peakCps` =
- * live peak CPS). `field` is a `Modifier` target (`clickIncome`, a resource rate,
+ * live peak CPS, `sales:sold:g0` / `sales:refunded:r1` = this round's sales). `field` is a `Modifier` target (`clickIncome`, a resource rate,
  * or a generator). `factor` defaults to
  * `1`. `validateModeDefinition` rejects an unknown `source`/`field` at boot.
  *
@@ -44,8 +45,12 @@ export type RelativeModifierParams = z.infer<typeof schema>
  * (returns `null`) when the source is non-positive or unrecognized — which also
  * keeps a 0 source from neutralizing a multiplicative target.
  */
-function apply(p: RelativeModifierParams, state: Readonly<PlayerState>): Modifier | null {
-  const v = readSourceValue(p.source, state)
+function apply(
+  p: RelativeModifierParams,
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): Modifier | null {
+  const v = readSourceValue(p.source, state, mode)
   if (v === null || v <= 0) return null
   const factor = p.factor ?? 1
   const value = p.stage === 'additive' ? v * factor : 1 + v * factor
