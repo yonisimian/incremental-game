@@ -557,6 +557,21 @@ interface GeneratorStealFlat extends GeneratorStealBase {
 }
 
 /**
+ * A rewind of the *victim's* stockpile, emitted by the `revertResources` effect
+ * on an active attack: when the strike lands, every resource goes back to
+ * exactly what the victim held `seconds` ago — down or up, so a rewind takes
+ * away what was gained since and refunds what was spent. Resolved once, at the strike,
+ * by `resolveAttackStrike`, which alone holds the victim's recent history (the
+ * server keeps it); every other consumer ignores it. Nothing is credited to the
+ * attacker, and score (total ever earned) is untouched.
+ */
+export interface ResourceRevertOutput {
+  readonly kind: 'resourceRevert'
+  /** How far back to rewind, in game seconds, before the attacker's `power`. */
+  readonly seconds: number
+}
+
+/**
  * An instantaneous move of the victim's *highlight*, emitted by the
  * `shiftEnemyHighlight` effect on an active attack. Carries no parameters: the
  * rule (the next resource in mode order, from nothing to the first) lives in
@@ -577,8 +592,9 @@ export interface HighlightShiftOutput {
  * {@link EnemyRefundOutput}, a {@link GeneratorRefundOutput}, a pact's
  * {@link MirrorCostOutput} or {@link MirrorModifierOutput}, one of the
  * steal outputs ({@link ResourceStealOutput}, {@link GeneratorStealOutput}), a
- * {@link HighlightShiftOutput}, an {@link AttackStatOutput}, an
- * {@link AttackSlotsOutput}, an {@link AttackAlertOutput}, or one of the time-clock outputs
+ * {@link ResourceRevertOutput}, a {@link HighlightShiftOutput}, an
+ * {@link AttackStatOutput}, an {@link AttackSlotsOutput}, an
+ * {@link AttackAlertOutput}, or one of the time-clock outputs
  * ({@link TimeFactorBoostOutput}, {@link TimeRetroactiveOutput}).
  * Each is routed to a different subsystem
  * (`collectModifiers` / `collectGeneratorCostFactors` / the unlock gates /
@@ -618,6 +634,7 @@ export type EffectOutput =
   | BatteryStatOutput
   | BatteryBandOutput
   | GeneratorStealOutput
+  | ResourceRevertOutput
   | HighlightShiftOutput
   | TimeFactorBoostOutput
   | TimeRetroactiveOutput
@@ -638,8 +655,9 @@ export type EffectOutput =
  *   debuff output, `enemyPurchaseLock`, declares itself active-only: a
  *   permanent embargo is a loss condition, not a debuff.
  * - `activeAttack` — an active attack's `effects`: resolved when the strike
- *   lands. The steal outputs (`resourceSteal`, `generatorSteal`) and
- *   `highlightShift` act once (`resolveAttackStrike`); the debuff outputs (`enemyModifier`,
+ *   lands. The steal outputs (`resourceSteal`, `generatorSteal`), the
+ *   `resourceRevert` rewind and `highlightShift` act once
+ *   (`resolveAttackStrike`); the debuff outputs (`enemyModifier`,
  *   `enemyCost`, `enemyPurchaseLock`) open a window of the attack's
  *   `durationSec`, during which their collectors gather them.
  * - `passivePact` — a passive pact's `effects`: continuous while unlocked, a

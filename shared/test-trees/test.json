@@ -336,6 +336,26 @@
           "type": "shiftEnemyHighlight"
         }
       ]
+    },
+    {
+      "id": "rewind",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 500
+        },
+        "r1": {
+          "baseCost": 25
+        }
+      },
+      "prepareTimeSec": 6,
+      "cooldownSec": 20,
+      "effects": [
+        {
+          "type": "revertResources",
+          "seconds": 10
+        }
+      ]
     }
   ],
   "pacts": [
@@ -973,6 +993,12 @@
           "description": "Unlock Misdirection: a cheap strike that moves the enemy's highlight."
         },
         {
+          "id": "unlock-rewind",
+          "name": "⏪ Rewind",
+          "icon": "⏪",
+          "description": "Unlock Rewind: the enemy's stockpile goes back to what it held 10s earlier."
+        },
+        {
           "id": "pact-drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
@@ -1097,6 +1123,12 @@
           "name": "Misdirection",
           "icon": "🔀",
           "description": "Moves the enemy's highlight to their next resource, or lights one up if nothing is highlighted, burning their lantern's oil. They can switch straight back."
+        },
+        {
+          "id": "rewind",
+          "name": "Rewind",
+          "icon": "⏪",
+          "description": "Rewind the enemy's stockpile to what it held 10s before the strike: what they gained since is lost, and what they spent since comes back. (does not affect score)"
         }
       ],
       "pacts": [
@@ -2627,6 +2659,32 @@
               "offset": {
                 "x": 48,
                 "y": 768
+              }
+            },
+            {
+              "id": "unlock-rewind",
+              "cost": {
+                "r0": {
+                  "baseCost": 150
+                },
+                "r1": {
+                  "baseCost": 50
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "rewind"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 864
               }
             }
           ]

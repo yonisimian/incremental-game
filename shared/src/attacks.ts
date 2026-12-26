@@ -22,8 +22,11 @@ import type {
   AttackStatOutput,
   EffectOutput,
   GeneratorStealOutput,
+  ResourceRevertOutput,
   ResourceStealOutput,
 } from './effects/types.js'
+import { resourcesAt } from './resource-history.js'
+import type { ResourceSample } from './resource-history.js'
 import { makeSlotBudget } from './slots.js'
 import { generatorRoom } from './generators.js'
 import type { ModeDefinition } from './modes/types.js'
@@ -457,6 +460,7 @@ export function dueAttacks(state: Readonly<PlayerState>, gameSec: number): Pendi
 export type AttackStrikeResult =
   | ResourceStrikeResult
   | GeneratorStrikeResult
+  | RevertStrikeResult
   | HighlightStrikeResult
   | DebuffStrikeResult
   | NoRoomStrikeResult
@@ -490,6 +494,18 @@ export interface HighlightStrikeResult {
 export interface NoRoomStrikeResult {
   readonly kind: 'no-room'
   readonly generator: string
+}
+
+/**
+ * A rewind: the victim's stockpile went back `lookbackSec` seconds, losing
+ * `lost` and getting back `gained` (per resource, only those that moved; one of
+ * the two is never empty).
+ */
+export interface RevertStrikeResult {
+  readonly kind: 'revert'
+  readonly lookbackSec: number
+  readonly lost: Readonly<Record<string, number>>
+  readonly gained: Readonly<Record<string, number>>
 }
 
 /** A debuff window opened: the attack's effects apply for `durationSec`. */
@@ -572,6 +588,95 @@ export function attackSteals(
     }
   }
   return steals
+}
+
+/**
+ * How far back one rewind reaches at the attacker's `power`, in game seconds:
+ * the authored look-back scaled by `power` (its magnitude), floored at `0`.
+ */
+export function revertLookbackSec(out: ResourceRevertOutput, power: number): number {
+  return Math.max(0, out.seconds * power)
+}
+
+/** What one rewind changes, per resource: how much fell, and how much came back. */
+export interface ResourceRevertChanges {
+  readonly lost: Record<string, number>
+  readonly gained: Record<string, number>
+}
+
+/**
+ * What one rewind does to a victim holding `held` now, given their recent
+ * `history`, at round time `gameSec` and the attacker's `power`: every resource
+ * goes back to exactly what the victim held {@link revertLookbackSec} ago. One
+ * that held less back then falls (`lost`); one that held more rises (`gained`)
+ * — a rewind refunds what was spent since as surely as it takes what was
+ * earned. Only resources that moved are listed; both are empty when nothing
+ * would change, or with no history to read. Pure, so the server and a replay
+ * size a rewind with the same arithmetic.
+ */
+export function resourceRevertChanges(
+  out: ResourceRevertOutput,
+  held: Readonly<Record<string, number>>,
+  history: readonly ResourceSample[],
+  gameSec: number,
+  power: number,
+): ResourceRevertChanges {
+  const lost: Record<string, number> = {}
+  const gained: Record<string, number> = {}
+  const then = resourcesAt(history, gameSec - revertLookbackSec(out, power))
+  if (!then) return { lost, gained }
+  for (const resource of new Set([...Object.keys(held), ...Object.keys(then)])) {
+    const change = (then[resource] ?? 0) - (held[resource] ?? 0)
+    if (change < 0) lost[resource] = -change
+    else if (change > 0) gained[resource] = change
+  }
+  return { lost, gained }
+}
+
+/** Apply a rewind's {@link ResourceRevertChanges} to `resources`, in place. */
+export function applyResourceRevert(
+  resources: Record<string, number>,
+  { lost, gained }: ResourceRevertChanges,
+): void {
+  for (const [resource, amount] of Object.entries(lost)) {
+    resources[resource] = (resources[resource] ?? 0) - amount
+  }
+  for (const [resource, amount] of Object.entries(gained)) {
+    resources[resource] = (resources[resource] ?? 0) + amount
+  }
+}
+
+/** The rewinds an attack's strike would make, as effect outputs evaluated against `state`. */
+export function attackReverts(
+  def: AttackDefinition,
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): ResourceRevertOutput[] {
+  const reverts: ResourceRevertOutput[] = []
+  for (const ref of def.effects ?? []) {
+    for (const out of normalizeEffectOutputs(applyEffect(ref, state, mode))) {
+      if ('kind' in out && out.kind === 'resourceRevert') reverts.push(out)
+    }
+  }
+  return reverts
+}
+
+/**
+ * The furthest back any of the mode's rewinds reaches for `attacker`, at their
+ * current `power` — how much of the *opponent's* history the server must keep.
+ * Every active attack of the mode counts, unlocked or not, so the history is
+ * already full when the attacker first unlocks one. `0` when the mode has none.
+ */
+export function revertReachSec(attacker: Readonly<PlayerState>, mode: ModeDefinition): number {
+  let reach = 0
+  for (const def of mode.attacks) {
+    if (def.kind !== 'active') continue
+    const reverts = attackReverts(def, attacker, mode)
+    if (reverts.length === 0) continue
+    const { power } = collectAttackParams(attacker, mode, def.id)
+    for (const out of reverts) reach = Math.max(reach, revertLookbackSec(out, power))
+  }
+  return reach
 }
 
 /**
@@ -660,6 +765,13 @@ export function attackShiftsHighlight(
  *   count. No unlock check on either side — the attacker keeps and produces from
  *   a generator they never unlocked (`collectModifiers` reads owned counts, not
  *   gates), though buying more still requires the unlock.
+ * - `resourceRevert` — the victim's stockpile goes back
+ *   {@link revertLookbackSec} seconds, read from `victimHistory` (see
+ *   {@link resourceRevertChanges}): each resource goes back to exactly what it
+ *   held then, falling or rising. Nothing is credited to the attacker, and
+ *   score is untouched either way.
+ *   A rewind needs `victimHistory`: an empty one takes nothing, and leaving it
+ *   out throws, so a caller that forgot it can't fire rewinds that do nothing.
  * - `highlightShift` — the victim's highlight moves one step
  *   ({@link shiftHighlight}). Not scaled by `power`: a move has no size. A
  *   victim with the highlight still locked is left alone and reports nothing.
@@ -669,6 +781,7 @@ export function resolveAttackStrike(
   victim: PlayerState,
   def: AttackDefinition,
   mode: ModeDefinition,
+  victimHistory?: readonly ResourceSample[],
 ): AttackStrikeResult[] {
   const results: AttackStrikeResult[] = []
   const params = collectAttackParams(attacker, mode, def.id)
@@ -700,6 +813,15 @@ export function resolveAttackStrike(
         victim.generators[out.generator] = owned - count
         attacker.generators[out.generator] = (attacker.generators[out.generator] ?? 0) + count
         results.push({ kind: 'generator', generator: out.generator, count })
+      } else if (out.kind === 'resourceRevert') {
+        if (!victimHistory)
+          throw new Error(`rewind '${def.id}' resolved without the victim's history`)
+        const gameSec = readGameSec(attacker)
+        const changes = resourceRevertChanges(out, victim.resources, victimHistory, gameSec, power)
+        const { lost, gained } = changes
+        if (Object.keys(lost).length === 0 && Object.keys(gained).length === 0) continue
+        applyResourceRevert(victim.resources, changes)
+        results.push({ kind: 'revert', lookbackSec: revertLookbackSec(out, power), lost, gained })
       } else if (out.kind === 'highlightShift') {
         const moved = shiftHighlight(victim, mode)
         if (moved) results.push(moved)

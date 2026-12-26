@@ -189,6 +189,7 @@ export interface PurchaseEvent {
 export type AttackEvent =
   | ResourceAttackEvent
   | GeneratorAttackEvent
+  | RevertAttackEvent
   | HighlightAttackEvent
   | DebuffAttackEvent
   | MissedAttackEvent
@@ -222,6 +223,21 @@ export interface GeneratorAttackEvent extends AttackEventBase {
 }
 
 /**
+ * A rewind of the victim's stockpile — every resource went back to exactly what
+ * it held `lookbackSec` seconds before the strike, down or up. One event per
+ * rewind, however many resources moved; nothing went to the attacker.
+ */
+export interface RevertAttackEvent extends AttackEventBase {
+  kind: 'revert'
+  /** How far back the stockpile went, in game seconds. */
+  lookbackSec: number
+  /** How much of each resource the rewind took (only those that fell). */
+  lost: Record<string, number>
+  /** How much of each resource the rewind gave back (only those that rose). */
+  gained: Record<string, number>
+}
+
+/**
  * A strike that moved the victim's highlight (see `shiftHighlight`). The
  * victim's own snapshot already carries the new highlight; this tells both
  * sides that it happened.
@@ -250,7 +266,8 @@ export interface DebuffAttackEvent extends AttackEventBase {
 
 /**
  * A strike that landed but moved nothing — the victim held none of the target
- * resource or generator. Emitted to *both* sides (`outgoing` to the attacker,
+ * resource or generator, or a rewind found them holding just what they held
+ * back then. Emitted to *both* sides (`outgoing` to the attacker,
  * `incoming` to the victim) so a fired attack always produces feedback and the
  * target learns an attempt was made against it, even though nothing was lost.
  */

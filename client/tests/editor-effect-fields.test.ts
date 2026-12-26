@@ -223,6 +223,7 @@ describe('effect hosts', () => {
       'enemyCostModifier',
       'enemyProductionModifier',
       'enemyPurchaseLock',
+      'revertResources',
       'shiftEnemyHighlight',
       'stealGenerator',
       'stealResource',

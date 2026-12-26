@@ -1850,6 +1850,96 @@ describe('Match', () => {
       expect(latestUpdate(ws2).player.meta.attacksSuffered).toBe(1)
     })
 
+    // ── Rewind ─────────────────────────────────────────────────────
+
+    describe('rewind', () => {
+      const rewindUpgrade = mode.upgrades.find((u) =>
+        u.effects?.some(
+          (e) => e.type === 'unlockAttack' && (e as { attack?: string }).attack === 'rewind',
+        ),
+      )!
+      const rewindEvents = (ws: WebSocket) =>
+        sentOfType(ws, 'STATE_UPDATE')
+          .flatMap((u) => u.attackEvents ?? [])
+          .filter((e) => e.attack === 'rewind')
+
+      /** Unlock Rewind for p1 with plenty to fire it. */
+      function armRewinder(m: Match) {
+        m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+        m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
+        m.handleMessage('p1', buyMsg(rewindUpgrade.id, 2))
+        m.grantResourcesForTest('p1', { r0: 5000, r1: 500 })
+      }
+
+      it('takes back what the victim gained in the look-back, and refunds what they spent', () => {
+        const m = enterPlaying()
+        armRewinder(m)
+        // Ale p2 holds early in the round, and spends just before the strike.
+        m.grantResourcesForTest('p2', { r1: 1000 })
+        vi.advanceTimersByTime(11_000)
+        const scoreBefore = latestUpdate(ws2).player.score
+        // A windfall well inside the look-back, and the Ale spent.
+        m.grantResourcesForTest('p2', { r0: 5000, r1: -1000 })
+        m.handleMessage('p1', activateMsg('rewind', 3))
+        vi.advanceTimersByTime(prepareMs('rewind') + BROADCAST_INTERVAL_MS)
+
+        const events = rewindEvents(ws2)
+        expect(events).toHaveLength(1)
+        const incoming = events[0]
+        expect(incoming).toMatchObject({ direction: 'incoming', kind: 'revert', lookbackSec: 10 })
+        if (incoming.kind !== 'revert') throw new Error('no rewind reached the victim')
+        // The whole windfall is gone, and the Ale they spent comes back — less
+        // the little they brewed since, which the rewind takes as well.
+        expect(incoming.lost.r0).toBeGreaterThanOrEqual(5000)
+        expect(incoming.gained.r1).toBeGreaterThan(900)
+        const victim = latestUpdate(ws2).player
+        expect(victim.resources.r0).toBeLessThan(5000)
+        expect(victim.resources.r1).toBeGreaterThanOrEqual(1000)
+        // Score counts what was ever earned, so the rewind never lowers it.
+        expect(victim.score).toBeGreaterThanOrEqual(scoreBefore)
+
+        // The attacker hears the same loss, and gains nothing from it.
+        expect(rewindEvents(ws1)).toEqual([{ ...incoming, direction: 'outgoing' }])
+        expect(latestUpdate(ws2).player.meta.attacksSuffered).toBe(1)
+      })
+
+      it('reads the starting amounts while the round is younger than the look-back', () => {
+        const m = enterPlaying()
+        armRewinder(m)
+        m.grantResourcesForTest('p2', { r0: 3000 })
+        m.handleMessage('p1', activateMsg('rewind', 3))
+        vi.advanceTimersByTime(prepareMs('rewind') + BROADCAST_INTERVAL_MS)
+
+        // The strike lands at ~6s, before ten seconds have passed: back to the
+        // start (plus the income of the tick or so before the next broadcast).
+        const start = createInitialState(mode).resources
+        const r0 = latestUpdate(ws2).player.resources.r0
+        expect(r0).toBeGreaterThanOrEqual(start.r0)
+        expect(r0).toBeLessThan(start.r0 + 5)
+      })
+
+      it('hands a victim who spent everything back what they held then', () => {
+        const m = enterPlaying()
+        armRewinder(m)
+        // p2 spends its whole starting stockpile; the strike lands before ten
+        // seconds have passed, so it goes back to the start.
+        const start = createInitialState(mode).resources
+        m.grantResourcesForTest('p2', { r0: -start.r0, r1: -start.r1 })
+        m.handleMessage('p1', activateMsg('rewind', 3))
+        vi.advanceTimersByTime(prepareMs('rewind') + BROADCAST_INTERVAL_MS)
+
+        const [incoming] = rewindEvents(ws2)
+        if (incoming.kind !== 'revert') throw new Error('no rewind reached the victim')
+        expect(incoming.lost).toEqual({})
+        expect(incoming.gained.r0).toBeGreaterThan(0)
+        expect(incoming.gained.r1).toBeGreaterThan(0)
+        const victim = latestUpdate(ws2).player
+        expect(victim.resources.r0).toBeGreaterThanOrEqual(start.r0)
+        expect(victim.resources.r1).toBeGreaterThanOrEqual(start.r1)
+        expect(rewindEvents(ws1)).toEqual([{ ...incoming, direction: 'outgoing' }])
+      })
+    })
+
     // ── Highlight shift ────────────────────────────────────────────
 
     describe('misdirection (highlight shift)', () => {

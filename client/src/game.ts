@@ -1456,12 +1456,15 @@ function showAttackEvents(
         // there was nothing to act on, not nothing to take.
         const def = modeDef.attacks.find((a) => a.id === ev.attack)
         const steals = def ? attackSteals(def, state.player, modeDef).length > 0 : true
+        const rewinds = def?.effects?.some((ref) => ref.type === 'revertResources') ?? false
         spawnToast(
           full.length > 0
             ? `${name}: no room for more ${full.join(', ')}`
-            : steals
-              ? `${name}: nothing to steal`
-              : `${name}: no effect`,
+            : rewinds
+              ? `${name}: nothing to rewind`
+              : steals
+                ? `${name}: nothing to steal`
+                : `${name}: no effect`,
           'info',
           { icon },
         )
@@ -1481,6 +1484,29 @@ function showAttackEvents(
       } else {
         spawnToast(`${name}: debuffed for ${span}`, 'danger', { icon })
         shakeScreen('medium')
+      }
+      continue
+    }
+    if (ev.kind === 'revert') {
+      // A rewind took the stockpile back: say how far, what it cost the victim
+      // and what it handed back ("lost 50 🪵, regained 20 🍺"), in the mode's
+      // resource order. One that only handed back is no blow to the victim.
+      const amounts = (by: Readonly<Record<string, number>>): string =>
+        modeDef.resources
+          .filter((r) => (by[r] ?? 0) > 0)
+          .map((r) => `${formatNumber(by[r])} ${getResourceIcon(flavor, r)}`)
+          .join(', ')
+      const lost = amounts(ev.lost)
+      const gained = amounts(ev.gained)
+      const what = [lost && `lost ${lost}`, gained && `regained ${gained}`]
+        .filter(Boolean)
+        .join(', ')
+      const span = `${formatDecimal(ev.lookbackSec, 1)}s`
+      if (ev.direction === 'outgoing') {
+        spawnToast(`${name}: enemy rewound ${span}, ${what}`, lost ? 'success' : 'info', { icon })
+      } else {
+        spawnToast(`${name}: rewound ${span}, ${what}`, lost ? 'danger' : 'info', { icon })
+        if (lost) shakeScreen('medium')
       }
       continue
     }
