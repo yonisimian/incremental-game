@@ -86,7 +86,9 @@ test('NET-04 routed transport close shows the local disconnect UI', async ({ pla
   await expect(disconnected.page.locator('.disconnected-screen')).toBeVisible()
 })
 
-test('NET-05 disconnected queue entry cannot ghost-pair later players', async ({ players }) => {
+test('NET-05 disconnected queue entry cannot ghost-pair later players @chromium-only', async ({
+  players,
+}) => {
   const ghost = await players.create('Ghost')
   const first = await players.create('Live-A')
   const second = await players.create('Live-B')

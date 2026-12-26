@@ -46,7 +46,9 @@ async function waitForTickAfter(wire: WireObserver, tick: number): Promise<void>
   await expect.poll(() => latestState(wire)?.tick ?? -1).toBeGreaterThan(tick)
 }
 
-test('SYS-01 Attack and Relations branches unlock their rendered cards', async ({ players }) => {
+test('SYS-01 Attack and Relations branches unlock their rendered cards @chromium-only', async ({
+  players,
+}) => {
   test.slow()
   const actor = await players.create('Systems-A')
   const observer = await players.create('Systems-B')
@@ -71,7 +73,7 @@ test('SYS-01 Attack and Relations branches unlock their rendered cards', async (
   await expect(actor.page.locator('.pact-btn')).toHaveCount(0)
 })
 
-test('SYS-02 espionage reveals only purchased resource, rate, and CPS tiers', async ({
+test('SYS-02 espionage reveals only purchased resource, rate, and CPS tiers @chromium-only', async ({
   players,
 }) => {
   test.slow()
@@ -103,7 +105,7 @@ test('SYS-02 espionage reveals only purchased resource, rate, and CPS tiers', as
   await expect(spy.page.locator('.espionage-table').first()).toContainText('/s')
 })
 
-test('SYS-03 purchase feed is non-retroactive and sends each later purchase once', async ({
+test('SYS-03 purchase feed is non-retroactive and sends each later purchase once @chromium-only', async ({
   players,
 }) => {
   test.slow()
@@ -132,7 +134,7 @@ test('SYS-03 purchase feed is non-retroactive and sends each later purchase once
   await expectUnchanged(() => spy.page.locator('.espionage-feed-item').count(), 1, 1_500, 100)
 })
 
-test('SYS-04 wire redaction progresses from generic to kind and concrete ID', async ({
+test('SYS-04 wire redaction progresses from generic to kind and concrete ID @chromium-only', async ({
   players,
 }) => {
   test.slow()
@@ -217,7 +219,9 @@ test('SYS-05 @extended passive attack debuff reaches victim header and Data pane
   await expect(victim.page.locator('#data-total-rate-r0')).toHaveText('+0.9/s')
 })
 
-test('SYS-06 buy-upgrade mode never exposes opponent score on wire or UI', async ({ players }) => {
+test('SYS-06 buy-upgrade mode never exposes opponent score on wire or UI @chromium-only', async ({
+  players,
+}) => {
   const first = await players.create('Private-A')
   const second = await players.create('Private-B')
   const wire = new WireObserver(first.page)

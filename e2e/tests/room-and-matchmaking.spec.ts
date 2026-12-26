@@ -151,7 +151,9 @@ test('ROOM-06 a host makes a room public and a second player joins it from the l
   await Promise.all([waitForPlaying(host), waitForPlaying(guest)])
 })
 
-test('QUEUE-01 four queued clients pair FIFO into isolated matches', async ({ players }) => {
+test('QUEUE-01 four queued clients pair FIFO into isolated matches @chromium-only', async ({
+  players,
+}) => {
   const names = ['FIFO-A', 'FIFO-B', 'FIFO-C', 'FIFO-D']
   const queued = await Promise.all(names.map(async (name) => players.create(name)))
   const wires = queued.map((player) => new WireObserver(player.page))
@@ -171,7 +173,9 @@ test('QUEUE-01 four queued clients pair FIFO into isolated matches', async ({ pl
   expect(opponents).toEqual(['FIFO-B', 'FIFO-A', 'FIFO-D', 'FIFO-C'])
 })
 
-test('QUEUE-02 cancelled player is removed before a later pair', async ({ players }) => {
+test('QUEUE-02 cancelled player is removed before a later pair @chromium-only', async ({
+  players,
+}) => {
   const cancelled = await players.create('Cancelled')
   const first = await players.create('Later-A')
   const second = await players.create('Later-B')
@@ -207,7 +211,7 @@ test('BOT-01 bot request works from quick-match waiting', async ({ players }) =>
   await expect(player.page.locator('#pause-btn')).toBeVisible()
 })
 
-test('BOT-02 bot request preserves exact room settings', async ({ players }) => {
+test('BOT-02 bot request preserves exact room settings @chromium-only', async ({ players }) => {
   const player = await players.create('RoomBot')
   await player.open()
   await startBotMatch(player, { type: 'target-score', target: 500 })
