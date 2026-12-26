@@ -15,7 +15,7 @@ import type { Modifier, ModeDefinition, PlayerState } from '../src/index.js'
 // adds flat click power, and `sc-mf-cp` multiplies it.
 
 function idlerState(): { def: ModeDefinition; state: PlayerState } {
-  const def = getModeDefinition('idler')
+  const def = getModeDefinition('test')
   return { def, state: createInitialState(def) }
 }
 

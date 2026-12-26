@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 //
-// The Play panel's layout and its highlight row, on the real idler mode: the
+// The Play panel's layout and its highlight row, on the test mode: the
 // click cards always sit above the highlight row whichever unlocks first, and
 // the row is a segmented switch (one segment per resource, then Off, which
 // becomes 🪔 Charge once the lantern is unlocked) with the lantern meter under
@@ -47,7 +47,7 @@ function makeState(
 ): GameState {
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     player: {
       score: 0,
       resources: {},
@@ -251,7 +251,7 @@ describe('highlight surge', () => {
     vi.spyOn(performance, 'now').mockImplementation(() => now)
     const state = { ...flareState(25), paused: false }
     render(state)
-    counters.syncCounters(state, getModeDefinition('idler'), {})
+    counters.syncCounters(state, getModeDefinition('test'), {})
     counters.paintCounters()
     expect(line().textContent).toBe('🎇 Flare ×10 · 45.0s')
     now += 400

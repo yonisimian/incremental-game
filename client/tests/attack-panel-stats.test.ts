@@ -44,7 +44,7 @@ const FASTER = statUpgrade('t-fast', { stat: 'prepareTime', op: 'mult', value: 0
 /** The absolute op: one literal second off the delay, per level. */
 const SOONER = statUpgrade('t-sooner', { stat: 'prepareTime', op: 'offset', value: -1 })
 
-const base = getModeDefinition('idler')
+const base = getModeDefinition('test')
 /** A power buff aimed at the tree's first passive attack. */
 const PASSIVE_POWER = statUpgrade('t-passive-power', {
   attack: base.attacks.find((a) => a.kind === 'passive')!.id,
@@ -53,11 +53,11 @@ const PASSIVE_POWER = statUpgrade('t-passive-power', {
   value: 2,
 })
 
-registerMode('idler', {
+registerMode('test', {
   ...base,
   upgrades: [...base.upgrades, POWER_UP, CHEAPER, FASTER, SOONER, PASSIVE_POWER],
 })
-const modeDef = getModeDefinition('idler')
+const modeDef = getModeDefinition('test')
 
 const panelUpgrade = modeDef.upgrades.find((u) =>
   u.effects?.some((e) => e.type === 'panelUnlock' && (e as { panel?: string }).panel === 'attack'),
@@ -106,7 +106,7 @@ function makeState(wood: number, stats: Record<string, number> = {}): GameState 
   Object.assign(player.upgrades, stats)
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player,
     opponent: { score: 0, resources: {}, rates: {} },
@@ -229,7 +229,7 @@ describe('attackPanel — timing chips', () => {
   })
 
   it('quotes no prepare time for an instant strike, nor a cooldown for one that never rests', () => {
-    registerMode('idler', {
+    registerMode('test', {
       ...modeDef,
       attacks: modeDef.attacks.map((a) =>
         a.id === 'a0' ? { ...a, prepareTimeSec: undefined, cooldownSec: undefined } : a,
@@ -238,7 +238,7 @@ describe('attackPanel — timing chips', () => {
     try {
       expect(renderHtml(makeState(a0Cost))).not.toContain('timing-chip')
     } finally {
-      registerMode('idler', modeDef)
+      registerMode('test', modeDef)
     }
   })
 
@@ -339,7 +339,7 @@ describe('attackPanel — debuff window status', () => {
         statUpgrade('t-longer', { stat: 'duration', op: 'mult', value: 1.5 }),
       ],
     }
-    registerMode('idler', patched)
+    registerMode('test', patched)
     try {
       const window = (stats: Record<string, number> = {}) =>
         chipOf(renderHtml(makeState(a0Cost, stats)), 'duration')
@@ -347,7 +347,7 @@ describe('attackPanel — debuff window status', () => {
       expect(window({ 't-longer': 1 })).toEqual({ text: chipText('duration', 15), changed: true })
       expect(window({ 't-longer': 2 })).toEqual({ text: chipText('duration', 22.5), changed: true })
     } finally {
-      registerMode('idler', modeDef)
+      registerMode('test', modeDef)
     }
   })
 })
@@ -401,7 +401,7 @@ describe('attackPanel — cooldown status', () => {
         statUpgrade('t-rest', { stat: 'cooldown', op: 'offset', value: -4 }),
       ],
     }
-    registerMode('idler', patched)
+    registerMode('test', patched)
     try {
       const rest = (stats: Record<string, number> = {}) =>
         chipOf(renderHtml(makeState(a0Cost, stats)), 'cooldown')
@@ -409,7 +409,7 @@ describe('attackPanel — cooldown status', () => {
       expect(rest({ 't-rest': 1 })).toEqual({ text: chipText('cooldown', 16), changed: true })
       expect(rest({ 't-rest': 2 })).toEqual({ text: chipText('cooldown', 12), changed: true })
     } finally {
-      registerMode('idler', modeDef)
+      registerMode('test', modeDef)
     }
   })
 })
@@ -417,7 +417,7 @@ describe('attackPanel — cooldown status', () => {
 describe('attackPanel — slot cost badge', () => {
   it('shows ◼ N for a weighted attack of a capped kind, and nothing at weight 1', () => {
     expect(renderHtml(makeState(a0Cost))).not.toContain('slot-cost')
-    registerMode('idler', {
+    registerMode('test', {
       ...modeDef,
       attacks: modeDef.attacks.map((a) => (a.id === 'a0' ? { ...a, slotCost: 2 } : a)),
     })
@@ -427,12 +427,12 @@ describe('attackPanel — slot cost badge', () => {
         '<span class="slot-cost" title="Takes 2 active slots">◼ 2</span>',
       )
     } finally {
-      registerMode('idler', modeDef)
+      registerMode('test', modeDef)
     }
   })
 
   it('hides the weight when the mode does not cap the kind', () => {
-    registerMode('idler', {
+    registerMode('test', {
       ...modeDef,
       effects: (modeDef.effects ?? []).filter((e) => e.type !== 'attackSlots'),
       upgrades: modeDef.upgrades.map((u) => ({
@@ -444,7 +444,7 @@ describe('attackPanel — slot cost badge', () => {
     try {
       expect(renderHtml(makeState(a0Cost))).not.toContain('slot-cost')
     } finally {
-      registerMode('idler', modeDef)
+      registerMode('test', modeDef)
     }
   })
 })

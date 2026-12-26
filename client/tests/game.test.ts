@@ -10,7 +10,7 @@ import {
   isUnlimited,
   ROUND_DURATION_SEC,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 
 // ─── Module-level mocks ──────────────────────────────────────────────
 
@@ -47,20 +47,20 @@ async function loadGame(): Promise<GameModule> {
   // resetModules wipes the runtime mode registry — re-register the tree on the
   // fresh module instance before importing code that reads it.
   const shared = await import('@game/shared')
-  shared.loadTree('idler', idlerTreeFile)
+  shared.loadTree('test', testTreeFile)
   return await import('../src/game.js')
 }
 
 const defaultTimedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
 
-const idlerDef = getModeDefinition('idler')
+const idlerDef = getModeDefinition('test')
 
 function makeRoundStart(overrides: Partial<RoundStartMessage> = {}): RoundStartMessage {
   return {
     type: 'ROUND_START',
     matchId: 'test-match',
     seatToken: 'test-seat',
-    config: { mode: 'idler', goal: defaultTimedGoal },
+    config: { mode: 'test', goal: defaultTimedGoal },
     opponentName: '',
     vsBot: false,
     serverTime: Date.now(),
@@ -121,7 +121,7 @@ function enterPlaying(game: GameModule): void {
 function enterIdlerPlaying(game: GameModule): void {
   game.handleServerMessage(
     makeRoundStart({
-      config: { mode: 'idler', goal: defaultTimedGoal },
+      config: { mode: 'test', goal: defaultTimedGoal },
     }),
   )
   advancePastCountdown()
@@ -542,8 +542,8 @@ describe('game.ts', () => {
      */
     async function withActivePact(): Promise<void> {
       const shared = await import('@game/shared')
-      const base = shared.getModeDefinition('idler')
-      shared.registerMode('idler', {
+      const base = shared.getModeDefinition('test')
+      shared.registerMode('test', {
         ...base,
         pacts: [
           ...base.pacts,
@@ -1170,7 +1170,7 @@ describe('game.ts', () => {
       code: 'ABCDEF',
       host: 'Host',
       settings: {
-        mode: 'idler' as const,
+        mode: 'test' as const,
         goal: defaultTimedGoal,
         perkPick: { on: false, pick: 1, offered: 1 },
         visibility: 'public' as const,
@@ -1303,7 +1303,7 @@ describe('game.ts', () => {
 
   describe('startRoomMatch', () => {
     const settings = {
-      mode: 'idler' as const,
+      mode: 'test' as const,
       goal: defaultTimedGoal,
       perkPick: { on: false, pick: 1, offered: 1 },
       visibility: 'private' as const,
@@ -1498,8 +1498,8 @@ describe('game.ts', () => {
      */
     async function squeezeActiveSlots(): Promise<void> {
       const shared = await import('@game/shared')
-      const base = shared.getModeDefinition('idler')
-      shared.registerMode('idler', {
+      const base = shared.getModeDefinition('test')
+      shared.registerMode('test', {
         ...base,
         effects: [
           ...(base.effects ?? []).filter((e) => e.type !== 'attackSlots'),

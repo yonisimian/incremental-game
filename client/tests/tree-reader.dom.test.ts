@@ -10,7 +10,7 @@
 // since they also handle Escape.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getModeDefinition, getPrerequisiteUpgradeIds } from '@game/shared'
+import { DEFAULT_MODE, getModeDefinition, getPrerequisiteUpgradeIds } from '@game/shared'
 
 let current: { screen: string; playerName: string; roomError: null }
 const doBuy = vi.fn<(id: string) => void>()
@@ -53,7 +53,8 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const mode = getModeDefinition('idler')
+// The reader opens on the default mode, so it reads the shipped tree.
+const mode = getModeDefinition(DEFAULT_MODE)
 
 function openReader(): HTMLElement {
   renderLobbyScreen()

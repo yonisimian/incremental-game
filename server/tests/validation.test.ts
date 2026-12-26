@@ -55,7 +55,7 @@ describe('isValidClick', () => {
 
 // ─── isValidPurchase ─────────────────────────────────────────────────
 
-const idlerDef = getModeDefinition('idler')
+const idlerDef = getModeDefinition('test')
 const testUpgradeMap = new Map<string, UpgradeDefinition>(idlerDef.upgrades.map((u) => [u.id, u]))
 
 describe('isValidPurchase', () => {

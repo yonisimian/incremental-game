@@ -7,14 +7,14 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parseTreeFile } from '@game/shared'
 import type { TreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { cloneTree } from '../src/dev/editor/model.js'
 import { createAttacksView } from '../src/dev/editor/views/attacks.js'
 import { createPactsView } from '../src/dev/editor/views/pacts.js'
 import type { EditorContext, EditorView } from '../src/dev/editor/views/types.js'
 
 function mount(make: () => EditorView) {
-  const tree = cloneTree(parseTreeFile(idlerTreeFile))
+  const tree = cloneTree(parseTreeFile(testTreeFile))
   const status: string[] = []
   const ctx: EditorContext = {
     tree,

@@ -27,14 +27,14 @@ import { attackPanel } from '../src/ui/panels/attack-panel.js'
 
 // ─── Mode with a one-slot active budget ──────────────────────────────
 
-const base = getModeDefinition('idler')
+const base = getModeDefinition('test')
 
 /** The idler's base grants minus every `attackSlots`, so a test can set its own. */
 const uncappedEffects = (base.effects ?? []).filter((e) => e.type !== 'attackSlots')
 
 function register(mode: ModeDefinition): ModeDefinition {
-  registerMode('idler', mode)
-  return getModeDefinition('idler')
+  registerMode('test', mode)
+  return getModeDefinition('test')
 }
 
 const ONE_ACTIVE: ModeDefinition = {
@@ -86,7 +86,7 @@ function makeState(mode: ModeDefinition, owned: Record<string, number>): GameSta
   Object.assign(player.upgrades, owned)
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player,
     opponent: { score: 0, resources: {}, rates: {} },

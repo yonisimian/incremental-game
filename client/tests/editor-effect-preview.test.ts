@@ -9,13 +9,13 @@
 
 import { describe, expect, it } from 'vitest'
 import { parseTreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { cloneTree } from '../src/dev/editor/model.js'
 import { describeEffectRef } from '../src/dev/editor/effect-preview.js'
 
 type Tree = ReturnType<typeof parseTreeFile>
 
-const idler = (): Tree => cloneTree(parseTreeFile(idlerTreeFile))
+const idler = (): Tree => cloneTree(parseTreeFile(testTreeFile))
 
 /** The first active attack that authors both a delay and a cost. */
 function activeAttack(tree: Tree) {

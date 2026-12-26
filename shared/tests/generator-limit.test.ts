@@ -262,7 +262,7 @@ describe('simulate — an incoming steal against a capped attacker', () => {
       {
         version: 1,
         name: 't',
-        mode: 'idler',
+        mode: 'test',
         actions: [
           { kind: 'buy_generator', generatorId: 'g0' },
           { kind: 'buy_generator', generatorId: 'g0' },

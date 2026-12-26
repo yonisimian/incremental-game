@@ -17,7 +17,7 @@ function makeIdlerState(debuffs: Modifier[] = []): GameState {
   const goal = { type: 'timed' as const, label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal,
     player: {
       score: 0,
@@ -89,12 +89,12 @@ function withUpgrades(
 
 /** Run `fn` with the idler mode stripped of its attacks and pacts. */
 function withoutAttacksOrPacts(fn: () => void): void {
-  const modeDef = getModeDefinition('idler')
-  registerMode('idler', { ...modeDef, attacks: [], pacts: [] })
+  const modeDef = getModeDefinition('test')
+  registerMode('test', { ...modeDef, attacks: [], pacts: [] })
   try {
     fn()
   } finally {
-    registerMode('idler', modeDef)
+    registerMode('test', modeDef)
   }
 }
 
@@ -212,7 +212,7 @@ describe('data panel — attacks section', () => {
   })
 
   it('reports an active attack cooling down, its resolved stats and its haul', () => {
-    const a0 = getModeDefinition('idler').attacks.find((a) => a.id === 'a0')!
+    const a0 = getModeDefinition('test').attacks.find((a) => a.id === 'a0')!
     roundStats.recordAttackEvents([
       { attack: 'a0', direction: 'outgoing', kind: 'resource', resource: 'r0', amount: 120, t: 6 },
     ])
@@ -274,7 +274,7 @@ describe('data panel — pacts section', () => {
   })
 
   it("counts an active pact's activations, time active and spend", () => {
-    const modeDef = getModeDefinition('idler')
+    const modeDef = getModeDefinition('test')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
     const opened = 2
     const expiresAtSec = opened + accord.durationSec!
@@ -293,7 +293,7 @@ describe('data panel — pacts section', () => {
 
   it('counts an activation the server has not confirmed yet', () => {
     // A predicted window in the reconciled state, with no snapshot recorded.
-    const modeDef = getModeDefinition('idler')
+    const modeDef = getModeDefinition('test')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
     const state = withUpgrades({ 'ir-unlock': 1, 'pact-drum-accord': 1 }, 3, {
       activePacts: [{ pact: 'drum-accord', opensAtSec: 3, expiresAtSec: 3 + accord.durationSec! }],
@@ -303,7 +303,7 @@ describe('data panel — pacts section', () => {
   })
 
   it('counts down a preparing pact and counts its activation before it opens', () => {
-    const modeDef = getModeDefinition('idler')
+    const modeDef = getModeDefinition('test')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
     // Signed at 3; opens after its preparation.
     const opensAtSec = 3 + accord.prepareTimeSec!

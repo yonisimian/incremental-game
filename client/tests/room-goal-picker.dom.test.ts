@@ -31,12 +31,12 @@ beforeAll(async () => {
   ;({ renderRoomScreen } = await import('../src/ui/screens.js'))
 })
 
-const idlerGoals = () => getModeDefinition('idler').goals
+const idlerGoals = () => getModeDefinition('test').goals
 
 function roomState(goal: GoalChoice, isRoomCreator = true): GameState {
   return {
     roomCode: 'ABC123',
-    roomSettings: { mode: 'idler', goal, perkPick: OFF },
+    roomSettings: { mode: 'test', goal, perkPick: OFF },
     roomPlayers: ['Me'],
     isRoomCreator,
   } as unknown as GameState

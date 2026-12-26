@@ -7,7 +7,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { parseTreeFile } from '@game/shared'
 import type { TreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { categoryOf, cloneTree } from '../src/dev/editor/model.js'
 import { createTreeView } from '../src/dev/editor/views/tree.js'
 import type { EditorContext, EditorView } from '../src/dev/editor/views/types.js'
@@ -15,7 +15,7 @@ import type { EditorContext, EditorView } from '../src/dev/editor/views/types.js
 let view: EditorView | null = null
 
 function mount(): { tree: TreeFile; status: string[] } {
-  const tree = cloneTree(parseTreeFile(idlerTreeFile))
+  const tree = cloneTree(parseTreeFile(testTreeFile))
   const status: string[] = []
   const ctx: EditorContext = {
     tree,

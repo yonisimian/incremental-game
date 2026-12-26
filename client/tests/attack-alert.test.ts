@@ -18,7 +18,7 @@ import {
   getModeDefinition,
   getModeFlavor,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import type { GameState } from '../src/game.js'
 import { espionagePanel } from '../src/ui/panels/espionage-panel.js'
 
@@ -56,7 +56,7 @@ type GameModule = typeof import('../src/game.js')
 async function loadGame(): Promise<GameModule> {
   vi.resetModules()
   const shared = await import('@game/shared')
-  shared.loadTree('idler', idlerTreeFile)
+  shared.loadTree('test', testTreeFile)
   return await import('../src/game.js')
 }
 
@@ -65,7 +65,7 @@ const roundStart: RoundStartMessage = {
   matchId: 'test-match',
   seatToken: 'test-seat',
   config: {
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
   },
   opponentName: '',
@@ -167,7 +167,7 @@ describe('incomingAttacks — state and toasts', () => {
     expect(text).toContain('Steal') // the idler's a0 flavor name
     expect(text).not.toContain('Enemy attack')
     expect(text).toContain('lands in 2.3s')
-    expect(opts?.icon).toBe(getAttackIcon(getModeFlavor(getModeDefinition('idler')), 'a0'))
+    expect(opts?.icon).toBe(getAttackIcon(getModeFlavor(getModeDefinition('test')), 'a0'))
   })
 
   it('never shows a negative countdown', () => {
@@ -185,14 +185,14 @@ describe('incomingAttacks — state and toasts', () => {
 })
 
 describe('espionage panel — incoming strikes', () => {
-  const modeDef = getModeDefinition('idler')
+  const modeDef = getModeDefinition('test')
 
   function makeState(incomingAttacks: IncomingAttack[]): GameState {
     const player = createInitialState(modeDef)
     player.meta.gameSec = 20
     return {
       screen: 'playing',
-      mode: 'idler',
+      mode: 'test',
       goal: { type: 'timed', label: '⏱ Timed', durationSec: 60 },
       player,
       opponent: { resources: {}, rates: {} },

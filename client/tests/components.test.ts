@@ -20,7 +20,7 @@ function makeIdlerState(playerOverrides: Partial<GameState['player']> = {}): Gam
   const upgrades = getAvailableUpgrades(stubMode, goal)
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal,
     player: {
       score: 0,
@@ -330,7 +330,7 @@ describe('renderUpgradeTree islands', () => {
 // ─── attackPanel ─────────────────────────────────────────────────────
 
 describe('attackPanel', () => {
-  const idlerDef = getModeDefinition('idler')
+  const idlerDef = getModeDefinition('test')
   const panelUpgrade = idlerDef.upgrades.find((u) =>
     u.effects?.some(
       (e) => e.type === 'panelUnlock' && (e as { panel?: string }).panel === 'attack',

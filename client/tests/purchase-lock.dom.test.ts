@@ -27,7 +27,7 @@ vi.mock('../src/game.js', async (importOriginal) => ({
 
 const { openUpgradeDetail, closeUpgradeDetail } = await import('../src/ui/upgrade-detail.js')
 
-const mode = getModeDefinition('idler')
+const mode = getModeDefinition('test')
 
 /** A cheap root upgrade with no prerequisites (not the trophy) — buyable unless locked. */
 const ROOT = mode.upgrades.find(
@@ -42,7 +42,7 @@ function makeState(locks?: PurchaseLock[]): GameState {
   if (locks) player.incomingPurchaseLocks = locks
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player,
     opponent: { score: 0, resources: {}, rates: {} },

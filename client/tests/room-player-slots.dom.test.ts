@@ -34,7 +34,7 @@ beforeAll(async () => {
 function roomState(roomPlayers: string[], isRoomCreator = true): GameState {
   return {
     roomCode: 'ABC123',
-    roomSettings: { mode: 'idler', goal: getModeDefinition('idler').goals[0], perkPick: OFF },
+    roomSettings: { mode: 'test', goal: getModeDefinition('test').goals[0], perkPick: OFF },
     roomPlayers,
     isRoomCreator,
   } as unknown as GameState

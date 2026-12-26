@@ -40,7 +40,7 @@ import type {
 
 describe('getModeDefinition', () => {
   it('returns the idler mode definition', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     expect(def.resources).toEqual(['r0', 'r1'])
     expect(def.scoreResource).toBe('r0')
     expect(def.clicksEnabled).toBe(true)
@@ -51,7 +51,7 @@ describe('getModeDefinition', () => {
 
 describe('getDefaultGoal', () => {
   it('returns the first goal for idler', () => {
-    const goal = getDefaultGoal('idler')
+    const goal = getDefaultGoal('test')
     expect(goal.type).toBe('buy-upgrade')
   })
 })
@@ -117,20 +117,20 @@ describe('customizeGoal', () => {
 
 describe('isAvailableGoalChoice', () => {
   it("accepts each of the mode's goals and the random pick", () => {
-    for (const goal of getModeDefinition('idler').goals) {
-      expect(isAvailableGoalChoice('idler', goal)).toBe(true)
+    for (const goal of getModeDefinition('test').goals) {
+      expect(isAvailableGoalChoice('test', goal)).toBe(true)
     }
-    expect(isAvailableGoalChoice('idler', RANDOM_GOAL)).toBe(true)
+    expect(isAvailableGoalChoice('test', RANDOM_GOAL)).toBe(true)
   })
 
   it('rejects unknown goal types and non-objects', () => {
-    expect(isAvailableGoalChoice('idler', { type: 'sudden-death' })).toBe(false)
-    expect(isAvailableGoalChoice('idler', 'timed')).toBe(false)
-    expect(isAvailableGoalChoice('idler', null)).toBe(false)
+    expect(isAvailableGoalChoice('test', { type: 'sudden-death' })).toBe(false)
+    expect(isAvailableGoalChoice('test', 'timed')).toBe(false)
+    expect(isAvailableGoalChoice('test', null)).toBe(false)
   })
 
   it('rejects random when the mode has only one goal to roll', () => {
-    const idler = getModeDefinition('idler')
+    const idler = getModeDefinition('test')
     registerMode('one-goal', { ...idler, goals: [idler.goals[0]] })
     expect(isAvailableGoalChoice('one-goal', RANDOM_GOAL)).toBe(false)
     expect(isAvailableGoalChoice('one-goal', idler.goals[0])).toBe(true)
@@ -139,27 +139,27 @@ describe('isAvailableGoalChoice', () => {
 
 describe('findGoalChoice', () => {
   it("returns the mode's goal for its type and RANDOM_GOAL for random", () => {
-    const goals = getModeDefinition('idler').goals
-    expect(findGoalChoice('idler', 'timed')).toBe(goals.find((g) => g.type === 'timed'))
-    expect(findGoalChoice('idler', 'random')).toBe(RANDOM_GOAL)
-    expect(findGoalChoice('idler', 'sudden-death')).toBeUndefined()
+    const goals = getModeDefinition('test').goals
+    expect(findGoalChoice('test', 'timed')).toBe(goals.find((g) => g.type === 'timed'))
+    expect(findGoalChoice('test', 'random')).toBe(RANDOM_GOAL)
+    expect(findGoalChoice('test', 'sudden-death')).toBeUndefined()
   })
 })
 
 describe('sanitizeGoalChoice', () => {
   it('rejects payloads that name nothing the mode offers', () => {
-    expect(sanitizeGoalChoice('idler', { type: 'sudden-death' })).toBeNull()
-    expect(sanitizeGoalChoice('idler', { type: 42 })).toBeNull()
-    expect(sanitizeGoalChoice('idler', 'timed')).toBeNull()
-    expect(sanitizeGoalChoice('idler', null)).toBeNull()
+    expect(sanitizeGoalChoice('test', { type: 'sudden-death' })).toBeNull()
+    expect(sanitizeGoalChoice('test', { type: 42 })).toBeNull()
+    expect(sanitizeGoalChoice('test', 'timed')).toBeNull()
+    expect(sanitizeGoalChoice('test', null)).toBeNull()
   })
 
   it('returns our own RANDOM_GOAL whatever label the payload carries', () => {
-    expect(sanitizeGoalChoice('idler', { type: 'random', label: 'whatever' })).toBe(RANDOM_GOAL)
+    expect(sanitizeGoalChoice('test', { type: 'random', label: 'whatever' })).toBe(RANDOM_GOAL)
   })
 
   it('fills a missing tunable from our bounds instead of trusting the payload', () => {
-    const g = sanitizeGoalChoice('idler', { type: 'timed' })
+    const g = sanitizeGoalChoice('test', { type: 'timed' })
     expect(g?.type).toBe('timed')
     if (g?.type !== 'timed') return
     expect(Number.isFinite(g.durationSec)).toBe(true)
@@ -167,8 +167,8 @@ describe('sanitizeGoalChoice', () => {
   })
 
   it('clamps the tunable and keeps label, safety cap and extra fields ours', () => {
-    const base = getModeDefinition('idler').goals.find((g) => g.type === 'target-score')!
-    const g = sanitizeGoalChoice('idler', {
+    const base = getModeDefinition('test').goals.find((g) => g.type === 'target-score')!
+    const g = sanitizeGoalChoice('test', {
       type: 'target-score',
       label: 'x',
       target: MAX_TARGET_SCORE * 10,
@@ -182,28 +182,28 @@ describe('sanitizeGoalChoice', () => {
 
 describe('resolveGoal', () => {
   it('passes a concrete goal through untouched', () => {
-    const goal = getDefaultGoal('idler')
-    expect(resolveGoal('idler', goal)).toBe(goal)
+    const goal = getDefaultGoal('test')
+    expect(resolveGoal('test', goal)).toBe(goal)
   })
 
   it("rolls one of the mode's goals for the random pick", () => {
-    const goals = getModeDefinition('idler').goals
+    const goals = getModeDefinition('test').goals
     expect(goals.length).toBeGreaterThan(1)
-    expect(resolveGoal('idler', RANDOM_GOAL, () => 0)).toBe(goals[0])
-    expect(resolveGoal('idler', RANDOM_GOAL, () => 0.999)).toBe(goals[goals.length - 1])
-    expect(goals).toContain(resolveGoal('idler', RANDOM_GOAL))
+    expect(resolveGoal('test', RANDOM_GOAL, () => 0)).toBe(goals[0])
+    expect(resolveGoal('test', RANDOM_GOAL, () => 0.999)).toBe(goals[goals.length - 1])
+    expect(goals).toContain(resolveGoal('test', RANDOM_GOAL))
   })
 })
 
 describe('mode goals', () => {
-  it.each(['idler'] as const)('%s mode has all three goal types', (mode) => {
+  it.each(['test'] as const)('%s mode has all three goal types', (mode) => {
     const types = getModeDefinition(mode)
       .goals.map((g) => g.type)
       .sort()
     expect(types).toEqual(['buy-upgrade', 'target-score', 'timed'])
   })
 
-  it.each(['idler'] as const)('%s mode has exactly one upgrade tagged for buy-upgrade', (mode) => {
+  it.each(['test'] as const)('%s mode has exactly one upgrade tagged for buy-upgrade', (mode) => {
     const tagged = getModeDefinition(mode).upgrades.filter((u) => u.goalType === 'buy-upgrade')
     expect(tagged).toHaveLength(1)
   })
@@ -252,7 +252,7 @@ describe('getAvailableUpgrades', () => {
 
 describe('createInitialState', () => {
   it('creates fresh idler state with highlight meta', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     expect(state.score).toBe(0)
     expect(state.resources).toEqual({ r0: 50, r1: 20 })
@@ -260,13 +260,13 @@ describe('createInitialState', () => {
   })
 
   it('seeds startOwned upgrades at one level and the rest at zero', () => {
-    const state = createInitialState(getModeDefinition('idler'))
+    const state = createInitialState(getModeDefinition('test'))
     expect(state.upgrades['sc-unlock']).toBe(1)
     expect(state.upgrades['sh-unlock']).toBe(0)
   })
 
   it('returns independent copies (no shared references)', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const a = createInitialState(def)
     const b = createInitialState(def)
     a.resources.r0 = 999
@@ -280,13 +280,13 @@ describe('createInitialState', () => {
 
 describe('isPanelUnlocked', () => {
   it('is always unlocked for a panel no upgrade gates', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     expect(isPanelUnlocked(state, def, 'play')).toBe(true)
   })
 
   it('is locked until the gating upgrade is owned', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     // idler gates the generators panel behind the `g1-g2` upgrade.
     expect(isPanelUnlocked(state, def, 'generators')).toBe(false)
@@ -307,7 +307,7 @@ describe('systemUnlock effect gating', () => {
 
   it('locks clicking until an upgrade with a click systemUnlock effect is owned', () => {
     const def: ModeDefinition = {
-      ...getModeDefinition('idler'),
+      ...getModeDefinition('test'),
       clicksEnabled: true,
       upgrades: [gateUpgrade('click')],
     }
@@ -319,7 +319,7 @@ describe('systemUnlock effect gating', () => {
 
   it('locks highlighting until an upgrade with a highlight systemUnlock effect is owned', () => {
     const def: ModeDefinition = {
-      ...getModeDefinition('idler'),
+      ...getModeDefinition('test'),
       highlightEnabled: true,
       upgrades: [gateUpgrade('highlight')],
     }
@@ -331,7 +331,7 @@ describe('systemUnlock effect gating', () => {
 
   it('stays locked when the mechanic is disabled, even if the gating upgrade is owned', () => {
     const def: ModeDefinition = {
-      ...getModeDefinition('idler'),
+      ...getModeDefinition('test'),
       clicksEnabled: false,
       upgrades: [gateUpgrade('click')],
     }
@@ -342,7 +342,7 @@ describe('systemUnlock effect gating', () => {
 
   it('is unlocked when the mechanic is enabled and nothing gates it', () => {
     const def: ModeDefinition = {
-      ...getModeDefinition('idler'),
+      ...getModeDefinition('test'),
       clicksEnabled: true,
       upgrades: [],
     }
@@ -354,13 +354,13 @@ describe('systemUnlock effect gating', () => {
 
 describe('hasEnemyDataAccess', () => {
   it('hides intel for a key no upgrade grants', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     expect(hasEnemyDataAccess(state, def, 'nonexistent')).toBe(false)
   })
 
   it('reveals each resource only once its granting upgrade is owned', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     // idler grants the main resource (r0) via `e-se-mr`, secondary (r1) via `e-se-sr`.
     expect(hasEnemyDataAccess(state, def, 'r0')).toBe(false)
@@ -373,7 +373,7 @@ describe('hasEnemyDataAccess', () => {
   })
 
   it('gates per-second production behind its own `:rate` upgrades', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     // Per-sec rates are a separate grant (`<key>:rate`) from the stockpile.
     expect(hasEnemyDataAccess(state, def, 'r0:rate')).toBe(false)
@@ -385,7 +385,7 @@ describe('hasEnemyDataAccess', () => {
   })
 
   it('reveals peak CPS (a non-resource intel key) once `e-se-cps` is owned', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     expect(hasEnemyDataAccess(state, def, 'peakCps')).toBe(false)
     state.upgrades['e-se-cps'] = 1
@@ -403,8 +403,8 @@ describe('collectModifiers', () => {
       effects: [{ type: 'baseModifier', stage: 'additive', field: 'r0', value: 5 }],
     }
     const customDef: ModeDefinition = {
-      ...getModeDefinition('idler'),
-      upgrades: [...getModeDefinition('idler').upgrades, unlimitedUpgrade],
+      ...getModeDefinition('test'),
+      upgrades: [...getModeDefinition('test').upgrades, unlimitedUpgrade],
     }
     const state = createInitialState(customDef)
     state.upgrades.uUnlim = 3
@@ -414,7 +414,7 @@ describe('collectModifiers', () => {
   })
 
   it('applies the highlight effect (per-upgrade on sh-unlock) for idler mode', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     // Highlight requires the unlock upgrade (sh-unlock) to be purchased
     state.upgrades['sh-unlock'] = 1
@@ -438,13 +438,13 @@ describe('collectEnemyDebuffs', () => {
   }
 
   it('yields no debuffs when no passive attack is unlocked', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     expect(collectEnemyDebuffs(state, def)).toEqual([])
   })
 
   it('gathers the production modifier from an unlocked passive attack', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     // a2 is a passive attack carrying enemyProductionModifier r0 ×0.9.
     const state = createInitialState(def)
     state.upgrades[attackGate(def, 'a2').id] = 1
@@ -456,7 +456,7 @@ describe('collectEnemyDebuffs', () => {
   })
 
   it('ignores a passive attack that carries no offensive effect', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     const def: ModeDefinition = {
       ...base,
       attacks: [...base.attacks, { id: 'a-empty', kind: 'passive' }],
@@ -481,7 +481,7 @@ describe('collectEnemyDebuffs', () => {
 
   /** The idler tree plus one duration attack, `a-window`, gated by no upgrade. */
   function withWindowAttack(): ModeDefinition {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     return {
       ...base,
       attacks: [
@@ -583,12 +583,12 @@ describe('resolveEnemyDebuffs', () => {
   }
 
   it('passes real pipeline targets through untouched', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     expect(resolveEnemyDebuffs([RATE_DEBUFF], victim(def, 'r1'), def)).toEqual([RATE_DEBUFF])
   })
 
   it('folds a highlight-factor debuff into one bonus-scaling modifier on the held resource', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = victim(def, 'r1')
     const factor = getHighlightMultiplier(state, def)
     expect(factor).toBeGreaterThan(1)
@@ -602,7 +602,7 @@ describe('resolveEnemyDebuffs', () => {
   })
 
   it('drops a highlight-factor debuff while the victim has released', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     // Released → no bonus for the factor to scale, so nothing lands.
     expect(resolveEnemyDebuffs([HL_MULT], victim(def, null), def)).toEqual([])
     // ...without dropping the debuffs that don't depend on a highlight.
@@ -612,7 +612,7 @@ describe('resolveEnemyDebuffs', () => {
   })
 
   it('takes no highlight debuff when the victim has no bonus to cut (F ≤ 1)', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     state.meta.highlight = 'r0' // held, but sh-unlock not owned → F = 1
     expect(resolveEnemyDebuffs([HL_MULT], state, def)).toEqual([])
@@ -621,7 +621,7 @@ describe('resolveEnemyDebuffs', () => {
   // The property that matters: scale the *bonus*, not the whole factor — a
   // ×2 highlight under value 0.5 becomes ×1.5 (bonus halved), not ×1.
   it('scales the bonus above neutral rather than the whole factor', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = victim(def, 'r0')
     const factor = getHighlightMultiplier(state, def)
     const own = collectModifiers(state, def)
@@ -636,7 +636,7 @@ describe('resolveEnemyDebuffs', () => {
   })
 
   it('folds two multiplicative highlight debuffs on the bonus, emitting one modifier', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = victim(def, 'r0')
     const factor = getHighlightMultiplier(state, def)
     // Two ×0.5 fold to ×0.25 on the bonus (not two ratios re-divided by F).
@@ -647,7 +647,7 @@ describe('resolveEnemyDebuffs', () => {
   })
 
   it('clamps a heavy additive debuff at neutral, never below ×1', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = victim(def, 'r0')
     const factor = getHighlightMultiplier(state, def)
     // Enough additive pressure to underrun neutral: F' clamps to the floor (×1).
@@ -662,7 +662,7 @@ describe('resolveEnemyDebuffs', () => {
   // here, the debuff (which builds its ratio from getHighlightMultiplier) would
   // be silently wrong. This catches that drift.
   it('measures the same composite factor the pipeline applies to the held resource', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const held = victim(def, 'r0')
     held.generators.g0 = 1 // a base r0 producer, so the released rate is > 0
     const released: PlayerState = { ...held, meta: { ...held.meta, highlight: null } }
@@ -741,7 +741,7 @@ describe('applyPurchase', () => {
   }
 
   it('deducts cost from the cost-map currencies for idler upgrades', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = makeState(def)
     state.resources.r0 = 100
     applyPurchase(state, 'sc-af-cp', def) // costs 25 r0
@@ -757,8 +757,8 @@ describe('applyPurchase', () => {
       effects: [{ type: 'baseModifier', stage: 'additive', field: 'r0', value: 5 }],
     }
     const customDef: ModeDefinition = {
-      ...getModeDefinition('idler'),
-      upgrades: [...getModeDefinition('idler').upgrades, unlimitedUpgrade],
+      ...getModeDefinition('test'),
+      upgrades: [...getModeDefinition('test').upgrades, unlimitedUpgrade],
     }
     const state = makeState(customDef)
     state.resources.r1 = 30
@@ -770,7 +770,7 @@ describe('applyPurchase', () => {
   })
 
   it('blocks purchase when purchaseLimit is reached', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = makeState(def)
     const fin: UpgradeDefinition = {
       id: 'uF1',
@@ -792,7 +792,7 @@ describe('applyPurchase', () => {
   })
 
   it('does nothing for unknown upgrade ID', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = makeState(def)
     state.resources.r0 = 999
     applyPurchase(state, 'bogus', def)
@@ -804,7 +804,7 @@ describe('applyPurchase', () => {
 
 describe('purchase timestamps (state.meta.purchaseTimes)', () => {
   it('applyPurchase dates a purchase in state.meta', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     state.resources.r0 = 300
     state.meta.gameSec = 5
@@ -823,8 +823,8 @@ describe('purchase timestamps (state.meta.purchaseTimes)', () => {
       purchaseLimit: Infinity,
     }
     const customDef: ModeDefinition = {
-      ...getModeDefinition('idler'),
-      upgrades: [...getModeDefinition('idler').upgrades, unlimitedUpgrade],
+      ...getModeDefinition('test'),
+      upgrades: [...getModeDefinition('test').upgrades, unlimitedUpgrade],
     }
     const state = createInitialState(customDef)
     state.resources.r0 = 100
@@ -838,7 +838,7 @@ describe('purchase timestamps (state.meta.purchaseTimes)', () => {
 
   // The exception: an upgrade a time clock prices level-by-level keeps them all.
   it('dates every level of a clocked upgrade', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition('test')
     const state = createInitialState(def)
     state.resources.r0 = 10_000
     state.resources.r1 = 10_000

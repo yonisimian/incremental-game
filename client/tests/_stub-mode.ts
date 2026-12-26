@@ -6,10 +6,10 @@ import type { ModeDefinition, UpgradeDefinition } from '@game/shared'
  * (simulator, strategy generator, tree renderer).
  *
  * These tests validate engine mechanics against a small, stable economy and
- * must NOT couple to the real idler tree, which is large and still evolving.
+ * must NOT couple to a large tree: even the test-only tree has dozens of nodes.
  *
  * Economy (mirrors the historical idler stub):
- *   - base 1 r0/s + 1 r1/s (from the real mode's starting effects)
+ *   - base 1 r0/s + 1 r1/s (from the test mode's starting effects)
  *   - uh:  cost 5 r0,  one-shot, ×2 highlight multiplier (unlocks highlight)
  *   - uh2: cost 10 r0, one-shot, ×1.5 highlight multiplier, requires uh
  *   - u1:  cost 25 r0, one-shot, +5 r0/s additive
@@ -51,16 +51,16 @@ export const stubUpgrades: UpgradeDefinition[] = [
 ]
 
 /**
- * The real idler mode definition with its upgrade tree replaced by
+ * The test mode definition with its upgrade tree replaced by
  * `stubUpgrades` (where `uh` carries the highlight-unlock effect). All other
- * mechanics (resources, starting income, goals, tick wiring) come from the real mode.
+ * mechanics (resources, starting income, goals, tick wiring) come from the test mode.
  *
  * Starting funds are pinned to zero: these tests validate engine mechanics
- * against a stable economy and must not couple to the real tree's seed funds,
- * which are a balance concern that evolves independently.
+ * against a stable economy and must not couple to the test tree's seed funds,
+ * a balance concern of their own.
  */
 export const stubMode: ModeDefinition = {
-  ...getModeDefinition('idler'),
+  ...getModeDefinition('test'),
   upgrades: stubUpgrades,
   initialResources: { r0: 0, r1: 0 },
 }

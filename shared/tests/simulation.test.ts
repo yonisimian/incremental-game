@@ -84,7 +84,7 @@ const mode = makeMode()
 const upgradeMap = new Map(mode.upgrades.map((u) => [u.id, u]))
 
 function strat(actions: QueueStrategy['actions']): QueueStrategy {
-  return { version: 1, name: 't', mode: 'idler', actions }
+  return { version: 1, name: 't', mode: 'test', actions }
 }
 
 // ─── Engine: advance-until-then-apply ─────────────────────────────────

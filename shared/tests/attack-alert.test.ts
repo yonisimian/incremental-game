@@ -7,6 +7,7 @@ import type { AttackDefinition, EffectRef, PlayerState, UpgradeDefinition } from
 import { NO_ATTACK_ALERT, collectAttackAlert, incomingAttacksWithin } from '../src/attacks.js'
 import {
   createInitialState,
+  DEFAULT_MODE,
   getModeDefinition,
   validateModeDefinition,
 } from '../src/modes/index.js'
@@ -182,7 +183,7 @@ describe('incomingAttacksWithin', () => {
 // ─── Idler authoring ─────────────────────────────────────────────────
 
 describe('idler early-warning nodes', () => {
-  const idler = getModeDefinition('idler')
+  const idler = getModeDefinition(DEFAULT_MODE)
   const byId = new Map(idler.upgrades.map((u) => [u.id, u]))
 
   it('locks d-alert behind being hit once', () => {

@@ -69,7 +69,7 @@ function priceOf(...upgrades: UpgradeDefinition[]): Record<string, number> {
 }
 
 /** The idler's buy-upgrade trophy (the Royal Throne). */
-const TROPHY = getModeDefinition('idler').upgrades.find((u) => u.id === 'goal')!
+const TROPHY = getModeDefinition('test').upgrades.find((u) => u.id === 'goal')!
 
 /** A test-only attack, unlocked by the free `FIXTURE_UNLOCK` under `a-unlock`. */
 const FIXTURE_ATTACK = 'fx-attack'
@@ -77,7 +77,7 @@ const FIXTURE_UNLOCK = 'fx-unlock'
 
 /** The idler tree plus the fixture attack authored as `attack`. */
 function withFixtureAttack(attack: Omit<AttackDefinition, 'id'>): ModeDefinition {
-  const base = getModeDefinition('idler')
+  const base = getModeDefinition('test')
   return {
     ...base,
     attacks: [...base.attacks, { ...attack, id: FIXTURE_ATTACK }],
@@ -121,7 +121,7 @@ describe('Match', () => {
   // ── Factory helpers ──────────────────────────────────────────────
 
   function createMatch() {
-    return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', TIMED_GOAL)
+    return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', TIMED_GOAL)
   }
 
   /**
@@ -147,7 +147,7 @@ describe('Match', () => {
 
   /** Create a bot match (pause is bot-only) and advance into the playing phase. */
   function enterPlayingVsBot() {
-    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', TIMED_GOAL, {
+    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'test', TIMED_GOAL, {
       bot: { decide: () => [] },
     })
     m.start()
@@ -433,7 +433,7 @@ describe('Match', () => {
     })
 
     it('sends a highlight-factor debuff unresolved, and lands it on the held resource', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // A ×0.9 debuff on the *highlight factor* (the virtual target, not a resource).
       const patched = withFixtureAttack({
         kind: 'passive',
@@ -446,8 +446,8 @@ describe('Match', () => {
           },
         ],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         // Both buy sh-unlock (×2 on the highlighted resource) out of their 50
@@ -481,12 +481,12 @@ describe('Match', () => {
         expect(gain1).toBeGreaterThan(0)
         expect(gain2 / gain1).toBeCloseTo(0.95, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it("applies an enemy clickIncome debuff to the victim's click credit", () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // A ×0.5 *click* debuff (and nothing else) leaves both players' passive
       // production identical, so the only asymmetry left is click income.
       const patched = withFixtureAttack({
@@ -500,8 +500,8 @@ describe('Match', () => {
           },
         ],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         // Only p1 unlocks the fixture, and an attacker never debuffs itself.
@@ -524,12 +524,12 @@ describe('Match', () => {
         // the click: the attacker earns 1, the victim the debuffed 0.5.
         expect(gain1 - gain2).toBeCloseTo(0.5, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it("applies a flat (additive) enemy clickIncome debuff to the victim's click credit", () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // Same isolation as above, but a −2 *additive* click debuff: it
       // subtracts a flat 2 from the victim's per-click income, flooring a base-1
       // click to 0 (`computeClickIncome` clamps at 0, so nothing is drained).
@@ -544,8 +544,8 @@ describe('Match', () => {
           },
         ],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         m.grantResourcesForTest('p1', UNLOCK_FUNDS)
@@ -565,20 +565,20 @@ describe('Match', () => {
         // floored to 0 — so the whole click gap is the attacker's 1.
         expect(gain1 - gain2).toBeCloseTo(1, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('inflates the victim’s upgrade prices and rejects a buy at the authored price', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // A ×100 inflation on every upgrade, big enough that the victim's whole
       // balance can't cover a price it could otherwise afford outright.
       const patched = withFixtureAttack({
         kind: 'passive',
         effects: [{ type: 'enemyCostModifier', target: 'upgrades', costFactor: 100 }],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         // Only p1 unlocks the fixture — an attacker never inflates its own prices.
@@ -609,18 +609,18 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws2).player.upgrades['sh-unlock']).toBe(1)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('cuts the victim’s generator sell refund, and only the victim’s', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withFixtureAttack({
         kind: 'passive',
         effects: [{ type: 'enemyRefundModifier', refundFactor: 0.5 }],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         // Only p1 unlocks the fixture; both players then hold two g0 each.
@@ -656,7 +656,7 @@ describe('Match', () => {
         const gain2 = latestUpdate(ws2).player.resources.r1 - before2
         expect(gain1 - gain2).toBeCloseTo(full - cut, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -834,7 +834,7 @@ describe('Match', () => {
 
   describe('race-to-buy score hiding', () => {
     function enterPlayingWithGoal(goal: Goal) {
-      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', goal)
+      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', goal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       return m
@@ -987,7 +987,7 @@ describe('Match', () => {
 
     /** A round that outlasts a grace, so the clock can't end it first. */
     function enterLongRound() {
-      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', LONG_GOAL)
+      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', LONG_GOAL)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       return m
@@ -1065,7 +1065,7 @@ describe('Match', () => {
       expect(resumed).toMatchObject({
         matchId: m.id,
         seatToken: t1,
-        config: { mode: 'idler', goal: LONG_GOAL },
+        config: { mode: 'test', goal: LONG_GOAL },
         ackSeq: 3,
         countdownSec: 0,
       })
@@ -1260,7 +1260,7 @@ describe('Match', () => {
   // ── Idler mode ─────────────────────────────────────────────────
   describe('idler mode', () => {
     function createIdlerMatch() {
-      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler')
+      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test')
     }
 
     function enterIdlerPlaying() {
@@ -1315,7 +1315,7 @@ describe('Match', () => {
       const m = createIdlerMatch()
       m.start()
       const msg = sentOfType(ws1, 'ROUND_START')[0]
-      expect(msg.config.mode).toBe('idler')
+      expect(msg.config.mode).toBe('test')
     })
 
     it('produces r0 and r1 at 1/sec base rate (no highlight)', () => {
@@ -1520,7 +1520,7 @@ describe('Match', () => {
     }
 
     function createTargetMatch() {
-      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', targetGoal)
+      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', targetGoal)
     }
 
     function startTargetMatch() {
@@ -1545,7 +1545,7 @@ describe('Match', () => {
     }
 
     function enterHighTargetPlaying() {
-      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', highTargetGoal)
+      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', highTargetGoal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       return m
@@ -1627,7 +1627,7 @@ describe('Match', () => {
     }
 
     function createBuyMatch() {
-      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', buyGoal)
+      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', buyGoal)
     }
 
     function enterBuyPlaying() {
@@ -1735,7 +1735,7 @@ describe('Match', () => {
   // ── Active attacks ─────────────────────────────────────────────────
 
   describe('active attacks', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     // Resolve the (flattened) upgrade ids that gate the attack panel and a0,
     // rather than hard-coding authoring ids, so the test tracks the tree.
     const panelUpgrade = mode.upgrades.find((u) =>
@@ -1974,10 +1974,10 @@ describe('Match', () => {
         .filter((e) => e.kind === 'debuff')
 
     it('opens a debuff window on the strike: the victim slows and pays more, then recovers', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withDurationAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         armWindowAttacker(m)
@@ -2024,15 +2024,15 @@ describe('Match', () => {
         const after = latestUpdate(ws2).player.resources.r0 - a0
         expect(after / baseline).toBeCloseTo(1, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('reports the window once to each side, and refuses re-activation while it is open', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withDurationAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         armWindowAttacker(m)
@@ -2073,15 +2073,15 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws1).player.pendingAttacks).toHaveLength(1)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('freezes an open window while the round is paused', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withDurationAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlayingVsBot()
         armWindowAttacker(m)
@@ -2103,7 +2103,7 @@ describe('Match', () => {
         vi.advanceTimersByTime(WINDOW_SEC * 1000)
         expect(latestUpdate(ws1).player.activeDebuffs).toBeUndefined()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -2154,14 +2154,14 @@ describe('Match', () => {
 
     /** Run `body` with the cooldown fixture registered as the idler. */
     function withCooldownMode(body: () => void) {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withCooldownAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         body()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     }
 
@@ -2256,7 +2256,7 @@ describe('Match', () => {
     })
 
     it('starts a steal-only attack’s rest at the strike', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withFixtureAttack({
         kind: 'active',
         prepareCost: { r0: { baseCost: 10 } },
@@ -2264,8 +2264,8 @@ describe('Match', () => {
         cooldownSec: REST_SEC,
         effects: [{ type: 'stealResource', resource: 'r0', fraction: 0.1 }],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         armWindowAttacker(m)
@@ -2282,7 +2282,7 @@ describe('Match', () => {
         expect(until - REST_SEC).toBeGreaterThanOrEqual(readyAt)
         expect(until - REST_SEC).toBeLessThan(readyAt + TICK_INTERVAL_MS / 1000 + 1e-9)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -2300,10 +2300,10 @@ describe('Match', () => {
     }
 
     it('embargoes the victim’s buys for the window, leaving selling and attacking open', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withLockAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         armWindowAttacker(m)
@@ -2358,7 +2358,7 @@ describe('Match', () => {
         expect(latestUpdate(ws2).player.upgrades['sh-unlock']).toBe(1)
         expect(latestUpdate(ws2).player.generators.g0).toBe(1)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -2371,7 +2371,7 @@ describe('Match', () => {
        * yet, so the mode is patched here; the tree gets its own authoring pass.
        */
       function withAlertNodes(): ModeDefinition {
-        const base = getModeDefinition('idler')
+        const base = getModeDefinition('test')
         const node = (id: string, effects: ModeDefinition['upgrades'][number]['effects']) => ({
           id,
           category: base.upgrades[0].category,
@@ -2401,7 +2401,7 @@ describe('Match', () => {
             },
           ],
         }
-        validateModeDefinition('idler', patched)
+        validateModeDefinition('test', patched)
         return patched
       }
 
@@ -2426,8 +2426,8 @@ describe('Match', () => {
       })
 
       it('warns the victim once the strike is within the lead, and drops it when it lands', () => {
-        const base = getModeDefinition('idler')
-        registerMode('idler', withAlertNodes())
+        const base = getModeDefinition('test')
+        registerMode('test', withAlertNodes())
         try {
           const m = enterPlaying()
           armAttacker(m)
@@ -2450,13 +2450,13 @@ describe('Match', () => {
           expect(latestUpdate(ws1).player.pendingAttacks).toHaveLength(0)
           expect(latestUpdate(ws2).opponent.incomingAttacks).toBeUndefined()
         } finally {
-          registerMode('idler', base)
+          registerMode('test', base)
         }
       })
 
       it('names the attack only with a reveal grant, and levels extend the lead', () => {
-        const base = getModeDefinition('idler')
-        registerMode('idler', withAlertNodes())
+        const base = getModeDefinition('test')
+        registerMode('test', withAlertNodes())
         try {
           const m = enterPlaying()
           armAttacker(m)
@@ -2472,7 +2472,7 @@ describe('Match', () => {
           vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 2)
           expect(latestUpdate(ws2).opponent.incomingAttacks).toEqual([{ readyAtSec, attack: 'a0' }])
         } finally {
-          registerMode('idler', base)
+          registerMode('test', base)
         }
       })
     })
@@ -2501,7 +2501,7 @@ describe('Match', () => {
   // ── Attack slots ───────────────────────────────────────────────────
 
   describe('attack slots', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const panelUpgrade = mode.upgrades.find((u) =>
       u.effects?.some((e) => e.type === 'panelUnlock' && e.panel === 'attack'),
     )!
@@ -2527,8 +2527,8 @@ describe('Match', () => {
 
     it('rejects a buy that would unlock an attack past the player’s slots', () => {
       const patched = oneActiveSlot()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         openTimeGates(m)
@@ -2547,7 +2547,7 @@ describe('Match', () => {
         // left pending for the client to replay forever.
         expect(latestUpdate(ws1).ackSeq).toBe(3)
       } finally {
-        registerMode('idler', mode)
+        registerMode('test', mode)
       }
     })
 
@@ -2569,7 +2569,7 @@ describe('Match', () => {
   // ── Passive pacts ──────────────────────────────────────────────────
 
   describe('passive pacts', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     /** The (flattened) upgrades that open the relations panel and sign `p2`. */
     const relationsUpgrade = mode.upgrades.find((u) =>
       u.effects?.some(
@@ -2588,7 +2588,7 @@ describe('Match', () => {
      * price. Patched here so the seam is testable before the tree authors it.
      */
     function withResearchPact(): ModeDefinition {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       return {
         ...base,
         pacts: base.pacts.map((p) =>
@@ -2610,7 +2610,7 @@ describe('Match', () => {
     }
 
     it('refuses a sign past the passive pact budget', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const signP3 = mode.upgrades.find((u) =>
         u.effects?.some((e) => e.type === 'unlockPact' && (e as { pact?: string }).pact === 'p3'),
       )!
@@ -2621,8 +2621,8 @@ describe('Match', () => {
           { type: 'pactSlots', pactKind: 'passive', value: 1 },
         ],
       }
-      validateModeDefinition('idler', capped)
-      registerMode('idler', capped)
+      validateModeDefinition('test', capped)
+      registerMode('test', capped)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2631,15 +2631,15 @@ describe('Match', () => {
         expect(latestUpdate(ws1).player.upgrades[signP2.id]).toBe(1)
         expect(latestUpdate(ws1).player.upgrades[signP3.id] ?? 0).toBe(0)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('stamps the discount on the signatory while the partner is ahead, and only then', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withResearchPact()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2662,15 +2662,15 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws1).player.pactCostFactors).toBeUndefined()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('refreshes the stamp before an action batch, so a buy pays the discounted price', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withResearchPact()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2686,7 +2686,7 @@ describe('Match', () => {
         // Same seed funds, same income since: p1 paid 5 for what cost p2 10.
         expect(p1.resources.r0 - p2.resources.r0).toBeCloseTo(5, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -2694,7 +2694,7 @@ describe('Match', () => {
 
     /** `p3` re-authored with the given mirrored rule (and `mutual` flag). */
     function withStatPact(rule: Record<string, unknown>, mutual: boolean): ModeDefinition {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       return {
         ...base,
         pacts: base.pacts.map((p) =>
@@ -2724,7 +2724,7 @@ describe('Match', () => {
     }
 
     it('raises the signatory’s rate with the partner’s woodcutters, capped, and back both ways when mutual', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // +10% 🪵 per enemy woodcutter, up to +50%.
       const patched = withStatPact(
         {
@@ -2736,8 +2736,8 @@ describe('Match', () => {
         },
         true,
       )
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signTrade(m, 'p1', 1)
@@ -2764,19 +2764,19 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(incomeOver(ws2) / p2Baseline).toBeCloseTo(1.3, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('does not feed two rate mirrors into each other: each reads the other’s pact-free rate', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // +50% 🪵 per 1 🪵/s the enemy makes (before *their* pacts).
       const patched = withStatPact(
         { source: 'r0:rate', field: 'r0', stage: 'multiplicative', perUnit: 0.5 },
         false,
       )
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signTrade(m, 'p1', 1)
@@ -2795,19 +2795,19 @@ describe('Match', () => {
         expect(incomeOver(ws1)).toBeCloseTo(expected, 6)
         expect(incomeOver(ws2)).toBeCloseTo(expected, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('credits a click between ticks with the bonuses cached by the last tick', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // Each click pays +2 🪵 per enemy peak CPS.
       const patched = withStatPact(
         { source: 'peakCps', field: 'clickIncome', stage: 'additive', perUnit: 2 },
         false,
       )
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         // p1 signs the pact.
@@ -2835,20 +2835,20 @@ describe('Match', () => {
         const gap = latestUpdate(ws1).player.resources.r0 - latestUpdate(ws2).player.resources.r0
         expect(gap).toBeCloseTo(9, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     // ── The wire ────────────────────────────────────────────────────
 
     it('ships each side’s resolved bonuses and names only the mutual pacts the other holds', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withStatPact(
         { source: 'generator:g0', field: 'r0', stage: 'multiplicative', perUnit: 0.1, cap: 0.5 },
         true,
       )
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signTrade(m, 'p1', 1)
@@ -2875,15 +2875,15 @@ describe('Match', () => {
         expect(wireHazards(latestUpdate(ws1))).toEqual([])
         expect(wireHazards(latestUpdate(ws2))).toEqual([])
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('never reveals a one-sided pact in the partner’s snapshot', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withResearchPact()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2896,15 +2896,15 @@ describe('Match', () => {
         expect('pactBonuses' in toPartner).toBe(false)
         expect(toPartner.player.pactCostFactors).toBeUndefined()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('serializes cleanly with a discount stamped', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withResearchPact()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2912,13 +2912,13 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(wireHazards(latestUpdate(ws1))).toEqual([])
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
   })
 
   describe('active pacts', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const relationsUpgrade = mode.upgrades.find((u) =>
       u.effects?.some(
         (e) =>
@@ -2937,7 +2937,7 @@ describe('Match', () => {
      * re-authored as an active pact: 10 🪵, open `WINDOW_SEC`, resting `REST_SEC`.
      */
     function withActiveTradeRoute(): ModeDefinition {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       return {
         ...base,
         pacts: base.pacts.map((p) =>
@@ -2955,14 +2955,14 @@ describe('Match', () => {
     }
 
     function withActivePactMode(body: () => void) {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withActiveTradeRoute()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         body()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     }
 
@@ -3059,7 +3059,7 @@ describe('Match', () => {
     })
 
     it('doubles the signer’s clicks while a pactProductionModifier window is open', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withActiveTradeRoute()
       const frenzy: ModeDefinition = {
         ...patched,
@@ -3080,8 +3080,8 @@ describe('Match', () => {
             : p,
         ),
       }
-      validateModeDefinition('idler', frenzy)
-      registerMode('idler', frenzy)
+      validateModeDefinition('test', frenzy)
+      registerMode('test', frenzy)
       try {
         const m = enterPlaying()
         armSigner(m)
@@ -3122,7 +3122,7 @@ describe('Match', () => {
         vi.advanceTimersByTime(WINDOW_SEC * 1000)
         expect(clickWorth(7)).toBeCloseTo(plain, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -3136,7 +3136,7 @@ describe('Match', () => {
        * delays the window's opening after activation.
        */
       function withDrums(body: () => void, gateClicks = false, prepareSec = 0) {
-        const base = getModeDefinition('idler')
+        const base = getModeDefinition('test')
         const patched = withActiveTradeRoute()
         const drums: ModeDefinition = {
           ...patched,
@@ -3155,12 +3155,12 @@ describe('Match', () => {
               : p,
           ),
         }
-        validateModeDefinition('idler', drums)
-        registerMode('idler', drums)
+        validateModeDefinition('test', drums)
+        registerMode('test', drums)
         try {
           body()
         } finally {
-          registerMode('idler', base)
+          registerMode('test', base)
         }
       }
 
@@ -3377,7 +3377,7 @@ describe('Match', () => {
   // ── Match log ────────────────────────────────────────────────────
 
   describe('match log', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const attackPanel = mode.upgrades.find((u) =>
       u.effects?.some(
         (e) => e.type === 'panelUnlock' && (e as { panel?: string }).panel === 'attack',
@@ -3422,7 +3422,7 @@ describe('Match', () => {
       expect(logOf(ws2)).toEqual(log)
       expect(log).toMatchObject({
         version: 1,
-        mode: 'idler',
+        mode: 'test',
         result: { reason: 'quit', winner: 0 },
       })
 
@@ -3483,7 +3483,7 @@ describe('Match', () => {
     })
 
     it("logs the attacker's room under a limited generator, and tells them it blocked the steal", () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // g0 capped at one copy; the fixture steals one.
       const patched = withFixtureAttack({
         kind: 'active',
@@ -3497,8 +3497,8 @@ describe('Match', () => {
         // Perk grants count against the cap, so drop the copies they hand out.
         perks: patched.perks?.map((p) => ({ ...p, start: { ...p.start, generators: {} } })),
       }
-      validateModeDefinition('idler', limited)
-      registerMode('idler', limited)
+      validateModeDefinition('test', limited)
+      registerMode('test', limited)
       try {
         const m = enterPlaying()
         // Both at the cap: p2 has one to take, p1 no room to take it.
@@ -3528,7 +3528,7 @@ describe('Match', () => {
         const [strike] = logOf(ws1).players[0].strikes
         expect(strike).toMatchObject({ attack: FIXTURE_ATTACK, room: { g0: 0 } })
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -3549,7 +3549,7 @@ describe('Match', () => {
     })
 
     it('logs a debuff reaching a player when it starts, and nothing while it holds', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withFixtureAttack({
         kind: 'passive',
         effects: [
@@ -3561,8 +3561,8 @@ describe('Match', () => {
           },
         ],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         vi.advanceTimersByTime(TICK_INTERVAL_MS * 2)
@@ -3580,7 +3580,7 @@ describe('Match', () => {
         // The attacker is never debuffed by its own attack.
         expect(logOf(ws1).players[0].inbound).toEqual([])
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
   })

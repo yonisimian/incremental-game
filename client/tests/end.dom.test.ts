@@ -32,7 +32,7 @@ function endState(end: Partial<RoundEndMessage>): GameState {
     ...end,
   }
   return {
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', durationSec: ROUND_DURATION_SEC },
     playerName: 'Me',
     opponentName: 'Them',

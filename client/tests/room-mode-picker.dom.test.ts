@@ -30,7 +30,7 @@ let renderRoomScreen: (typeof import('../src/ui/screens.js'))['renderRoomScreen'
 const COPY = 'idler-copy'
 
 beforeAll(async () => {
-  const idler = getModeDefinition('idler')
+  const idler = getModeDefinition('test')
   registerMode(COPY, {
     ...idler,
     flavors: [{ ...idler.flavors[0], displayName: 'Idler (copy)' }, ...idler.flavors.slice(1)],
@@ -66,7 +66,7 @@ describe('room mode picker (DOM)', () => {
 
   it('sends the chosen tree as a room settings update', () => {
     updateRoomSettings.mockClear()
-    renderRoomScreen(roomState('idler'))
+    renderRoomScreen(roomState('test'))
     chips()
       .find((c) => c.dataset.mode === COPY)!
       .click()
@@ -74,7 +74,7 @@ describe('room mode picker (DOM)', () => {
   })
 
   it('hides the picker from the joining player', () => {
-    renderRoomScreen(roomState('idler', false))
+    renderRoomScreen(roomState('test', false))
     expect(chips()).toHaveLength(0)
   })
 })

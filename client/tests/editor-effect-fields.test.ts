@@ -6,7 +6,7 @@ import {
   parseTreeFile,
   resolveEffect,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { cloneTree, walkPositioned } from '../src/dev/editor/model.js'
 import {
   describeParamIssue,
@@ -15,7 +15,7 @@ import {
 } from '../src/dev/editor/effects-editor.js'
 import { defaultParamsForEffect, describeEffectSchema } from '../src/dev/editor/effect-schema.js'
 
-const idler = (): ReturnType<typeof parseTreeFile> => cloneTree(parseTreeFile(idlerTreeFile))
+const idler = (): ReturnType<typeof parseTreeFile> => cloneTree(parseTreeFile(testTreeFile))
 
 describe('effectFieldOptions', () => {
   it('offers the tree’s resources for a stealResource resource', () => {

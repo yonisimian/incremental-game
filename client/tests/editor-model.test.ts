@@ -8,7 +8,7 @@ import {
   type TreeFile,
   type TreeUpgradeNode,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import {
   cloneTree,
   walkPositioned,
@@ -103,7 +103,7 @@ const rootIds = (tree: TreeFile) => tree.categories.flatMap((c) => c.upgrades).m
 
 /** A tree with known offsets: A→B→C plus a sibling D, all under the idler shell. */
 function makeTree(): TreeFile {
-  const tree = cloneTree(parseTreeFile(idlerTreeFile))
+  const tree = cloneTree(parseTreeFile(testTreeFile))
   setRoots(tree, [
     node(
       'a',
@@ -590,7 +590,7 @@ describe('renderCanvas', () => {
   })
 
   it('escapes html in node ids', () => {
-    const tree = cloneTree(parseTreeFile(idlerTreeFile))
+    const tree = cloneTree(parseTreeFile(testTreeFile))
     setRoots(tree, [node('<script>', { x: 0, y: 0 })])
     expect(renderCanvas(tree, null).nodes).not.toContain('<script>')
   })
@@ -600,7 +600,7 @@ describe('renderCanvas', () => {
 
 /** A pristine, loadable idler tree (full resources/generators/effects intact). */
 function idler(): TreeFile {
-  return cloneTree(parseTreeFile(idlerTreeFile))
+  return cloneTree(parseTreeFile(testTreeFile))
 }
 
 describe('resources', () => {
