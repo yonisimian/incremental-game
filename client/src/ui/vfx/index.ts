@@ -39,11 +39,13 @@ export function spawnClickPopup(income: number, anchorId?: string, targetId?: st
   spawnPopup(income, anchorId, targetId, false)
 }
 
+/** `tip`, the automatic-click cursor's tip, is where an automatic click's popup rises from. */
 function spawnPopup(
   income: number,
   anchorId: string | undefined,
   targetId: string | undefined,
   auto: boolean,
+  tip?: DOMRect,
 ): void {
   if (!hasDom()) return
   const btn = resolveClickButton(anchorId)
@@ -59,9 +61,9 @@ function spawnPopup(
   el.textContent = `+${formatNumber(income, isWhole ? 0 : 2)}`
 
   // Position above the button center with random horizontal jitter
-  const jitterX = (Math.random() - 0.5) * 80
-  el.style.left = `${rect.left + rect.width / 2 + jitterX}px`
-  el.style.top = `${rect.top - 10}px`
+  const jitterX = (Math.random() - 0.5) * (tip ? 12 : 80)
+  el.style.left = `${(tip ? tip.right : rect.left + rect.width / 2) + jitterX}px`
+  el.style.top = `${tip ? tip.top - 16 : rect.top - 10}px`
 
   getLayer().appendChild(el)
 
@@ -119,11 +121,10 @@ export function spawnClickRipple(anchorId?: string): void {
 }
 
 /**
- * The ring spans the card's width from its center, or, given an `origin`
- * (the automatic-click cursor), the card's height from that element's tip
- * (its top-right corner), so the ring comes out of the cursor.
+ * The ring spans the card's width from its center, or, given the automatic-click
+ * cursor's `tip`, a smaller ring comes out of that tip.
  */
-function spawnRipple(anchorId: string | undefined, auto: boolean, origin?: HTMLElement): void {
+function spawnRipple(anchorId: string | undefined, auto: boolean, tip?: DOMRect): void {
   if (!hasDom()) return
   const btn = resolveClickButton(anchorId)
   if (!btn) return
@@ -133,8 +134,7 @@ function spawnRipple(anchorId: string | undefined, auto: boolean, origin?: HTMLE
   el.className = 'vfx-ripple'
   if (auto) el.classList.add('vfx-ripple--auto')
 
-  const tip = origin?.getBoundingClientRect()
-  const size = tip ? rect.height : rect.width
+  const size = tip ? rect.height * 0.6 : rect.width
   const centerX = tip ? tip.right : rect.left + rect.width / 2
   const centerY = tip ? tip.top : rect.top + rect.height / 2
   el.style.width = `${size}px`
@@ -196,8 +196,8 @@ export function pulseClickButton(anchorId?: string): void {
  * it reads as a click the player did not make. It never animates the card: the
  * clicks land on the card the player is clicking, and a press would override
  * their own click's pulse. With the card's automatic-click cursor in place
- * ({@link showAutoClickCursor}) the cursor taps and the ring comes out of its
- * tip. The popup still flies into `targetId`, showing where the income lands.
+ * ({@link showAutoClickCursor}) the cursor taps and the popup and ring come out
+ * of its tip. The popup still flies into `targetId`, showing where the income lands.
  * Like a real click's effects it needs a click card to anchor to, so it shows
  * only on the Play panel. Under reduced motion only the popup remains (and the
  * cursor, still): these fire on their own, several a second, so the tap and
@@ -208,15 +208,16 @@ export function spawnAutoClick(income: number, anchorId?: string, targetId?: str
   const btn = resolveClickButton(anchorId)
   if (!btn) return
 
-  spawnPopup(income, anchorId, targetId, true)
-  if (prefersReducedMotion()) return
   const cursor = liveAutoClickCursor(btn)
-  spawnRipple(anchorId, true, cursor ?? undefined)
+  const tip = cursor?.getBoundingClientRect()
+  spawnPopup(income, anchorId, targetId, true, tip)
+  if (prefersReducedMotion()) return
+  spawnRipple(anchorId, true, tip)
   // The cursor pokes toward the card's center; it scales about its tip (CSS).
   cursor?.animate(
     [
       { transform: 'translate(0, 0) scale(1)' },
-      { transform: 'translate(3px, -3px) scale(0.85)', offset: 0.3 },
+      { transform: 'translate(3px, -1.5px) scale(0.85)', offset: 0.3 },
       { transform: 'translate(0, 0) scale(1)' },
     ],
     { duration: 200, easing: 'ease-out' },
@@ -226,12 +227,12 @@ export function spawnAutoClick(income: number, anchorId?: string, targetId?: str
 // ─── Automatic Click Cursor ──────────────────────────────────────────
 
 /**
- * A pointer arrow, mirrored so that from the card's bottom-left corner its tip
- * (top right of the box) points up-right, at the card's center.
+ * A pointer arrow, mirrored and tilted so that from the card's bottom-left
+ * corner its tip (top right of the box) points at the card's center.
  */
 const AUTO_CURSOR_SVG =
-  '<svg viewBox="0 0 14 21" width="14" height="21" focusable="false">' +
-  '<path d="M13 1 L13 17 L9 13 L6 20 L3.5 19 L6.5 12 L1 12 Z"/></svg>'
+  '<svg viewBox="0 0 21 14" width="25" height="17" focusable="false">' +
+  '<path d="M20 1 L9.7 13.3 L9.2 7.6 L2.4 11.1 L1.2 8.7 L8 5.3 L3.7 1.7 Z"/></svg>'
 
 /**
  * The cursors in place: in `within`, or anywhere. One fading out is marked

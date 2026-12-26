@@ -221,16 +221,23 @@ describe('vfx (DOM)', () => {
       expect(cursors()).toHaveLength(0)
     })
 
-    it('taps with each automatic click, the ring coming from its tip', () => {
+    it('taps with each automatic click, the popup and ring coming from its tip', () => {
       mountClickCard('click-btn-r0')
       showAutoClickCursor('click-btn-r0')
       const tap = vi.spyOn(cursors()[0], 'animate')
-      const tip = vi.spyOn(cursors()[0], 'getBoundingClientRect')
+      // The tip is the cursor box's top-right corner.
+      vi.spyOn(cursors()[0], 'getBoundingClientRect').mockReturnValue(new DOMRect(75, 200, 25, 17))
 
       spawnAutoClick(3, 'click-btn-r0')
 
       expect(tap).toHaveBeenCalledTimes(1)
-      expect(tip).toHaveBeenCalled()
+      const popup = getLayer().querySelector<HTMLElement>('.vfx-popup--auto')!
+      expect(Math.abs(parseFloat(popup.style.left) - 100)).toBeLessThanOrEqual(6)
+      expect(popup.style.top).toBe('184px')
+      const ring = getLayer().querySelector<HTMLElement>('.vfx-ripple--auto')!
+      const radius = parseFloat(ring.style.width) / 2
+      expect(parseFloat(ring.style.left) + radius).toBe(100)
+      expect(parseFloat(ring.style.top) + radius).toBe(200)
     })
 
     it('stays still under reduced motion, and leaves at once', () => {
