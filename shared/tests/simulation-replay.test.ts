@@ -79,7 +79,7 @@ function strat(
   actions: QueueStrategy['actions'],
   extra: Partial<QueueStrategy> = {},
 ): QueueStrategy {
-  return { version: 1, name: 't', mode: 'idler', actions, ...extra }
+  return { version: 1, name: 't', mode: 'test', actions, ...extra }
 }
 
 function run(strategy: QueueStrategy, timing: SimTiming = 'timestamps', modeDef = mode): SimResult {
@@ -227,6 +227,19 @@ describe('simulate — incoming', () => {
     expect(fireTime(run(s), 'gen:g0')).toBe(8)
   })
 
+  it('refunds a sell at the logged refund cut', () => {
+    const actions: QueueStrategy['actions'] = [
+      { kind: 'buy_generator', generatorId: 'g0' },
+      { kind: 'sell_generator', generatorId: 'g0', at: 6 },
+    ]
+    const cut = strat(actions, {
+      incoming: { strikes: [], inbound: [{ t: 0, incomingRefundFactor: 0.5 }] },
+    })
+    // g0 costs 10: the usual refund is 5, the cut one floor(2.5) = 2.
+    const uncut = at(run(strat(actions)), 10).resources.r0
+    expect(uncut - at(run(cut), 10).resources.r0).toBeCloseTo(3, 9)
+  })
+
   it('credits a pact bonus and gifted clicks', () => {
     const s = strat([], {
       incoming: {
@@ -294,7 +307,7 @@ function makeLog(): MatchLog {
   const empty = { actions: [], clicks: [], strikes: [], inbound: [], samples: [] }
   return {
     version: 1,
-    mode: 'idler',
+    mode: 'test',
     matchId: 'abcdef1234567890',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: 20 },
     durationSec: 20,
@@ -324,7 +337,7 @@ describe('matchLogToStrategy', () => {
     expect(matchLogToStrategy(log, 0)).toEqual({
       version: 1,
       name: 'abcdef12 P1',
-      mode: 'idler',
+      mode: 'test',
       actions: [{ kind: 'buy', upgradeId: 'cA', at: 2.5 }],
       clicks: log.players[0].clicks,
       outcomes: log.players[0].strikes,

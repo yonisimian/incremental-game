@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
-import { MAX_TARGET_SCORE, RANDOM_GOAL } from '@game/shared'
+import { MAX_ROOMS, MAX_TARGET_SCORE, RANDOM_GOAL } from '@game/shared'
+import testTreeFile from '@game/shared/test-trees/test.json' with { type: 'json' }
 
 function mockWs(): WebSocket {
   return { readyState: 1, send: vi.fn() } as unknown as WebSocket
@@ -76,6 +77,7 @@ describe('rooms', () => {
   let getRoomByPlayerId: (typeof import('../src/matchmaking.js'))['getRoomByPlayerId']
   let removeFromAll: (typeof import('../src/matchmaking.js'))['removeFromAll']
   let reopenRoom: (typeof import('../src/matchmaking.js'))['reopenRoom']
+  let listPublicRooms: (typeof import('../src/matchmaking.js'))['listPublicRooms']
 
   beforeEach(async () => {
     vi.resetModules()
@@ -84,6 +86,8 @@ describe('rooms', () => {
     // on the fresh module instance before the re-imported code uses them.
     const { loadTreeFiles } = await import('../src/trees.js')
     loadTreeFiles()
+    const { loadTree } = await import('@game/shared')
+    loadTree('test', testTreeFile)
     const mod = await import('../src/matchmaking.js')
     createRoom = mod.createRoom
     joinRoom = mod.joinRoom
@@ -94,15 +98,17 @@ describe('rooms', () => {
     getRoomByPlayerId = mod.getRoomByPlayerId
     removeFromAll = mod.removeFromAll
     reopenRoom = mod.reopenRoom
+    listPublicRooms = mod.listPublicRooms
   })
 
   describe('reopenRoom', () => {
     const snapshot = {
       code: 'ABCDEF',
-      mode: 'idler' as const,
+      mode: 'test' as const,
       goal: RANDOM_GOAL,
       perkPick: { on: false, pick: 1, offered: 1 },
       lastPerks: null,
+      visibility: 'private' as const,
     }
 
     it('seats both players back in a room with the old code, host seat and settings', () => {
@@ -112,11 +118,25 @@ describe('rooms', () => {
       expect(res.room.code).toBe('ABCDEF')
       expect(res.room.creatorId).toBe('p1')
       expect(res.room.players.map((p) => p.id)).toEqual(['p1', 'p2'])
-      expect(res.room.mode).toBe('idler')
+      expect(res.room.mode).toBe('test')
       expect(res.room.goal).toEqual(RANDOM_GOAL)
       expect(getRoomByPlayerId('p1')).toBe(res.room)
       expect(getRoomByPlayerId('p2')).toBe(res.room)
       expect(getRoomCount()).toBe(1)
+    })
+
+    it('keeps a public room public, listed again once a seat frees', () => {
+      const res = reopenRoom(
+        player('p1'),
+        player('p2'),
+        { ...snapshot, visibility: 'public' },
+        noop,
+      )
+      if (!res.ok) throw new Error('reopen failed')
+      expect(res.room.visibility).toBe('public')
+      expect(listPublicRooms()).toEqual([]) // full
+      leaveRoom('p2')
+      expect(listPublicRooms().map((r) => r.code)).toEqual(['ABCDEF'])
     })
 
     it('picks a fresh code when the old one is taken', () => {
@@ -162,7 +182,7 @@ describe('rooms', () => {
 
       it('are kept for the next start, and through a settings no-op', () => {
         reopenRoom(player('p1'), player('p2'), withPerks, noop)
-        updateRoomSettings('p1', { mode: 'idler', perkPick: { pick: 1 } })
+        updateRoomSettings('p1', { mode: 'test', perkPick: { pick: 1 } })
         const res = startRoom('p1')
         expect(res.ok && res.room.lastPerks).toEqual(perks)
       })
@@ -197,6 +217,12 @@ describe('rooms', () => {
     expect(res.ok).toBe(false)
     if (res.ok) return
     expect(res.reason).toBe('already_in_room')
+  })
+
+  it('refuses a room past the cap', () => {
+    for (let i = 0; i < MAX_ROOMS; i += 1) createRoom(player(`p${i}`), noop)
+    expect(createRoom(player('extra'), noop)).toEqual({ ok: false, reason: 'room_limit' })
+    expect(getRoomCount()).toBe(MAX_ROOMS)
   })
 
   it('joins a room by code and keeps the full room waiting for its host', () => {
@@ -287,28 +313,30 @@ describe('rooms', () => {
 
   it('allows the creator to update room settings', () => {
     createRoom(player('p1'), noop)
-    const res = updateRoomSettings('p1', { mode: 'idler' })
+    const res = updateRoomSettings('p1', { mode: 'test' })
     expect(res.ok).toBe(true)
     if (!res.ok) return
-    expect(res.settings.mode).toBe('idler')
+    expect(res.settings.mode).toBe('test')
   })
 
   it('lets the creator switch the room to another tree', async () => {
-    // Only one tree ships; register the idler tree under a second id (from the
-    // same module instance the reset matchmaking module sees).
+    // Register the test tree under a second id (from the same module instance
+    // the reset matchmaking module sees).
     const { getModeDefinition, registerMode } = await import('@game/shared')
-    registerMode('idler-copy', getModeDefinition('idler'))
+    registerMode('test-copy', getModeDefinition('test'))
     createRoom(player('p1'), noop)
-    const res = updateRoomSettings('p1', { mode: 'idler-copy' })
+    const res = updateRoomSettings('p1', { mode: 'test-copy' })
     expect(res.ok).toBe(true)
     if (!res.ok) return
-    expect(res.settings.mode).toBe('idler-copy')
-    expect(getRoomByPlayerId('p1')!.mode).toBe('idler-copy')
+    expect(res.settings.mode).toBe('test-copy')
+    expect(getRoomByPlayerId('p1')!.mode).toBe('test-copy')
   })
 
   it('starts a room on pick 1 of 3 and lets the creator change each field', () => {
     createRoom(player('p1'), noop)
     expect(getRoomByPlayerId('p1')!.perkPick).toEqual({ on: true, pick: 1, offered: 3 })
+    // Rooms open on the shipped tree; the limits below come from the test tree's perks.
+    updateRoomSettings('p1', { mode: 'test' })
     const off = updateRoomSettings('p1', { perkPick: { on: false } })
     expect(off.ok && off.settings.perkPick).toEqual({ on: false, pick: 1, offered: 3 })
     const wide = updateRoomSettings('p1', { perkPick: { on: true, offered: 5, pick: 2 } })
@@ -321,8 +349,9 @@ describe('rooms', () => {
 
   it('clamps the perk pick and ignores bad fields', async () => {
     const { getModeDefinition } = await import('@game/shared')
-    const perks = getModeDefinition('idler').perks?.length ?? 0
+    const perks = getModeDefinition('test').perks?.length ?? 0
     createRoom(player('p1'), noop)
+    updateRoomSettings('p1', { mode: 'test' })
     // More than the mode has, and a pick above the offer, are pulled down.
     const big = updateRoomSettings('p1', { perkPick: { offered: 99, pick: 99 } })
     expect(big.ok && big.settings.perkPick).toEqual({ on: true, pick: perks, offered: perks })
@@ -338,15 +367,15 @@ describe('rooms', () => {
 
   it('holds the perk pick to a new mode with fewer perks', async () => {
     const { getModeDefinition, registerMode } = await import('@game/shared')
-    const idler = getModeDefinition('idler')
-    registerMode('two-perks', { ...idler, perks: idler.perks?.slice(0, 2) })
+    const test = getModeDefinition('test')
+    registerMode('two-perks', { ...test, perks: test.perks?.slice(0, 2) })
     createRoom(player('p1'), noop)
     const res = updateRoomSettings('p1', { mode: 'two-perks' })
     expect(res.ok && res.settings.perkPick).toEqual({ on: true, pick: 1, offered: 2 })
   })
 
   it('rejects settings update from non-creator', () => {
-    const res = updateRoomSettings('ghost', { mode: 'idler' })
+    const res = updateRoomSettings('ghost', { mode: 'test' })
     expect(res.ok).toBe(false)
   })
 
@@ -397,10 +426,10 @@ describe('rooms', () => {
 
   it('keeps the random pick across a mode change', async () => {
     const { getModeDefinition, registerMode } = await import('@game/shared')
-    registerMode('idler-copy', getModeDefinition('idler'))
+    registerMode('test-copy', getModeDefinition('test'))
     createRoom(player('p1'), noop)
     updateRoomSettings('p1', { goal: RANDOM_GOAL })
-    const res = updateRoomSettings('p1', { mode: 'idler-copy' })
+    const res = updateRoomSettings('p1', { mode: 'test-copy' })
     expect(res.ok).toBe(true)
     if (!res.ok) return
     expect(res.settings.goal.type).toBe('random')
@@ -408,13 +437,11 @@ describe('rooms', () => {
 
   it('resets goal when mode changes and goal is incompatible', () => {
     createRoom(player('p1'), noop)
-    // Change to idler — goal should auto-reset if the current goal is
-    // not valid for idler.
-    const res = updateRoomSettings('p1', { mode: 'idler' })
+    // The goal should auto-reset if the current goal is not valid for the new mode.
+    const res = updateRoomSettings('p1', { mode: 'test' })
     expect(res.ok).toBe(true)
     if (!res.ok) return
-    // Result should have a valid goal for idler mode
-    expect(res.settings.mode).toBe('idler')
+    expect(res.settings.mode).toBe('test')
     expect(res.settings.goal).toBeDefined()
   })
 
@@ -443,5 +470,89 @@ describe('rooms', () => {
     vi.advanceTimersByTime(10 * 60 * 1000 + 1)
     expect(onExpire).toHaveBeenCalledOnce()
     expect(getRoomCount()).toBe(0)
+  })
+
+  describe('visibility and the browse list', () => {
+    /** A room by `host`, made public. */
+    function publicRoom(host: string): string {
+      const res = createRoom(player(host), noop)
+      if (!res.ok) throw new Error('create failed')
+      updateRoomSettings(host, { visibility: 'public' })
+      return res.room.code
+    }
+
+    it('starts every room private and unlisted', () => {
+      const res = createRoom(player('p1'), noop)
+      if (!res.ok) throw new Error('create failed')
+      expect(res.room.visibility).toBe('private')
+      expect(listPublicRooms()).toEqual([])
+    })
+
+    it('lets the host switch a room public and back', () => {
+      createRoom(player('p1'), noop)
+      const open = updateRoomSettings('p1', { visibility: 'public' })
+      expect(open).toMatchObject({ ok: true, settings: { visibility: 'public' } })
+      expect(listPublicRooms()).toHaveLength(1)
+      const closed = updateRoomSettings('p1', { visibility: 'private' })
+      expect(closed).toMatchObject({ ok: true, settings: { visibility: 'private' } })
+      expect(listPublicRooms()).toEqual([])
+    })
+
+    it('ignores a visibility change from the guest, and a bad value', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      expect(updateRoomSettings('p2', { visibility: 'private' })).toEqual({ ok: false })
+      updateRoomSettings('p1', { visibility: 'hidden' })
+      expect(getRoomByPlayerId('p1')!.visibility).toBe('public')
+    })
+
+    it('lists public rooms with their host and settings, oldest first', () => {
+      const first = publicRoom('p1')
+      createRoom(player('p2'), noop) // private
+      const second = publicRoom('p3')
+      updateRoomSettings('p3', { goal: { type: 'timed', durationSec: 90, label: '' } })
+      const listed = listPublicRooms()
+      expect(listed.map((r) => r.code)).toEqual([first, second])
+      expect(listed[0]).toMatchObject({ host: 'Player p1', settings: { visibility: 'public' } })
+      expect(listed[1].settings.goal).toMatchObject({ type: 'timed', durationSec: 90 })
+    })
+
+    it('drops a room once it is full, and lists it again when a seat frees', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      expect(listPublicRooms()).toEqual([])
+      leaveRoom('p2')
+      expect(listPublicRooms().map((r) => r.code)).toEqual([code])
+    })
+
+    it('never lists a room whose match started', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      startRoom('p1')
+      leaveRoom('p2')
+      expect(listPublicRooms()).toEqual([])
+    })
+
+    it('lists the promoted guest as host when the host leaves', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      leaveRoom('p1')
+      expect(listPublicRooms()).toMatchObject([{ code, host: 'Player p2' }])
+    })
+
+    it('joins a private room by its code', () => {
+      const res = createRoom(player('p1'), noop)
+      if (!res.ok) throw new Error('create failed')
+      expect(joinRoom(player('p2'), res.room.code).ok).toBe(true)
+    })
+
+    it('answers full to a join that lost the race for the seat', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      expect(joinRoom(player('p3'), code)).toEqual({
+        ok: false,
+        reason: 'full',
+      })
+    })
   })
 })

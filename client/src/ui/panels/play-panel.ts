@@ -1,33 +1,42 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { doClick, getClickTarget, setHighlight } from '../../game.js'
+import { countdownSpan } from '../counters.js'
 import { formatMultiplier } from '../format-number.js'
+import { formatModifierValue, modifierTargetLabel } from '../modifier-label.js'
 import {
+  activeHighlightSurges,
+  activeSellSurges,
   debuffedHighlightFactor,
   getHighlightMultiplier,
   getModeDefinition,
   getModeFlavor,
   getResourceIcon,
   getResourceName,
+  getUpgradeName,
   isClickUnlocked,
   isHighlightActive,
   isHighlightBatteryActive,
+  readGameSec,
   readHighlight,
 } from '@game/shared'
 import type { ModeDefinition } from '@game/shared'
 import { BATTERY_BAR_ID, renderBatteryBar, syncBatteryBar } from './battery-bar.js'
+import { syncAutoClickVfx } from './auto-click-vfx.js'
 
 // ─── Play Panel ────────────────────────────────────────────────
 //
-// Two fixed slots, in order: the click cards, then the highlight row (a
-// segmented switch with the lantern meter under it), each under a small title.
-// Each slot fills when its gate opens and empties when it closes, so what
-// unlocks first never changes where anything sits.
+// Three fixed slots, in order: the click cards, then the highlight row (a
+// segmented switch with the lantern meter under it), each under a small title,
+// then the sell-surge line. Each slot fills when its gate opens and empties when
+// it closes, so what unlocks first never changes where anything sits.
 
 const CLICK_SLOT_ID = 'play-click-slot'
 const HIGHLIGHT_SLOT_ID = 'play-highlight-slot'
 const HIGHLIGHT_ROW_ID = 'highlight-row'
 const OFF_SEGMENT_ID = 'highlight-seg-off'
+const SURGE_ID = 'highlight-surge'
+const SELL_SURGE_SLOT_ID = 'play-sell-surge-slot'
 
 const segmentId = (key: string): string => `highlight-seg-${key}`
 
@@ -86,6 +95,7 @@ function renderHighlightRow(state: Readonly<GameState>): string {
           <span id="highlight-off-name">Off</span>
         </button>
       </div>
+      <p class="highlight-surge" id="${SURGE_ID}" hidden></p>
     </div>
   `
 }
@@ -131,9 +141,84 @@ function syncHighlightRow(
     offName.textContent = lantern ? 'Charge' : 'Off'
   }
 
+  // The meter sits right under the switch it drains with, above the surge line.
   const bar = row.querySelector(`#${BATTERY_BAR_ID}`)
-  if (lantern && !bar) row.insertAdjacentHTML('beforeend', renderBatteryBar(state))
+  const switchEl = row.querySelector('.highlight-switch')
+  if (lantern && !bar) switchEl?.insertAdjacentHTML('afterend', renderBatteryBar(state))
   else if (!lantern && bar) bar.remove()
+
+  syncSurge(row, state, modeDef, current === null)
+}
+
+/**
+ * The surge line under the switch: each open surge window (a bought Flare)
+ * with its factor and a countdown the counters painter ticks every frame. It
+ * stays while the highlight is released — the window runs out regardless —
+ * but dims, since the factor lands nowhere until a resource is held. Rewritten
+ * only when the set of windows changes, so the painter's text is not reset.
+ */
+function syncSurge(
+  row: HTMLElement,
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+  released: boolean,
+): void {
+  const line = row.querySelector<HTMLElement>(`#${SURGE_ID}`)
+  if (!line) return
+  const surges = activeHighlightSurges(state.player, modeDef)
+  line.hidden = surges.length === 0
+  line.classList.toggle('idle', released)
+  line.title = released ? 'Highlight a resource to use it: the timer keeps running' : ''
+  const key = surges.map((s) => `${s.clock}:${s.factor}:${s.endsAtSec}`).join('|')
+  if (line.dataset.surges === key) return
+  line.dataset.surges = key
+  const flavor = getModeFlavor(modeDef)
+  const gameSec = readGameSec(state.player)
+  line.innerHTML = surges
+    .map((s) =>
+      countdownSpan(
+        {
+          template: `${getUpgradeName(flavor, s.clock)} ×${formatMultiplier(s.factor)} · {}s`,
+          untilSec: s.endsAtSec,
+        },
+        gameSec,
+      ),
+    )
+    .join('')
+}
+
+/**
+ * The sell-surge line: each held surge with a window open, its bonus at the
+ * current stacks, and a countdown to the next stack dropping. Rewritten only
+ * when a surge's stacks or next drop change, so the painter's text is not reset.
+ */
+function syncSellSurge(
+  slot: HTMLElement,
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+): void {
+  const surges = activeSellSurges(state.player, modeDef)
+  const key = surges.map((s) => `${s.field}:${s.stacks}:${s.nextDropSec}`).join('|')
+  if (slot.dataset.surges === key) return
+  slot.dataset.surges = key
+  if (surges.length === 0) {
+    slot.innerHTML = ''
+    return
+  }
+  const flavor = getModeFlavor(modeDef)
+  const gameSec = readGameSec(state.player)
+  const spans = surges
+    .map((s) =>
+      countdownSpan(
+        {
+          template: `💸 ${modifierTargetLabel(s.field, modeDef, flavor)} ${formatModifierValue(s)} · {}s`,
+          untilSec: s.nextDropSec,
+        },
+        gameSec,
+      ),
+    )
+    .join('')
+  slot.innerHTML = `<p class="highlight-surge" title="Each generator sold adds a step for a while">${spans}</p>`
 }
 
 function renderPlayContent(state: Readonly<GameState>): string {
@@ -144,6 +229,7 @@ function renderPlayContent(state: Readonly<GameState>): string {
     <div class="play-content" id="play-content">
       <div class="play-slot" id="${CLICK_SLOT_ID}">${renderClickButtons(state)}</div>
       <div class="play-slot" id="${HIGHLIGHT_SLOT_ID}">${renderHighlightRow(state)}</div>
+      <div class="play-slot" id="${SELL_SURGE_SLOT_ID}"></div>
     </div>
   `
 }
@@ -188,7 +274,10 @@ export const playPanel: Panel = {
 
   render(container, state) {
     container.innerHTML = renderPlayContent(state)
-    syncHighlightRow(container, state, getModeDefinition(state.mode!))
+    const modeDef = getModeDefinition(state.mode!)
+    syncHighlightRow(container, state, modeDef)
+    const sellSlot = container.querySelector<HTMLElement>(`#${SELL_SURGE_SLOT_ID}`)
+    if (sellSlot) syncSellSurge(sellSlot, state, modeDef)
   },
 
   bind(state) {
@@ -226,7 +315,11 @@ export const playPanel: Panel = {
     )
       bindHighlightSwitch(modeDef)
     syncHighlightRow(highlightSlot, state, modeDef)
+    const sellSlot = document.getElementById(SELL_SURGE_SLOT_ID)
+    if (sellSlot) syncSellSurge(sellSlot, state, modeDef)
     // Re-anchors the extrapolation from this snapshot and (re)starts its rAF loop.
     syncBatteryBar(state)
+    // A partner's auto-click pact plays its clicks on the cards.
+    syncAutoClickVfx(state)
   },
 }

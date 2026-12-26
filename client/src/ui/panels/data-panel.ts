@@ -1,10 +1,10 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { roundStats } from '../../stats/round-stats.js'
-import { formatDecimal, formatMultiplier, formatNumber } from '../format-number.js'
+import { formatDecimal, formatMultiplier, formatNumber, formatSec } from '../format-number.js'
 import { describePurchaseTarget, formatCostSum, formatPercentChange, setText } from '../helpers.js'
 import { attackLifecycle, pactLifecycle } from '../lifecycle.js'
-import { modifierTargetLabel } from '../modifier-label.js'
+import { formatModifierValue, modifierTargetLabel } from '../modifier-label.js'
 import { countdownSpan } from '../counters.js'
 import { pactDiscountTexts, pactWorthText } from '../pact-worth.js'
 import { attackPanel } from './attack-panel.js'
@@ -24,6 +24,7 @@ import {
   type PactKind,
   type PlayerState,
   type ResourceRateBreakdown,
+  activeHighlightSurges,
   attackBlockReason,
   attackLimit,
   attackSlotsHeld,
@@ -41,8 +42,6 @@ import {
   isAttackKindCapped,
   isPactKindCapped,
   isPanelUnlocked,
-  openPactWindows,
-  pactWindowOpenedAtSec,
   pactBlockReason,
   pactLimit,
   pactSlotsHeld,
@@ -57,6 +56,7 @@ import {
   computeRateBreakdown,
   debuffedHighlightFactor,
   getHighlightMultiplier,
+  incomingRefundFactor,
   isHighlightBatteryActive,
   readBatteryCharge,
   readHighlight,
@@ -65,8 +65,10 @@ import {
   resolveEnemyDebuffs,
   getModeDefinition,
   getModeFlavor,
+  generatorCostCurrency,
   getGeneratorIcon,
   getGeneratorName,
+  getGeneratorSalesTotals,
   getResourceIcon,
   getResourceName,
   getUpgradeName,
@@ -218,11 +220,12 @@ function renderGeneratorRow(modeDef: ModeDefinition, flavor: ModeFlavor, resourc
 
 /**
  * The parts behind a generator's rate, as one line:
- * `base 2/s ea · add +0.5/s ea · mult ×1.6 · shared ×1.43`.
+ * `base 2/s ea · add +0.5/s ea · inc +30% · mult ×1.6 · shared ×1.43`.
  *
- * The first three are the generator's own numbers, per unit owned, so they stay
- * readable as the count grows: `(base + add) × owned × mult` is what it feeds
- * the pipeline. `shared` is what the resource-wide stages (highlight, global
+ * The first four are the generator's own numbers, per unit owned, so they stay
+ * readable as the count grows: `(base + add) × owned × (1 + inc) × mult` is what
+ * it feeds the pipeline. `inc` is shown only when the generator has an
+ * `increased` bonus. `shared` is what the resource-wide stages (highlight, global
  * bonuses, enemy debuffs) then do to it — shown only when it isn't ×1, so the
  * row's rate always reconciles with the parts.
  */
@@ -230,6 +233,7 @@ function generatorDetail(out: GeneratorOutput, delivered: number): string {
   const parts = [
     `base ${formatDecimal(out.ratePerUnit)}/s ea`,
     `add +${formatDecimal(out.additivePerUnit)}/s ea`,
+    ...(out.increased === 0 ? [] : [`inc +${formatDecimal(out.increased * 100, 1)}%`]),
     `mult ×${formatMultiplier(out.multiplier)}`,
   ]
   const shared = out.effective > 0 ? delivered / out.effective : 1
@@ -244,11 +248,6 @@ function generatorDetail(out: GeneratorOutput, delivered: number): string {
 // only state a rule ("1% per 1000 🪵"), so this section reports what the rule is
 // paying right now. Rows are rebuilt (not patched) because both the upgrades on
 // show and the fields they hit change during a round.
-
-/** A modifier's current value ("×1.04", "+3"). */
-function formatModifierValue(m: Modifier): string {
-  return m.stage === 'additive' ? `+${formatAmount(m.value)}` : `×${formatMultiplier(m.value)}`
-}
 
 /**
  * One upgrade's live contribution. A bonus that hits every resource with the
@@ -326,11 +325,6 @@ function setSectionShown(id: string, shown: boolean): void {
 function setHidden(id: string, hidden: boolean): void {
   const el = document.getElementById(id)
   if (el) el.hidden = hidden
-}
-
-/** Seconds as the panel states them ("6s", "7.5s"). */
-function formatSec(sec: number): string {
-  return `${formatDecimal(sec, 1)}s`
 }
 
 /**
@@ -423,9 +417,9 @@ function readinessLabel(reason: AttackBlockReason | PactBlockReason | null): str
 }
 
 /**
- * An attack's resolved numbers — every one, not only those an upgrade moved
- * (the attack card's rule): this panel is where a player checks what the
- * multipliers add up to. Passive attacks carry only `power`.
+ * An attack's resolved numbers in one line — cost and power included, which
+ * the card shows only as a price or when an upgrade moved them. Passive
+ * attacks carry only `power`.
  */
 function attackStatsLine(flavor: ModeFlavor, def: AttackDefinition, params: AttackParams): string {
   const parts: string[] = []
@@ -504,7 +498,8 @@ function renderNowRow(name: string, value: string): string {
 
 /**
  * What the enemy's attacks are doing to this player right now — debuffs on
- * their production, inflated prices, purchase locks — or empty when nothing is.
+ * their production, inflated prices, a cut sell refund, purchase locks — or
+ * empty when nothing is.
  */
 function renderIncomingNow(
   state: Readonly<GameState>,
@@ -522,6 +517,9 @@ function renderIncomingNow(
     if (entry.scalingFactor !== undefined && entry.scalingFactor !== 1)
       rows.push(renderNowRow(what, `+${formatPercentChange(entry.scalingFactor)}% growth`))
   }
+  const refundCut = incomingRefundFactor(state.player)
+  if (refundCut < 1)
+    rows.push(renderNowRow('🪙 Generator refunds', `−${formatPercentChange(refundCut)}% refund`))
   for (const lock of state.player.incomingPurchaseLocks ?? []) {
     rows.push(
       renderNowRow(
@@ -541,7 +539,8 @@ function isAttackedNow(state: Readonly<GameState>): boolean {
     readAttacksSuffered(player) > 0 ||
     state.debuffs.length > 0 ||
     (player.incomingCostFactors?.length ?? 0) > 0 ||
-    (player.incomingPurchaseLocks?.length ?? 0) > 0
+    (player.incomingPurchaseLocks?.length ?? 0) > 0 ||
+    player.incomingRefundFactor !== undefined
   )
 }
 
@@ -648,22 +647,19 @@ function pactStatus(
 }
 
 /**
- * What an active pact's windows have come to this round. The window open in
- * the (reconciled) state rides along as `predicted`, so an activation counts
- * the moment the card says "Active", before the server's snapshot confirms it.
+ * What an active pact's windows have come to this round. The window in the
+ * (reconciled) state — preparing or open — rides along as `predicted`, so an
+ * activation counts the moment the player signs, before the server's snapshot
+ * confirms it.
  */
 function pactTallyLine(
   state: Readonly<GameState>,
-  modeDef: ModeDefinition,
   flavor: ModeFlavor,
   pact: PactDefinition,
 ): string {
-  const open = openPactWindows(state.player, readGameSec(state.player)).find(
-    (w) => w.pact === pact.id,
-  )
-  const predicted = open
-    ? { startSec: pactWindowOpenedAtSec(open, modeDef), endSec: open.expiresAtSec }
-    : null
+  const gameSec = readGameSec(state.player)
+  const live = state.player.activePacts?.find((w) => w.pact === pact.id && w.expiresAtSec > gameSec)
+  const predicted = live ? { startSec: live.opensAtSec, endSec: live.expiresAtSec } : null
   const activations = roundStats.pactActivations(pact.id, predicted)
   if (activations === 0) return 'Not activated yet'
   const spent: Record<string, number> = {}
@@ -672,7 +668,7 @@ function pactTallyLine(
   }
   const parts = [
     `${activations} activation${activations === 1 ? '' : 's'}`,
-    `${formatSec(roundStats.pactActiveSec(pact.id, readGameSec(state.player), predicted))} active`,
+    `${formatSec(roundStats.pactActiveSec(pact.id, gameSec, predicted))} active`,
   ]
   const cost = formatCostSum(spent, flavor)
   if (cost !== '') parts.push(`spent ${cost}`)
@@ -698,7 +694,7 @@ function renderPactRows(
       if (worth.length > 0) details.push(worth.join(' · '))
       else if (pact.kind === 'passive' && (pact.effects?.length ?? 0) > 0)
         details.push('no bonus yet')
-      if (pact.kind === 'active') details.push(pactTallyLine(state, modeDef, flavor, pact))
+      if (pact.kind === 'active') details.push(pactTallyLine(state, flavor, pact))
       const mutual = pact.mutual ? ' 🤝' : ''
       return renderItem(
         `${getPactIcon(flavor, pact.id)} ${getPactName(flavor, pact.id)}${mutual}`,
@@ -958,6 +954,10 @@ function renderSkeleton(
             <span class="data-stat-value" id="data-hl-mult">—</span>
           </div>
         </div>
+        <div id="data-surge" hidden>
+          <p class="data-subhead">🎇 Surging</p>
+          <div class="data-bonus-list" id="data-surge-list"></div>
+        </div>
         ${battery}
         <p class="data-subhead">Time highlighted</p>
         <div class="data-stat-grid">${dwellRows}</div>`,
@@ -998,6 +998,7 @@ function renderSkeleton(
       ${renderAttacksSection(modeDef, flavor)}
       ${renderPactsSection(modeDef)}
       ${inventory}
+      ${modeDef.generators.length > 0 ? renderSalesSection(modeDef, flavor) : ''}
     </div>
   `
 }
@@ -1098,6 +1099,7 @@ function updateNumbers(state: Readonly<GameState>): void {
         multEl.textContent = `×${formatMultiplier(mult)}`
       }
     }
+    updateSurges(state, modeDef)
     updateBattery(state, modeDef)
     for (const r of modeDef.resources) {
       setText(`data-hl-dwell-${r}`, `${formatNumber(roundStats.dwellByResource[r] ?? 0, 1)}s`)
@@ -1115,6 +1117,28 @@ function updateNumbers(state: Readonly<GameState>): void {
 
   updateAttacks(state, modeDef)
   updatePacts(state, modeDef)
+  updateSales(state, modeDef)
+}
+
+/**
+ * List the open surge windows (a bought Flare) under the highlight, each with
+ * its factor and a live countdown, or hide the block while none is open. The
+ * multiplier above already includes them while a resource is held.
+ */
+function updateSurges(state: Readonly<GameState>, modeDef: ModeDefinition): void {
+  const flavor = getModeFlavor(modeDef)
+  const gameSec = readGameSec(state.player)
+  const rows = activeHighlightSurges(state.player, modeDef)
+    .map(
+      (surge) => `
+        <div class="data-bonus-row">
+          <span class="data-bonus-name">${getUpgradeName(flavor, surge.clock)}</span>
+          <span class="data-bonus-value">${countdownSpan({ template: `×${formatMultiplier(surge.factor)} for {}s`, untilSec: surge.endsAtSec }, gameSec)}</span>
+        </div>`,
+    )
+    .join('')
+  setHidden('data-surge', rows === '')
+  setListHtml('data-surge-list', rows)
 }
 
 /**
@@ -1162,6 +1186,79 @@ function sumCounts(counts: Readonly<Record<string, number>>): number {
   let total = 0
   for (const n of Object.values(counts)) total += n
   return total
+}
+
+// ─── Sales ───────────────────────────────────────────────────────────
+//
+// What this player has sold back this round (`PlayerState.generatorSales`),
+// hidden until the first sell. Refunds are totalled per resource, since
+// generators may be paid in different currencies.
+
+/** The resources any generator is paid in, in mode order. */
+function saleCurrencies(modeDef: ModeDefinition): string[] {
+  const paid = new Set(modeDef.generators.map(generatorCostCurrency))
+  return modeDef.resources.filter((r) => paid.has(r))
+}
+
+/** The 💸 Sales section skeleton (shown by {@link updateSales} once something is sold). */
+function renderSalesSection(modeDef: ModeDefinition, flavor: ModeFlavor): string {
+  const refundRows = saleCurrencies(modeDef)
+    .map(
+      (r) => `
+          <div class="data-stat">
+            <span class="data-stat-label">${getResourceIcon(flavor, r)} ${getResourceName(flavor, r)} refunded</span>
+            <span class="data-stat-value" id="data-sales-refunded-${r}">—</span>
+          </div>`,
+    )
+    .join('')
+  return renderSection(
+    'sales',
+    '💸 Sales',
+    `
+        <div id="data-sales">
+          <div class="data-stat-grid">
+            <div class="data-stat">
+              <span class="data-stat-label">🏭 Generators sold</span>
+              <span class="data-stat-value" id="data-sales-sold">—</span>
+            </div>
+            ${refundRows}
+          </div>
+          <div class="data-item-list" id="data-sales-list"></div>
+        </div>`,
+  )
+}
+
+/** One row per generator sold this round, in mode order. */
+function renderSalesRows(
+  player: Readonly<PlayerState>,
+  modeDef: ModeDefinition,
+  flavor: ModeFlavor,
+): string {
+  return modeDef.generators
+    .map((g) => {
+      const sales = player.generatorSales?.[g.id]
+      if (!sales) return ''
+      const icon = getResourceIcon(flavor, generatorCostCurrency(g))
+      return renderItem(
+        `${getGeneratorIcon(flavor, g.id)} ${getGeneratorName(flavor, g.id)}`,
+        `×${formatNumber(sales.sold)} sold`,
+        [`+${formatNumber(sales.refunded)} ${icon} refunded`],
+      )
+    })
+    .join('')
+}
+
+/** Fill the 💸 Sales section, or hide it while nothing has been sold. */
+function updateSales(state: Readonly<GameState>, modeDef: ModeDefinition): void {
+  if (!document.getElementById('data-sales')) return
+  const totals = getGeneratorSalesTotals(state.player, modeDef)
+  setSectionShown('data-sales', totals.sold > 0)
+  if (totals.sold === 0) return
+  setText('data-sales-sold', formatNumber(totals.sold))
+  for (const r of saleCurrencies(modeDef)) {
+    setText(`data-sales-refunded-${r}`, formatNumber(totals.refunded[r] ?? 0))
+  }
+  setListHtml('data-sales-list', renderSalesRows(state.player, modeDef, getModeFlavor(modeDef)))
 }
 
 // ─── Panel ───────────────────────────────────────────────────────────

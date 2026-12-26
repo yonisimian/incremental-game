@@ -26,14 +26,14 @@ vi.mock('../src/network.js', () => ({ connect: vi.fn() }))
 
 let renderRoomScreen: (typeof import('../src/ui/screens.js'))['renderRoomScreen']
 
-/** A second mode to pick: the idler tree under another id and display name. */
-const COPY = 'idler-copy'
+/** A second mode to pick: the test tree under another id and display name. */
+const COPY = 'test-copy'
 
 beforeAll(async () => {
-  const idler = getModeDefinition('idler')
+  const test = getModeDefinition('test')
   registerMode(COPY, {
-    ...idler,
-    flavors: [{ ...idler.flavors[0], displayName: 'Idler (copy)' }, ...idler.flavors.slice(1)],
+    ...test,
+    flavors: [{ ...test.flavors[0], displayName: 'Test (copy)' }, ...test.flavors.slice(1)],
   })
   // `ui/helpers.ts` resolves `#app` at import time, so it must exist first.
   document.body.innerHTML = '<div id="app"></div>'
@@ -66,7 +66,7 @@ describe('room mode picker (DOM)', () => {
 
   it('sends the chosen tree as a room settings update', () => {
     updateRoomSettings.mockClear()
-    renderRoomScreen(roomState('idler'))
+    renderRoomScreen(roomState('test'))
     chips()
       .find((c) => c.dataset.mode === COPY)!
       .click()
@@ -74,7 +74,7 @@ describe('room mode picker (DOM)', () => {
   })
 
   it('hides the picker from the joining player', () => {
-    renderRoomScreen(roomState('idler', false))
+    renderRoomScreen(roomState('test', false))
     expect(chips()).toHaveLength(0)
   })
 })

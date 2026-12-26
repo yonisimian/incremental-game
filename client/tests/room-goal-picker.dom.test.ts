@@ -31,12 +31,12 @@ beforeAll(async () => {
   ;({ renderRoomScreen } = await import('../src/ui/screens.js'))
 })
 
-const idlerGoals = () => getModeDefinition('idler').goals
+const testGoals = () => getModeDefinition('test').goals
 
 function roomState(goal: GoalChoice, isRoomCreator = true): GameState {
   return {
     roomCode: 'ABC123',
-    roomSettings: { mode: 'idler', goal, perkPick: OFF },
+    roomSettings: { mode: 'test', goal, perkPick: OFF },
     roomPlayers: ['Me'],
     isRoomCreator,
   } as unknown as GameState
@@ -48,16 +48,16 @@ const chips = (): HTMLButtonElement[] => [
 
 describe('room goal picker (DOM)', () => {
   it("offers a random chip after the mode's goals", () => {
-    renderRoomScreen(roomState(idlerGoals()[0]))
+    renderRoomScreen(roomState(testGoals()[0]))
     expect(chips().map((c) => c.dataset.goalType)).toEqual([
-      ...idlerGoals().map((g) => g.type),
+      ...testGoals().map((g) => g.type),
       'random',
     ])
   })
 
   it('sends the random pick as a room settings update', () => {
     updateRoomSettings.mockClear()
-    renderRoomScreen(roomState(idlerGoals()[0]))
+    renderRoomScreen(roomState(testGoals()[0]))
     chips()
       .find((c) => c.dataset.goalType === 'random')!
       .click()

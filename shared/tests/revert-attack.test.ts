@@ -7,7 +7,7 @@ import {
   revertLookbackSec,
   revertReachSec,
 } from '../src/attacks.js'
-import { getModeDefinition, validateModeDefinition } from '../src/modes/index.js'
+import { validateModeDefinition } from '../src/modes/index.js'
 import type { ModeDefinition } from '../src/modes/types.js'
 import { recordResourceSample, resourcesAt } from '../src/resource-history.js'
 import type { ResourceSample } from '../src/resource-history.js'
@@ -313,17 +313,5 @@ describe('revertResources authoring', () => {
     expect(() => {
       validateModeDefinition('test', makeMode([zero]))
     }).toThrow()
-  })
-
-  it('ships in the idler tree as a 10-second rewind', () => {
-    const idler = getModeDefinition('idler')
-    const rewind = idler.attacks.find((a) => a.id === 'rewind')
-    expect(rewind?.kind).toBe('active')
-    expect(rewind?.effects).toEqual([{ type: 'revertResources', seconds: 10 }])
-    expect(
-      idler.upgrades.some((u) =>
-        u.effects?.some((e) => e.type === 'unlockAttack' && e.attack === 'rewind'),
-      ),
-    ).toBe(true)
   })
 })

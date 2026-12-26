@@ -15,10 +15,15 @@ env:
   CI: true
 
 jobs:
-  chromium:
-    name: Chromium ordinary + accessibility
+  desktop:
+    name: ${{ matrix.browser }} ordinary ${{ matrix.shard }}/2
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -27,14 +32,14 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir e2e exec playwright install --with-deps chromium
+      - run: pnpm --dir e2e exec playwright install --with-deps ${{ matrix.browser }}
       - run: pnpm build:e2e
-      - run: pnpm --dir e2e exec playwright test --config=playwright.config.ts --project=chromium
+      - run: pnpm --dir e2e exec playwright test --config=playwright.config.ts --project=${{ matrix.browser }} --shard=${{ matrix.shard }}/2
       - name: Upload Playwright artifacts
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-chromium
+          name: playwright-${{ matrix.browser }}-${{ matrix.shard }}
           path: |
             e2e/playwright-report
             e2e/test-results
@@ -60,56 +65,6 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-mobile
-          path: |
-            e2e/playwright-report
-            e2e/test-results
-          retention-days: 7
-
-  firefox:
-    name: Firefox ordinary
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir e2e exec playwright install --with-deps firefox
-      - run: pnpm build:e2e
-      - run: pnpm --dir e2e exec playwright test --config=playwright.config.ts --project=firefox
-      - name: Upload Playwright artifacts
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-firefox
-          path: |
-            e2e/playwright-report
-            e2e/test-results
-          retention-days: 7
-
-  webkit:
-    name: WebKit ordinary
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --dir e2e exec playwright install --with-deps webkit
-      - run: pnpm build:e2e
-      - run: pnpm --dir e2e exec playwright test --config=playwright.config.ts --project=webkit
-      - name: Upload Playwright artifacts
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-webkit
           path: |
             e2e/playwright-report
             e2e/test-results

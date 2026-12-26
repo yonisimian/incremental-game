@@ -7,6 +7,10 @@
   "scoreResource": "r0",
   "clicksEnabled": true,
   "highlightEnabled": true,
+  "sellRefund": {
+    "rate": 0.5,
+    "max": 0.8
+  },
   "initialResources": {
     "r0": 50,
     "r1": 20
@@ -333,6 +337,32 @@
           "seconds": 10
         }
       ]
+    },
+    {
+      "id": "crooked-pawnbroker",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "enemyRefundModifier",
+          "refundFactor": 0.5
+        }
+      ]
+    },
+    {
+      "id": "misdirection",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 150
+        }
+      },
+      "prepareTimeSec": 2,
+      "cooldownSec": 15,
+      "effects": [
+        {
+          "type": "shiftEnemyHighlight"
+        }
+      ]
     }
   ],
   "pacts": [
@@ -397,6 +427,7 @@
           "baseCost": 300
         }
       },
+      "prepareTimeSec": 5,
       "durationSec": 15,
       "cooldownSec": 45,
       "effects": [
@@ -409,6 +440,32 @@
         {
           "type": "partnerAutoClick",
           "clicksPerSec": 3
+        }
+      ]
+    },
+    {
+      "id": "harvest-festival",
+      "kind": "active",
+      "mutual": true,
+      "activationCost": {
+        "r0": {
+          "baseCost": 1500
+        }
+      },
+      "durationSec": 1,
+      "cooldownSec": 90,
+      "effects": [
+        {
+          "type": "pactProductionModifier",
+          "stage": "multiplicative",
+          "field": "r0",
+          "value": 100
+        },
+        {
+          "type": "pactProductionModifier",
+          "stage": "multiplicative",
+          "field": "r1",
+          "value": 100
         }
       ]
     }
@@ -652,7 +709,7 @@
           "id": "g2-mf",
           "name": "⚙️ Efficient Brewers",
           "icon": "⚙️",
-          "description": "×1.1 Brewer output per level."
+          "description": "+10% Brewer output per level."
         },
         {
           "id": "g2-af",
@@ -773,6 +830,12 @@
           "name": "🔎 Clearer Lens",
           "icon": "🔎",
           "description": "×1.1 highlight bonus per level."
+        },
+        {
+          "id": "sh-flare",
+          "name": "🎇 Flare",
+          "icon": "🎇",
+          "description": "Light a flare: your highlight is ×10 for 60 seconds (×2 becomes ×20). The minute runs out even while nothing is highlighted, so pick your moment."
         },
         {
           "id": "shb-unlock",
@@ -1027,10 +1090,52 @@
           "description": "Unlock Embargo: the enemy can buy nothing for 10s."
         },
         {
+          "id": "unlock-crooked-pawnbroker",
+          "name": "🪙 Crooked Pawnbroker",
+          "icon": "🪙",
+          "description": "Unlock Crooked Pawnbroker: a passive attack that halves the enemy's generator sell refund."
+        },
+        {
+          "id": "unlock-misdirection",
+          "name": "🔀 Misdirection",
+          "icon": "🔀",
+          "description": "Unlock Misdirection: a cheap strike that moves the enemy's highlight."
+        },
+        {
           "id": "pact-drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
           "description": "Unlock the Drum Accord pact."
+        },
+        {
+          "id": "pact-harvest-festival",
+          "name": "Harvest Festival",
+          "icon": "🎉",
+          "description": "Unlock the Harvest Festival pact."
+        },
+        {
+          "id": "gs-refund",
+          "name": "💰 Haggling",
+          "icon": "💰",
+          "description": "Selling a generator refunds +10% more of its price per level (50% → up to 80%)."
+        },
+        {
+          "id": "gs-surge",
+          "name": "💸 Clearance Sale",
+          "icon": "💸",
+          "description": "Each generator you sell gives +1 click income for 10 seconds. Up to 5 sales count at once."
+        },
+        {
+          "id": "gs-reinvest",
+          "name": "🪙 Reinvestment",
+          "icon": "🪙",
+          "description": "+1% 🪵/sec for every 100 🍺 you've got back from selling generators this round."
+        },
+        {
+          "id": "gs-flip",
+          "name": "🍻 Tavern Flipping",
+          "icon": "🍻",
+          "description": "+2% 🍺/sec for every Tavern you've sold this round."
         },
         {
           "id": "unlock-rewind",
@@ -1145,6 +1250,18 @@
           "name": "Rewind",
           "icon": "⏪",
           "description": "Rewind the enemy's stockpile to what it held 10s before the strike: what they gained since is lost, and what they spent since comes back. (does not affect score)"
+        },
+        {
+          "id": "crooked-pawnbroker",
+          "name": "Crooked Pawnbroker",
+          "icon": "🪙",
+          "description": "Passively halves what the enemy gets back for selling generators while unlocked."
+        },
+        {
+          "id": "misdirection",
+          "name": "Misdirection",
+          "icon": "🔀",
+          "description": "Moves the enemy's highlight to their next resource, or lights one up if nothing is highlighted, burning their lantern's oil. They can switch straight back."
         }
       ],
       "pacts": [
@@ -1176,7 +1293,13 @@
           "id": "drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
-          "description": "Your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
+          "description": "5s after signing, your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
+        },
+        {
+          "id": "harvest-festival",
+          "name": "Harvest Festival",
+          "icon": "🎉",
+          "description": "Both sides produce ×100 for 1s: a hundred seconds of output at once. Whoever produces more gains more, so sign it when you out-produce the enemy."
         }
       ],
       "categories": [
@@ -1795,9 +1918,9 @@
                   "effects": [
                     {
                       "type": "baseModifier",
-                      "stage": "multiplicative",
+                      "stage": "increased",
                       "field": "g1",
-                      "value": 1.1
+                      "value": 0.1
                     }
                   ],
                   "offset": {
@@ -2190,6 +2313,126 @@
                     "x": 0,
                     "y": 120
                   }
+                },
+                {
+                  "id": "gs-refund",
+                  "cost": {
+                    "r1": {
+                      "baseCost": 150,
+                      "scaleType": "exponential",
+                      "scaleFactor": 3
+                    }
+                  },
+                  "purchaseLimit": 3,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "g1-g2"
+                  },
+                  "effects": [
+                    {
+                      "type": "generatorRefund",
+                      "generator": "allGenerators",
+                      "add": 0.1
+                    }
+                  ],
+                  "offset": {
+                    "x": -96,
+                    "y": 240
+                  },
+                  "children": [
+                    {
+                      "id": "gs-surge",
+                      "cost": {
+                        "r0": {
+                          "baseCost": 400
+                        }
+                      },
+                      "purchaseLimit": 1,
+                      "prerequisites": {
+                        "type": "upgrade",
+                        "id": "gs-refund"
+                      },
+                      "effects": [
+                        {
+                          "type": "sellSurge",
+                          "generator": "allGenerators",
+                          "field": "clickIncome",
+                          "stage": "additive",
+                          "perSold": 1,
+                          "durationSec": 10,
+                          "maxStacks": 5
+                        }
+                      ],
+                      "offset": {
+                        "x": -96,
+                        "y": 96
+                      }
+                    },
+                    {
+                      "id": "gs-reinvest",
+                      "cost": {
+                        "r1": {
+                          "baseCost": 600
+                        }
+                      },
+                      "purchaseLimit": 1,
+                      "prerequisites": {
+                        "type": "upgrade",
+                        "id": "gs-refund"
+                      },
+                      "effects": [
+                        {
+                          "type": "relativeModifier",
+                          "source": "sales:refunded:r1",
+                          "field": "r0",
+                          "stage": "multiplicative",
+                          "factor": 0.0001
+                        }
+                      ],
+                      "offset": {
+                        "x": 0,
+                        "y": 96
+                      }
+                    },
+                    {
+                      "id": "gs-flip",
+                      "cost": {
+                        "r0": {
+                          "baseCost": 1500
+                        },
+                        "r1": {
+                          "baseCost": 300
+                        }
+                      },
+                      "purchaseLimit": 1,
+                      "prerequisites": {
+                        "type": "all",
+                        "items": [
+                          {
+                            "type": "upgrade",
+                            "id": "gs-refund"
+                          },
+                          {
+                            "type": "upgrade",
+                            "id": "g3-g4"
+                          }
+                        ]
+                      },
+                      "effects": [
+                        {
+                          "type": "relativeModifier",
+                          "source": "sales:sold:g3",
+                          "field": "r1",
+                          "stage": "multiplicative",
+                          "factor": 0.02
+                        }
+                      ],
+                      "offset": {
+                        "x": 96,
+                        "y": 96
+                      }
+                    }
+                  ]
                 }
               ]
             }
@@ -2412,6 +2655,31 @@
               ],
               "offset": {
                 "x": 96,
+                "y": 96
+              }
+            },
+            {
+              "id": "sh-flare",
+              "cost": {
+                "r0": {
+                  "baseCost": 2500
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sh-unlock"
+              },
+              "effects": [
+                {
+                  "type": "highlightSurge",
+                  "clock": "sh-flare",
+                  "factor": 10,
+                  "durationSec": 60
+                }
+              ],
+              "offset": {
+                "x": -96,
                 "y": 96
               }
             },
@@ -2641,8 +2909,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 30
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2667,8 +2945,18 @@
                   },
                   "purchaseLimit": 1,
                   "prerequisites": {
-                    "type": "upgrade",
-                    "id": "a-unlock"
+                    "type": "all",
+                    "items": [
+                      {
+                        "type": "upgrade",
+                        "id": "a-unlock"
+                      },
+                      {
+                        "type": "meta",
+                        "key": "gameSec",
+                        "min": 30
+                      }
+                    ]
                   },
                   "effects": [
                     {
@@ -2692,8 +2980,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 60
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2715,8 +3013,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 60
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2742,8 +3050,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 90
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2869,8 +3187,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 90
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2970,8 +3298,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 120
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2982,6 +3320,52 @@
               "offset": {
                 "x": 48,
                 "y": 672
+              }
+            },
+            {
+              "id": "unlock-crooked-pawnbroker",
+              "cost": {
+                "r0": {
+                  "baseCost": 100
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "crooked-pawnbroker"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 768
+              }
+            },
+            {
+              "id": "unlock-misdirection",
+              "cost": {
+                "r0": {
+                  "baseCost": 60
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "misdirection"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 768
               }
             },
             {
@@ -3007,7 +3391,7 @@
               ],
               "offset": {
                 "x": -48,
-                "y": 768
+                "y": 864
               }
             }
           ]
@@ -3153,6 +3537,32 @@
               ],
               "offset": {
                 "x": 48,
+                "y": 288
+              }
+            },
+            {
+              "id": "pact-harvest-festival",
+              "cost": {
+                "r0": {
+                  "baseCost": 4000
+                },
+                "r1": {
+                  "baseCost": 500
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "ir-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockPact",
+                  "pact": "harvest-festival"
+                }
+              ],
+              "offset": {
+                "x": -48,
                 "y": 288
               }
             }
