@@ -595,7 +595,7 @@ describe('forward-only cost scaling', () => {
 
   /** Unfloored own price of copy `n` (no stamped factors). */
   function price(def: GeneratorDefinition, state: PlayerState, mode: ModeDefinition, n: number) {
-    return scaledCost(entry(resolveGeneratorDef(def, state, mode, 'sell')), n)
+    return scaledCost(entry(resolveGeneratorDef(def, state, mode, 'own')), n)
   }
 
   it('is identical to today when bought with no copies owned', () => {

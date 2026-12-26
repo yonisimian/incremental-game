@@ -2339,7 +2339,7 @@ export function grantUpgradeLevel(
 ): void {
   const def = mode.upgrades.find((u) => u.id === upgradeId)
   const touchesCost = def?.effects?.some((e) => e.type === 'generatorCost') ?? false
-  const before = touchesCost ? collectGeneratorCostFactors(state, mode, 'sell') : undefined
+  const before = touchesCost ? collectGeneratorCostFactors(state, mode, 'own') : undefined
   state.upgrades[upgradeId] = (state.upgrades[upgradeId] ?? 0) + 1
   if (before) anchorGeneratorCurves(state, mode, before)
 }

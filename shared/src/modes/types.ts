@@ -129,10 +129,9 @@ export interface CategoryDefinition {
 /**
  * A mode's generator sell refund: the share of a copy's price a sale pays back
  * (`rate`), and the most `generatorRefund` effects may raise it to (`max`).
- * Both in `(0, 1)` with `rate ≤ max`. The cap must stay below 1, and below the
- * deepest buy discount a pact can grant: a sold copy is rebought at the price
- * its refund is based on, so a refund at or above what a rebuy costs prints
- * money.
+ * Both in `(0, 1)` with `rate ≤ max`. The cap must stay below 1: a sold copy is
+ * rebought at the price its refund is based on (pact discounts included), so a
+ * refund at or above it prints money.
  */
 interface SellRefundSettings {
   /** Share of a copy's price a sale refunds before any upgrade (`0.5` = half). */

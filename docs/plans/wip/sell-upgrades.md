@@ -77,7 +77,7 @@ The refund settings move into the tree: an optional mode-level `sellRefund: { ra
 
 `getGeneratorRefundRate(state, mode, generatorId)` in [generators.ts](../../../shared/src/generators.ts): the mode's `rate` + the sum of held `generatorRefund` outputs naming that generator or `'all'`, clamped to the mode's `max`. Walks `forEachHeldEffectSource`, so the effect may also sit on a perk (`hosts: ['upgrade', 'perk']`).
 
-**The cap is a hard requirement, not a tuning knob.** A sold copy is rebought at exactly the price its refund is based on (see the money-pump analysis in [sell generators](../done/26-sell-generators.md)), so a rate ≥ 100% prints money. Pacts can discount what you pay without touching the refund, so the safe ceiling sits below `100% × the deepest buy discount`. Idler sets `max: 0.8`, below any pact discount in idler today, and boot validation rejects a `max` of 1 or more.
+**The cap is a hard requirement, not a tuning knob.** A sold copy is rebought at exactly the price its refund is based on (see the money-pump analysis in [sell generators](../done/26-sell-generators.md)), so a rate ≥ 100% prints money. A refund is priced with the pacts' discounts folded in (purpose `'sell'`), so a pact discount can't open the gap either. Idler sets `max: 0.8`, and boot validation rejects a `max` of 1 or more.
 
 ### Wiring
 

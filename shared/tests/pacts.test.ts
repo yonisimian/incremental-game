@@ -1025,14 +1025,13 @@ describe('prices under a pact discount', () => {
     })
   })
 
-  it('folds into the generator buy map and stays out of the sell map', () => {
+  it('folds into the generator buy and sell maps, not the own map', () => {
     const owner = stamped(player({ signed: ['p-trade'] }), player({ generators: { g0: 2 } }))
-    expect(collectGeneratorCostFactors(owner, MODE, 'buy').get('g0')).toEqual({
-      costFactor: 0.5,
-      scalingFactor: 0.5,
-    })
+    const discount = { costFactor: 0.5, scalingFactor: 0.5 }
+    expect(collectGeneratorCostFactors(owner, MODE, 'buy').get('g0')).toEqual(discount)
     expect(collectGeneratorCostFactors(owner, MODE, 'buy').has('g1')).toBe(false)
-    expect(collectGeneratorCostFactors(owner, MODE, 'sell').has('g0')).toBe(false)
+    expect(collectGeneratorCostFactors(owner, MODE, 'sell').get('g0')).toEqual(discount)
+    expect(collectGeneratorCostFactors(owner, MODE, 'own').has('g0')).toBe(false)
 
     // 100 × 0.5 at copy 0; growth 1 + (2 − 1) × 0.5 = 1.5 → 75 at copy 1.
     const buy = resolveGeneratorDef(G0, owner, MODE, 'buy')
@@ -1041,8 +1040,8 @@ describe('prices under a pact discount', () => {
     const before = owner.resources.r0
     applyGeneratorPurchase(owner, 'g0', MODE)
     expect(before - owner.resources.r0).toBe(50)
-    // The refund is the player's own price — a discount never inflates it.
-    expect(getGeneratorSellRefund(resolveGeneratorDef(G0, owner, MODE, 'sell'), 1, 0.5, 1)).toBe(50)
+    // The refund is based on the discounted price paid, so the discount can't be sold back at a profit.
+    expect(getGeneratorSellRefund(resolveGeneratorDef(G0, owner, MODE, 'sell'), 1, 0.5, 1)).toBe(25)
   })
 })
 

@@ -11,6 +11,7 @@ import {
   isFlatCost,
   isNeutralCostFactors,
   NEUTRAL_COST_FACTORS,
+  pactCostFactors,
   scaledCost,
   stampedCostFactors,
 } from './cost.js'
@@ -38,12 +39,14 @@ function anchoredCostEntry(def: GeneratorDefinition, state: Readonly<PlayerState
 }
 
 /**
- * Whether a generator price is being *paid* or *refunded*. The two resolve
- * different factor sets: buying pays the player's own reductions **and** any
- * inflation the opponent inflicts, while a refund is priced off the player's own
- * economy alone (see {@link getGeneratorSellRefund}).
+ * Which factor set a generator price resolves at:
+ *  - `'buy'`: the price paid — the player's own reductions, the pacts'
+ *    discounts and the opponent's inflation.
+ *  - `'sell'`: the price a refund is based on — the same minus the inflation,
+ *    so a refund never exceeds what a rebuy costs (see {@link getGeneratorSellRefund}).
+ *  - `'own'`: the player's own reductions alone, nothing stamped.
  */
-export type CostPurpose = 'buy' | 'sell'
+export type CostPurpose = 'buy' | 'sell' | 'own'
 
 /**
  * Whether an effect output is a generator cost reduction. Other outputs carry a
@@ -56,10 +59,10 @@ function isCostOutput(out: EffectOutput): out is GeneratorCostOutput {
 
 /**
  * Aggregate every held `generatorCost` effect (the mode's own, and owned
- * upgrades') into per-generator cost factors, then — when a price is being *paid*
- * (`purpose: 'buy'`) — fold in what the server has stamped on this player: the
- * inflation the opponent's attacks inflict and the discounts the pacts in force
- * grant.
+ * upgrades') into per-generator cost factors, then fold in what the server has
+ * stamped on this player for `purpose`: the discounts the pacts in force grant
+ * (`'buy'` and `'sell'`) and the inflation the opponent's attacks inflict
+ * (`'buy'` only).
  *
  * Own factors stack multiplicatively and compound with the owning upgrade's
  * owned count (`factor ** owned`); the stamped factors carry no owned count (an
@@ -82,14 +85,17 @@ export function collectGeneratorCostFactors(
     factors.set(o.generator, entry)
   })
   if (
-    purpose === 'sell' ||
+    purpose === 'own' ||
     (state.incomingCostFactors === undefined && state.pactCostFactors === undefined)
   )
     return factors
   // A whole-scope inflation hits generators the player has no reduction for, so
   // walk the mode's list rather than only the entries collected above.
   for (const gen of mode.generators) {
-    const stamped = stampedCostFactors(state, 'generator', gen.id)
+    const stamped =
+      purpose === 'buy'
+        ? stampedCostFactors(state, 'generator', gen.id)
+        : pactCostFactors(state, 'generator', gen.id)
     if (isNeutralCostFactors(stamped)) continue
     const own = factors.get(gen.id) ?? NEUTRAL_COST_FACTORS
     factors.set(gen.id, { ...combineCostFactors(own, stamped) })
@@ -127,7 +133,7 @@ export function anchorGeneratorCurves(
   mode: ModeDefinition,
   before: ReadonlyMap<string, CostFactors>,
 ): void {
-  const after = collectGeneratorCostFactors(state, mode, 'sell')
+  const after = collectGeneratorCostFactors(state, mode, 'own')
   for (const def of mode.generators) {
     const was = before.get(def.id)?.scalingFactor ?? 1
     const now = after.get(def.id)?.scalingFactor ?? 1
@@ -190,14 +196,17 @@ export function getGeneratorBulkCost(
 
 /**
  * Refund for selling one copy, given the *cost-adjusted* definition. Prices the
- * copy being removed (index `owned - 1`) — the same price a re-buy will charge
- * from the player's *own* economy.
+ * copy being removed (index `owned - 1`) — the same price a re-buy will charge,
+ * before the opponent's inflation.
  *
- * Callers must resolve the definition with `purpose: 'sell'`, i.e. **without**
- * the opponent's cost inflation. Including it would make the refund track the
- * attack: at an inflation of ×2 or more a copy would refund more than it cost to
- * buy, turning the attack into a gift and opening a sell/re-buy money pump. The
- * enemy inflates what you *pay*, not what your assets are worth.
+ * Callers must resolve the definition with `purpose: 'sell'`: **without** the
+ * opponent's cost inflation, and **with** the pacts' discounts. Including the
+ * inflation would make the refund track the attack: at ×2 or more a copy would
+ * refund more than it cost to buy, turning the attack into a gift. Leaving out a
+ * discount would let a copy bought at the discounted price refund off the full
+ * one, so a deep enough discount would sell back at a profit. Either way a
+ * sell/re-buy loop would print money; with both, any `rate < 1` keeps the refund
+ * below the rebuy price.
  *
  * `rate` is the share of the price refunded, the player's own
  * {@link getGeneratorRefundRate}. `refundFactor` is the one enemy effect a
