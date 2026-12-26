@@ -12,6 +12,7 @@ import {
   createInitialState,
   enemyDebuffTargets,
   enemyDebuffTargetsFor,
+  getGeneratorRefundRate,
   getModeDefinition,
   hasEnemyDataAccess,
   HIGHLIGHT_FACTOR_TARGET,
@@ -2299,5 +2300,57 @@ describe('idler relativeModifier upgrades', () => {
     expect(
       collectModifiers(s, mode).some((m) => m.stage === 'multiplicative' && m.field === 'r0'),
     ).toBe(false)
+  })
+})
+
+// ─── idler tree wiring (the sell upgrades) ────────────────────────────
+
+describe('idler sell upgrades', () => {
+  const mode = getModeDefinition('idler')
+
+  /** A player owning `g0` and `g3` copies and the given sell upgrades. */
+  function seller(upgrades: Record<string, number>): PlayerState {
+    const s = createInitialState(mode)
+    s.upgrades = { ...s.upgrades, 'g1-g2': 1, 'g3-g4': 1, ...upgrades }
+    s.generators = { ...s.generators, g0: 5, g3: 5 }
+    return s
+  }
+
+  it('gs-refund raises the refund 10 points per level, to the tree cap', () => {
+    expect(getGeneratorRefundRate(seller({ 'gs-refund': 1 }), mode, 'g0')).toBeCloseTo(0.6)
+    expect(getGeneratorRefundRate(seller({ 'gs-refund': 3 }), mode, 'g3')).toBeCloseTo(0.8)
+  })
+
+  it('gs-surge adds +1 click income per sale for 10 s', () => {
+    const s = seller({ 'gs-refund': 1, 'gs-surge': 1 })
+    applyGeneratorSell(s, 'g0', mode)
+    applyGeneratorSell(s, 'g0', mode)
+    expect(collectModifiers(s, mode)).toContainEqual({
+      stage: 'additive',
+      field: 'clickIncome',
+      value: 2,
+    })
+  })
+
+  it('gs-reinvest gives +1% wood rate per 100 ale refunded', () => {
+    const s = seller({ 'gs-refund': 1, 'gs-reinvest': 1 })
+    s.generatorSales = { g0: { sold: 4, refunded: 2_500 } }
+    expect(collectModifiers(s, mode)).toContainEqual({
+      stage: 'multiplicative',
+      field: 'r0',
+      value: 1.25,
+    })
+  })
+
+  it('gs-flip gives +2% ale rate per Tavern sold', () => {
+    const s = seller({ 'gs-refund': 1, 'gs-flip': 1 })
+    applyGeneratorSell(s, 'g3', mode)
+    applyGeneratorSell(s, 'g3', mode)
+    applyGeneratorSell(s, 'g0', mode) // not a Tavern: ignored
+    expect(collectModifiers(s, mode)).toContainEqual({
+      stage: 'multiplicative',
+      field: 'r1',
+      value: 1.04,
+    })
   })
 })
