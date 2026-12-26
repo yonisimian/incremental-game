@@ -238,3 +238,36 @@ describe('effects editor — generatorLimit generator picker', () => {
     expect(section.querySelectorAll('.ed-hint:not(.ed-effect-preview)')).toHaveLength(1)
   })
 })
+
+describe('effects editor — optional pickers', () => {
+  // `generatorRefund`'s `generator` is optional: absent means every generator.
+  // Its picker must offer that choice, open on it when unset, and clear the
+  // param again when picked.
+  it('offers "All generators", opens on it when unset, and clears back to it', () => {
+    const { attackSelect: generatorSelect, saved } = mount(idler(), {
+      type: 'generatorRefund',
+      add: 0.1,
+    })
+    const select = generatorSelect()
+    expect(select.options[0].value).toBe('')
+    expect(select.options[0].textContent).toBe('All generators')
+    expect(select.value).toBe('')
+
+    select.value = 'g0'
+    select.dispatchEvent(new Event('change'))
+    expect(saved()).toEqual({ type: 'generatorRefund', generator: 'g0', add: 0.1 })
+
+    select.value = ''
+    select.dispatchEvent(new Event('change'))
+    expect(saved()).toEqual({ type: 'generatorRefund', add: 0.1 })
+  })
+
+  it('keeps a required picker without a blank option', () => {
+    const { attackSelect: generatorSelect } = mount(idler(), {
+      type: 'generatorCost',
+      generator: 'g0',
+      costFactor: 0.9,
+    })
+    expect([...generatorSelect().options].map((o) => o.value)).not.toContain('')
+  })
+})

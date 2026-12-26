@@ -427,6 +427,7 @@ function buildEffectField(
   current: unknown,
   onChange: () => void,
   options?: readonly EffectFieldOption[],
+  emptyLabel = EMPTY_OPTION_LABEL,
 ): { row: HTMLElement; read: () => unknown } {
   const label = fieldLabel(spec)
   if (spec.kind === 'boolean') {
@@ -442,7 +443,8 @@ function buildEffectField(
   // bare keys or value/label pairs (e.g. `relativeModifier`'s catalog-driven
   // source/field, which show a description but store the key). An unrecognized
   // current value (a since-removed id) is preserved as its own option rather
-  // than silently lost.
+  // than silently lost. An optional field leads with a blank option, which
+  // reads back as unset, so a choice can be cleared again.
   const rawOptions = options ?? spec.options
   if (spec.kind === 'string' && rawOptions) {
     const selectOptions = rawOptions.map((o) =>
@@ -450,6 +452,11 @@ function buildEffectField(
     )
     const select = el('select', 'ed-input')
     const value = typeof current === 'string' ? current : ''
+    if (spec.optional) {
+      const blank = el('option', undefined, emptyLabel)
+      blank.value = ''
+      select.append(blank)
+    }
     if (value !== '' && !selectOptions.some((o) => o.value === value)) {
       const opt = el('option', undefined, `${value} (unknown)`)
       opt.value = value
@@ -463,8 +470,8 @@ function buildEffectField(
     // Select by assigning the *select's* value once every option is in place,
     // rather than flagging an option as `selected` before insertion — browsers
     // honor a pre-insertion flag, happy-dom does not, and this says what it means
-    // either way. An absent value leaves the browser's own default (the first
-    // option), exactly as before.
+    // either way. An absent value leaves the browser's own default: the first
+    // option, which is the blank one on an optional field.
     if (value !== '') select.value = value
     select.addEventListener('change', onChange)
     return {
@@ -609,6 +616,7 @@ function buildEffectBlock(
           writeFrom(collect())
         },
         effectFieldOptions(host.tree, ref.type, fieldSpec.key, params),
+        effectFieldEmptyLabel(ref.type, fieldSpec.key),
       )
       reads.set(fieldSpec.key, read)
       const hint = effectFieldHint(ref.type, fieldSpec.key)
@@ -664,6 +672,23 @@ const FIELD_HINTS: Readonly<Record<string, string>> = {
     'Only upgrades with a level limit are listed: an unlimited upgrade has no limit to raise.',
   'generatorLimit.generator':
     'Generators without a limit are not listed: give one a limit in Generators first.',
+}
+
+/** What an optional picker's blank option says when no {@link EMPTY_OPTION_LABELS} entry names it. */
+const EMPTY_OPTION_LABEL = '(none)'
+
+/**
+ * The blank option's label for an optional picker whose absence means
+ * something more than "nothing", keyed `type.field`.
+ */
+const EMPTY_OPTION_LABELS: Readonly<Record<string, string>> = {
+  'generatorRefund.generator': 'All generators',
+  'sellSurge.generator': 'All generators',
+}
+
+/** The blank option's label under `effectType`'s optional `fieldKey` picker. */
+function effectFieldEmptyLabel(effectType: string, fieldKey: string): string {
+  return EMPTY_OPTION_LABELS[`${effectType}.${fieldKey}`] ?? EMPTY_OPTION_LABEL
 }
 
 /** The note under `effectType`'s `fieldKey` param, if it has one. Exported for testing. */
