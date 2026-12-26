@@ -1,6 +1,6 @@
 # Time prerequisite
 
-## Status: WIP · `feat/time-prerequisite` · [#237](https://github.com/yonisimian/incremental-game/pull/237)
+## Status: Done · 2026-12-26 · `feat/time-prerequisite` · [#237](https://github.com/yonisimian/incremental-game/pull/237)
 
 ## Goal
 
@@ -9,7 +9,7 @@ A new way to gate an upgrade: **enough game time has passed**. An author writes 
 ## What already exists
 
 - **The clock.** `meta.gameSec` ([shared/src/game-clock.ts](../../../shared/src/game-clock.ts)) holds the round's elapsed _game_ seconds. Its only writer is `applyPassiveTick`, which runs on each server tick. The server's tick returns early while `paused` ([server/src/match.ts](../../../server/src/match.ts), `setInterval` in the round start), so a pause already stops the clock. The countdown before the round doesn't tick it either. The simulator calls the same `applyPassiveTick`, so it gets the same clock.
-- **The `meta` prerequisite.** `{ type: 'meta', key, min }` passes once `state.meta[key] >= min` ([shared/src/prerequisites.ts](../../../shared/src/prerequisites.ts)). `key` comes from the whitelist `PREREQUISITE_META_KEYS` (today just `attacksSuffered`), which the tree schema turns into a `z.enum`. Validation requires `min` to be a positive integer, reachability checks treat `meta` as always reachable, and visibility modes 2 and 3 hide a node with an unmet `meta` gate, then show it and make it pulse once the gate is met ([51-tree-visibility-modes](../done/51-tree-visibility-modes.md)).
+- **The `meta` prerequisite.** `{ type: 'meta', key, min }` passes once `state.meta[key] >= min` ([shared/src/prerequisites.ts](../../../shared/src/prerequisites.ts)). `key` comes from the whitelist `PREREQUISITE_META_KEYS` (today just `attacksSuffered`), which the tree schema turns into a `z.enum`. Validation requires `min` to be a positive integer, reachability checks treat `meta` as always reachable, and visibility modes 2 and 3 hide a node with an unmet `meta` gate, then show it and make it pulse once the gate is met ([51-tree-visibility-modes](51-tree-visibility-modes.md)).
 
 So a time gate is just a `meta` gate on `gameSec`:
 
@@ -53,7 +53,7 @@ When the clock reaches `untilSec`, the next state update unlocks the node and th
 
 ## Simulator
 
-The strategy simulator counts every unmet prerequisite as a **permanent** block and gives up on the buy. That would drop a queued buy of a time-gated upgrade at once. In `applySimAction`'s `buy` case ([shared/src/simulation/apply.ts](../../../shared/src/simulation/apply.ts)), a `prerequisite` block whose `prerequisiteUnlockSec` isn't `null` is **transient** instead, like `unaffordable`: the queue waits on it. An unmet upgrade prerequisite stays permanent.
+The strategy simulator counts every unmet prerequisite as a **permanent** block and gives up on the buy. That would drop a queued buy of a time-gated upgrade at once. In `applySimAction`'s `buy` case ([shared/src/simulation/apply.ts](../../../shared/src/simulation/apply.ts)), a `prerequisite` block whose `prerequisiteUnlockSec` isn't `null` is **transient** instead, like `unaffordable`: the queue waits on it, and reports `time-gated` if the round ends first. An unmet upgrade prerequisite stays a permanent `prerequisite`.
 
 ## Idler content: timed attack unlocks
 
@@ -73,7 +73,7 @@ Click Sabotage, Highlight Sabotage, Numb Hands and Fog of War stay ungated. The 
 
 ### The bot
 
-The idler bot's plan includes one attack unlock (Steal Wood). `advancePlan` ([server/src/bot.ts](../../../server/src/bot.ts)) let any unmet prerequisite fall through to "the server's to judge": it emitted the buy, the server rejected it, and the plan had already moved past the step, so the bot never got its attack. Now a step only a time gate holds back (`prerequisiteUnlockSec` isn't `null`) **waits in place** while the plan goes on past it. A later step is bought only if nothing blocks it, and is cut out of the plan once bought; the waiting step is bought when its gate opens. Holding the whole plan instead would have stalled the pacts after it for 30 s.
+The idler bot's plan includes one attack unlock (Steal Wood). `advancePlan` ([server/src/bot.ts](../../../server/src/bot.ts)) let any unmet prerequisite fall through to "the server's to judge": it emitted the buy, the server rejected it, and the plan had already moved past the step, so the bot never got its attack. Now a step only a time gate holds back (`prerequisiteUnlockSec` isn't `null`) **waits in place** while the plan goes on past it. A later step is bought only if nothing blocks it, and is cut out of the plan once bought; the waiting step is bought when its gate opens. Holding the whole plan instead would have stalled the pacts after it for 30 s. While a step waits, the bot farms the currency of the first step that doesn't.
 
 ### Tests that buy attacks at round start
 
@@ -96,8 +96,9 @@ The client doesn't advance `gameSec` itself. It takes the value from each `STATE
 - `prerequisiteUnlockSec`: each rule above, including `all` with an unmet upgrade → `null`, `any` of an unmet upgrade and a time gate → the gate's `min`, a nested mix, and the label still reads "Requires …" when the result is `null`.
 - `formatGameDuration`: `0`, `42`, `60`, `252`, `3600`, `5400`, `345600`, `194400`.
 - Popup (`upgrade-detail.dom.test.ts`): a time-locked node renders the lock line with `data-until` = the gate and the `{duration}` template; an `all` gate with an unmet upgrade renders no countdown until the upgrade is owned; at the gate the lock is gone. `formatCountdown` with `{duration}` reads `4m 12s`, rounds up and never reads `0s`.
-- Simulation: a queued buy of a 12 s-gated upgrade fires at 12 s; with an unmet upgrade prerequisite too, it is given up at once.
-- Bot: in a real bot match, the plan signs its pacts while the raid's unlock waits on its gate, and the raid lands once the gate opens.
+- Simulation: a queued buy of a 12 s-gated upgrade fires at 12 s; with an unmet upgrade prerequisite too, it is given up at once; a gate past the round's end is reported as `time-gated`.
+- Bot: in a real bot match, the plan signs its pacts while the raid's unlock waits on its gate, and the raid lands once the gate opens. A unit test shows it farms for the step after a waiting one.
+- E2E: SYS-05 waits out Dry Rot's 1m gate, so it is tagged `@extended` and runs on the accelerated clock.
 
 ## Out of scope
 
