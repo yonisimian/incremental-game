@@ -322,9 +322,13 @@ function fieldName(key: string): string {
 }
 
 /** How a param is titled in the form. */
-function fieldLabel(spec: FieldSpec): string {
+/**
+ * The param's label: marked optional unless leaving it unset is itself one of
+ * the picker's named choices (`allOption`), as "All generators" is.
+ */
+function fieldLabel(spec: FieldSpec, allOption?: string): string {
   const name = fieldName(spec.key)
-  return spec.optional ? `${name} (optional)` : name
+  return spec.optional && allOption === undefined ? `${name} (optional)` : name
 }
 
 function formatParamValue(value: unknown): string {
@@ -427,9 +431,9 @@ function buildEffectField(
   current: unknown,
   onChange: () => void,
   options?: readonly EffectFieldOption[],
-  emptyLabel = EMPTY_OPTION_LABEL,
+  allOption?: string,
 ): { row: HTMLElement; read: () => unknown } {
-  const label = fieldLabel(spec)
+  const label = fieldLabel(spec, allOption)
   if (spec.kind === 'boolean') {
     const input = el('input', 'ed-input ed-effect-check')
     input.type = 'checkbox'
@@ -444,7 +448,9 @@ function buildEffectField(
   // source/field, which show a description but store the key). An unrecognized
   // current value (a since-removed id) is preserved as its own option rather
   // than silently lost. An optional field leads with a blank option, which
-  // reads back as unset, so a choice can be cleared again.
+  // reads back as unset, so a choice can be cleared again. Where unset means
+  // something (`allOption`, e.g. "All generators") that option is a choice like
+  // any other, and the field reads as required.
   const rawOptions = options ?? spec.options
   if (spec.kind === 'string' && rawOptions) {
     const selectOptions = rawOptions.map((o) =>
@@ -453,7 +459,7 @@ function buildEffectField(
     const select = el('select', 'ed-input')
     const value = typeof current === 'string' ? current : ''
     if (spec.optional) {
-      const blank = el('option', undefined, emptyLabel)
+      const blank = el('option', undefined, allOption ?? EMPTY_OPTION_LABEL)
       blank.value = ''
       select.append(blank)
     }
@@ -616,7 +622,7 @@ function buildEffectBlock(
           writeFrom(collect())
         },
         effectFieldOptions(host.tree, ref.type, fieldSpec.key, params),
-        effectFieldEmptyLabel(ref.type, fieldSpec.key),
+        effectFieldAllOption(ref.type, fieldSpec.key),
       )
       reads.set(fieldSpec.key, read)
       const hint = effectFieldHint(ref.type, fieldSpec.key)
@@ -674,21 +680,22 @@ const FIELD_HINTS: Readonly<Record<string, string>> = {
     'Generators without a limit are not listed: give one a limit in Generators first.',
 }
 
-/** What an optional picker's blank option says when no {@link EMPTY_OPTION_LABELS} entry names it. */
+/** What an optional picker's blank option says when leaving it unset means nothing more. */
 const EMPTY_OPTION_LABEL = '(none)'
 
 /**
- * The blank option's label for an optional picker whose absence means
- * something more than "nothing", keyed `type.field`.
+ * Optional pickers whose unset value is a choice in its own right, keyed
+ * `type.field`: the blank option is named for it, and the field is labelled
+ * like a required one, since every option (this one included) means something.
  */
-const EMPTY_OPTION_LABELS: Readonly<Record<string, string>> = {
+const ALL_OPTIONS: Readonly<Record<string, string>> = {
   'generatorRefund.generator': 'All generators',
   'sellSurge.generator': 'All generators',
 }
 
-/** The blank option's label under `effectType`'s optional `fieldKey` picker. */
-function effectFieldEmptyLabel(effectType: string, fieldKey: string): string {
-  return EMPTY_OPTION_LABELS[`${effectType}.${fieldKey}`] ?? EMPTY_OPTION_LABEL
+/** The named unset choice of `effectType`'s `fieldKey` picker, if it has one. */
+function effectFieldAllOption(effectType: string, fieldKey: string): string | undefined {
+  return ALL_OPTIONS[`${effectType}.${fieldKey}`]
 }
 
 /** The note under `effectType`'s `fieldKey` param, if it has one. Exported for testing. */

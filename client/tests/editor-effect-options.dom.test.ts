@@ -244,7 +244,11 @@ describe('effects editor — optional pickers', () => {
   // Its picker must offer that choice, open on it when unset, and clear the
   // param again when picked.
   it('offers "All generators", opens on it when unset, and clears back to it', () => {
-    const { attackSelect: generatorSelect, saved } = mount(idler(), {
+    const {
+      attackSelect: generatorSelect,
+      saved,
+      labels,
+    } = mount(idler(), {
       type: 'generatorRefund',
       add: 0.1,
     })
@@ -252,6 +256,8 @@ describe('effects editor — optional pickers', () => {
     expect(select.options[0].value).toBe('')
     expect(select.options[0].textContent).toBe('All generators')
     expect(select.value).toBe('')
+    // "All generators" is a choice, not a missing value: the label reads as required.
+    expect(labels()[0]).toBe('generator')
 
     select.value = 'g0'
     select.dispatchEvent(new Event('change'))
