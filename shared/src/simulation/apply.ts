@@ -56,12 +56,12 @@ export type SimApplyResult =
 /**
  * The block reasons more game time can lift: `unaffordable` (income),
  * `locked-by-attack` (the enemy's embargo window closes, replayed from a match
- * log), an attack or pact still preparing, open or cooling down, and a
- * `prerequisite` that only a time gate holds shut (see the `buy` case — an
- * unmet upgrade prerequisite stays permanent).
+ * log), an attack or pact still preparing, open or cooling down, and
+ * `time-gated`: an upgrade whose prerequisites only wait on the game clock (an
+ * unmet upgrade prerequisite stays a permanent `prerequisite`).
  */
 type TransientBlockReason =
-  | 'prerequisite'
+  | 'time-gated'
   | 'unaffordable'
   | 'locked-by-attack'
   | 'already-preparing'
@@ -112,7 +112,7 @@ export function applySimAction(
       // A time gate opens by waiting, like income; any other unmet prerequisite won't.
       const prerequisites = upgradeMap.get(action.upgradeId)?.prerequisites
       if (reason === 'prerequisite' && prerequisiteUnlockSec(prerequisites, state) !== null) {
-        return { status: 'transient', reason }
+        return { status: 'transient', reason: 'time-gated' }
       }
       return classify(reason)
     }

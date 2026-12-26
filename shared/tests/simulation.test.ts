@@ -179,6 +179,14 @@ describe('simulate — time prerequisites', () => {
     expect(result.notReached).toHaveLength(0)
   })
 
+  it('reports a gate the round ends before as time-gated', () => {
+    const result = simulate(strat([{ kind: 'buy', upgradeId: 'u_timed' }]), {
+      modeDef: mode,
+      roundDurationSec: 10,
+    })
+    expect(result.notReached).toMatchObject([{ index: 0, reason: 'time-gated' }])
+  })
+
   it('still gives up when an upgrade prerequisite is missing too', () => {
     // Giving up moves the cursor on, so cA fires as soon as it's affordable.
     const result = simulate(
