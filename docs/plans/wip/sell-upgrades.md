@@ -1,6 +1,6 @@
 # Sell upgrades
 
-## Status: In progress · `feat/sell-upgrades` · no PR yet · parts 1–4 built, starter idler upgrades added; tuning, a churn strategy and the bot remain (see Remaining)
+## Status: In progress · `feat/sell-upgrades` · [#243](https://github.com/yonisimian/incremental-game/pull/243) · parts 1–4 built, starter idler upgrades added; tuning, a churn strategy and the bot remain (see Remaining)
 
 ---
 
