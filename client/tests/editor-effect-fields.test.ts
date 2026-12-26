@@ -208,7 +208,7 @@ describe('effect hosts', () => {
     listEffectTypes().filter((type) => isEffectAllowedOn(type, host))
 
   // What the editor's "+ effect" picker offers per section (see EffectsHost).
-  it('offers only offensive effects on attacks, steals on active ones only', () => {
+  it('offers only offensive effects on attacks, one-shot strikes on active ones only', () => {
     // The refund cut is passive-only: it has no debuff window to ride.
     expect(typesFor('passiveAttack')).toEqual([
       'enemyCostModifier',
@@ -223,6 +223,7 @@ describe('effect hosts', () => {
       'enemyCostModifier',
       'enemyProductionModifier',
       'enemyPurchaseLock',
+      'shiftEnemyHighlight',
       'stealGenerator',
       'stealResource',
     ])

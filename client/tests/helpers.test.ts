@@ -64,6 +64,7 @@ function makeState(overrides: Partial<GameState['player']> = {}): GameState {
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 

@@ -323,6 +323,22 @@
           "refundFactor": 0.5
         }
       ]
+    },
+    {
+      "id": "misdirection",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 150
+        }
+      },
+      "prepareTimeSec": 2,
+      "cooldownSec": 15,
+      "effects": [
+        {
+          "type": "shiftEnemyHighlight"
+        }
+      ]
     }
   ],
   "pacts": [
@@ -387,6 +403,7 @@
           "baseCost": 300
         }
       },
+      "prepareTimeSec": 5,
       "durationSec": 15,
       "cooldownSec": 45,
       "effects": [
@@ -1023,6 +1040,12 @@
           "description": "Unlock Crooked Pawnbroker: a passive attack that halves the enemy's generator sell refund."
         },
         {
+          "id": "unlock-misdirection",
+          "name": "🔀 Misdirection",
+          "icon": "🔀",
+          "description": "Unlock Misdirection: a cheap strike that moves the enemy's highlight."
+        },
+        {
           "id": "pact-drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
@@ -1135,6 +1158,12 @@
           "name": "Crooked Pawnbroker",
           "icon": "🪙",
           "description": "Passively halves what the enemy gets back for selling generators while unlocked."
+        },
+        {
+          "id": "misdirection",
+          "name": "Misdirection",
+          "icon": "🔀",
+          "description": "Moves the enemy's highlight to their next resource, or lights one up if nothing is highlighted, burning their lantern's oil. They can switch straight back."
         }
       ],
       "pacts": [
@@ -1166,7 +1195,7 @@
           "id": "drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
-          "description": "Your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
+          "description": "5s after signing, your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
         }
       ],
       "categories": [
@@ -2994,6 +3023,29 @@
               ],
               "offset": {
                 "x": -48,
+                "y": 768
+              }
+            },
+            {
+              "id": "unlock-misdirection",
+              "cost": {
+                "r0": {
+                  "baseCost": 60
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "misdirection"
+                }
+              ],
+              "offset": {
+                "x": 48,
                 "y": 768
               }
             }

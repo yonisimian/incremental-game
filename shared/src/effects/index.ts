@@ -25,6 +25,7 @@ import { pactSlots } from './seed/pact-slots.js'
 import { partnerAutoClick } from './seed/partner-auto-click.js'
 import { panelUnlock } from './seed/panel-unlock.js'
 import { relativeModifier } from './seed/relative-modifier.js'
+import { shiftEnemyHighlight } from './seed/shift-enemy-highlight.js'
 import { stealGenerator } from './seed/steal-generator.js'
 import { stealResource } from './seed/steal-resource.js'
 import { systemUnlock } from './seed/system-unlock.js'
@@ -67,6 +68,7 @@ registerEffect('pactSlots', pactSlots)
 registerEffect('partnerAutoClick', partnerAutoClick)
 registerEffect('stealResource', stealResource)
 registerEffect('stealGenerator', stealGenerator)
+registerEffect('shiftEnemyHighlight', shiftEnemyHighlight)
 registerEffect('timeScaledModifier', timeScaledModifier)
 registerEffect('timeFactorBoost', timeFactorBoost)
 registerEffect('timeRetroactive', timeRetroactive)
@@ -99,6 +101,7 @@ export type {
   MirrorModifierOutput,
   ResourceStealOutput,
   GeneratorStealOutput,
+  HighlightShiftOutput,
   TimeFactorBoostOutput,
   TimeRetroactiveOutput,
 } from './types.js'

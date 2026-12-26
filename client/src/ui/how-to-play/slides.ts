@@ -154,8 +154,9 @@ export const SLIDES: readonly Slide[] = [
       <p>${unlockedBy(ctx, panelUnlock(attackPanel.id))} opens the ${tab(attackPanel.label)}
       tab. Attacks steal from your rival or slow them down. Stealing takes resources, never
       their ${escapeAttr(ctx.flavor.scoreLabel)}.</p>
-      <p>Active attacks take time to prepare, strike, then cool down. Passive ones work for
-      as long as you hold them. Slots limit how many you hold.</p>`,
+      <p>Active attacks take time to prepare, strike, then cool down. Each card shows its
+      ⏳ prepare time, ⏱️ duration and ❄️ cooldown. Passive ones work for as long as you hold
+      them. Slots limit how many you hold.</p>`,
   },
   {
     id: 'espionage',
@@ -172,8 +173,8 @@ export const SLIDES: readonly Slide[] = [
       <p>${unlockedBy(ctx, panelUnlock(internationalRelationshipPanel.id))} opens the
       ${tab(internationalRelationshipPanel.label)} tab, where you sign pacts: deals that pay
       off from what your rival does.</p>
-      <p>Passive pacts work while signed. Active ones you switch on for a while, then they
-      cool down. Some are mutual, so your rival gains too. Slots limit how many you hold.</p>`,
+      <p>Passive pacts work while signed. Active ones take time to prepare, work for a while,
+      then cool down. Some are mutual, so your rival gains too. Slots limit how many you hold.</p>`,
   },
   {
     id: 'ready',

@@ -112,6 +112,7 @@ function makeState(mode: ModeDefinition, owned: Record<string, number>): GameSta
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 

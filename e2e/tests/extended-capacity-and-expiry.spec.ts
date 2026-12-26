@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test.js'
-import { createRoom } from './fixtures/journeys.js'
+import { createRoom, openRooms } from './fixtures/journeys.js'
 import { extendedTimeout, realTimeMs } from './fixtures/time.js'
 
 test('EXT-03 @extended room expires after its ten-game-minute TTL', async ({ players }) => {
@@ -8,13 +8,12 @@ test('EXT-03 @extended room expires after its ten-game-minute TTL', async ({ pla
   await player.open()
   await createRoom(player)
 
-  await expect(player.page.locator('.lobby-screen')).toBeVisible({
+  await expect(player.page.locator('.browse-screen')).toBeVisible({
     timeout: extendedTimeout(600_000, 10_000),
   })
-  await expect(player.page.locator('#name-input')).toHaveValue('Expiry')
 })
 
-test('EXT-04 @extended room capacity updates diagnostics and rejects room 21', async ({
+test('EXT-04 @extended room capacity updates diagnostics and blocks room 21', async ({
   players,
 }) => {
   test.setTimeout(extendedTimeout(600_000))
@@ -32,8 +31,11 @@ test('EXT-04 @extended room capacity updates diagnostics and rejects room 21', a
   })
   const overflow = await players.create('Capacity-Overflow')
   await overflow.open()
-  await overflow.page.locator('#create-room-btn').click()
-  await expect(overflow.page.locator('#lobby-error')).toContainText('Server is busy')
+  await openRooms(overflow.page)
+  // The server's refusal of room 21 is covered in matchmaking.test.ts.
+  const create = overflow.page.locator('#create-room-btn')
+  await expect(create).toBeDisabled()
+  await expect(create).toContainText('The server is full')
 })
 
 test('EXT-05 @extended connection remains usable across multiple heartbeat cycles', async ({
@@ -54,7 +56,7 @@ test('EXT-05 @extended connection remains usable across multiple heartbeat cycle
     })
     .toBeGreaterThanOrEqual(heartbeatWindowMs)
   await player.page.locator('#leave-room-btn').click()
-  await expect(player.page.locator('.lobby-screen')).toBeVisible()
+  await expect(player.page.locator('.browse-screen')).toBeVisible()
   await createRoom(player)
   await expect(player.page.locator('.room-screen')).toBeVisible()
 })
