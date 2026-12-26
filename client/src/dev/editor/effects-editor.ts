@@ -160,7 +160,10 @@ export function effectFieldOptions(
     return [...attackStatsFor(attack?.kind ?? 'active')]
   }
   if (effectType === 'relativeModifier' && fieldKey === 'source') {
-    return addressableSourcesFor(tree.resources).map((f) => ({ value: f.key, label: f.label }))
+    return addressableSourcesFor(
+      tree.resources,
+      tree.generators.map((g) => g.id),
+    ).map((f) => ({ value: f.key, label: f.label }))
   }
   if (effectType === 'relativeModifier' && fieldKey === 'field') {
     return addressableTargetsFor(

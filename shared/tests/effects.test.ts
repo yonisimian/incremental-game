@@ -7,6 +7,7 @@ import {
   addressableTargets,
   addressableTargetsFor,
   applyEffect,
+  applyGeneratorSell,
   collectModifiers,
   createInitialState,
   enemyDebuffTargets,
@@ -1769,6 +1770,50 @@ describe('relativeModifier effect', () => {
     ).toEqual({ stage: 'additive', field: 'clickIncome', value: 20 })
   })
 
+  describe('sold-count sources', () => {
+    const sold = (source: string, mutate?: (s: PlayerState) => void): unknown =>
+      applyRel(
+        { type: 'relativeModifier', source, field: 'r1', stage: 'multiplicative', factor: 0.02 },
+        mutate,
+      )
+    const twoGenerators = (s: PlayerState): void => {
+      s.generatorSales = { g0: { sold: 3, refunded: 30 }, g3: { sold: 2, refunded: 900 } }
+    }
+
+    it('is inactive before anything is sold', () => {
+      expect(sold('sales:sold')).toBeNull()
+      expect(sold('sales:sold:g0')).toBeNull()
+    })
+
+    it('sales:sold counts copies across every generator', () => {
+      expect(sold('sales:sold', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 5 * 0.02,
+      })
+    })
+
+    it('sales:sold:<gen> counts only that generator', () => {
+      expect(sold('sales:sold:g3', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 2 * 0.02,
+      })
+      expect(sold('sales:sold:g1', twoGenerators)).toBeNull()
+    })
+
+    it('follows real sells through applyGeneratorSell', () => {
+      expect(
+        sold('sales:sold:g0', (s) => {
+          s.generators.g0 = 4
+          const mode = getModeDefinition('idler')
+          applyGeneratorSell(s, 'g0', mode)
+          applyGeneratorSell(s, 'g0', mode)
+        }),
+      ).toEqual({ stage: 'multiplicative', field: 'r1', value: 1 + 2 * 0.02 })
+    })
+  })
+
   it('feeds a stockpile-relative bonus through collectModifiers when owned', () => {
     const base = getModeDefinition('idler')
     const customUpgrade: UpgradeDefinition = {
@@ -1845,6 +1890,21 @@ describe('relativeModifier mode validation', () => {
         }),
       )
     }).toThrow(/unknown source 'resource:r9'/u)
+  })
+
+  it('accepts a sold-count source and rejects one naming an unknown generator', () => {
+    const ref = (source: string): EffectRef => ({
+      type: 'relativeModifier',
+      source,
+      field: 'r0',
+      stage: 'multiplicative',
+      factor: 0.01,
+    })
+    expect(() => { validateModeDefinition('idler', withUpgrade(ref('sales:sold'))); }).not.toThrow()
+    expect(() => { validateModeDefinition('idler', withUpgrade(ref('sales:sold:g3'))); }).not.toThrow()
+    expect(() => { validateModeDefinition('idler', withUpgrade(ref('sales:sold:g99'))); }).toThrow(
+      /unknown source 'sales:sold:g99'/u,
+    )
   })
 
   it('throws on an unknown target field', () => {
@@ -2042,12 +2102,20 @@ describe('accessEnemyData mode validation', () => {
 // ─── addressable-field catalog (shared by apply, validator, editor) ───
 
 describe('addressable-field catalog', () => {
-  it('builds source keys from resource stockpiles plus peak CPS', () => {
-    expect(addressableSourcesFor(['r0', 'r1'])).toEqual([
+  it('builds source keys from resource stockpiles, peak CPS, and generator sales', () => {
+    expect(addressableSourcesFor(['r0', 'r1'], ['g0', 'g1'])).toEqual([
       { key: 'resource:r0', label: 'r0 (stockpile)' },
       { key: 'resource:r1', label: 'r1 (stockpile)' },
       { key: 'meta:peakCps', label: 'Peak CPS' },
+      { key: 'sales:sold', label: 'Generators sold (all)' },
+      { key: 'sales:sold:g0', label: 'g0 sold' },
+      { key: 'sales:sold:g1', label: 'g1 sold' },
     ])
+  })
+
+  it('omits the sales sources when a mode has no generators', () => {
+    const keys = addressableSourcesFor(['r0'], []).map((f) => f.key)
+    expect(keys.filter((k) => k.startsWith('sales:'))).toEqual([])
   })
 
   it('builds target keys from special fields, resource rates, and generators', () => {
@@ -2092,7 +2160,12 @@ describe('addressable-field catalog', () => {
 
   it('the mode-level helpers delegate to the primitive ones', () => {
     const mode = getModeDefinition('idler')
-    expect(addressableSources(mode)).toEqual(addressableSourcesFor(mode.resources))
+    expect(addressableSources(mode)).toEqual(
+      addressableSourcesFor(
+        mode.resources,
+        mode.generators.map((g) => g.id),
+      ),
+    )
     expect(addressableTargets(mode)).toEqual(
       addressableTargetsFor(
         mode.resources,
