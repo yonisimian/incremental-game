@@ -192,6 +192,8 @@ export {
   purchaseTargets,
   purchaseTargetsFor,
   readSourceValue,
+  renameSalesSourceEntity,
+  salesSourceEntity,
   RESERVED_TARGET_KEYS,
 } from './addressable.js'
 export type { PartnerSnapshot } from './enemy-stats.js'

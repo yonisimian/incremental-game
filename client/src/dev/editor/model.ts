@@ -15,6 +15,8 @@ import {
   isEffectAllowedOn,
   isTimeEffectType,
   parsePurchaseTarget,
+  renameSalesSourceEntity,
+  salesSourceEntity,
 } from '@game/shared'
 
 /** A node's display-flavor entry, as stored in the mode flavor table. */
@@ -810,7 +812,11 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
   }
   for (const ref of allEffectRefs(tree)) {
     if (ref.type === 'relativeModifier') {
-      if (ref.source === `${RESOURCE_SOURCE_PREFIX}${key}`) refs.push('a relativeModifier source')
+      if (
+        ref.source === `${RESOURCE_SOURCE_PREFIX}${key}` ||
+        (typeof ref.source === 'string' && salesSourceEntity(ref.source) === key)
+      )
+        refs.push('a relativeModifier source')
       if (ref.field === key) refs.push('a relativeModifier field')
     } else if (targetsProductionField(ref, key)) {
       refs.push(`a ${ref.type} field`)
@@ -893,6 +899,8 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
     if (ref.type === 'relativeModifier') {
       if (ref.source === `${RESOURCE_SOURCE_PREFIX}${oldKey}`)
         ref.source = `${RESOURCE_SOURCE_PREFIX}${newKey}`
+      else if (typeof ref.source === 'string' && salesSourceEntity(ref.source) === oldKey)
+        ref.source = renameSalesSourceEntity(ref.source, newKey)
       if (ref.field === oldKey) ref.field = newKey
     } else if (targetsProductionField(ref, oldKey)) {
       ref.field = newKey
@@ -1036,8 +1044,10 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
   for (const ref of allEffectRefs(tree)) {
     if (GENERATOR_PARAM_EFFECTS.has(ref.type) && ref.generator === id) {
       refs.push(`a ${ref.type} effect`)
-    } else if (ref.type === 'relativeModifier' && ref.field === id) {
-      refs.push('a relativeModifier field')
+    } else if (ref.type === 'relativeModifier') {
+      if (ref.field === id) refs.push('a relativeModifier field')
+      if (typeof ref.source === 'string' && salesSourceEntity(ref.source) === id)
+        refs.push('a relativeModifier source')
     } else if (targetsProductionField(ref, id)) {
       refs.push(`a ${ref.type} field`)
     } else {
@@ -1055,13 +1065,18 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
  * Rename generator `oldId → newId`, rewriting every reference (the `generator`
  * param of every {@link GENERATOR_PARAM_EFFECTS} effect,
  * `relativeModifier`/`baseModifier`/`timeScaledModifier`
- * field targets, across every effect location, and every flavor's generator
+ * field targets, a `relativeModifier`'s sales source (`sales:sold:<id>`), across every effect location, and every flavor's generator
  * entry). Fails (no mutation) when the new id is blank, in use, or the old id is
  * absent.
  */
 export function renameGenerator(tree: TreeFile, oldId: string, newId: string): boolean {
   if (oldId === newId) return true
-  if (newId === '' || tree.generators.some((g) => g.id === newId)) return false
+  if (
+    newId === '' ||
+    tree.generators.some((g) => g.id === newId) ||
+    tree.resources.includes(newId) // boot rejects a generator id equal to a resource key
+  )
+    return false
   const gen = tree.generators.find((g) => g.id === oldId)
   if (!gen) return false
 
@@ -1072,8 +1087,10 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
   for (const ref of allEffectRefs(tree)) {
     if (GENERATOR_PARAM_EFFECTS.has(ref.type) && ref.generator === oldId) {
       ref.generator = newId
-    } else if (ref.type === 'relativeModifier' && ref.field === oldId) {
-      ref.field = newId
+    } else if (ref.type === 'relativeModifier') {
+      if (ref.field === oldId) ref.field = newId
+      if (typeof ref.source === 'string' && salesSourceEntity(ref.source) === oldId)
+        ref.source = renameSalesSourceEntity(ref.source, newId)
     } else if (targetsProductionField(ref, oldId)) {
       ref.field = newId
     } else {

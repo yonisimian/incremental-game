@@ -111,6 +111,25 @@ export function addressableSourcesFor(
   ]
 }
 
+/**
+ * The resource or generator id a sales source ends with (`sales:sold:g0` →
+ * `g0`, `sales:refunded:r1` → `r1`), or `null` for any other source, the bare
+ * `sales:sold` included. Resource keys and generator ids never collide, so the
+ * id alone names the entity. The editor uses this to find and rename the
+ * sources that point at a resource or generator.
+ */
+export function salesSourceEntity(source: string): string | null {
+  for (const prefix of [`${SALES_SOLD_SOURCE}:`, SALES_REFUNDED_PREFIX])
+    if (source.startsWith(prefix)) return source.slice(prefix.length)
+  return null
+}
+
+/** `source` with its trailing id replaced, for a sales source (see {@link salesSourceEntity}). */
+export function renameSalesSourceEntity(source: string, newId: string): string {
+  const id = salesSourceEntity(source)
+  return id === null ? source : `${source.slice(0, -id.length)}${newId}`
+}
+
 /** Source keys a `relativeModifier` may read in this mode (stockpiles, peak CPS, sales). */
 export function addressableSources(mode: ModeDefinition): AddressableField[] {
   return addressableSourcesFor(
