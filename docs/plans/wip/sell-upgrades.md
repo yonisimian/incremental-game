@@ -1,6 +1,6 @@
 # Sell upgrades
 
-## Status: In progress · `feat/sell-upgrades` · no PR yet · parts 1–4 built; idler content, a churn strategy and the bot remain (see Remaining)
+## Status: In progress · `feat/sell-upgrades` · no PR yet · parts 1–4 built, starter idler upgrades added; tuning, a churn strategy and the bot remain (see Remaining)
 
 ---
 
@@ -164,9 +164,9 @@ The new upgrades go into [idler.json](../../../shared/trees/idler.json) through 
 
 ## Remaining
 
-- **Idler content.** No upgrade in [idler.json](../../../shared/trees/idler.json) uses the new effects or sources yet. Placing and pricing them is the balance pass (starting points under Content).
-- **Churn strategy.** The simulator already runs `sell_generator` actions, so a churn queue is authored in the Queue Simulation tab once the content exists to measure.
-- **Bot.** Not done: the bot has no way to judge when a sale is worth it, and the upgrades aren't in the tree for it to buy. A naive rule (sell while a surge is held) would lose it money.
+- **Tuning.** Four starter upgrades are in the Generators island, under the doctrines: 💰 Haggling (`gs-refund`), then 💸 Clearance Sale (`gs-surge`), 🪙 Reinvestment (`gs-reinvest`) and 🍻 Tavern Flipping (`gs-flip`). Their numbers are the starting points under Content, untuned.
+- **Churn strategy.** The simulator already runs `sell_generator` actions, so a churn queue can now be authored in the Queue Simulation tab to measure the starter upgrades.
+- **Bot.** Not done: the bot has no way to judge when a sale is worth it, and its hand-picked upgrade plan leaves these upgrades out, so it never wastes money on them. A naive rule (sell while a surge is held) would lose it money.
 
 ## Decisions
 
