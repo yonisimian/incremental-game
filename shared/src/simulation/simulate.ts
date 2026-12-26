@@ -424,7 +424,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       const victim = createInitialState(modeDef)
       victim.resources = { ...logged?.held.resources }
       victim.generators = { ...logged?.held.generators }
-      resolveAttackStrike(state, victim, def, modeDef)
+      resolveAttackStrike(state, victim, def, modeDef, [])
       events.push({ timeSec, index: -1, kind: 'strike', label: `strike:${def.id}` })
     }
     state.pendingAttacks = state.pendingAttacks.filter((p) => !due.includes(p))

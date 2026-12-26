@@ -770,7 +770,8 @@ export function attackShiftsHighlight(
  *   {@link resourceRevertChanges}): each resource goes back to exactly what it
  *   held then, falling or rising. Nothing is credited to the attacker, and
  *   score is untouched either way.
- *   With no history (a caller that keeps none) a rewind takes nothing.
+ *   A rewind needs `victimHistory`: an empty one takes nothing, and leaving it
+ *   out throws, so a caller that forgot it can't fire rewinds that do nothing.
  * - `highlightShift` — the victim's highlight moves one step
  *   ({@link shiftHighlight}). Not scaled by `power`: a move has no size. A
  *   victim with the highlight still locked is left alone and reports nothing.
@@ -780,7 +781,7 @@ export function resolveAttackStrike(
   victim: PlayerState,
   def: AttackDefinition,
   mode: ModeDefinition,
-  victimHistory: readonly ResourceSample[] = [],
+  victimHistory?: readonly ResourceSample[],
 ): AttackStrikeResult[] {
   const results: AttackStrikeResult[] = []
   const params = collectAttackParams(attacker, mode, def.id)
@@ -813,6 +814,8 @@ export function resolveAttackStrike(
         attacker.generators[out.generator] = (attacker.generators[out.generator] ?? 0) + count
         results.push({ kind: 'generator', generator: out.generator, count })
       } else if (out.kind === 'resourceRevert') {
+        if (!victimHistory)
+          throw new Error(`rewind '${def.id}' resolved without the victim's history`)
         const gameSec = readGameSec(attacker)
         const changes = resourceRevertChanges(out, victim.resources, victimHistory, gameSec, power)
         const { lost, gained } = changes

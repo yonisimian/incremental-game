@@ -231,10 +231,14 @@ describe('resolveAttackStrike — revertResources', () => {
     expect(victim.resources).toEqual({ r0: 50, r1: 0 })
   })
 
-  it('takes nothing when the caller keeps no history', () => {
+  it('takes nothing from an empty history', () => {
     const victim = makeState({ resources: { r0: 400, r1: 0 } })
-    expect(resolveAttackStrike(makeState(), victim, REWIND, mode)).toEqual([])
+    expect(resolveAttackStrike(makeState(), victim, REWIND, mode, [])).toEqual([])
     expect(victim.resources.r0).toBe(400)
+  })
+
+  it('throws when the caller passes no history', () => {
+    expect(() => resolveAttackStrike(makeState(), makeState(), REWIND, mode)).toThrow(/history/)
   })
 
   it("scales the look-back by the attacker's power", () => {
