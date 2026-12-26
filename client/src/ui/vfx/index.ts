@@ -192,15 +192,16 @@ export function pulseClickButton(anchorId?: string): void {
 
 /**
  * One automatic click a partner's pact made for the player: the real click's
- * popup and ripple, smaller and in the pacts' green (dashed ring, no glow),
- * plus a shallow press of the card, so it reads as a click the player did not
- * make. With the card's automatic-click cursor in place
+ * popup and ripple, smaller and in the pacts' green (dashed ring, no glow), so
+ * it reads as a click the player did not make. It never animates the card: the
+ * clicks land on the card the player is clicking, and a press would override
+ * their own click's pulse. With the card's automatic-click cursor in place
  * ({@link showAutoClickCursor}) the cursor taps and the ring comes out of its
  * tip. The popup still flies into `targetId`, showing where the income lands.
  * Like a real click's effects it needs a click card to anchor to, so it shows
  * only on the Play panel. Under reduced motion only the popup remains (and the
- * cursor, still): these fire on their own, several a second, so the press, tap
- * and ripple would be motion nobody asked for.
+ * cursor, still): these fire on their own, several a second, so the tap and
+ * ripple would be motion nobody asked for.
  */
 export function spawnAutoClick(income: number, anchorId?: string, targetId?: string): void {
   if (!hasDom()) return
@@ -211,14 +212,6 @@ export function spawnAutoClick(income: number, anchorId?: string, targetId?: str
   if (prefersReducedMotion()) return
   const cursor = liveAutoClickCursor(btn)
   spawnRipple(anchorId, true, cursor ?? undefined)
-  btn.animate(
-    [
-      { transform: 'translateY(0) scale(1)' },
-      { transform: 'translateY(1px) scale(0.96)', offset: 0.3 },
-      { transform: 'translateY(0) scale(1)' },
-    ],
-    { duration: 200, easing: 'ease-out' },
-  )
   // The cursor pokes toward the card's center; it scales about its tip (CSS).
   cursor?.animate(
     [

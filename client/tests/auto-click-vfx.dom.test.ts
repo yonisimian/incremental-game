@@ -3,8 +3,9 @@
 // A partner's auto-click pact (Drum Accord) plays its clicks on the Play
 // panel's click cards: one auto-styled click effect per click, paced from the
 // rate the server reports, and none without a gift, while paused, or off the
-// Play panel; and a cursor on the card the clicks land on while they come. Driven through the real Play panel on the idler mode, so the
-// wiring from `update` is covered too. DOM tier because the effects are nodes in
+// Play panel; and a cursor on the card the clicks land on while they come.
+// Driven through the real Play panel on the test mode, so the wiring from
+// `update` is covered too. DOM tier because the effects are nodes in
 // the VFX layer.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -40,7 +41,7 @@ beforeAll(async () => {
 function makeState(incomingAutoClicksPerSec: number, paused = false): GameState {
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     player: {
       score: 0,
       resources: {},

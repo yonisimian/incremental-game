@@ -78,6 +78,7 @@ function playAutoClick(): void {
   const target = getAutoClickTarget(getModeDefinition(state.mode))
   const anchor = `click-btn-${target}`
   const clicksPerEffect = rate / Math.min(rate, MAX_AUTO_CLICK_EFFECTS_PER_SEC)
+  // A re-render of the panel drops the cursor; restore it before the next update.
   showAutoClickCursor(anchor)
   spawnAutoClick(predictClickIncome() * clicksPerEffect, anchor, `header-${target}`)
 }

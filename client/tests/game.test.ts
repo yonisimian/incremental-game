@@ -2105,7 +2105,7 @@ describe('game.ts', () => {
 
   describe('auto-click target', () => {
     beforeEach(() => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(
         makeStateUpdate({
           player: {
@@ -2121,21 +2121,21 @@ describe('game.ts', () => {
     })
 
     it('is the score resource before the first click', () => {
-      expect(game.getAutoClickTarget(idlerDef)).toBe('r0')
+      expect(game.getAutoClickTarget(testDef)).toBe('r0')
     })
 
     it('follows the resource last clicked, not the Space target', () => {
       game.doClick('r1')
-      expect(game.getAutoClickTarget(idlerDef)).toBe('r1')
+      expect(game.getAutoClickTarget(testDef)).toBe('r1')
       game.cycleClickTarget() // Space now targets r1; nothing clicked
       game.doClick('r0')
-      expect(game.getAutoClickTarget(idlerDef)).toBe('r0')
+      expect(game.getAutoClickTarget(testDef)).toBe('r0')
     })
 
     it('resets to the score resource when a new round starts', () => {
       game.doClick('r1')
       game.handleServerMessage(makeRoundStart())
-      expect(game.getAutoClickTarget(idlerDef)).toBe('r0')
+      expect(game.getAutoClickTarget(testDef)).toBe('r0')
     })
 
     it('predicts one click at the income a real click would pay', () => {

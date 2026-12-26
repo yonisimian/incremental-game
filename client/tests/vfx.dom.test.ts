@@ -146,7 +146,7 @@ describe('vfx (DOM)', () => {
   })
 
   describe('automatic click', () => {
-    it('plays the auto-styled popup and ripple and presses the card', () => {
+    it('plays the auto-styled popup and ripple, leaving the card to the player', () => {
       const card = mountClickCard()
       const press = vi.spyOn(card, 'animate')
 
@@ -154,7 +154,8 @@ describe('vfx (DOM)', () => {
 
       expect(getLayer().querySelector('.vfx-popup.vfx-popup--auto')?.textContent).toBe('+3')
       expect(getLayer().querySelector('.vfx-ripple.vfx-ripple--auto')).not.toBeNull()
-      expect(press).toHaveBeenCalledTimes(1)
+      // A press would override the pulse of the player's own click on this card.
+      expect(press).not.toHaveBeenCalled()
 
       vi.advanceTimersByTime(1000)
       expect(getLayer().children).toHaveLength(0)
