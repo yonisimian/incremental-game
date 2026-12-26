@@ -1,3 +1,4 @@
+import { formatGameDuration, GAME_SEC_KEY } from './game-clock.js'
 import type {
   PlayerState,
   PrerequisiteExpression,
@@ -13,8 +14,11 @@ import type {
  * - `attacksSuffered` — how many enemy *active* strikes have landed on this
  *   player, whether or not they moved anything. Stamped by the server's strike
  *   resolution.
+ * - `gameSec` — the round's elapsed game seconds, so `min` is a time gate.
+ *   Advanced by each round tick (`advanceGameSec`), so time spent paused
+ *   doesn't count.
  */
-export const PREREQUISITE_META_KEYS = ['attacksSuffered'] as const
+export const PREREQUISITE_META_KEYS = ['attacksSuffered', GAME_SEC_KEY] as const
 
 /** A `meta` key a prerequisite may test (see {@link PREREQUISITE_META_KEYS}). */
 export type PrerequisiteMetaKey = (typeof PREREQUISITE_META_KEYS)[number]
@@ -25,12 +29,13 @@ export type PrerequisiteMetaKey = (typeof PREREQUISITE_META_KEYS)[number]
  */
 export const ATTACKS_SUFFERED_META_KEY: PrerequisiteMetaKey = 'attacksSuffered'
 
-/**
- * How each `meta` prerequisite reads in a "Requires …" label — the noun phrase
- * for `min: 1`; `formatPrerequisiteExpression` appends `×N` for a higher bar.
- */
-const PREREQUISITE_META_LABELS: Record<PrerequisiteMetaKey, string> = {
-  attacksSuffered: 'being hit by an enemy attack',
+/** How each `meta` prerequisite reads in a "Requires …" label, given its `min`. */
+const PREREQUISITE_META_LABELS: Record<PrerequisiteMetaKey, (min: number) => string> = {
+  attacksSuffered: (min) => {
+    const label = 'being hit by an enemy attack'
+    return min > 1 ? `${label} ×${min}` : label
+  },
+  gameSec: (min) => `${formatGameDuration(min)} of game time`,
 }
 
 function isPrerequisiteMetaKey(key: string): key is PrerequisiteMetaKey {
@@ -71,6 +76,36 @@ function evaluatePrerequisiteExpression(expr: PrerequisiteExpression, state: Pla
 }
 
 /**
+ * The game second at which these prerequisites become satisfied if only the
+ * clock moves — `null` when waiting alone never satisfies them (an unmet
+ * upgrade or counter stands in the way). What a "unlocks in …" countdown
+ * counts down to.
+ *
+ * Already-satisfied prerequisites give a second at or before now (`-Infinity`
+ * when no time gate is involved). An `all` group waits for its latest member,
+ * an `any` group for its earliest.
+ */
+export function prerequisiteUnlockSec(
+  prerequisites: UpgradePrerequisites | undefined,
+  state: PlayerState,
+): number | null {
+  const unlockSec = (node: PrerequisiteExpression): number | null => {
+    if (node.type === 'meta' && node.key === GAME_SEC_KEY) return node.min
+    if (node.type === 'upgrade' || node.type === 'meta') {
+      return evaluatePrerequisiteExpression(node, state) ? -Infinity : null
+    }
+    const times = node.items.map(unlockSec)
+    if (node.type === 'all') {
+      return times.includes(null) ? null : Math.max(-Infinity, ...(times as number[]))
+    }
+    const reachable = times.filter((t): t is number => t !== null)
+    // An empty `any` is never satisfied, like `evaluatePrerequisiteExpression`.
+    return reachable.length === 0 ? null : Math.min(...reachable)
+  }
+  return prerequisites ? unlockSec(prerequisites) : -Infinity
+}
+
+/**
  * Get the flat list of upgrade IDs referenced by a prerequisite declaration.
  * `meta` nodes name no upgrade and so contribute nothing here — they cannot
  * take part in a dependency cycle.
@@ -99,8 +134,8 @@ export function getPrerequisiteUpgradeIds(
  *
  * By default each upgrade is shown by its raw id. Pass `resolveName` to map ids
  * to display names (e.g. flavor names) for a friendlier label. A `meta` node
- * renders its fixed label (e.g. "being hit by an enemy attack"), with `×N`
- * appended when it asks for more than one.
+ * renders its key's label: "being hit by an enemy attack" (with `×N` when it
+ * asks for more than one) or "5m of game time".
  */
 export function formatPrerequisiteExpression(
   prerequisites: UpgradePrerequisites | undefined,
@@ -115,10 +150,7 @@ export function formatPrerequisiteExpression(
       const minLevel = node.minLevel ?? 1
       return minLevel > 1 ? `${label} (level ${minLevel}+)` : label
     }
-    if (node.type === 'meta') {
-      const label = PREREQUISITE_META_LABELS[node.key]
-      return node.min > 1 ? `${label} ×${node.min}` : label
-    }
+    if (node.type === 'meta') return PREREQUISITE_META_LABELS[node.key](node.min)
     const delimiter = node.type === 'all' ? ' and ' : ' or '
     return node.items
       .map((item) => {

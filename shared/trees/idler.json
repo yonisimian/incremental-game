@@ -2698,8 +2698,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 30
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2724,8 +2734,18 @@
                   },
                   "purchaseLimit": 1,
                   "prerequisites": {
-                    "type": "upgrade",
-                    "id": "a-unlock"
+                    "type": "all",
+                    "items": [
+                      {
+                        "type": "upgrade",
+                        "id": "a-unlock"
+                      },
+                      {
+                        "type": "meta",
+                        "key": "gameSec",
+                        "min": 30
+                      }
+                    ]
                   },
                   "effects": [
                     {
@@ -2749,8 +2769,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 60
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2772,8 +2802,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 60
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2799,8 +2839,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 90
+                  }
+                ]
               },
               "effects": [
                 {
@@ -2926,8 +2976,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 90
+                  }
+                ]
               },
               "effects": [
                 {
@@ -3027,8 +3087,18 @@
               },
               "purchaseLimit": 1,
               "prerequisites": {
-                "type": "upgrade",
-                "id": "a-unlock"
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 120
+                  }
+                ]
               },
               "effects": [
                 {

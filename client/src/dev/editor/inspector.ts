@@ -10,6 +10,8 @@
 
 import {
   ATTACKS_SUFFERED_META_KEY,
+  formatGameDuration,
+  GAME_SEC_KEY,
   type CostEntry,
   type TreeFile,
   type TreeUpgradeNode,
@@ -69,16 +71,30 @@ export interface SimplePrereq {
   readonly items: SimplePrereqItem[]
   /** Also require the player to have been hit by an enemy attack once. */
   readonly hitByAttack: boolean
+  /** Also require this many seconds of game time (a positive integer); absent = no time gate. */
+  readonly minGameSec?: number
 }
 
-/** The one `meta` gate the checkbox authors. */
+/** The `meta` gate the hit-by-attack checkbox authors. */
 const HIT_BY_ATTACK: Prereq = { type: 'meta', key: ATTACKS_SUFFERED_META_KEY, min: 1 }
 
 function isHitByAttack(node: Prereq): boolean {
-  // `key` is not compared: the whitelist has one member today, so the type
-  // already pins it. When a second meta key exists, compare against
-  // `ATTACKS_SUFFERED_META_KEY` here too.
-  return node.type === 'meta' && node.min === 1
+  return node.type === 'meta' && node.key === ATTACKS_SUFFERED_META_KEY && node.min === 1
+}
+
+/** The form's gates, read off `meta` nodes — `null` if one isn't a gate the form authors. */
+function readGates(
+  metas: readonly Prereq[],
+): Pick<SimplePrereq, 'hitByAttack' | 'minGameSec'> | null {
+  let hitByAttack = false
+  let minGameSec: number | undefined
+  for (const node of metas) {
+    if (!hitByAttack && isHitByAttack(node)) hitByAttack = true
+    else if (minGameSec === undefined && node.type === 'meta' && node.key === GAME_SEC_KEY)
+      minGameSec = node.min
+    else return null
+  }
+  return minGameSec === undefined ? { hitByAttack } : { hitByAttack, minGameSec }
 }
 
 type UpgradeNode = Extract<Prereq, { type: 'upgrade' }>
@@ -102,25 +118,28 @@ export function asSimplePrereq(prereq: Prereq | undefined): SimplePrereq | null 
       hitByAttack: false,
     }
   }
-  // Only the checkbox's exact gate is representable; another key or threshold
-  // is JSON territory.
-  if (prereq.type === 'meta')
-    return isHitByAttack(prereq) ? { mode: 'all', items: [], hitByAttack: true } : null
+  // Only the form's gates are representable: the checkbox's exact one and a
+  // single time gate. Another key or threshold is JSON territory.
+  if (prereq.type === 'meta') {
+    const gates = readGates([prereq])
+    return gates && { mode: 'all', items: [], ...gates }
+  }
 
   const plain = upgradeItems(prereq.items)
   if (plain) return { mode: prereq.type, items: plain, hitByAttack: false }
   if (prereq.type !== 'all') return null
 
-  // `all` of [upgrades…, hit-by-attack] — or of [any(upgrades…), hit-by-attack],
-  // which is how `fromSimplePrereq` spells an any-group with the checkbox on.
+  // `all` of [upgrades…, gates…] — or of [any(upgrades…), gates…], which is
+  // how `fromSimplePrereq` spells an any-group with a gate on.
   const metas = prereq.items.filter((i) => i.type === 'meta')
-  if (metas.length !== 1 || !isHitByAttack(metas[0])) return null
+  const gates = metas.length > 0 ? readGates(metas) : null
+  if (!gates) return null
   const rest = prereq.items.filter((i) => i.type !== 'meta')
   const restItems = upgradeItems(rest)
-  if (restItems) return { mode: 'all', items: restItems, hitByAttack: true }
+  if (restItems) return { mode: 'all', items: restItems, ...gates }
   if (rest.length === 1 && rest[0].type === 'any') {
     const inner = upgradeItems(rest[0].items)
-    if (inner) return { mode: 'any', items: inner, hitByAttack: true }
+    if (inner) return { mode: 'any', items: inner, ...gates }
   }
   return null
 }
@@ -137,12 +156,16 @@ export function fromSimplePrereq(simple: SimplePrereq): Prereq | undefined {
       : simple.items.length === 1
         ? toExpr(simple.items[0])
         : { type: simple.mode, items: simple.items.map(toExpr) }
-  if (!simple.hitByAttack) return upgrades
-  if (!upgrades) return HIT_BY_ATTACK
-  // The checkbox ANDs onto the checklist: an `all` group flattens, an `any`
-  // group (or a lone upgrade) nests as one member beside the gate.
-  const members = upgrades.type === 'all' ? upgrades.items : [upgrades]
-  return { type: 'all', items: [...members, HIT_BY_ATTACK] }
+  const gates: Prereq[] = []
+  if (simple.hitByAttack) gates.push(HIT_BY_ATTACK)
+  if (simple.minGameSec !== undefined)
+    gates.push({ type: 'meta', key: GAME_SEC_KEY, min: simple.minGameSec })
+  if (gates.length === 0) return upgrades
+  if (!upgrades && gates.length === 1) return gates[0]
+  // The gates AND onto the checklist: an `all` group flattens, an `any` group
+  // (or a lone upgrade) nests as one member beside them.
+  const members = !upgrades ? [] : upgrades.type === 'all' ? upgrades.items : [upgrades]
+  return { type: 'all', items: [...members, ...gates] }
 }
 
 // ─── Section builders ────────────────────────────────────────────────
@@ -475,10 +498,17 @@ function buildPrerequisitesSection(ctx: InspectorContext): HTMLElement {
       if (String(minLevel) !== level.value) level.value = String(minLevel)
       items.push({ id: box.value, minLevel: minLevel > 1 ? minLevel : undefined })
     }
+    // Seconds as a positive integer, as the loader requires; anything below 1
+    // (or empty) means no time gate. Reflect the cleanup back into the field.
+    const sec = Math.floor(Number(timeInput.value))
+    const minGameSec = timeInput.value.trim() !== '' && sec >= 1 ? sec : undefined
+    timeInput.value = minGameSec === undefined ? '' : String(minGameSec)
+    syncTimePreview()
     ctx.node.prerequisites = fromSimplePrereq({
       mode: modeSelect.value as 'all' | 'any',
       items,
       hitByAttack: hitBox.checked,
+      ...(minGameSec === undefined ? {} : { minGameSec }),
     })
     ctx.onChange()
   }
@@ -492,6 +522,27 @@ function buildPrerequisitesSection(ctx: InspectorContext): HTMLElement {
   hitBox.addEventListener('change', sync)
   const hitLabel = el('label', 'ed-checkbox')
   hitLabel.append(hitBox, document.createTextNode(' also requires being hit by an enemy attack'))
+
+  // A time gate: the node stays locked until this much game time has passed
+  // (paused time doesn't count). The preview shows how the game will read it.
+  const timeInput = el('input', 'ed-input')
+  timeInput.type = 'number'
+  timeInput.min = '1'
+  timeInput.step = '1'
+  timeInput.placeholder = 'none'
+  timeInput.title = 'Seconds of game time before the upgrade unlocks'
+  timeInput.value = simple.minGameSec === undefined ? '' : String(simple.minGameSec)
+  timeInput.addEventListener('change', sync)
+  const timePreview = el('span', 'ed-hint')
+  const syncTimePreview = (): void => {
+    const sec = Number(timeInput.value)
+    timePreview.textContent =
+      timeInput.value !== '' && sec >= 1 ? `= ${formatGameDuration(sec)}` : ''
+  }
+  syncTimePreview()
+  timeInput.addEventListener('input', syncTimePreview)
+  const timeRow = el('div', 'ed-row')
+  timeRow.append(timeInput, timePreview)
 
   // A prerequisite in another category would join two islands of the map, so
   // it's refused when the tree loads. Options from other categories
@@ -549,7 +600,13 @@ function buildPrerequisitesSection(ctx: InspectorContext): HTMLElement {
   }
   syncCrossWarning()
 
-  section.append(field('Require', modeSelect), checklist, crossWarning, hitLabel)
+  section.append(
+    field('Require', modeSelect),
+    checklist,
+    crossWarning,
+    hitLabel,
+    field('After (s)', timeRow),
+  )
   return section
 }
 

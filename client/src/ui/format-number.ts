@@ -3,6 +3,8 @@
 // Configurable number display: notation mode + decimal separator.
 // All settings are persisted to localStorage and read synchronously.
 
+import { formatGameDuration } from '@game/shared'
+
 // ─── Types ───────────────────────────────────────────────────────────
 
 /** How large numbers are abbreviated. */
@@ -211,7 +213,11 @@ export function rateDecimals(value: number): number {
   return abs > 0 && abs < 1 ? Math.min(4, 1 - Math.floor(Math.log10(abs))) : 1
 }
 
-/** A label counting down to game-clock time `untilSec`; `{}` in `template` marks the seconds. */
+/**
+ * A label counting down to game-clock time `untilSec`. In `template`, `{}`
+ * marks the seconds left in tenths (`2.0`), and `{duration}` the time left as a
+ * short duration (`4m 12s`, `3d 23h`) for waits too long to read in seconds.
+ */
 export interface Countdown {
   readonly template: string
   readonly untilSec: number
@@ -219,10 +225,15 @@ export interface Countdown {
 
 /**
  * The countdown's text at game-clock time `gameSec`, e.g. `Striking in 2.0s`.
- * `toFixed`, not `formatDecimal`: a countdown keeps its tenths ("4.0s").
+ * `toFixed`, not `formatDecimal`: a countdown keeps its tenths ("4.0s"). A
+ * `{duration}` rounds up and bottoms out at `1s`, so it never claims the wait
+ * is over before the state that ends it arrives.
  */
 export function formatCountdown(c: Countdown, gameSec: number): string {
-  return c.template.replace('{}', Math.max(0, c.untilSec - gameSec).toFixed(1))
+  const left = c.untilSec - gameSec
+  return c.template
+    .replace('{duration}', formatGameDuration(Math.max(1, left)))
+    .replace('{}', Math.max(0, left).toFixed(1))
 }
 
 /**

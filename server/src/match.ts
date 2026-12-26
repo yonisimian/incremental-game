@@ -65,6 +65,7 @@ import {
   attackSteals,
   generatorRoom,
   collectAttackParams,
+  advanceGameSec,
   readGameSec,
 } from '@game/shared'
 import type {
@@ -375,6 +376,15 @@ export class Match {
         (player.state.resources[res] ?? 0) + amount,
       )
     }
+  }
+
+  /**
+   * Test seam: move every player's game clock forward by `sec`, as if that much
+   * of the round had passed — opening time prerequisites without paying income
+   * or touching the round timer. Not used by production paths.
+   */
+  advanceGameClockForTest(sec: number): void {
+    for (const player of this.players) advanceGameSec(player.state, sec)
   }
 
   /**

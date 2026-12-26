@@ -124,6 +124,14 @@ describe('Match', () => {
     return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', TIMED_GOAL)
   }
 
+  /**
+   * Move the round clock past every idler time prerequisite (the attack
+   * unlocks wait up to 2m), so a test can buy them at once.
+   */
+  function openTimeGates(m: Match): void {
+    m.advanceGameClockForTest(3600)
+  }
+
   function startMatch() {
     const m = createMatch()
     m.start()
@@ -267,6 +275,19 @@ describe('Match', () => {
       expect(latestUpdate(ws1).timeLeft).toBeLessThan(pausedTimeLeft)
     })
 
+    it('holds the game clock (and so time prerequisites) still while paused', () => {
+      const m = enterPlayingVsBot()
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 2)
+      m.handleMessage('p1', pauseMsg())
+      const atPause = latestUpdate(ws1).player.meta.gameSec
+      expect(atPause).toBeGreaterThan(0)
+
+      vi.advanceTimersByTime(10_000)
+      m.handleMessage('p1', unpauseMsg())
+      // Both messages broadcast at once, so ten paused seconds added nothing.
+      expect(latestUpdate(ws1).player.meta.gameSec).toBe(atPause)
+    })
+
     it('does not jump when the system wall clock steps forward', () => {
       // Regression: the round timer is anchored to the monotonic clock, so a
       // system wall-clock step (NTP correction, VM/host time-sync) must not make
@@ -395,6 +416,7 @@ describe('Match', () => {
     it('sends a viewer the debuffs its own passive attacks inflict on the opponent', () => {
       const m = enterPlaying()
       // p1 unlocks the attack panel then the passive attack a2 (−10% enemy r0).
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg('a-unlock', 1))
       m.handleMessage('p1', buyMsg('node-3', 2))
@@ -1749,6 +1771,7 @@ describe('Match', () => {
 
     /** Unlock the attack panel + a0 for p1 and grant Wood to raid. */
     function armAttacker(m: Match) {
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
       m.handleMessage('p1', buyMsg(a0Upgrade.id, 2))
@@ -1803,6 +1826,7 @@ describe('Match', () => {
     it('tells both sides when a strike steals nothing', () => {
       const m = enterPlaying()
       // Unlock the panel + Poach Sawmill (a5); its prepare cost is 10 r1.
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
       m.handleMessage('p1', buyMsg(a5Upgrade.id, 2))
@@ -1937,6 +1961,7 @@ describe('Match', () => {
 
     /** Unlock the fixture attack for p1 with enough Wood to fire it. */
     function armWindowAttacker(m: Match) {
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg('a-unlock', 1))
       m.handleMessage('p1', buyMsg(FIXTURE_UNLOCK, 2))
@@ -2506,6 +2531,7 @@ describe('Match', () => {
       registerMode('idler', patched)
       try {
         const m = enterPlaying()
+        openTimeGates(m)
         m.grantResourcesForTest('p1', UNLOCK_FUNDS)
         m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
         m.handleMessage('p1', buyMsg(a0Upgrade.id, 2))
@@ -2527,6 +2553,7 @@ describe('Match', () => {
 
     it('accepts both unlocks under the authored idler budget', () => {
       const m = enterPlaying()
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
       m.handleMessage('p1', buyMsg(a0Upgrade.id, 2))
@@ -3415,6 +3442,7 @@ describe('Match', () => {
 
     it('logs a strike with the power and holdings a replay needs to re-size it', () => {
       const m = enterPlaying()
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(attackPanel.id, 1))
       m.handleMessage('p1', buyMsg(a0Unlock.id, 2))
@@ -3506,6 +3534,7 @@ describe('Match', () => {
 
     it('logs no room for an unlimited generator', () => {
       const m = enterPlaying()
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(attackPanel.id, 1))
       m.handleMessage('p1', buyMsg(a0Unlock.id, 2))

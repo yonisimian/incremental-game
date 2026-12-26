@@ -121,6 +121,14 @@ describe('countdowns', () => {
     expect(formatCountdown(c, 20)).toBe('Striking in 0.0s')
   })
 
+  it('formats a {duration} as a short duration, rounded up and never 0s', () => {
+    const wait = { template: 'Unlocks in {duration}', untilSec: 300 }
+    expect(formatCountdown(wait, 48)).toBe('Unlocks in 4m 12s')
+    expect(formatCountdown(wait, 299.6)).toBe('Unlocks in 1s')
+    expect(formatCountdown(wait, 301)).toBe('Unlocks in 1s')
+    expect(formatCountdown({ template: '{duration}', untilSec: 345_600 }, 1)).toBe('3d 23h')
+  })
+
   it('marks up the target time and template for the painter', () => {
     const html = countdownSpan(c, 12)
     expect(html).toBe(
