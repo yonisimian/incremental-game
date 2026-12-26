@@ -37,7 +37,7 @@ const tree: UpgradeDefinition[] = [
 ]
 
 function player(): PlayerState {
-  const state = createInitialState(getModeDefinition('idler'))
+  const state = createInitialState(getModeDefinition('test'))
   state.upgrades = { a: 1 }
   return state
 }

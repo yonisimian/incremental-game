@@ -12,13 +12,15 @@
  *  - (later) the `/dev.html` editor renders `source`/`field` as dropdowns whose
  *    labels are each entry's human description.
  *
- * Stage A sources are deliberately narrow: resource *stockpiles* and the live
- * peak-CPS meta value. Generator counts, score, and resource rates are out of
- * scope for now (they can be added here without touching the effect).
+ * Sources: resource *stockpiles*, the live peak-CPS meta value, and this
+ * round's generator sales (`PlayerState.generatorSales`). Generator counts,
+ * score, and resource rates are out of scope for now (they can be added here
+ * without touching the effect).
  */
 
 import type { CostScope, PlayerState, PurchaseTarget } from '../types.js'
 import type { ModeDefinition } from '../modes/types.js'
+import { getGeneratorSalesTotals } from '../generator-sales.js'
 import {
   ALL_GENERATORS_FIELD,
   ALL_RESOURCES_FIELD,
@@ -27,8 +29,21 @@ import {
 
 /** Namespace prefix for a resource-stockpile source (e.g. `resource:r0`). */
 const RESOURCE_SOURCE_PREFIX = 'resource:'
-/** The sole meta source in Stage A: the player's live peak CPS. */
+/** The sole meta source: the player's live peak CPS. */
 const PEAK_CPS_SOURCE = 'meta:peakCps'
+/**
+ * Copies sold this round: alone (`sales:sold`) every generator, or with a
+ * generator id appended (`sales:sold:g0`) just that one.
+ */
+const SALES_SOLD_SOURCE = 'sales:sold'
+/**
+ * Refunded this round, with a resource or a generator id appended:
+ * `sales:refunded:r1` sums every generator paid in `r1`, `sales:refunded:g0`
+ * is one generator's refunds (in its cost currency). Never one sum over all
+ * resources, which would add unlike amounts. Resource keys and generator ids
+ * can't collide (`validateModeDefinition`), so the suffix is unambiguous.
+ */
+const SALES_REFUNDED_PREFIX = 'sales:refunded:'
 
 /**
  * Reserved enemy-debuff target: the victim's *highlight factor*.
@@ -65,23 +80,63 @@ export interface AddressableFields {
 
 /**
  * Source keys a `relativeModifier` may read, built from raw resource keys
- * (stockpiles) plus peak CPS. The `*For` form takes primitives so the
- * `/dev.html` editor — which holds a `TreeFile`, not a `ModeDefinition` — can
- * share one source of truth for the key format with the runtime and validator.
+ * (stockpiles), peak CPS, and generator ids (sales). The `*For` form takes
+ * primitives so the `/dev.html` editor — which holds a `TreeFile`, not a
+ * `ModeDefinition` — can share one source of truth for the key format with the
+ * runtime and validator.
  */
-export function addressableSourcesFor(resourceKeys: readonly string[]): AddressableField[] {
+export function addressableSourcesFor(
+  resourceKeys: readonly string[],
+  generatorIds: readonly string[],
+): AddressableField[] {
   return [
     ...resourceKeys.map((key) => ({
       key: `${RESOURCE_SOURCE_PREFIX}${key}`,
       label: `${key} (stockpile)`,
     })),
     { key: PEAK_CPS_SOURCE, label: 'Peak CPS' },
+    ...(generatorIds.length > 0
+      ? [{ key: SALES_SOLD_SOURCE, label: 'Generators sold (all)' }]
+      : []),
+    ...generatorIds.map((id) => ({ key: `${SALES_SOLD_SOURCE}:${id}`, label: `${id} sold` })),
+    ...(generatorIds.length > 0
+      ? resourceKeys.map((key) => ({
+          key: `${SALES_REFUNDED_PREFIX}${key}`,
+          label: `${key} refunded (all generators)`,
+        }))
+      : []),
+    ...generatorIds.map((id) => ({
+      key: `${SALES_REFUNDED_PREFIX}${id}`,
+      label: `${id} refunded`,
+    })),
   ]
 }
 
-/** Source keys a `relativeModifier` may read in this mode (stockpiles + peak CPS). */
+/**
+ * The resource or generator id a sales source ends with (`sales:sold:g0` →
+ * `g0`, `sales:refunded:r1` → `r1`), or `null` for any other source, the bare
+ * `sales:sold` included. Resource keys and generator ids never collide, so the
+ * id alone names the entity. The editor uses this to find and rename the
+ * sources that point at a resource or generator.
+ */
+export function salesSourceEntity(source: string): string | null {
+  for (const prefix of [`${SALES_SOLD_SOURCE}:`, SALES_REFUNDED_PREFIX])
+    if (source.startsWith(prefix)) return source.slice(prefix.length)
+  return null
+}
+
+/** `source` with its trailing id replaced, for a sales source (see {@link salesSourceEntity}). */
+export function renameSalesSourceEntity(source: string, newId: string): string {
+  const id = salesSourceEntity(source)
+  return id === null ? source : `${source.slice(0, -id.length)}${newId}`
+}
+
+/** Source keys a `relativeModifier` may read in this mode (stockpiles, peak CPS, sales). */
 export function addressableSources(mode: ModeDefinition): AddressableField[] {
-  return addressableSourcesFor(mode.resources)
+  return addressableSourcesFor(
+    mode.resources,
+    mode.generators.map((g) => g.id),
+  )
 }
 
 /**
@@ -244,9 +299,23 @@ export function listAddressableFields(mode: ModeDefinition): AddressableFields {
  * Read the scalar a `source` key names from player state. Returns `null` for an
  * unrecognized key (so `apply` stays inert on a bad ref even though
  * `validateModeDefinition` already rejects one at boot). A missing resource /
- * meta value reads as `0`.
+ * meta value, or a generator never sold, reads as `0`.
  */
-export function readSourceValue(source: string, state: Readonly<PlayerState>): number | null {
+export function readSourceValue(
+  source: string,
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): number | null {
+  if (source === SALES_SOLD_SOURCE) return getGeneratorSalesTotals(state, mode).sold
+  if (source.startsWith(`${SALES_SOLD_SOURCE}:`)) {
+    const id = source.slice(SALES_SOLD_SOURCE.length + 1)
+    return state.generatorSales?.[id]?.sold ?? 0
+  }
+  if (source.startsWith(SALES_REFUNDED_PREFIX)) {
+    const key = source.slice(SALES_REFUNDED_PREFIX.length)
+    if (!mode.resources.includes(key)) return state.generatorSales?.[key]?.refunded ?? 0
+    return getGeneratorSalesTotals(state, mode).refunded[key] ?? 0
+  }
   if (source === PEAK_CPS_SOURCE) {
     const v = state.meta.peakCps
     return typeof v === 'number' ? v : 0

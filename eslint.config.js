@@ -69,6 +69,22 @@ export default tseslint.config(
     },
   },
 
+  // ── Unit tests: mechanics run on the test-only tree ────────────────
+  {
+    files: ['{shared,server,client}/tests/**/*.ts'],
+    ignores: ['*/tests/setup.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Literal[value='idler']",
+          message:
+            "Test mechanics on the 'test' tree (shared/test-trees/test.json). A test about the shipped tree reads it as DEFAULT_MODE.",
+        },
+      ],
+    },
+  },
+
   // ── Scripts: disable type-checked rules for one-off scripts ────────
   {
     ...tseslint.configs.disableTypeChecked,

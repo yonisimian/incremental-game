@@ -36,6 +36,17 @@ let flyingPopups = 0
  * the click's income goes; otherwise it drifts up and fades out.
  */
 export function spawnClickPopup(income: number, anchorId?: string, targetId?: string): void {
+  spawnPopup(income, anchorId, targetId, false)
+}
+
+/** `tip`, the automatic-click cursor's tip, is where an automatic click's popup rises from. */
+function spawnPopup(
+  income: number,
+  anchorId: string | undefined,
+  targetId: string | undefined,
+  auto: boolean,
+  tip?: DOMRect,
+): void {
   if (!hasDom()) return
   const btn = resolveClickButton(anchorId)
   if (!btn) return
@@ -43,15 +54,16 @@ export function spawnClickPopup(income: number, anchorId?: string, targetId?: st
   const rect = btn.getBoundingClientRect()
   const el = document.createElement('span')
   el.className = 'vfx-popup'
+  if (auto) el.classList.add('vfx-popup--auto')
   // Show up to 2 decimals for fractional gains (avoids float noise like
   // 7.260000000000002), but keep whole-number gains clean ("+1", not "+1.00").
   const isWhole = Math.abs(income - Math.round(income)) < 1e-9
   el.textContent = `+${formatNumber(income, isWhole ? 0 : 2)}`
 
   // Position above the button center with random horizontal jitter
-  const jitterX = (Math.random() - 0.5) * 80
-  el.style.left = `${rect.left + rect.width / 2 + jitterX}px`
-  el.style.top = `${rect.top - 10}px`
+  const jitterX = (Math.random() - 0.5) * (tip ? 12 : 80)
+  el.style.left = `${(tip ? tip.right : rect.left + rect.width / 2) + jitterX}px`
+  el.style.top = `${tip ? tip.top - 16 : rect.top - 10}px`
 
   getLayer().appendChild(el)
 
@@ -105,6 +117,14 @@ function flyPopupTo(el: HTMLElement, target: HTMLElement): void {
  * Expanding ring ripple from the center of the click button.
  */
 export function spawnClickRipple(anchorId?: string): void {
+  spawnRipple(anchorId, false)
+}
+
+/**
+ * The ring spans the card's width from its center, or, given the automatic-click
+ * cursor's `tip`, a smaller ring comes out of that tip.
+ */
+function spawnRipple(anchorId: string | undefined, auto: boolean, tip?: DOMRect): void {
   if (!hasDom()) return
   const btn = resolveClickButton(anchorId)
   if (!btn) return
@@ -112,12 +132,15 @@ export function spawnClickRipple(anchorId?: string): void {
   const rect = btn.getBoundingClientRect()
   const el = document.createElement('div')
   el.className = 'vfx-ripple'
+  if (auto) el.classList.add('vfx-ripple--auto')
 
-  const size = rect.width
+  const size = tip ? rect.height * 0.6 : rect.width
+  const centerX = tip ? tip.right : rect.left + rect.width / 2
+  const centerY = tip ? tip.top : rect.top + rect.height / 2
   el.style.width = `${size}px`
   el.style.height = `${size}px`
-  el.style.left = `${rect.left + rect.width / 2 - size / 2}px`
-  el.style.top = `${rect.top + rect.height / 2 - size / 2}px`
+  el.style.left = `${centerX - size / 2}px`
+  el.style.top = `${centerY - size / 2}px`
 
   getLayer().appendChild(el)
 
@@ -163,6 +186,107 @@ export function pulseClickButton(anchorId?: string): void {
     ],
     { duration: 250, easing: 'ease-out' },
   )
+}
+
+// ─── Automatic Click ─────────────────────────────────────────────────
+
+/**
+ * One automatic click a partner's pact made for the player: the real click's
+ * popup and ripple, smaller and in the pacts' green (dashed ring, no glow), so
+ * it reads as a click the player did not make. It never animates the card: the
+ * clicks land on the card the player is clicking, and a press would override
+ * their own click's pulse. With the card's automatic-click cursor in place
+ * ({@link showAutoClickCursor}) the cursor taps and the popup and ring come out
+ * of its tip. The popup still flies into `targetId`, showing where the income lands.
+ * Like a real click's effects it needs a click card to anchor to, so it shows
+ * only on the Play panel. Under reduced motion only the popup remains (and the
+ * cursor, still): these fire on their own, several a second, so the tap and
+ * ripple would be motion nobody asked for.
+ */
+export function spawnAutoClick(income: number, anchorId?: string, targetId?: string): void {
+  if (!hasDom()) return
+  const btn = resolveClickButton(anchorId)
+  if (!btn) return
+
+  const cursor = liveAutoClickCursor(btn)
+  const tip = cursor?.getBoundingClientRect()
+  spawnPopup(income, anchorId, targetId, true, tip)
+  if (prefersReducedMotion()) return
+  spawnRipple(anchorId, true, tip)
+  // The cursor pokes toward the card's center; it scales about its tip (CSS).
+  cursor?.animate(
+    [
+      { transform: 'translate(0, 0) scale(1)' },
+      { transform: 'translate(3px, -1.5px) scale(0.85)', offset: 0.3 },
+      { transform: 'translate(0, 0) scale(1)' },
+    ],
+    { duration: 200, easing: 'ease-out' },
+  )
+}
+
+// ─── Automatic Click Cursor ──────────────────────────────────────────
+
+/**
+ * A pointer arrow, mirrored and tilted so that from the card's bottom-left
+ * corner its tip (top right of the box) points at the card's center.
+ */
+const AUTO_CURSOR_SVG =
+  '<svg viewBox="0 0 21 14" width="25" height="17" focusable="false">' +
+  '<path d="M20 1 L9.7 13.3 L9.2 7.6 L2.4 11.1 L1.2 8.7 L8 5.3 L3.7 1.7 Z"/></svg>'
+
+/**
+ * The cursors in place: in `within`, or anywhere. One fading out is marked
+ * `data-leaving` and no longer counts.
+ */
+function liveAutoClickCursors(within: ParentNode = document): HTMLElement[] {
+  return [...within.querySelectorAll<HTMLElement>('.auto-click-cursor:not([data-leaving])')]
+}
+
+function liveAutoClickCursor(btn: HTMLElement): HTMLElement | null {
+  return liveAutoClickCursors(btn)[0] ?? null
+}
+
+/**
+ * Put the cursor of a partner pact's automatic clicks on the click card
+ * `anchorId`, in its bottom-left corner, pointing at its center: the hand that
+ * clicks for the player, which {@link spawnAutoClick} makes tap. There is one
+ * cursor at a time, so showing it on another card moves it there. A no-op if it
+ * is already on that card, and if the card is not in the DOM (beyond clearing
+ * one left on another card). Display only: hidden from assistive technology and
+ * from the pointer.
+ */
+export function showAutoClickCursor(anchorId: string): void {
+  if (!hasDom()) return
+  const btn = document.getElementById(anchorId)
+  for (const el of liveAutoClickCursors()) if (el.parentElement !== btn) removeAutoClickCursor(el)
+  if (!btn || liveAutoClickCursor(btn)) return
+
+  const el = document.createElement('span')
+  el.className = 'auto-click-cursor'
+  el.setAttribute('aria-hidden', 'true')
+  el.innerHTML = AUTO_CURSOR_SVG
+  btn.appendChild(el)
+}
+
+/** Take the automatic-click cursor away, fading it out. */
+export function hideAutoClickCursor(): void {
+  if (!hasDom()) return
+  for (const el of liveAutoClickCursors()) removeAutoClickCursor(el)
+}
+
+function removeAutoClickCursor(el: HTMLElement): void {
+  el.dataset.leaving = ''
+  if (prefersReducedMotion()) {
+    el.remove()
+    return
+  }
+  el.animate([{ opacity: 1 }, { opacity: 0 }], {
+    duration: 200,
+    easing: 'ease-out',
+    fill: 'forwards',
+  }).onfinish = () => {
+    el.remove()
+  }
 }
 
 // ─── Purchase Flash ──────────────────────────────────────────────────

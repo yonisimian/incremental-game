@@ -8,12 +8,12 @@ type RematchModule = typeof import('../src/rematch.js')
 const TTL_MS = 10 * 60 * 1000
 const SEATS = ['seat-host', 'seat-guest'] as const
 const ROOM_MATCH: FinishedMatch = {
-  mode: 'idler',
+  mode: 'test',
   goal: RANDOM_GOAL,
   perkPick: { on: false, pick: 1, offered: 1 },
   quickPick: false,
   lastPerks: null,
-  roomCode: 'ABCDEF',
+  room: { code: 'ABCDEF', visibility: 'private' },
   seatTokens: SEATS,
 }
 
@@ -67,12 +67,12 @@ describe('rematch', () => {
 
   it('hands back the recorded settings of a quick match', () => {
     const quick: FinishedMatch = {
-      mode: 'idler',
-      goal: getDefaultGoal('idler'),
+      mode: 'test',
+      goal: getDefaultGoal('test'),
       perkPick: { on: true, pick: 1, offered: 3 },
       quickPick: true,
       lastPerks: { offer: ['a', 'b', 'c'], picks: [['a'], ['c']] },
-      roomCode: null,
+      room: null,
       seatTokens: SEATS,
     }
     m.recordFinishedMatch('q1', quick, onClosed)

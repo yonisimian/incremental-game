@@ -55,8 +55,8 @@ describe('isValidClick', () => {
 
 // ─── isValidPurchase ─────────────────────────────────────────────────
 
-const idlerDef = getModeDefinition('idler')
-const testUpgradeMap = new Map<string, UpgradeDefinition>(idlerDef.upgrades.map((u) => [u.id, u]))
+const testDef = getModeDefinition('test')
+const testUpgradeMap = new Map<string, UpgradeDefinition>(testDef.upgrades.map((u) => [u.id, u]))
 
 describe('isValidPurchase', () => {
   function makeState(overrides: Partial<PlayerState> = {}): PlayerState {
@@ -75,13 +75,13 @@ describe('isValidPurchase', () => {
 
   it('accepts a valid purchase', () => {
     expect(
-      isValidPurchase(makeState({ resources: { r0: 100 } }), 'sh-unlock', testUpgradeMap, idlerDef),
+      isValidPurchase(makeState({ resources: { r0: 100 } }), 'sh-unlock', testUpgradeMap, testDef),
     ).toBe(true)
   })
 
   it('accepts at exact cost', () => {
     expect(
-      isValidPurchase(makeState({ resources: { r0: 50 } }), 'sh-unlock', testUpgradeMap, idlerDef),
+      isValidPurchase(makeState({ resources: { r0: 50 } }), 'sh-unlock', testUpgradeMap, testDef),
     ).toBe(true)
   })
 
@@ -92,24 +92,24 @@ describe('isValidPurchase', () => {
         'sh-unlock': 1,
       },
     })
-    expect(isValidPurchase(state, 'sh-unlock', testUpgradeMap, idlerDef)).toBe(false)
+    expect(isValidPurchase(state, 'sh-unlock', testUpgradeMap, testDef)).toBe(false)
   })
 
   it('rejects if too expensive', () => {
     expect(
-      isValidPurchase(makeState({ resources: { r0: 49 } }), 'sh-unlock', testUpgradeMap, idlerDef),
+      isValidPurchase(makeState({ resources: { r0: 49 } }), 'sh-unlock', testUpgradeMap, testDef),
     ).toBe(false)
   })
 
   it('rejects an unknown upgrade ID', () => {
     expect(
-      isValidPurchase(makeState({ resources: { r0: 9999 } }), 'bogus', testUpgradeMap, idlerDef),
+      isValidPurchase(makeState({ resources: { r0: 9999 } }), 'bogus', testUpgradeMap, testDef),
     ).toBe(false)
   })
 
   it('rejects a cross-mode upgrade not in the map', () => {
     expect(
-      isValidPurchase(makeState({ resources: { r0: 9999 } }), 'u3', testUpgradeMap, idlerDef),
+      isValidPurchase(makeState({ resources: { r0: 9999 } }), 'u3', testUpgradeMap, testDef),
     ).toBe(false)
   })
 })
@@ -119,7 +119,7 @@ describe('isValidPurchase — choice groups', () => {
     { id: 'choice-b', cost: { r0: { baseCost: 10 } }, purchaseLimit: 1, choiceGroup: 'branch' },
   ]
   const groupMap = new Map(groupUpgrades.map((u) => [u.id, u]))
-  const groupMode = { ...idlerDef, upgrades: groupUpgrades }
+  const groupMode = { ...testDef, upgrades: groupUpgrades }
 
   function makeGroupState(overrides: Partial<PlayerState> = {}): PlayerState {
     return {
@@ -145,7 +145,7 @@ describe('isValidPurchase — choice groups', () => {
 
 describe('isValidPurchase — coming soon', () => {
   const soon: UpgradeDefinition = { id: 'soon', cost: {}, purchaseLimit: 1, comingSoon: true }
-  const soonMode = { ...idlerDef, upgrades: [soon] }
+  const soonMode = { ...testDef, upgrades: [soon] }
 
   it('rejects a free, unlocked upgrade that is marked coming soon', () => {
     const state: PlayerState = {
@@ -166,13 +166,13 @@ describe('isValidPurchase — goal-tagged upgrades', () => {
   // upgrade map under any other goal. Validation enforces this purely via
   // map presence — no signature change in isValidPurchase.
 
-  const trophyCost = idlerDef.upgrades.find((u) => u.id === 'goal')!.cost.r0.baseCost
+  const trophyCost = testDef.upgrades.find((u) => u.id === 'goal')!.cost.r0.baseCost
 
   function makeAffordableState(): PlayerState {
     return {
       score: 0,
       resources: { r0: trophyCost },
-      upgrades: Object.fromEntries(idlerDef.upgrades.map((u) => [u.id, 0])),
+      upgrades: Object.fromEntries(testDef.upgrades.map((u) => [u.id, 0])),
       generators: {},
       pendingAttacks: [],
       meta: {},
@@ -182,9 +182,9 @@ describe('isValidPurchase — goal-tagged upgrades', () => {
   it('rejects the trophy under timed goal (filtered out of map)', () => {
     const timedGoal = { type: 'timed', label: '⏱ Timed', durationSec: 30 } as const
     const filteredMap = new Map<string, UpgradeDefinition>(
-      getAvailableUpgrades(idlerDef, timedGoal).map((u) => [u.id, u]),
+      getAvailableUpgrades(testDef, timedGoal).map((u) => [u.id, u]),
     )
-    expect(isValidPurchase(makeAffordableState(), 'goal', filteredMap, idlerDef)).toBe(false)
+    expect(isValidPurchase(makeAffordableState(), 'goal', filteredMap, testDef)).toBe(false)
   })
 
   it('accepts the trophy under buy-upgrade goal when affordable', () => {
@@ -194,9 +194,9 @@ describe('isValidPurchase — goal-tagged upgrades', () => {
       safetyCapSec: 600,
     } as const
     const filteredMap = new Map<string, UpgradeDefinition>(
-      getAvailableUpgrades(idlerDef, buyUpgradeGoal).map((u) => [u.id, u]),
+      getAvailableUpgrades(testDef, buyUpgradeGoal).map((u) => [u.id, u]),
     )
-    expect(isValidPurchase(makeAffordableState(), 'goal', filteredMap, idlerDef)).toBe(true)
+    expect(isValidPurchase(makeAffordableState(), 'goal', filteredMap, testDef)).toBe(true)
   })
 
   it('rejects the trophy under buy-upgrade goal when too expensive', () => {
@@ -206,11 +206,11 @@ describe('isValidPurchase — goal-tagged upgrades', () => {
       safetyCapSec: 600,
     } as const
     const filteredMap = new Map<string, UpgradeDefinition>(
-      getAvailableUpgrades(idlerDef, buyUpgradeGoal).map((u) => [u.id, u]),
+      getAvailableUpgrades(testDef, buyUpgradeGoal).map((u) => [u.id, u]),
     )
     const state = makeAffordableState()
     state.resources.r0 = 100 // far below the trophy's price
-    expect(isValidPurchase(state, 'goal', filteredMap, idlerDef)).toBe(false)
+    expect(isValidPurchase(state, 'goal', filteredMap, testDef)).toBe(false)
   })
 })
 
@@ -242,7 +242,7 @@ describe('isValidPurchase — prerequisites', () => {
     },
   ]
   const prereqMap = new Map(prereqUpgrades.map((u) => [u.id, u]))
-  const prereqMode = { ...idlerDef, upgrades: prereqUpgrades }
+  const prereqMode = { ...testDef, upgrades: prereqUpgrades }
 
   function makeState(overrides: Partial<PlayerState> = {}): PlayerState {
     return {

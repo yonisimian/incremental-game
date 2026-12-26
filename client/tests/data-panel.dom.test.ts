@@ -13,11 +13,11 @@ import { roundStats } from '../src/stats/round-stats.js'
 import { dataPanel } from '../src/ui/panels/data-panel.js'
 
 // `sc-unlock` grants +1 clickIncome, so an un-debuffed click is worth 1.
-function makeIdlerState(debuffs: Modifier[] = []): GameState {
+function makeTestModeState(debuffs: Modifier[] = []): GameState {
   const goal = { type: 'timed' as const, label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal,
     player: {
       score: 0,
@@ -71,13 +71,13 @@ function sectionOf(el: HTMLElement, id: string): HTMLElement {
   return el.querySelector(`#${id}`)!.closest<HTMLElement>('.data-section')!
 }
 
-/** An idler state owning `upgrades` (on top of `sc-unlock`), its clock at `gameSec`. */
+/** A test-mode state owning `upgrades` (on top of `sc-unlock`), its clock at `gameSec`. */
 function withUpgrades(
   upgrades: Record<string, number>,
   gameSec = 0,
   player: Partial<PlayerState> = {},
 ): GameState {
-  const state = makeIdlerState()
+  const state = makeTestModeState()
   state.player = {
     ...state.player,
     ...player,
@@ -87,14 +87,14 @@ function withUpgrades(
   return state
 }
 
-/** Run `fn` with the idler mode stripped of its attacks and pacts. */
+/** Run `fn` with the test mode stripped of its attacks and pacts. */
 function withoutAttacksOrPacts(fn: () => void): void {
-  const modeDef = getModeDefinition('idler')
-  registerMode('idler', { ...modeDef, attacks: [], pacts: [] })
+  const modeDef = getModeDefinition('test')
+  registerMode('test', { ...modeDef, attacks: [], pacts: [] })
   try {
     fn()
   } finally {
-    registerMode('idler', modeDef)
+    registerMode('test', modeDef)
   }
 }
 
@@ -105,7 +105,7 @@ function firstRow(el: HTMLElement, listId: string): HTMLElement {
 
 describe('data panel — per-click income display', () => {
   it('shows a plain figure when no debuff is active', () => {
-    const el = render(makeIdlerState()).querySelector('#data-click-income')!
+    const el = render(makeTestModeState()).querySelector('#data-click-income')!
     expect(el.textContent).toBe('1')
     expect(el.querySelector('.data-value-debuffed')).toBeNull()
     expect(el.querySelector('.data-value-base')).toBeNull()
@@ -113,7 +113,7 @@ describe('data panel — per-click income display', () => {
 
   it('shows the debuffed figure in red with the un-debuffed value in parentheses', () => {
     const debuffs: Modifier[] = [{ stage: 'multiplicative', field: 'clickIncome', value: 0.5 }]
-    const el = render(makeIdlerState(debuffs)).querySelector('#data-click-income')!
+    const el = render(makeTestModeState(debuffs)).querySelector('#data-click-income')!
     const debuffed = el.querySelector('.data-value-debuffed')
     const base = el.querySelector('.data-value-base')
     expect(debuffed?.textContent).toBe('0.5')
@@ -124,9 +124,36 @@ describe('data panel — per-click income display', () => {
     // `less-click-power-add` is a −2 additive clickIncome debuff; against a base
     // of 1 it floors the credit to 0, still shown as debuffed 0 vs base (1).
     const debuffs: Modifier[] = [{ stage: 'additive', field: 'clickIncome', value: -2 }]
-    const el = render(makeIdlerState(debuffs)).querySelector('#data-click-income')!
+    const el = render(makeTestModeState(debuffs)).querySelector('#data-click-income')!
     expect(el.querySelector('.data-value-debuffed')?.textContent).toBe('0')
     expect(el.querySelector('.data-value-base')?.textContent).toBe('(1)')
+  })
+})
+
+describe('data panel — highlight surge', () => {
+  /** The highlight unlocked and a Flare bought at game second 10. */
+  const flare = (gameSec: number): GameState =>
+    withUpgrades({ 'sh-unlock': 1, 'sh-flare': 1 }, gameSec, {
+      meta: { purchaseTimes: { 'sh-flare': [10] } },
+    })
+
+  it('lists an open surge with its countdown and folds it into the multiplier', () => {
+    const el = render(flare(25))
+    expect(el.querySelector<HTMLElement>('#data-surge')!.hidden).toBe(false)
+    const row = el.querySelector('#data-surge-list .data-bonus-row')!
+    expect(row.querySelector('.data-bonus-name')!.textContent).toBe('🎇 Flare')
+    expect(row.querySelector('.data-bonus-value')!.textContent).toBe('×10 for 45.0s')
+    expect(row.querySelector<HTMLElement>('[data-until]')!.dataset.until).toBe('70')
+    expect(el.querySelector('#data-hl-mult')!.textContent).toBe('×20')
+    // Its live worth also shows among the live bonuses.
+    expect(el.querySelector('#data-bonus-list')!.textContent).toContain('🎇 Flare')
+  })
+
+  it('hides the block once the window closes', () => {
+    const el = render(flare(25))
+    dataPanel.update?.(flare(70))
+    expect(el.querySelector<HTMLElement>('#data-surge')!.hidden).toBe(true)
+    expect(el.querySelector('#data-hl-mult')!.textContent).toBe('×2')
   })
 })
 
@@ -136,7 +163,7 @@ describe('data panel — attacks section', () => {
   })
 
   it('is hidden until the attack tab unlocks or an enemy strike lands', () => {
-    expect(sectionOf(render(makeIdlerState()), 'data-attacks').style.display).toBe('none')
+    expect(sectionOf(render(makeTestModeState()), 'data-attacks').style.display).toBe('none')
     const hit = withUpgrades({}, 0, { meta: { attacksSuffered: 1 } })
     const el = render(hit)
     expect(sectionOf(el, 'data-attacks').style.display).toBe('')
@@ -160,6 +187,13 @@ describe('data panel — attacks section', () => {
     expect(now).toContain('💸 upgrades +25% cost')
   })
 
+  it('shows for an enemy refund cut alone, listing it as on the player now', () => {
+    const el = render(withUpgrades({}, 0, { incomingRefundFactor: 0.5 }))
+    expect(sectionOf(el, 'data-attacks').style.display).toBe('')
+    const now = el.querySelector('#data-atk-now')!.textContent.replace(/\s+/g, ' ')
+    expect(now).toContain('🪙 Generator refunds −50% refund')
+  })
+
   it('is left out of a mode without attacks, even with nothing gating the tab', () => {
     withoutAttacksOrPacts(() => {
       const el = render(withUpgrades({}, 0, { meta: { attacksSuffered: 1 } }))
@@ -178,7 +212,7 @@ describe('data panel — attacks section', () => {
   })
 
   it('reports an active attack cooling down, its resolved stats and its haul', () => {
-    const a0 = getModeDefinition('idler').attacks.find((a) => a.id === 'a0')!
+    const a0 = getModeDefinition('test').attacks.find((a) => a.id === 'a0')!
     roundStats.recordAttackEvents([
       { attack: 'a0', direction: 'outgoing', kind: 'resource', resource: 'r0', amount: 120, t: 6 },
     ])
@@ -218,8 +252,8 @@ describe('data panel — pacts section', () => {
   })
 
   it('is hidden until the relations tab unlocks or an enemy treaty reaches the player', () => {
-    expect(sectionOf(render(makeIdlerState()), 'data-pacts').style.display).toBe('none')
-    const reached = makeIdlerState()
+    expect(sectionOf(render(makeTestModeState()), 'data-pacts').style.display).toBe('none')
+    const reached = makeTestModeState()
     reached.opponentPacts = ['p1']
     expect(sectionOf(render(reached), 'data-pacts').style.display).toBe('')
   })
@@ -239,15 +273,24 @@ describe('data panel — pacts section', () => {
     expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^\+12% .* production$/)
   })
 
+  it('shows an increased pact bonus as its fraction in percent', () => {
+    const state = withUpgrades({ 'ir-unlock': 1, 'pact-node': 1 })
+    state.pactBonuses = [
+      { pact: 'highlighted-clicks', modifiers: [{ stage: 'increased', field: 'r0', value: 0.12 }] },
+    ]
+    const row = firstRow(render(state), 'data-pact-list')
+    expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^\+12% .* production$/)
+  })
+
   it("counts an active pact's activations, time active and spend", () => {
-    const modeDef = getModeDefinition('idler')
+    const modeDef = getModeDefinition('test')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
     const opened = 2
     const expiresAtSec = opened + accord.durationSec!
     const state = withUpgrades({ 'ir-unlock': 1, 'pact-drum-accord': 1 }, opened + 5, {
-      activePacts: [{ pact: 'drum-accord', expiresAtSec }],
+      activePacts: [{ pact: 'drum-accord', opensAtSec: opened, expiresAtSec }],
     })
-    roundStats.recordPactWindows(state.player, modeDef)
+    roundStats.recordPactWindows(state.player)
     const row = firstRow(render(state), 'data-pact-list')
     expect(row.querySelector('.data-item-status')?.textContent).toBe(
       `Active for ${(expiresAtSec - opened - 5).toFixed(1)}s`,
@@ -259,12 +302,29 @@ describe('data panel — pacts section', () => {
 
   it('counts an activation the server has not confirmed yet', () => {
     // A predicted window in the reconciled state, with no snapshot recorded.
-    const modeDef = getModeDefinition('idler')
+    const modeDef = getModeDefinition('test')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
     const state = withUpgrades({ 'ir-unlock': 1, 'pact-drum-accord': 1 }, 3, {
-      activePacts: [{ pact: 'drum-accord', expiresAtSec: 3 + accord.durationSec! }],
+      activePacts: [{ pact: 'drum-accord', opensAtSec: 3, expiresAtSec: 3 + accord.durationSec! }],
     })
     const row = firstRow(render(state), 'data-pact-list')
+    expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^1 activation · 0s active/)
+  })
+
+  it('counts down a preparing pact and counts its activation before it opens', () => {
+    const modeDef = getModeDefinition('test')
+    const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
+    // Signed at 3; opens after its preparation.
+    const opensAtSec = 3 + accord.prepareTimeSec!
+    const state = withUpgrades({ 'ir-unlock': 1, 'pact-drum-accord': 1 }, 4, {
+      activePacts: [
+        { pact: 'drum-accord', opensAtSec, expiresAtSec: opensAtSec + accord.durationSec! },
+      ],
+    })
+    const row = firstRow(render(state), 'data-pact-list')
+    expect(row.querySelector('.data-item-status')?.textContent).toBe(
+      `Starts in ${(opensAtSec - 4).toFixed(1)}s`,
+    )
     expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^1 activation · 0s active/)
   })
 
@@ -281,7 +341,7 @@ describe('data panel — pacts section', () => {
   it('lists the enemy treaties reaching the player, with countdowns and auto-clicks', () => {
     const state = withUpgrades({}, 5)
     state.opponentPacts = ['drum-accord']
-    state.opponentPactWindows = [{ pact: 'drum-accord', expiresAtSec: 12 }]
+    state.opponentPactWindows = [{ pact: 'drum-accord', opensAtSec: 0, expiresAtSec: 12 }]
     state.incomingAutoClicksPerSec = 2.5
     const el = render(state)
     expect(el.querySelector('#data-pact-own')?.hasAttribute('hidden')).toBe(true)
@@ -289,5 +349,60 @@ describe('data panel — pacts section', () => {
       firstRow(el, 'data-pact-shared-list').querySelector('.data-item-status')?.textContent,
     ).toBe('Active for 7.0s')
     expect(el.querySelector('#data-pact-autoclicks')?.textContent).toBe('+2.5/s')
+  })
+})
+
+describe('data panel — generator breakdown', () => {
+  const detail = (el: HTMLElement): string =>
+    el.querySelector('#data-gen-detail-r1-g1')!.textContent
+
+  it('leaves the increased part out while a generator has none', () => {
+    expect(detail(render(withUpgrades({}, 0, { generators: { g1: 2 } })))).not.toContain('inc')
+  })
+
+  it('shows a generator’s summed increased bonus', () => {
+    const modeDef = getModeDefinition('test')
+    registerMode('test', {
+      ...modeDef,
+      effects: [
+        ...(modeDef.effects ?? []),
+        { type: 'baseModifier', stage: 'increased', field: 'g1', value: 0.3 },
+      ],
+    })
+    try {
+      const text = detail(render(withUpgrades({}, 0, { generators: { g1: 2 } })))
+      expect(text).toContain('inc +30%')
+    } finally {
+      registerMode('test', modeDef)
+    }
+  })
+})
+
+describe('data panel — sales', () => {
+  it('hides the section until something is sold', () => {
+    const el = render(makeTestModeState())
+    expect(sectionOf(el, 'data-sales').style.display).toBe('none')
+  })
+
+  it('shows copies sold and refunds per currency, with a row per generator', () => {
+    // g0 and g2 are paid in r1, g3 in r0 (see shared/test-trees/test.json).
+    const el = render(
+      withUpgrades({}, 0, {
+        generatorSales: {
+          g0: { sold: 2, refunded: 11 },
+          g2: { sold: 1, refunded: 25 },
+          g3: { sold: 1, refunded: 300 },
+        },
+      }),
+    )
+    expect(sectionOf(el, 'data-sales').style.display).toBe('')
+    expect(el.querySelector('#data-sales-sold')!.textContent).toBe('4')
+    expect(el.querySelector('#data-sales-refunded-r0')!.textContent).toBe('300')
+    expect(el.querySelector('#data-sales-refunded-r1')!.textContent).toBe('36')
+
+    const rows = el.querySelectorAll<HTMLElement>('#data-sales-list .data-item')
+    expect(rows).toHaveLength(3)
+    expect(rows[0].querySelector('.data-item-status')!.textContent).toBe('×2 sold')
+    expect(rows[0].querySelector('.data-item-detail')!.textContent).toContain('+11')
   })
 })

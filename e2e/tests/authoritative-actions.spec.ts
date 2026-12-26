@@ -103,7 +103,7 @@ test('ACT-02 pointer, Space, and Z preserve the selected action resource', async
     .toEqual(['r0', 'r1'])
 })
 
-test('ACT-03 generator Buy 1 and Buy Max reconcile to authoritative counts', async ({
+test('ACT-03 generator Buy 1 and Buy Max reconcile to authoritative counts @chromium-only', async ({
   players,
 }) => {
   const actor = await players.create('Generator-A')
@@ -175,7 +175,7 @@ test('ACT-04 Tab highlight action persists after a server broadcast', async ({ p
   await expect(actor.page.locator('#highlight-seg-r1')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('ACT-05 excess rapid clicks reconcile down to the server-accepted state', async ({
+test('ACT-05 excess rapid clicks reconcile down to the server-accepted state @chromium-only', async ({
   players,
 }) => {
   const actor = await players.create('Limit-A')

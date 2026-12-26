@@ -17,8 +17,9 @@
  *   time. The clock never runs backwards, so a countdown never ticks up. The
  *   round timer advances the snapshot's `timeLeft` the same way.
  *
- * Elements opt in through attributes (`counterAttr`, `scoreFillAttr`,
- * `TIME_LEFT_ATTR`, `countdownAttrs`), so the painter owns no panel's ids.
+ * Elements opt in through attributes (`counterAttr`, `coversAttr`,
+ * `scoreFillAttr`, `TIME_LEFT_ATTR`, `countdownAttrs`), so the painter owns no
+ * panel's ids.
  */
 
 import { BROADCAST_INTERVAL_MS, MAX_RESOURCE, readGameSec } from '@game/shared'
@@ -128,6 +129,15 @@ type Side = 'own' | 'theirs'
 /** Hands an element's text to the painter: resource `key`'s amount, or the score when omitted. */
 export function counterAttr(side: Side, key: string = SCORE_KEY): string {
   return ` data-counter="${side}:${key}"`
+}
+
+/**
+ * Marks an element `data-met` while the player's shown amount of resource `key`
+ * covers `need` — a cost part reading `held/needed` lights up on the frame its
+ * counter reaches the price. Starts from `held`, the amount in state.
+ */
+export function coversAttr(key: string, need: number, held: number): string {
+  return ` data-covers="${key}:${need}"${held >= need ? ' data-met' : ''}`
 }
 
 /** Hands a progress fill's width to the painter: `side`'s score against the target. */
@@ -264,6 +274,13 @@ export function paintCounters(): void {
   for (const el of document.querySelectorAll<HTMLElement>('[data-counter]')) {
     const text = counterText(el.dataset.counter ?? '', state, now)
     if (text !== null && el.textContent !== text) el.textContent = text
+  }
+
+  for (const el of document.querySelectorAll<HTMLElement>('[data-covers]')) {
+    const covers = el.dataset.covers ?? ''
+    const split = covers.lastIndexOf(':')
+    const held = shownOwn(covers.slice(0, split), now)
+    if (held !== null) el.toggleAttribute('data-met', held >= Number(covers.slice(split + 1)))
   }
 
   if (state.goal?.type === 'target-score') {
