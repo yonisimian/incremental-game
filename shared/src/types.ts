@@ -315,14 +315,7 @@ export interface PlayerState {
    * repricing copies already bought. Absent (the default) = the authored base.
    */
   generatorCostBases?: Record<string, number>
-  /**
-   * What this player has sold back this round, keyed by generator ID. Written by
-   * `applyGeneratorSell`, so the server, the client's prediction and the
-   * simulator all count the same sells. A generator with no sells has no entry,
-   * and the field is absent (the default) until the first sell. Entries are
-   * replaced, never mutated, so a shallow copy of the record is a safe clone.
-   * For the totals across generators, see `getGeneratorSalesTotals`.
-   */
+  /** This round's sells by generator ID, written by `applyGeneratorSell`. Absent until the first sell. */
   generatorSales?: Record<string, GeneratorSales>
   /** Active attacks that have been paid for and are waiting out their preparation. */
   pendingAttacks: PendingAttack[]

@@ -1,4 +1,4 @@
-import type { CostEntry, GeneratorDefinition, GeneratorSales, PlayerState } from './types.js'
+import type { CostEntry, GeneratorDefinition, PlayerState } from './types.js'
 import type { ModeDefinition } from './modes/types.js'
 import type { EffectOutput, GeneratorCostOutput } from './effects/index.js'
 // Importing from the effects barrel ensures seed effects (incl. `generatorCost`)
@@ -210,8 +210,9 @@ export function canSellGenerator(state: Readonly<PlayerState>, def: GeneratorDef
 /**
  * Decrement the owned count, credit the refund and count the sale in
  * `state.generatorSales`. Mirrors `applyGeneratorPurchase`: resolves cost
- * factors itself and credits `state.resources` only — never `state.score`. Resolves at `'sell'` so the
- * refund ignores enemy inflation (see {@link getGeneratorSellRefund}).
+ * factors itself and credits `state.resources` only — never `state.score`.
+ * Resolves at `'sell'` so the refund ignores enemy inflation (see
+ * {@link getGeneratorSellRefund}).
  */
 export function applyGeneratorSell(
   state: PlayerState,
@@ -251,11 +252,7 @@ export interface GeneratorSalesTotals {
   readonly refunded: Readonly<Record<string, number>>
 }
 
-/**
- * Sum {@link PlayerState.generatorSales} across generators: copies sold, and
- * refunds per currency. An entry for a generator the mode no longer has is
- * skipped, since its currency is unknown.
- */
+/** Sum {@link PlayerState.generatorSales} across generators: copies sold, and refunds per currency. */
 export function getGeneratorSalesTotals(
   state: Readonly<PlayerState>,
   mode: ModeDefinition,
@@ -263,7 +260,7 @@ export function getGeneratorSalesTotals(
   let sold = 0
   const refunded: Record<string, number> = {}
   for (const def of mode.generators) {
-    const sales: GeneratorSales | undefined = state.generatorSales?.[def.id]
+    const sales = state.generatorSales?.[def.id]
     if (!sales) continue
     sold += sales.sold
     const currency = generatorCostCurrency(def)

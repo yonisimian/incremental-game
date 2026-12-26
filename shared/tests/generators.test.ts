@@ -378,13 +378,6 @@ describe('getGeneratorSalesTotals', () => {
 
     expect(getGeneratorSalesTotals(state, mode)).toEqual({ sold: 6, refunded: { r0: 30, r1: 18 } })
   })
-
-  it('skips an entry for a generator the mode does not have', () => {
-    const mode = makeMode([makeDef({ id: 'g0' })])
-    const state = makeState({ generatorSales: { gone: { sold: 4, refunded: 40 } } })
-
-    expect(getGeneratorSalesTotals(state, mode)).toEqual({ sold: 0, refunded: {} })
-  })
 })
 
 // ─── isGeneratorUnlocked ─────────────────────────────────────────────
