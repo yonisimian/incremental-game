@@ -1064,6 +1064,19 @@ describe('collectPactBonuses', () => {
     ])
   })
 
+  it('resolves an increased rule to the bare fraction perUnit × stat', () => {
+    const increased: ModeDefinition = {
+      ...MODE,
+      pacts: MODE.pacts.map((p) =>
+        p.id === ROUTE.id ? { ...p, effects: [{ ...ROUTE.effects![0], stage: 'increased' }] } : p,
+      ),
+    }
+    const owner = player({ signed: ['p-route'] })
+    expect(collectPactBonuses(owner, snap(player({ generators: { g0: 5 } })), increased)).toEqual([
+      { pact: 'p-route', modifiers: [{ stage: 'increased', field: 'r0', value: 0.1 }] },
+    ])
+  })
+
   it('caps the bonus, not the value', () => {
     const owner = player({ signed: ['p-route'] })
     const [bonus] = collectPactBonuses(owner, snap(player({ generators: { g0: 100 } })), MODE)

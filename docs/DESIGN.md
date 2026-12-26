@@ -773,7 +773,15 @@ base income
   └─► final income
 ```
 
-Each system registers **modifiers** into the pipeline. The pipeline evaluates them in a fixed order (additive before multiplicative). This means:
+Each system registers **modifiers** into the pipeline at one of three **stages**, and the order the modifiers arrive in never matters:
+
+- **`additive`**: a flat amount (`+1` per g1). Summed.
+- **`increased`**: a percent bonus written as a fraction (`0.1` = +10%). Every `increased` modifier on the same target is summed into one bucket, which applies as `(1 + Σ)`.
+- **`multiplicative`**: a true factor (`×1.1`). Multiplied into every other factor, buckets included.
+
+Each target (a generator, a resource's base or global layer, the click track) combines as `add × (1 + Σincreased) × Πmultiplicative`. A generator is `(rate + add) × owned × (1 + inc) × mult`. Its output feeds its resource's global layer, which applies its own bucket and multipliers on top. So percent bonuses on one target add up, and bonuses on different targets multiply. An upgrade at level _n_ contributes `value × n` for `additive` and `increased`, and `value ^ n` for `multiplicative`. Enemy debuffs use only `additive` and `multiplicative`.
+
+This means:
 
 - Adding a new system = adding a new modifier stage. No existing code changes.
 - Balancing = adjusting coefficients at each stage independently.

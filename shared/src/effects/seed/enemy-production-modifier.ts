@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { MODIFIER_STAGES } from '../../modifiers/types.js'
+import { DEBUFF_STAGES } from '../../modifiers/types.js'
 import { guardModifierValue } from '../../modifiers/value-guard.js'
 import type { EffectDef, EnemyModifierOutput } from '../types.js'
 
@@ -44,7 +44,8 @@ import type { EffectDef, EnemyModifierOutput } from '../types.js'
  */
 const schema = z
   .strictObject({
-    stage: z.enum(MODIFIER_STAGES),
+    // No `increased`: debuffs are a flat drain or a factor (see DEBUFF_STAGES).
+    stage: z.enum(DEBUFF_STAGES),
     field: z.string(),
     value: z.number(),
   })

@@ -311,6 +311,26 @@ describe('collectModifiers effect wiring', () => {
     ).toEqual({ kind: 'baseModifier', stage: 'additive', field: 'r0', value: 0.5 })
   })
 
+  it('rejects a non-positive increased baseModifier but accepts a positive fraction', () => {
+    const base = getModeDefinition('idler')
+    for (const value of [0, -0.1]) {
+      expect(() =>
+        applyEffect(
+          { type: 'baseModifier', stage: 'increased', field: 'g1', value },
+          createInitialState(base),
+          base,
+        ),
+      ).toThrow(/greater than 0/u)
+    }
+    expect(
+      applyEffect(
+        { type: 'baseModifier', stage: 'increased', field: 'g1', value: 0.1 },
+        createInitialState(base),
+        base,
+      ),
+    ).toEqual({ kind: 'baseModifier', stage: 'increased', field: 'g1', value: 0.1 })
+  })
+
   it('rejects a relativeModifier with a non-positive factor', () => {
     const base = getModeDefinition('idler')
     expect(() =>
@@ -552,6 +572,21 @@ describe('enemyProductionModifier params', () => {
         apply({ type: 'enemyProductionModifier', stage: 'additive', field: 'r0', value }),
       ).toThrow(/value/u)
     }
+  })
+})
+
+// ─── enemyProductionModifier: no increased debuffs ───────────────────
+
+describe('enemyProductionModifier stages', () => {
+  it('rejects an increased debuff — debuffs are a flat drain or a factor', () => {
+    const mode = getModeDefinition('idler')
+    expect(() =>
+      applyEffect(
+        { type: 'enemyProductionModifier', stage: 'increased', field: 'r0', value: -0.1 },
+        createInitialState(mode),
+        mode,
+      ),
+    ).toThrow(/stage/u)
   })
 })
 
@@ -1661,6 +1696,23 @@ describe('relativeModifier effect', () => {
         },
       ),
     ).toEqual({ stage: 'additive', field: 'clickIncome', value: 20 })
+  })
+
+  it('increased: feeds the bare fraction source × factor', () => {
+    expect(
+      applyRel(
+        {
+          type: 'relativeModifier',
+          source: 'resource:r0',
+          field: 'r1',
+          stage: 'increased',
+          factor: 0.01,
+        },
+        (s) => {
+          s.resources.r0 = 30
+        },
+      ),
+    ).toEqual({ stage: 'increased', field: 'r1', value: 0.3 })
   })
 
   it('multiplicative: feeds 1 + source × factor (so 0 source is a no-op, not a wipe)', () => {

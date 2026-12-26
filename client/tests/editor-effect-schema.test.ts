@@ -97,7 +97,7 @@ describe('describeEffectSchema', () => {
       kind: 'string',
       optional: false,
       defaultValue: 'additive',
-      options: ['additive', 'multiplicative'],
+      options: ['additive', 'increased', 'multiplicative'],
     })
   })
 })
