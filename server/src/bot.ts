@@ -294,11 +294,23 @@ export class IdlerBot implements BotStrategy {
    * Which currency to farm (highlight + click) this tick. While the bot still
    * wants to stock generators it farms the generator currency; otherwise it
    * follows its plan, ending on the score resource once the plan is exhausted.
+   * Steps waiting on a time gate are passed over, like `advancePlan` does.
    */
   private farmCurrency(state: Readonly<PlayerState>): string {
     if (this.shouldFarmGenerators(state)) return this.generatorCurrency
-    if (this.planIndex < this.plan.length) return this.plan[this.planIndex].currency
-    return this.scoreResource
+    if (this.planIndex >= this.plan.length) return this.scoreResource
+    const working = this.plan.slice(this.planIndex).find(({ id }) => !this.waitsOnClock(state, id))
+    return (working ?? this.plan[this.planIndex]).currency
+  }
+
+  /** True when only the game clock keeps upgrade `id` from being bought. */
+  private waitsOnClock(state: Readonly<PlayerState>, id: string): boolean {
+    const def = this.upgradeMap.get(id)
+    return (
+      def !== undefined &&
+      purchaseBlockReason(state, id, this.upgradeMap, this.modeDef) === 'prerequisite' &&
+      prerequisiteUnlockSec(def.prerequisites, state) !== null
+    )
   }
 
   /** True while at least one generator is unlocked and the seed target is unmet. */
@@ -347,7 +359,7 @@ export class IdlerBot implements BotStrategy {
         index = this.dropPlanStep(index)
         continue
       }
-      if (reason === 'prerequisite' && prerequisiteUnlockSec(def.prerequisites, state) !== null) {
+      if (this.waitsOnClock(state, next.id)) {
         index++ // only the game clock holds it back: wait in place, try what follows
         continue
       }

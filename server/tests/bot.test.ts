@@ -219,6 +219,32 @@ describe('Bot', () => {
       expect(bot.decide(unlocked)).toContainEqual({ type: 'buy', upgradeId: 'be-af-mr' })
     })
 
+    it('farms for the step after one waiting on a time gate', () => {
+      const gatedR0First: UpgradeDefinition[] = [
+        { ...idlerUpgrades[0], prerequisites: { type: 'meta', key: 'gameSec', min: 60 } },
+        {
+          id: 'trophy',
+          cost: { r1: { baseCost: 1000 } },
+          purchaseLimit: 1,
+          goalType: 'buy-upgrade',
+        },
+      ]
+      const bot = new IdlerBot(stubMode(gatedR0First))
+      const state = {
+        score: 0,
+        resources: { r0: 0, r1: 0 },
+        generators: {},
+        pendingAttacks: [],
+        meta: { highlight: 'r0' as const, gameSec: 5 },
+        upgrades: {},
+      }
+      expect(bot.decide(state)).toContainEqual({ type: 'set_highlight', highlight: 'r1' })
+
+      // Gate open: back to saving for the head step.
+      const opened = { ...state, meta: { highlight: 'r1' as const, gameSec: 60 } }
+      expect(bot.decide(opened)).toContainEqual({ type: 'set_highlight', highlight: 'r0' })
+    })
+
     it('keeps clicking the score resource after the plan is exhausted', () => {
       const bot = new IdlerBot(stubMode(idlerUpgrades))
       const state = {
