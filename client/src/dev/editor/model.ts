@@ -1073,9 +1073,10 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
 /**
  * Rename generator `oldId → newId`, rewriting every reference (the `generator`
  * param of every {@link GENERATOR_PARAM_EFFECTS} effect,
- * `relativeModifier`/`baseModifier`/`timeScaledModifier`
- * field targets, a `relativeModifier`'s sales source (`sales:sold:<id>`), across every effect location, and every flavor's generator
- * entry). Fails (no mutation) when the new id is blank, in use, or the old id is
+ * `relativeModifier`/`baseModifier`/`timeScaledModifier` field targets, a
+ * `relativeModifier`'s sales source (`sales:sold:<id>`), across every effect
+ * location, and every flavor's generator entry). Fails (no mutation) when the
+ * new id is blank, in use, an id boot would reject, or the old id is
  * absent.
  */
 export function renameGenerator(tree: TreeFile, oldId: string, newId: string): boolean {
