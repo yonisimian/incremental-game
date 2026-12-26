@@ -43,6 +43,20 @@ export interface GeneratorCostOutput {
 }
 
 /**
+ * Raises the share of a generator's price a sale refunds. Emitted by the
+ * `generatorRefund` effect and consumed by `getGeneratorRefundRate`, which adds
+ * `add × owned` to the mode's base rate for `generator` (every generator when
+ * it is `'allGenerators'`) and caps the total at the mode's `sellRefund.max`.
+ */
+export interface GeneratorRefundOutput {
+  readonly kind: 'generatorRefund'
+  /** The generator whose refund rises, or `'allGenerators'` for every generator. */
+  readonly generator: string
+  /** Percentage points added to the refund rate per level (`0.1` = +10%). */
+  readonly add: number
+}
+
+/**
  * Marks a UI panel as unlocked while the owning upgrade is held. Consumed by
  * `isPanelUnlocked` (a panel with no such output for it is always available);
  * carries no production weight, so the modifier pipeline ignores it.
@@ -560,7 +574,7 @@ export interface HighlightShiftOutput {
  * SystemUnlockOutput}, {@link AttackUnlockOutput}, {@link PactUnlockOutput}), an
  * {@link EnemyDataAccessOutput}, an {@link EnemyModifierOutput}, an
  * {@link EnemyCostOutput}, an {@link EnemyPurchaseLockOutput}, an
- * {@link EnemyRefundOutput}, a pact's
+ * {@link EnemyRefundOutput}, a {@link GeneratorRefundOutput}, a pact's
  * {@link MirrorCostOutput} or {@link MirrorModifierOutput}, one of the
  * steal outputs ({@link ResourceStealOutput}, {@link GeneratorStealOutput}), a
  * {@link HighlightShiftOutput}, an {@link AttackStatOutput}, an
@@ -594,6 +608,7 @@ export type EffectOutput =
   | EnemyCostOutput
   | EnemyPurchaseLockOutput
   | EnemyRefundOutput
+  | GeneratorRefundOutput
   | MirrorCostOutput
   | MirrorModifierOutput
   | PactModifierOutput

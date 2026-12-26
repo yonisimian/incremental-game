@@ -7,6 +7,10 @@
   "scoreResource": "r0",
   "clicksEnabled": true,
   "highlightEnabled": true,
+  "sellRefund": {
+    "rate": 0.5,
+    "max": 0.8
+  },
   "initialResources": {
     "r0": 50,
     "r1": 20
@@ -1088,6 +1092,30 @@
           "name": "Harvest Festival",
           "icon": "🎉",
           "description": "Unlock the Harvest Festival pact."
+        },
+        {
+          "id": "gs-refund",
+          "name": "💰 Haggling",
+          "icon": "💰",
+          "description": "Selling a generator refunds +10% more of its price per level (50% → up to 80%)."
+        },
+        {
+          "id": "gs-surge",
+          "name": "💸 Clearance Sale",
+          "icon": "💸",
+          "description": "Each generator you sell gives +1 click income for 10 seconds. Up to 5 sales count at once."
+        },
+        {
+          "id": "gs-reinvest",
+          "name": "🪙 Reinvestment",
+          "icon": "🪙",
+          "description": "+1% 🪵/sec for every 100 🍺 you've got back from selling generators this round."
+        },
+        {
+          "id": "gs-flip",
+          "name": "🍻 Tavern Flipping",
+          "icon": "🍻",
+          "description": "+2% 🍺/sec for every Tavern you've sold this round."
         }
       ],
       "generators": [
@@ -2253,6 +2281,126 @@
                     "x": 0,
                     "y": 120
                   }
+                },
+                {
+                  "id": "gs-refund",
+                  "cost": {
+                    "r1": {
+                      "baseCost": 150,
+                      "scaleType": "exponential",
+                      "scaleFactor": 3
+                    }
+                  },
+                  "purchaseLimit": 3,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "g1-g2"
+                  },
+                  "effects": [
+                    {
+                      "type": "generatorRefund",
+                      "generator": "allGenerators",
+                      "add": 0.1
+                    }
+                  ],
+                  "offset": {
+                    "x": -96,
+                    "y": 240
+                  },
+                  "children": [
+                    {
+                      "id": "gs-surge",
+                      "cost": {
+                        "r0": {
+                          "baseCost": 400
+                        }
+                      },
+                      "purchaseLimit": 1,
+                      "prerequisites": {
+                        "type": "upgrade",
+                        "id": "gs-refund"
+                      },
+                      "effects": [
+                        {
+                          "type": "sellSurge",
+                          "generator": "allGenerators",
+                          "field": "clickIncome",
+                          "stage": "additive",
+                          "perSold": 1,
+                          "durationSec": 10,
+                          "maxStacks": 5
+                        }
+                      ],
+                      "offset": {
+                        "x": -96,
+                        "y": 96
+                      }
+                    },
+                    {
+                      "id": "gs-reinvest",
+                      "cost": {
+                        "r1": {
+                          "baseCost": 600
+                        }
+                      },
+                      "purchaseLimit": 1,
+                      "prerequisites": {
+                        "type": "upgrade",
+                        "id": "gs-refund"
+                      },
+                      "effects": [
+                        {
+                          "type": "relativeModifier",
+                          "source": "sales:refunded:r1",
+                          "field": "r0",
+                          "stage": "multiplicative",
+                          "factor": 0.0001
+                        }
+                      ],
+                      "offset": {
+                        "x": 0,
+                        "y": 96
+                      }
+                    },
+                    {
+                      "id": "gs-flip",
+                      "cost": {
+                        "r0": {
+                          "baseCost": 1500
+                        },
+                        "r1": {
+                          "baseCost": 300
+                        }
+                      },
+                      "purchaseLimit": 1,
+                      "prerequisites": {
+                        "type": "all",
+                        "items": [
+                          {
+                            "type": "upgrade",
+                            "id": "gs-refund"
+                          },
+                          {
+                            "type": "upgrade",
+                            "id": "g3-g4"
+                          }
+                        ]
+                      },
+                      "effects": [
+                        {
+                          "type": "relativeModifier",
+                          "source": "sales:sold:g3",
+                          "field": "r1",
+                          "stage": "multiplicative",
+                          "factor": 0.02
+                        }
+                      ],
+                      "offset": {
+                        "x": 96,
+                        "y": 96
+                      }
+                    }
+                  ]
                 }
               ]
             }

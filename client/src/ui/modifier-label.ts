@@ -7,7 +7,15 @@ import {
   HIGHLIGHT_FACTOR_TARGET,
   INCOMING_CLICK_INCOME_FIELD,
 } from '@game/shared'
-import type { ModeDefinition, ModeFlavor } from '@game/shared'
+import type { ModeDefinition, ModeFlavor, Modifier } from '@game/shared'
+import { formatDecimal, formatMultiplier } from './format-number.js'
+
+/** A modifier's current value ("×1.04", "+3", "+12%"). */
+export function formatModifierValue(m: Modifier): string {
+  if (m.stage === 'additive') return `+${formatDecimal(m.value, 1)}`
+  if (m.stage === 'increased') return `+${formatDecimal(m.value * 100, 1)}%`
+  return `×${formatMultiplier(m.value)}`
+}
 
 /**
  * What a modifier's `field` lands on, in flavor terms — `🪵 production`,

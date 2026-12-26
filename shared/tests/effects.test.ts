@@ -5,6 +5,7 @@ import {
   addressableTargets,
   addressableTargetsFor,
   applyEffect,
+  applyGeneratorSell,
   ATTACK_STAT_DIRECTION,
   ATTACK_STATS,
   collectModifiers,
@@ -12,6 +13,7 @@ import {
   DEFAULT_MODE,
   enemyDebuffTargets,
   enemyDebuffTargetsFor,
+  getGeneratorRefundRate,
   getModeDefinition,
   hasEnemyDataAccess,
   HIGHLIGHT_FACTOR_TARGET,
@@ -83,6 +85,7 @@ describe('effect registry', () => {
       'enemyRefundModifier',
       'generatorCost',
       'generatorLimit',
+      'generatorRefund',
       'generatorUnlock',
       'highlightMultiplier',
       'highlightSurge',
@@ -94,6 +97,7 @@ describe('effect registry', () => {
       'panelUnlock',
       'partnerAutoClick',
       'relativeModifier',
+      'sellSurge',
       'shiftEnemyHighlight',
       'stealGenerator',
       'stealResource',
@@ -121,6 +125,7 @@ describe('effect registry', () => {
       'highlightSurge',
       'lowerTierBoost',
       'relativeModifier',
+      'sellSurge',
       'timeScaledModifier',
     ])
   })
@@ -1822,6 +1827,74 @@ describe('relativeModifier effect', () => {
     ).toEqual({ stage: 'additive', field: 'clickIncome', value: 20 })
   })
 
+  describe('sold-count sources', () => {
+    const sold = (source: string, mutate?: (s: PlayerState) => void): unknown =>
+      applyRel(
+        { type: 'relativeModifier', source, field: 'r1', stage: 'multiplicative', factor: 0.02 },
+        mutate,
+      )
+    const twoGenerators = (s: PlayerState): void => {
+      s.generatorSales = { g0: { sold: 3, refunded: 30 }, g3: { sold: 2, refunded: 900 } }
+    }
+
+    it('is inactive before anything is sold', () => {
+      expect(sold('sales:sold')).toBeNull()
+      expect(sold('sales:sold:g0')).toBeNull()
+    })
+
+    it('sales:sold counts copies across every generator', () => {
+      expect(sold('sales:sold', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 5 * 0.02,
+      })
+    })
+
+    it('sales:sold:<gen> counts only that generator', () => {
+      expect(sold('sales:sold:g3', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 2 * 0.02,
+      })
+      expect(sold('sales:sold:g1', twoGenerators)).toBeNull()
+    })
+
+    // g0–g2 are paid (and refund) in r1, g3 in r0.
+    it('sales:refunded:<res> sums only the generators paid in that resource', () => {
+      expect(sold('sales:refunded:r1', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 30 * 0.02,
+      })
+      expect(sold('sales:refunded:r0', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 900 * 0.02,
+      })
+    })
+
+    it('sales:refunded:<gen> reads one generator', () => {
+      expect(sold('sales:refunded:g3', twoGenerators)).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 900 * 0.02,
+      })
+      expect(sold('sales:refunded:g1', twoGenerators)).toBeNull()
+      expect(sold('sales:refunded:r0')).toBeNull()
+    })
+
+    it('follows real sells through applyGeneratorSell', () => {
+      expect(
+        sold('sales:sold:g0', (s) => {
+          s.generators.g0 = 4
+          const mode = getModeDefinition('test')
+          applyGeneratorSell(s, 'g0', mode)
+          applyGeneratorSell(s, 'g0', mode)
+        }),
+      ).toEqual({ stage: 'multiplicative', field: 'r1', value: 1 + 2 * 0.02 })
+    })
+  })
+
   it('feeds a stockpile-relative bonus through collectModifiers when owned', () => {
     const base = getModeDefinition('test')
     const customUpgrade: UpgradeDefinition = {
@@ -1898,6 +1971,68 @@ describe('relativeModifier mode validation', () => {
         }),
       )
     }).toThrow(/unknown source 'resource:r9'/u)
+  })
+
+  it('accepts a sold-count source and rejects one naming an unknown generator', () => {
+    const ref = (source: string): EffectRef => ({
+      type: 'relativeModifier',
+      source,
+      field: 'r0',
+      stage: 'multiplicative',
+      factor: 0.01,
+    })
+    expect(() => {
+      validateModeDefinition('test', withUpgrade(ref('sales:sold')))
+    }).not.toThrow()
+    expect(() => {
+      validateModeDefinition('test', withUpgrade(ref('sales:sold:g3')))
+    }).not.toThrow()
+    expect(() => {
+      validateModeDefinition('test', withUpgrade(ref('sales:sold:g99')))
+    }).toThrow(/unknown source 'sales:sold:g99'/u)
+  })
+
+  it('accepts refund sources and rejects an unknown suffix', () => {
+    const check = (source: string): void => {
+      validateModeDefinition(
+        'test',
+        withUpgrade({
+          type: 'relativeModifier',
+          source,
+          field: 'r0',
+          stage: 'multiplicative',
+          factor: 0.0001,
+        }),
+      )
+    }
+    expect(() => {
+      check('sales:refunded:r1')
+    }).not.toThrow()
+    expect(() => {
+      check('sales:refunded:g2')
+    }).not.toThrow()
+    expect(() => {
+      check('sales:refunded:r9')
+    }).toThrow(/unknown source 'sales:refunded:r9'/u)
+  })
+
+  it('rejects a generator id equal to a resource key', () => {
+    const base = getModeDefinition('test')
+    // A fresh generator, kept in every flavor so flavor validation doesn't trip first.
+    const def: ModeDefinition = {
+      ...base,
+      generators: [
+        ...base.generators,
+        { id: 'r1', cost: { r0: { baseCost: 1 } }, production: { resource: 'r0', rate: 1 } },
+      ],
+      flavors: base.flavors.map((f) => ({
+        ...f,
+        generators: [...f.generators, { id: 'r1', name: 'Shadow', icon: '?' }],
+      })),
+    }
+    expect(() => {
+      validateModeDefinition('test', def)
+    }).toThrow(/collides with a resource key/u)
   })
 
   it('throws on an unknown target field', () => {
@@ -2095,12 +2230,24 @@ describe('accessEnemyData mode validation', () => {
 // ─── addressable-field catalog (shared by apply, validator, editor) ───
 
 describe('addressable-field catalog', () => {
-  it('builds source keys from resource stockpiles plus peak CPS', () => {
-    expect(addressableSourcesFor(['r0', 'r1'])).toEqual([
+  it('builds source keys from resource stockpiles, peak CPS, and generator sales', () => {
+    expect(addressableSourcesFor(['r0', 'r1'], ['g0', 'g1'])).toEqual([
       { key: 'resource:r0', label: 'r0 (stockpile)' },
       { key: 'resource:r1', label: 'r1 (stockpile)' },
       { key: 'meta:peakCps', label: 'Peak CPS' },
+      { key: 'sales:sold', label: 'Generators sold (all)' },
+      { key: 'sales:sold:g0', label: 'g0 sold' },
+      { key: 'sales:sold:g1', label: 'g1 sold' },
+      { key: 'sales:refunded:r0', label: 'r0 refunded (all generators)' },
+      { key: 'sales:refunded:r1', label: 'r1 refunded (all generators)' },
+      { key: 'sales:refunded:g0', label: 'g0 refunded' },
+      { key: 'sales:refunded:g1', label: 'g1 refunded' },
     ])
+  })
+
+  it('omits the sales sources when a mode has no generators', () => {
+    const keys = addressableSourcesFor(['r0'], []).map((f) => f.key)
+    expect(keys.filter((k) => k.startsWith('sales:'))).toEqual([])
   })
 
   it('builds target keys from special fields, resource rates, and generators', () => {
@@ -2145,7 +2292,12 @@ describe('addressable-field catalog', () => {
 
   it('the mode-level helpers delegate to the primitive ones', () => {
     const mode = getModeDefinition('test')
-    expect(addressableSources(mode)).toEqual(addressableSourcesFor(mode.resources))
+    expect(addressableSources(mode)).toEqual(
+      addressableSourcesFor(
+        mode.resources,
+        mode.generators.map((g) => g.id),
+      ),
+    )
     expect(addressableTargets(mode)).toEqual(
       addressableTargetsFor(
         mode.resources,
@@ -2201,5 +2353,57 @@ describe('idler relativeModifier upgrades', () => {
     expect(
       collectModifiers(s, mode).some((m) => m.stage === 'multiplicative' && m.field === 'r0'),
     ).toBe(false)
+  })
+})
+
+// ─── idler tree wiring (the sell upgrades) ────────────────────────────
+
+describe('idler sell upgrades', () => {
+  const mode = getModeDefinition(DEFAULT_MODE)
+
+  /** A player owning `g0` and `g3` copies and the given sell upgrades. */
+  function seller(upgrades: Record<string, number>): PlayerState {
+    const s = createInitialState(mode)
+    s.upgrades = { ...s.upgrades, 'g1-g2': 1, 'g3-g4': 1, ...upgrades }
+    s.generators = { ...s.generators, g0: 5, g3: 5 }
+    return s
+  }
+
+  it('gs-refund raises the refund 10 points per level, to the tree cap', () => {
+    expect(getGeneratorRefundRate(seller({ 'gs-refund': 1 }), mode, 'g0')).toBeCloseTo(0.6)
+    expect(getGeneratorRefundRate(seller({ 'gs-refund': 3 }), mode, 'g3')).toBeCloseTo(0.8)
+  })
+
+  it('gs-surge adds +1 click income per sale for 10 s', () => {
+    const s = seller({ 'gs-refund': 1, 'gs-surge': 1 })
+    applyGeneratorSell(s, 'g0', mode)
+    applyGeneratorSell(s, 'g0', mode)
+    expect(collectModifiers(s, mode)).toContainEqual({
+      stage: 'additive',
+      field: 'clickIncome',
+      value: 2,
+    })
+  })
+
+  it('gs-reinvest gives +1% wood rate per 100 ale refunded', () => {
+    const s = seller({ 'gs-refund': 1, 'gs-reinvest': 1 })
+    s.generatorSales = { g0: { sold: 4, refunded: 2_500 } }
+    expect(collectModifiers(s, mode)).toContainEqual({
+      stage: 'multiplicative',
+      field: 'r0',
+      value: 1.25,
+    })
+  })
+
+  it('gs-flip gives +2% ale rate per Tavern sold', () => {
+    const s = seller({ 'gs-refund': 1, 'gs-flip': 1 })
+    applyGeneratorSell(s, 'g3', mode)
+    applyGeneratorSell(s, 'g3', mode)
+    applyGeneratorSell(s, 'g0', mode) // not a Tavern: ignored
+    expect(collectModifiers(s, mode)).toContainEqual({
+      stage: 'multiplicative',
+      field: 'r1',
+      value: 1.04,
+    })
   })
 })

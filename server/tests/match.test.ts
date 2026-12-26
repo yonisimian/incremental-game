@@ -642,8 +642,8 @@ describe('Match', () => {
         // Both sell their second copy in the same tick: their own income is
         // identical, so the gap between what each gained is the cut alone.
         const g0 = patched.generators.find((g) => g.id === 'g0')!
-        const full = getGeneratorSellRefund(g0, 2, 1)
-        const cut = getGeneratorSellRefund(g0, 2, 0.5)
+        const full = getGeneratorSellRefund(g0, 2, 0.5, 1)
+        const cut = getGeneratorSellRefund(g0, 2, 0.5, 0.5)
         expect(cut).toBeLessThan(full)
         const before1 = latestUpdate(ws1).player.resources.r1
         const before2 = latestUpdate(ws2).player.resources.r1

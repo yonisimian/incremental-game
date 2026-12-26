@@ -45,6 +45,7 @@ import {
   addGenerator,
   renameGenerator,
   removeGenerator,
+  generatorReferences,
   setGeneratorField,
   listAttacks,
   addAttack,
@@ -686,6 +687,22 @@ describe('resources', () => {
     expect(() => toModeDefinition(tree)).not.toThrow()
   })
 
+  it('renameResource rewrites a sales refund source, which blocks removal', () => {
+    const tree = testTree()
+    const ref = {
+      type: 'relativeModifier',
+      source: 'sales:refunded:r1',
+      field: 'r0',
+      stage: 'multiplicative',
+      factor: 0.0001,
+    }
+    tree.startingEffects = [...tree.startingEffects, ref]
+    expect(resourceReferences(tree, 'r1')).toContain('a relativeModifier source')
+    expect(renameResource(tree, 'r1', 'ale')).toBe(true)
+    expect(tree.startingEffects).toContainEqual({ ...ref, source: 'sales:refunded:ale' })
+    expect(() => toModeDefinition(tree)).not.toThrow()
+  })
+
   it('setInitialResource and setScoreResource update the tree', () => {
     const tree = testTree()
     const key = addResource(tree)
@@ -733,6 +750,37 @@ describe('generators', () => {
     const other = tree.generators[1]?.id
     expect(renameGenerator(tree, id, '')).toBe(false)
     if (other) expect(renameGenerator(tree, id, other)).toBe(false)
+  })
+
+  it('renameGenerator rejects an id equal to a resource key', () => {
+    const tree = testTree()
+    expect(renameGenerator(tree, tree.generators[0].id, tree.resources[0])).toBe(false)
+  })
+
+  it('renameGenerator rejects an aggregate-target sentinel', () => {
+    const tree = testTree()
+    expect(renameGenerator(tree, tree.generators[0].id, 'allGenerators')).toBe(false)
+    expect(renameGenerator(tree, tree.generators[0].id, 'allResources')).toBe(false)
+  })
+
+  it('renameGenerator rewrites sales sources, which block removal', () => {
+    const tree = testTree()
+    const id = tree.generators[0].id
+    const sold = {
+      type: 'relativeModifier',
+      source: `sales:sold:${id}`,
+      field: id,
+      stage: 'multiplicative',
+      factor: 0.01,
+    }
+    const refunded = { ...sold, source: `sales:refunded:${id}`, field: 'r0' }
+    tree.startingEffects = [...tree.startingEffects, sold, refunded]
+    expect(generatorReferences(tree, id)).toContain('a relativeModifier source')
+    expect(removeGenerator(tree, id).ok).toBe(false)
+    expect(renameGenerator(tree, id, 'gX')).toBe(true)
+    expect(tree.startingEffects).toContainEqual({ ...sold, source: 'sales:sold:gX', field: 'gX' })
+    expect(tree.startingEffects).toContainEqual({ ...refunded, source: 'sales:refunded:gX' })
+    expect(() => toModeDefinition(tree)).not.toThrow()
   })
 
   it('setGeneratorField patches mechanics in place', () => {

@@ -284,6 +284,14 @@ export const TreeFileSchema = z.strictObject({
   scoreResource: z.string(),
   clicksEnabled: z.boolean(),
   highlightEnabled: z.boolean(),
+  /**
+   * Generator sell refund: the base `rate` and the `max` that `generatorRefund`
+   * upgrades may raise it to (see `SellRefundSettings`). Optional in the file
+   * (absent = `GENERATOR_SELL_REFUND_RATE`, not raisable).
+   */
+  sellRefund: z
+    .strictObject({ rate: z.number().gt(0).lt(1), max: z.number().gt(0).lt(1) })
+    .optional(),
   initialResources: z.record(z.string(), z.number()),
   initialMeta: z.record(z.string(), z.unknown()),
   /**

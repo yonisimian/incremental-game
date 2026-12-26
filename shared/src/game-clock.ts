@@ -73,6 +73,58 @@ export function recordPurchaseTime(state: PlayerState, upgradeId: string, full: 
   state.meta[PURCHASE_TIMES_KEY] = all
 }
 
+/**
+ * `meta` key holding, per generator id, the game second of each recent sale,
+ * oldest first. Read by the sell surge (`sell-surge.ts`); written by
+ * `applyGeneratorSell` only in a mode that has one, and pruned on every write
+ * to what a surge can still count, so it stays a handful of numbers.
+ */
+export const SELL_TIMES_KEY = 'sellTimes'
+
+/**
+ * The game seconds of `generatorId`'s recent sales, oldest first — empty when
+ * none is recorded. Non-numeric entries are dropped, as in
+ * {@link readPurchaseTimes}.
+ */
+export function readSellTimes(
+  state: Readonly<PlayerState>,
+  generatorId: string,
+): readonly number[] {
+  const all = state.meta[SELL_TIMES_KEY]
+  if (typeof all !== 'object' || all === null) return []
+  const times = (all as Record<string, unknown>)[generatorId]
+  if (!Array.isArray(times)) return []
+  return times.filter((t): t is number => typeof t === 'number' && Number.isFinite(t))
+}
+
+/**
+ * Date a sale of `generatorId` at the current game second, then prune every
+ * generator's record: drop sales `keepSec` or more in the past, and keep at
+ * most the newest `keepCount` per generator (the newest close last, so they are
+ * the ones any window still counts). Builds a new record rather than mutating
+ * the old one, so a snapshot shared with it is never changed underneath.
+ */
+export function recordSellTime(
+  state: PlayerState,
+  generatorId: string,
+  keepSec: number,
+  keepCount: number,
+): void {
+  const now = readGameSec(state)
+  const raw = state.meta[SELL_TIMES_KEY]
+  const ids = new Set([
+    ...(typeof raw === 'object' && raw !== null ? Object.keys(raw) : []),
+    generatorId,
+  ])
+  const next: Record<string, number[]> = {}
+  for (const id of ids) {
+    const times = [...readSellTimes(state, id), ...(id === generatorId ? [now] : [])]
+    const kept = times.filter((t) => t > now - keepSec).slice(-keepCount)
+    if (kept.length > 0) next[id] = kept
+  }
+  state.meta[SELL_TIMES_KEY] = next
+}
+
 /** Duration units for {@link formatGameDuration}, largest first. */
 const DURATION_UNITS: readonly (readonly [suffix: string, sec: number])[] = [
   ['d', 86_400],

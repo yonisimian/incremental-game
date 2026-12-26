@@ -12,11 +12,14 @@ import {
   COUNTDOWN_SEC,
   ROUND_DURATION_SEC,
   computeRateBreakdown,
+  getGeneratorCost,
   getModeDefinition,
   registerMode,
   type PlayerState,
 } from '@game/shared'
 import type { GameState } from '../src/game.js'
+import { DISCOUNTED_COST_MARKER, INFLATED_COST_MARKER } from '../src/ui/helpers.js'
+import { formatNumber } from '../src/ui/format-number.js'
 
 const { doBuyGenerator } = vi.hoisted(() => ({ doBuyGenerator: vi.fn() }))
 vi.mock('../src/game.js', async (importOriginal) => ({
@@ -261,5 +264,55 @@ describe('generators panel — rebuilding the cards', () => {
 
     expect(buttonOf(el, G0.id, 'buy')).toBe(buy)
     expect(card()).not.toBeNull()
+  })
+})
+
+describe('generators panel — refund rate', () => {
+  /** Run `fn` with the panel-unlock upgrade also raising every refund by +20%. */
+  function withRefundRaise(fn: () => void): void {
+    registerMode('test', {
+      ...mode,
+      sellRefund: { rate: 0.5, max: 0.8 },
+      upgrades: mode.upgrades.map((u) =>
+        u.id === G0_UNLOCK
+          ? {
+              ...u,
+              effects: [
+                ...(u.effects ?? []),
+                { type: 'generatorRefund', generator: 'allGenerators', add: 0.2 },
+              ],
+            }
+          : u,
+      ),
+    })
+    try {
+      fn()
+    } finally {
+      registerMode('test', mode)
+    }
+  }
+
+  const sellText = (el: HTMLElement) =>
+    el.querySelector(`[data-generator="${G0.id}"] [data-action="sell"]`)!.textContent
+  /** The refund for the third copy at `rate`, cut by `cut`, as the sell credits it. */
+  const refundAt = (rate: number, cut = 1) =>
+    formatNumber(Math.floor(getGeneratorCost(G0, 2) * rate * cut))
+
+  it('quotes the raised refund, marked up', () => {
+    withRefundRaise(() => {
+      const el = render(makeState({ generators: { [G0.id]: 3 } }))
+      expect(sellText(el)).toContain(refundAt(0.7))
+      expect(sellText(el)).toContain(INFLATED_COST_MARKER)
+    })
+  })
+
+  it('marks an enemy cut down, and nets a cut against a raise', () => {
+    const cutOnly = render(makeState({ generators: { [G0.id]: 3 }, incomingRefundFactor: 0.5 }))
+    expect(sellText(cutOnly)).toContain(DISCOUNTED_COST_MARKER)
+    withRefundRaise(() => {
+      const both = render(makeState({ generators: { [G0.id]: 3 }, incomingRefundFactor: 0.5 }))
+      expect(sellText(both)).toContain(refundAt(0.7, 0.5))
+      expect(sellText(both)).toContain(DISCOUNTED_COST_MARKER) // 0.35 < 0.5
+    })
   })
 })

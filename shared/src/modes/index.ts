@@ -405,8 +405,18 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   if (def.highlightEnabled && !('highlight' in def.initialMeta))
     throw new Error(`[${id}] highlightEnabled is true but initialMeta has no 'highlight' key`)
 
+  // The sell refund must stay below a rebuy's price (see `SellRefundSettings`).
+  // The schema bounds a tree file; this covers a mode built in code too.
+  if (def.sellRefund) {
+    const { rate, max } = def.sellRefund
+    if (!(rate > 0 && rate <= max && max < 1))
+      throw new Error(
+        `[${id}] sellRefund needs 0 < rate ≤ max < 1 (has rate ${rate}, max ${max}): a refund at or above the price lets a sell and rebuy make money`,
+      )
+  }
+
   // Referential integrity for generator-targeting effects: `generatorCost`,
-  // `generatorUnlock` and `generatorLimit` all name a generator by id (the
+  // `generatorUnlock`, `generatorLimit`, `generatorRefund` and `sellSurge` all name a generator by id (the
   // generic effect schema only checks it's a string), so a typo would otherwise
   // be silently ignored at runtime. These are the effects that point at another
   // mechanic, so the check is targeted by type.
@@ -421,11 +431,27 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       if (
         ref.type !== 'generatorCost' &&
         ref.type !== 'generatorUnlock' &&
-        ref.type !== 'generatorLimit'
+        ref.type !== 'generatorLimit' &&
+        ref.type !== 'generatorRefund' &&
+        ref.type !== 'sellSurge'
       )
         continue
+      // A refund raise with no room under the cap would be bought and do
+      // nothing, the `generatorLimit` reasoning below.
+      if (
+        ref.type === 'generatorRefund' &&
+        (def.sellRefund?.max ?? 0) <= (def.sellRefund?.rate ?? 1)
+      )
+        throw new Error(
+          `[${id}] ${where} generatorRefund has no room to raise the refund: set the mode's sellRefund.max above its rate`,
+        )
       const target = ref.generator
       if (typeof target !== 'string') continue
+      if (
+        target === ALL_GENERATORS_FIELD &&
+        (ref.type === 'generatorRefund' || ref.type === 'sellSurge')
+      )
+        continue
       const gen = generatorsById.get(target)
       if (!gen)
         throw new Error(
@@ -462,6 +488,14 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] generator '${g.id}' has limit ${g.limit} — it must be a positive whole number of copies`,
       )
+  }
+
+  // A generator id equal to a resource key would make `sales:refunded:<x>`
+  // ambiguous (one resource's refunds, or one generator's), and the target
+  // catalog lists both as plain keys too.
+  for (const g of def.generators) {
+    if (def.resources.includes(g.id))
+      throw new Error(`[${id}] generator id '${g.id}' collides with a resource key; rename it`)
   }
 
   // A resource or generator id equal to an aggregate sentinel would be shadowed
@@ -723,7 +757,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       )
   }
   const checkBaseModifier = (where: string, ref: EffectRef): void => {
-    if (ref.type === 'baseModifier') checkProductionField(`${where} baseModifier`, ref.field)
+    if (ref.type === 'baseModifier' || ref.type === 'sellSurge')
+      checkProductionField(`${where} ${ref.type}`, ref.field)
   }
   for (const ref of def.effects ?? []) checkBaseModifier('mode-level', ref)
   for (const u of def.upgrades) {
@@ -2296,7 +2331,7 @@ export function grantUpgradeLevel(
 ): void {
   const def = mode.upgrades.find((u) => u.id === upgradeId)
   const touchesCost = def?.effects?.some((e) => e.type === 'generatorCost') ?? false
-  const before = touchesCost ? collectGeneratorCostFactors(state, mode, 'sell') : undefined
+  const before = touchesCost ? collectGeneratorCostFactors(state, mode, 'own') : undefined
   state.upgrades[upgradeId] = (state.upgrades[upgradeId] ?? 0) + 1
   if (before) anchorGeneratorCurves(state, mode, before)
 }

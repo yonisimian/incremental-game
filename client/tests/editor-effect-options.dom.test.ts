@@ -238,3 +238,39 @@ describe('effects editor — generatorLimit generator picker', () => {
     expect(section.querySelectorAll('.ed-hint:not(.ed-effect-preview)')).toHaveLength(1)
   })
 })
+
+describe('effects editor — generator picker with "allGenerators"', () => {
+  // `generatorRefund`'s `generator` is required: a generator id, or
+  // `'allGenerators'` for every generator, offered first as "All generators".
+  it('offers All generators first, as a required field, and saves "allGenerators"', () => {
+    const {
+      attackSelect: generatorSelect,
+      saved,
+      labels,
+    } = mount(testTree(), {
+      type: 'generatorRefund',
+      generator: 'g0',
+      add: 0.1,
+    })
+    const select = generatorSelect()
+    expect(labels()[0]).toBe('generator')
+    expect(select.options[0].value).toBe('allGenerators')
+    expect(select.options[0].textContent).toBe('All generators')
+    expect(select.value).toBe('g0')
+
+    select.value = 'allGenerators'
+    select.dispatchEvent(new Event('change'))
+    expect(saved()).toEqual({ type: 'generatorRefund', generator: 'allGenerators', add: 0.1 })
+  })
+
+  it('offers no "allGenerators" where an effect needs one generator', () => {
+    const { attackSelect: generatorSelect } = mount(testTree(), {
+      type: 'generatorCost',
+      generator: 'g0',
+      costFactor: 0.9,
+    })
+    const values = [...generatorSelect().options].map((o) => o.value)
+    expect(values).not.toContain('allGenerators')
+    expect(values).not.toContain('')
+  })
+})

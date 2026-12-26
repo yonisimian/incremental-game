@@ -13,8 +13,8 @@ import {
   collectGeneratorCostFactors,
   applyGeneratorCostFactors,
   resolveGeneratorDef,
-  getGeneratorSalesTotals,
 } from '../src/generators.js'
+import { getGeneratorSalesTotals } from '../src/generator-sales.js'
 import type { GeneratorDefinition, PlayerState, UpgradeDefinition } from '../src/types.js'
 import { MAX_RESOURCE } from '../src/game-config.js'
 import { scaledCost } from '../src/cost.js'
@@ -279,13 +279,13 @@ describe('applyGeneratorPurchase', () => {
 describe('getGeneratorSellRefund', () => {
   it('returns 0 when no generator is owned', () => {
     const def = makeDef({ baseCost: 10, costScaling: 2 })
-    expect(getGeneratorSellRefund(def, 0, 1)).toBe(0)
+    expect(getGeneratorSellRefund(def, 0, 0.5, 1)).toBe(0)
   })
 
   it('returns 50% of the copy being sold, floored', () => {
     const def = makeDef({ baseCost: 10, costScaling: 2 })
-    expect(getGeneratorSellRefund(def, 1, 1)).toBe(5) // sell first copy at cost 10
-    expect(getGeneratorSellRefund(def, 2, 1)).toBe(10) // sell second copy at cost 20
+    expect(getGeneratorSellRefund(def, 1, 0.5, 1)).toBe(5) // sell first copy at cost 10
+    expect(getGeneratorSellRefund(def, 2, 0.5, 1)).toBe(10) // sell second copy at cost 20
   })
 })
 
@@ -595,7 +595,7 @@ describe('forward-only cost scaling', () => {
 
   /** Unfloored own price of copy `n` (no stamped factors). */
   function price(def: GeneratorDefinition, state: PlayerState, mode: ModeDefinition, n: number) {
-    return scaledCost(entry(resolveGeneratorDef(def, state, mode, 'sell')), n)
+    return scaledCost(entry(resolveGeneratorDef(def, state, mode, 'own')), n)
   }
 
   it('is identical to today when bought with no copies owned', () => {

@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { bonusModifier } from '../../modifiers/pipeline.js'
 import { MODIFIER_STAGES, type Modifier } from '../../modifiers/types.js'
+import type { ModeDefinition } from '../../modes/types.js'
 import type { PlayerState } from '../../types.js'
 import type { EffectDef } from '../types.js'
 import { readSourceValue } from '../addressable.js'
@@ -15,9 +16,10 @@ import { readSourceValue } from '../addressable.js'
  * or "+1% rate per 1000 of a resource held".)
  *
  * `source` is a namespaced key (`resource:r0` = a stockpile, `meta:peakCps` =
- * live peak CPS). `field` is a `Modifier` target (`clickIncome`, a resource rate,
- * or a generator). `factor` defaults to
- * `1`. `validateModeDefinition` rejects an unknown `source`/`field` at boot.
+ * live peak CPS, `sales:sold:g0` / `sales:refunded:r1` = this round's sales).
+ * `field` is a `Modifier` target (`clickIncome`, a resource rate, or a
+ * generator). `factor` defaults to `1`. `validateModeDefinition` rejects an
+ * unknown `source`/`field` at boot.
  *
  * Because it returns a raw {@link Modifier} (not a `baseModifier` output), the
  * value is applied verbatim — it does *not* compound with the owning upgrade's
@@ -47,8 +49,12 @@ export type RelativeModifierParams = z.infer<typeof schema>
  * unrecognized — which also keeps a 0 source from neutralizing a multiplicative
  * target.
  */
-function apply(p: RelativeModifierParams, state: Readonly<PlayerState>): Modifier | null {
-  const v = readSourceValue(p.source, state)
+function apply(
+  p: RelativeModifierParams,
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): Modifier | null {
+  const v = readSourceValue(p.source, state, mode)
   if (v === null || v <= 0) return null
   const factor = p.factor ?? 1
   return bonusModifier(p.stage, p.field, v * factor)

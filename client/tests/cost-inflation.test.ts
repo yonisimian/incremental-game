@@ -167,7 +167,7 @@ describe('generator card', () => {
   const g0 = modeDef.generators[0]
   const costIcon = getResourceIcon(flavor, generatorCostCurrency(g0))
   const basePrice = getGeneratorCost(g0, 0)
-  const baseRefund = getGeneratorSellRefund(g0, 1, 1)
+  const baseRefund = getGeneratorSellRefund(g0, 1, 0.5, 1)
 
   /** The upgrade whose `generatorUnlock` effect gates `g0`. */
   const unlockId = modeDef.upgrades.find((u) =>
@@ -204,12 +204,12 @@ describe('generator card', () => {
     expect(html).toContain(`+${costIcon}${formatNumber(baseRefund)}`)
   })
 
-  it('quotes a pact-discounted buy price, marked down, while refunding the authored one', () => {
+  it('quotes a pact-discounted buy price, marked down, and refunds off the discounted one', () => {
     const html = renderWithG0(undefined, MIRRORED)
     expect(html).toContain(`Buy 1 — ${costIcon}${formatNumber(basePrice * 0.5)}`)
     expect(html).toContain(DISCOUNTED_COST_MARKER)
     expect(html).not.toContain(INFLATED_COST_MARKER)
-    expect(html).toContain(`+${costIcon}${formatNumber(baseRefund)}`)
+    expect(html).toContain(`+${costIcon}${formatNumber(baseRefund * 0.5)}`)
   })
 
   // Growth-only inflation can't move the first copy's price (`base · r⁰`), so
