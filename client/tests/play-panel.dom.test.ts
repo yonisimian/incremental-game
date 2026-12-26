@@ -6,8 +6,8 @@
 // becomes 🪔 Charge once the lantern is unlocked) with the lantern meter under
 // it. DOM tier because the order and the row are about the rendered panel.
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getModeDefinition } from '@game/shared'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getModeDefinition, registerMode } from '@game/shared'
 import type { Modifier } from '@game/shared'
 import type { GameState } from '../src/game.js'
 import type { Panel } from '../src/ui/panels.js'
@@ -278,5 +278,73 @@ describe('highlight surge', () => {
     update(flareState(70))
     expect(line().hidden).toBe(true)
     expect(mults()).toEqual(['×2'])
+  })
+})
+
+describe('sell surge', () => {
+  const idler = getModeDefinition('idler')
+
+  /** The click unlock also carries a +1 click per sale surge (10 s, 3 stacks), for the test. */
+  beforeAll(() => {
+    registerMode('idler', {
+      ...idler,
+      upgrades: idler.upgrades.map((u) =>
+        u.id === CLICK
+          ? {
+              ...u,
+              effects: [
+                ...(u.effects ?? []),
+                {
+                  type: 'sellSurge',
+                  field: 'clickIncome',
+                  stage: 'additive',
+                  perSold: 1,
+                  durationSec: 10,
+                  maxStacks: 3,
+                },
+              ],
+            }
+          : u,
+      ),
+    })
+  })
+
+  afterAll(() => {
+    registerMode('idler', idler)
+  })
+
+  /** Sales of g1 at the given game seconds, seen at `gameSec`. */
+  function soldState(gameSec: number, sales: number[]): GameState {
+    const state = makeState([CLICK])
+    state.player.meta = { highlight: 'r0', gameSec, sellTimes: { g1: sales } }
+    return { ...state, matchId: 'play-panel-sell-surge', timeLeft: 100 }
+  }
+
+  const slot = (): HTMLElement => document.getElementById('play-sell-surge-slot')!
+
+  it('is empty before any sale', () => {
+    render(soldState(5, []))
+    expect(slot().childElementCount).toBe(0)
+  })
+
+  it('shows the stacked bonus and the time to the next drop', () => {
+    render(soldState(5, [2, 4]))
+    expect(slot().textContent).toBe('💸 +2 👆 · 7.0s')
+    expect(slot().querySelector<HTMLElement>('[data-until]')!.dataset.until).toBe('12')
+  })
+
+  it('steps down as windows close, then empties', () => {
+    render(soldState(5, [2, 4]))
+    update(soldState(12.5, [2, 4]))
+    expect(slot().textContent).toBe('💸 +1 👆 · 1.5s')
+    update(soldState(14, [2, 4]))
+    expect(slot().childElementCount).toBe(0)
+  })
+
+  it('keeps the countdown element across snapshots of the same stacks', () => {
+    render(soldState(5, [2, 4]))
+    const countdown = slot().querySelector('[data-until]')
+    update(soldState(5.5, [2, 4]))
+    expect(slot().querySelector('[data-until]')).toBe(countdown)
   })
 })

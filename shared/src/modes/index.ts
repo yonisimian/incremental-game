@@ -416,7 +416,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   // Referential integrity for generator-targeting effects: `generatorCost`,
-  // `generatorUnlock`, `generatorLimit` and `generatorRefund` all name a generator by id (the
+  // `generatorUnlock`, `generatorLimit`, `generatorRefund` and `sellSurge` all name a generator by id (the
   // generic effect schema only checks it's a string), so a typo would otherwise
   // be silently ignored at runtime. These are the effects that point at another
   // mechanic, so the check is targeted by type.
@@ -432,7 +432,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         ref.type !== 'generatorCost' &&
         ref.type !== 'generatorUnlock' &&
         ref.type !== 'generatorLimit' &&
-        ref.type !== 'generatorRefund'
+        ref.type !== 'generatorRefund' &&
+        ref.type !== 'sellSurge'
       )
         continue
       // A refund raise with no room under the cap would be bought and do
@@ -751,7 +752,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       )
   }
   const checkBaseModifier = (where: string, ref: EffectRef): void => {
-    if (ref.type === 'baseModifier') checkProductionField(`${where} baseModifier`, ref.field)
+    if (ref.type === 'baseModifier' || ref.type === 'sellSurge')
+      checkProductionField(`${where} ${ref.type}`, ref.field)
   }
   for (const ref of def.effects ?? []) checkBaseModifier('mode-level', ref)
   for (const u of def.upgrades) {

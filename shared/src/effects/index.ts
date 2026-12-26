@@ -27,6 +27,7 @@ import { partnerAutoClick } from './seed/partner-auto-click.js'
 import { panelUnlock } from './seed/panel-unlock.js'
 import { generatorRefund } from './seed/generator-refund.js'
 import { relativeModifier } from './seed/relative-modifier.js'
+import { sellSurge } from './seed/sell-surge.js'
 import { shiftEnemyHighlight } from './seed/shift-enemy-highlight.js'
 import { stealGenerator } from './seed/steal-generator.js'
 import { stealResource } from './seed/steal-resource.js'
@@ -48,6 +49,7 @@ registerEffect('balancedGenerators', balancedGenerators)
 registerEffect('generatorCost', generatorCost)
 registerEffect('generatorLimit', generatorLimit)
 registerEffect('generatorRefund', generatorRefund)
+registerEffect('sellSurge', sellSurge)
 registerEffect('upgradeCost', upgradeCost)
 registerEffect('batteryStat', batteryStat)
 registerEffect('batteryBand', batteryBand)
@@ -174,6 +176,7 @@ export type { EnemyCostModifierParams } from './seed/enemy-cost-modifier.js'
 export type { EnemyPurchaseLockParams } from './seed/enemy-purchase-lock.js'
 export type { EnemyRefundModifierParams } from './seed/enemy-refund-modifier.js'
 export type { GeneratorRefundParams } from './seed/generator-refund.js'
+export type { SellSurgeParams } from './seed/sell-surge.js'
 export type { MirrorCostModifierParams } from './seed/mirror-cost-modifier.js'
 export type { MirrorStatModifierParams } from './seed/mirror-stat-modifier.js'
 export type { StealResourceParams } from './seed/steal-resource.js'

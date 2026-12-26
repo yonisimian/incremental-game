@@ -205,7 +205,8 @@ export function effectFieldOptions(
   if (
     (effectType === 'generatorCost' ||
       effectType === 'generatorUnlock' ||
-      effectType === 'generatorRefund') &&
+      effectType === 'generatorRefund' ||
+      effectType === 'sellSurge') &&
     fieldKey === 'generator'
   ) {
     return tree.generators.map((g) => g.id)
@@ -256,7 +257,9 @@ export function effectFieldOptions(
   // the boot-time validator enforces: each resource's global rate (`rK`) and
   // isolated base producer (`bK`), each generator, plus the `clickIncome` special.
   if (
-    (effectType === 'baseModifier' || effectType === 'timeScaledModifier') &&
+    (effectType === 'baseModifier' ||
+      effectType === 'timeScaledModifier' ||
+      effectType === 'sellSurge') &&
     fieldKey === 'field'
   ) {
     return addressableTargetsFor(
@@ -695,6 +698,7 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
       'generatorUnlock',
       'generatorLimit',
       'generatorRefund',
+      'sellSurge',
       'lowerTierBoost',
       'dominantGenerator',
       'balancedGenerators',

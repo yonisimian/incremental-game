@@ -245,8 +245,15 @@ describe('effect hosts', () => {
     // The upgrade-only effects: raising a limit on the mode would just be a
     // different authored `purchaseLimit` or `limit`, and raising the refund a
     // different `sellRefund.rate`. A surge's clock is the upgrade carrying it,
-    // which a mode-level ref doesn't have.
-    const upgradeOnly = ['upgradeLimit', 'generatorLimit', 'generatorRefund', 'highlightSurge']
+    // which a mode-level ref doesn't have. A sell surge is a reward for an
+    // upgrade or perk choice, not a rule every player starts with.
+    const upgradeOnly = [
+      'upgradeLimit',
+      'generatorLimit',
+      'generatorRefund',
+      'highlightSurge',
+      'sellSurge',
+    ]
     expect(upgrade.filter((t) => !upgradeOnly.includes(t))).toEqual(typesFor('mode'))
     for (const t of upgradeOnly) expect(upgrade).toContain(t)
     expect(upgrade).toContain('baseModifier')

@@ -17,6 +17,8 @@ import {
 import { generatorGate, isGranted } from './unlock-gates.js'
 import { raisedLimit } from './limit-raises.js'
 import { GENERATOR_SELL_REFUND_RATE } from './game-config.js'
+import { recordSellTime } from './game-clock.js'
+import { sellTimesRetention } from './sell-surge.js'
 
 /** The single currency a generator is paid in (generators are single-currency). */
 export function generatorCostCurrency(def: GeneratorDefinition): string {
@@ -260,8 +262,9 @@ export function canSellGenerator(state: Readonly<PlayerState>, def: GeneratorDef
 }
 
 /**
- * Decrement the owned count, credit the refund and count the sale in
- * `state.generatorSales`. Mirrors `applyGeneratorPurchase`: resolves cost
+ * Decrement the owned count, credit the refund, count the sale in
+ * `state.generatorSales` and, in a mode with a sell surge, date it in
+ * `meta.sellTimes`. Mirrors `applyGeneratorPurchase`: resolves cost
  * factors itself and credits `state.resources` only — never `state.score`.
  * Resolves at `'sell'` so the refund ignores enemy inflation, refunds at the
  * player's own {@link getGeneratorRefundRate}, and applies the enemy's refund
@@ -287,6 +290,8 @@ export function applyGeneratorSell(
   state.resources[currency] = (state.resources[currency] ?? 0) + refund
   state.generators[def.id] = owned - 1
   recordGeneratorSale(state, def.id, refund)
+  const retention = sellTimesRetention(mode)
+  if (retention) recordSellTime(state, def.id, retention.keepSec, retention.keepCount)
 }
 
 /** Count one sold copy of `generatorId` and its refund in `state.generatorSales`. */

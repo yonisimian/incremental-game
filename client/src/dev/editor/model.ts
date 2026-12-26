@@ -731,7 +731,12 @@ function entityKeyReference(ref: EffectRefMut, scope: CostScope, id: string): st
  * each call site.
  */
 function targetsProductionField(ref: EffectRefMut, field: string): boolean {
-  return (ref.type === 'baseModifier' || ref.type === 'timeScaledModifier') && ref.field === field
+  return (
+    (ref.type === 'baseModifier' ||
+      ref.type === 'timeScaledModifier' ||
+      ref.type === 'sellSurge') &&
+    ref.field === field
+  )
 }
 
 /** The `highlight` meta value (a resource key) if set, else `undefined`. */
@@ -1030,6 +1035,7 @@ const GENERATOR_PARAM_EFFECTS: ReadonlySet<string> = new Set([
   'generatorUnlock',
   'generatorLimit',
   'generatorRefund',
+  'sellSurge',
   'stealGenerator',
 ])
 

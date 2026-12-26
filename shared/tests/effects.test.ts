@@ -95,6 +95,7 @@ describe('effect registry', () => {
       'panelUnlock',
       'partnerAutoClick',
       'relativeModifier',
+      'sellSurge',
       'shiftEnemyHighlight',
       'stealGenerator',
       'stealResource',
@@ -122,6 +123,7 @@ describe('effect registry', () => {
       'highlightSurge',
       'lowerTierBoost',
       'relativeModifier',
+      'sellSurge',
       'timeScaledModifier',
     ])
   })
