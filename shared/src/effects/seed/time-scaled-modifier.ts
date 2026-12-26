@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { bonusModifier } from '../../modifiers/pipeline.js'
 import { MODIFIER_STAGES, type Modifier } from '../../modifiers/types.js'
 import { timeBonusFraction } from '../../time-bonus.js'
 import type { PlayerState } from '../../types.js'
@@ -57,7 +58,7 @@ function apply(
   const fraction = timeBonusFraction(state, mode, p.clock, p.perMinute)
   if (fraction === null || fraction <= 0) return null
   const bonus = p.maxFactor === undefined ? fraction : Math.min(fraction, p.maxFactor - 1)
-  return { stage: p.stage, field: p.field, value: p.stage === 'multiplicative' ? 1 + bonus : bonus }
+  return bonusModifier(p.stage, p.field, bonus)
 }
 
 export const timeScaledModifier: EffectDef<TimeScaledModifierParams> = {

@@ -33,6 +33,14 @@ export function accumulate(layer: LayerAccumulator, stage: ModifierStage, value:
 }
 
 /**
+ * A positive `bonus` as a modifier at `stage`: `1 + bonus` for `multiplicative`,
+ * the bonus itself for `additive` and `increased`.
+ */
+export function bonusModifier(stage: ModifierStage, field: string, bonus: number): Modifier {
+  return { stage, field, value: stage === 'multiplicative' ? 1 + bonus : bonus }
+}
+
+/**
  * The factor a layer scales its additive total by: its summed `increased`
  * bucket times its multipliers, `(1 + inc) · mult`. The bucket is floored at 0
  * so a net-negative `increased` total zeros the layer rather than flipping it

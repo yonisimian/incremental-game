@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { bonusModifier } from '../../modifiers/pipeline.js'
 import { MODIFIER_STAGES, type Modifier } from '../../modifiers/types.js'
 import type { PlayerState } from '../../types.js'
 import type { EffectDef } from '../types.js'
@@ -50,8 +51,7 @@ function apply(p: RelativeModifierParams, state: Readonly<PlayerState>): Modifie
   const v = readSourceValue(p.source, state)
   if (v === null || v <= 0) return null
   const factor = p.factor ?? 1
-  const value = p.stage === 'multiplicative' ? 1 + v * factor : v * factor
-  return { stage: p.stage, field: p.field, value }
+  return bonusModifier(p.stage, p.field, v * factor)
 }
 
 export const relativeModifier: EffectDef<RelativeModifierParams> = { schema, apply, dynamic: true }

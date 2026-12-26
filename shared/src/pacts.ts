@@ -14,6 +14,7 @@ import { readEnemyStat } from './effects/enemy-stats.js'
 import type { PartnerSnapshot } from './effects/enemy-stats.js'
 import { applyEffect, isPartnerDirectedEffect, normalizeEffectOutputs } from './effects/registry.js'
 import type { MirrorCostOutput, MirrorModifierOutput } from './effects/types.js'
+import { bonusModifier } from './modifiers/pipeline.js'
 import type { Modifier } from './modifiers/types.js'
 import { readGameSec } from './game-clock.js'
 import { isPactUnlocked, unlockedPacts } from './modes/index.js'
@@ -252,11 +253,7 @@ function resolveMirroredModifier(
   const raw = out.perUnit * stat
   const bonus = out.cap === undefined ? raw : Math.min(raw, out.cap)
   if (!(bonus > 0)) return null
-  return {
-    stage: out.stage,
-    field: out.field,
-    value: out.stage === 'multiplicative' ? 1 + bonus : bonus,
-  }
+  return bonusModifier(out.stage, out.field, bonus)
 }
 
 /**
