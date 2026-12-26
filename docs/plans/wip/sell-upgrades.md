@@ -1,6 +1,6 @@
 # Sell upgrades
 
-## Status: In progress · `feat/sell-upgrades` · no PR yet
+## Status: In progress · `feat/sell-upgrades` · no PR yet · parts 1–4 built; idler content, a churn strategy and the bot remain (see Remaining)
 
 ---
 
@@ -122,12 +122,12 @@ Additive: `perSold × n`. Multiplicative: `1 + perSold × n`, the same rule as `
 Sells have no timestamps today (`generatorSales` is just `{sold, refunded}`). Following the Flare approach (`highlight-surge.ts`, a pure function of history plus `meta.gameSec`), `applyGeneratorSell` records each sale's game second in `meta.sellTimes: Record<genId, number[]>`, through a reader and writer pair next to `readPurchaseTimes` in [game-clock.ts](../../../shared/src/game-clock.ts).
 
 - In `meta`, so it rides the existing state broadcast with no wire change, and the opponent view (a whitelist) does not see it.
-- Pruned on each write to the mode's longest `sellSurge` window (cached per mode in a WeakMap), so it holds only the times still counted. A mode with no `sellSurge` keeps nothing.
+- Pruned on each write to the mode's longest `sellSurge` window and to its largest `maxStacks` per generator (`sellTimesRetention`, cached per mode in a WeakMap), so it holds only the times still counted. A mode with no `sellSurge` keeps nothing.
 - The server, the client's prediction and reconcile replay, and the simulator all go through `applyGeneratorSell`, so they record the same sales.
 
 ### UI
 
-A countdown line like Flare's in the Play panel, e.g. `💸 Sell surge +3 · 7.2s`, showing the stack count and time until the oldest open window closes. Driven by an `activeSellSurges(state, mode)` helper (the `activeHighlightSurges` equivalent).
+A countdown line like Flare's in its own Play panel slot under the highlight row, e.g. `💸 +2 👆 · 7.0s` (the bonus at the current stacks, then the time until the oldest open window closes). Driven by an `activeSellSurges(state, mode)` helper (the `activeHighlightSurges` equivalent).
 
 ### Tests
 
@@ -158,8 +158,15 @@ The new upgrades go into [idler.json](../../../shared/trees/idler.json) through 
 - **New state:** `meta.sellTimes` (part 2 only). Justified: a timed bonus needs event times, and `generatorSales` keeps none. Pruned, so bounded by `maxStacks`.
 - **New effects:** `generatorRefund`, `sellSurge`. Parts 3 and 4 add no effect, only catalog keys.
 - **New tree field:** `sellRefund` (optional).
+- **New boot check:** a generator id may not equal a resource key, so `sales:refunded:<x>` is never ambiguous. The editor refuses such a rename.
 - **Signature changes:** `readSourceValue` gains `mode`; `addressableSourcesFor` gains generator ids; `getGeneratorSellRefund` gains `rate`. All internal, few call sites.
 - Not doing: a generic "event timeline" for every action kind, a refund-rate source for `relativeModifier`, sell bonuses that pay in score (a refund never touches score; that invariant from [sell generators](../done/26-sell-generators.md) stands).
+
+## Remaining
+
+- **Idler content.** No upgrade in [idler.json](../../../shared/trees/idler.json) uses the new effects or sources yet. Placing and pricing them is the balance pass (starting points under Content).
+- **Churn strategy.** The simulator already runs `sell_generator` actions, so a churn queue is authored in the Queue Simulation tab once the content exists to measure.
+- **Bot.** Not done: the bot has no way to judge when a sale is worth it, and the upgrades aren't in the tree for it to buy. A naive rule (sell while a surge is held) would lose it money.
 
 ## Decisions
 
