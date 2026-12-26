@@ -361,8 +361,8 @@ describe('data panel — generator breakdown', () => {
   })
 
   it('shows a generator’s summed increased bonus', () => {
-    const modeDef = getModeDefinition('idler')
-    registerMode('idler', {
+    const modeDef = getModeDefinition('test')
+    registerMode('test', {
       ...modeDef,
       effects: [
         ...(modeDef.effects ?? []),
@@ -373,7 +373,7 @@ describe('data panel — generator breakdown', () => {
       const text = detail(render(withUpgrades({}, 0, { generators: { g1: 2 } })))
       expect(text).toContain('inc +30%')
     } finally {
-      registerMode('idler', modeDef)
+      registerMode('test', modeDef)
     }
   })
 })

@@ -313,7 +313,7 @@ describe('collectModifiers effect wiring', () => {
   })
 
   it('rejects a non-positive increased baseModifier but accepts a positive fraction', () => {
-    const base = getModeDefinition('idler')
+    const base = getModeDefinition('test')
     for (const value of [0, -0.1]) {
       expect(() =>
         applyEffect(
@@ -580,7 +580,7 @@ describe('enemyProductionModifier params', () => {
 
 describe('enemyProductionModifier stages', () => {
   it('rejects an increased debuff — debuffs are a flat drain or a factor', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     expect(() =>
       applyEffect(
         { type: 'enemyProductionModifier', stage: 'increased', field: 'r0', value: -0.1 },
