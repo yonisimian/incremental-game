@@ -1,6 +1,6 @@
 # `increased` modifier stage: percent bonuses that add up within a target
 
-## Status: WIP · `feat/increased-modifier-stage` · [#242](https://github.com/yonisimian/incremental-game/pull/242)
+## Status: Done · 2026-12-26 · `feat/increased-modifier-stage` · [#242](https://github.com/yonisimian/incremental-game/pull/242) · moving the tree's other per-level ×-bonuses to `increased` is left to a balance pass
 
 Grows from the board card _Pipeline v2 add categories_ (deleted in this branch).
 
@@ -47,8 +47,8 @@ The highlight factor stays multiplicative-only, as boot validation already enfor
 | `modifiers/pipeline.ts` | `computeIncome` routes `increased` to `layer.inc += value`. `finalizeRate` and `computeClickIncome` use the formula above. Add a `layerFactor` helper (`(1 + inc floored) × mult`) so the three call sites agree. |
 | `modifiers/value-guard.ts` | `isMeaningfulModifierValue` and `constraintPhrase`: an `increased` bonus must be `> 0`. `scaleDebuffValue` keeps taking only debuff stages. |
 | `modes/index.ts` | The per-generator `GeneratorAccumulator` is replaced by the pipeline's `LayerAccumulator`, filled by the same exported `accumulate` and read by `layerFactor`, so generators and resource layers share one stacking rule. `routeBaseModifier` compounds `increased` linearly. `GeneratorOutput` exposes `increased` and folds it into `effective`. `debuffedHighlightFactor` now treats only `multiplicative` as a factor. `getHighlightMultiplier` is unchanged: it only reads `multiplicative` outputs, and `highlightMultiplier` always emits that stage. |
-| `effects/seed/time-scaled-modifier.ts`, `relative-modifier.ts` | Flip the ternary to `stage === 'multiplicative' ? 1 + bonus : bonus`, so `increased` gets the bare fraction, as `additive` does. |
-| `pacts.ts` (`resolveMirroredModifier`) | Same flip. |
+| `effects/seed/time-scaled-modifier.ts`, `relative-modifier.ts` | Build the modifier with a new `bonusModifier` helper in `pipeline.ts` (`1 + bonus` for `multiplicative`, the bare bonus otherwise), so `increased` gets the bare fraction, as `additive` does. |
+| `pacts.ts` (`resolveMirroredModifier`) | Same helper. |
 | `effects/seed/enemy-production-modifier.ts` | Use `DEBUFF_STAGES`. |
 | `match-log.ts` | Unchanged: `MODIFIER_STAGES` is a superset of what it logs. |
 
