@@ -418,6 +418,32 @@
           "clicksPerSec": 3
         }
       ]
+    },
+    {
+      "id": "harvest-festival",
+      "kind": "active",
+      "mutual": true,
+      "activationCost": {
+        "r0": {
+          "baseCost": 1500
+        }
+      },
+      "durationSec": 1,
+      "cooldownSec": 90,
+      "effects": [
+        {
+          "type": "pactProductionModifier",
+          "stage": "multiplicative",
+          "field": "r0",
+          "value": 100
+        },
+        {
+          "type": "pactProductionModifier",
+          "stage": "multiplicative",
+          "field": "r1",
+          "value": 100
+        }
+      ]
     }
   ],
   "perks": [
@@ -1050,6 +1076,12 @@
           "name": "Drum Accord",
           "icon": "🥁",
           "description": "Unlock the Drum Accord pact."
+        },
+        {
+          "id": "pact-harvest-festival",
+          "name": "Harvest Festival",
+          "icon": "🎉",
+          "description": "Unlock the Harvest Festival pact."
         }
       ],
       "generators": [
@@ -1196,6 +1228,12 @@
           "name": "Drum Accord",
           "icon": "🥁",
           "description": "5s after signing, your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
+        },
+        {
+          "id": "harvest-festival",
+          "name": "Harvest Festival",
+          "icon": "🎉",
+          "description": "Both sides produce ×100 for 1s: a hundred seconds of output at once. Whoever produces more gains more, so sign it when you out-produce the enemy."
         }
       ],
       "categories": [
@@ -3192,6 +3230,32 @@
               ],
               "offset": {
                 "x": 48,
+                "y": 288
+              }
+            },
+            {
+              "id": "pact-harvest-festival",
+              "cost": {
+                "r0": {
+                  "baseCost": 4000
+                },
+                "r1": {
+                  "baseCost": 500
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "ir-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockPact",
+                  "pact": "harvest-festival"
+                }
+              ],
+              "offset": {
+                "x": -48,
                 "y": 288
               }
             }

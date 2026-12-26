@@ -483,6 +483,10 @@ export function isValidPactActivation(
  * the window's end being known now — stamp its cooldown to lift `cooldownSec`
  * after that. Mutates `state`; callers validate first
  * (`isValidPactActivation`). Never touches `score`.
+ *
+ * The window is paid in whole income ticks, judged on the signer's clock for
+ * both players: a `durationSec` that is a whole number of ticks pays exactly
+ * that many to each side; any other rounds to a neighbouring whole tick.
  */
 export function applyPactActivation(
   state: PlayerState,

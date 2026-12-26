@@ -8,6 +8,9 @@ import {
   activePactExpiresAtSec,
   applyGeneratorPurchase,
   applyPactActivation,
+  collectModifiers,
+  computeClickIncome,
+  computePassiveRates,
   applyPurchase,
   collectEnemyCostFactors,
   collectGeneratorCostFactors,
@@ -50,6 +53,7 @@ import type {
   AttackDefinition,
   GeneratorDefinition,
   ModeDefinition,
+  Modifier,
   PactDefinition,
   PartnerSnapshot,
   PlayerState,
@@ -1178,7 +1182,10 @@ describe('the idler’s authored pacts', () => {
       ],
     })
     for (const p of idler.pacts) expect(p.effects?.length ?? 0).toBeGreaterThan(0)
-    expect(idler.pacts.filter((p) => p.kind === 'active').map((p) => p.id)).toEqual(['drum-accord'])
+    expect(idler.pacts.filter((p) => p.kind === 'active').map((p) => p.id)).toEqual([
+      'drum-accord',
+      'harvest-festival',
+    ])
     expect(pact('p1').mutual).toBe(true)
   })
 
@@ -1209,6 +1216,71 @@ describe('the idler’s authored pacts', () => {
       u.effects?.some((e) => e.type === 'unlockPact' && e.pact === 'drum-accord'),
     )!
     expect(node.prerequisites).toEqual({ type: 'upgrade', id: 'ir-unlock' })
+  })
+
+  describe('Harvest Festival', () => {
+    const FESTIVAL = 'harvest-festival'
+    const boost: Modifier[] = [
+      { stage: 'multiplicative', field: 'r0', value: 100 },
+      { stage: 'multiplicative', field: 'r1', value: 100 },
+    ]
+
+    /** A player holding the festival, with `wood` to pay for it, at game second `gameSec`. */
+    function holder(gameSec: number, wood = 10_000): PlayerState {
+      const state = createInitialState(idler)
+      const node = idler.upgrades.find((u) =>
+        u.effects?.some((e) => e.type === 'unlockPact' && e.pact === FESTIVAL),
+      )!
+      state.upgrades[node.id] = 1
+      state.resources.r0 = wood
+      state.meta.gameSec = gameSec
+      return state
+    }
+
+    it('authors a mutual ×100 on both resources for 1s, resting 90s', () => {
+      expect(pact(FESTIVAL)).toMatchObject({
+        kind: 'active',
+        mutual: true,
+        activationCost: { r0: { baseCost: 1500 } },
+        durationSec: 1,
+        cooldownSec: 90,
+      })
+      const node = idler.upgrades.find((u) =>
+        u.effects?.some((e) => e.type === 'unlockPact' && e.pact === FESTIVAL),
+      )!
+      expect(node.prerequisites).toEqual({ type: 'upgrade', id: 'ir-unlock' })
+    })
+
+    it('multiplies both players’ production ×100 while the window is open', () => {
+      const signer = holder(10)
+      const partner = createInitialState(idler)
+      partner.meta.gameSec = 10
+      applyPactActivation(signer, FESTIVAL, idler)
+      const worth = [{ pact: FESTIVAL, modifiers: boost }]
+      expect(collectPactBonuses(signer, { state: partner, rates: {} }, idler)).toEqual(worth)
+      expect(collectPactBonuses(partner, { state: signer, rates: {} }, idler)).toEqual(worth)
+
+      const base = computePassiveRates(collectModifiers(partner, idler), idler.resources)
+      const boosted = computePassiveRates(
+        [...collectModifiers(partner, idler), ...pactModifiers(worth)],
+        idler.resources,
+      )
+      for (const r of idler.resources) expect(boosted[r]).toBeCloseTo(base[r] * 100)
+      // Production only: a click is worth what it was.
+      expect(
+        computeClickIncome([...collectModifiers(partner, idler), ...pactModifiers(worth)]),
+      ).toBe(computeClickIncome(collectModifiers(partner, idler)))
+    })
+
+    it('refuses a second festival while it rests', () => {
+      const signer = holder(10)
+      applyPactActivation(signer, FESTIVAL, idler)
+      signer.meta.gameSec = 50
+      sweepPactWindows(signer, 50)
+      expect(pactBlockReason(signer, FESTIVAL, idler)).toBe('cooling-down')
+      signer.meta.gameSec = 101
+      expect(pactBlockReason(signer, FESTIVAL, idler)).toBeNull()
+    })
   })
 
   it('pays +2 click income per level of sh-mf-hp the partner owns, both ways', () => {

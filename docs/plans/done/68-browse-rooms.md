@@ -1,8 +1,8 @@
 # PLAN: Browse rooms
 
-## Status: WIP · `feat/browse-rooms` · [#225](https://github.com/yonisimian/incremental-game/pull/225)
+## Status: Done · 2026-12-24 · `feat/browse-rooms` · [#225](https://github.com/yonisimian/incremental-game/pull/225)
 
-> **Date:** 2026-12-22 · grows from the board card "new browse rooms" (deleted in this PR) · builds on [the lobby rework](../done/02-lobby-rework.md)
+> **Date:** 2026-12-22 · grows from the board card "new browse rooms" (deleted in this PR) · builds on [the lobby rework](02-lobby-rework.md)
 
 ## 1. Problem
 

@@ -3297,6 +3297,53 @@ describe('Match', () => {
         expect(latestUpdate(ws1).player.activePacts).toEqual(window)
       })
     })
+
+    it('Harvest Festival pays both players 100 seconds of production in one second', () => {
+      // The idler as authored: a mutual ×100 on both resources for 1s.
+      const signFestival = mode.upgrades.find((u) =>
+        u.effects?.some(
+          (e) => e.type === 'unlockPact' && (e as { pact?: string }).pact === 'harvest-festival',
+        ),
+      )!
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', priceOf(relationsUpgrade, signFestival))
+      m.handleMessage('p1', buyMsg(relationsUpgrade.id, 1))
+      m.handleMessage('p1', buyMsg(signFestival.id, 2))
+      m.grantResourcesForTest('p1', { r0: 1500 })
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+
+      /** Score and Ale per second, over one broadcast interval. */
+      const perSec = () =>
+        [ws1, ws2].map((ws) => {
+          const before = latestUpdate(ws).player
+          const [score, ale] = [before.score, before.resources.r1]
+          vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+          const after = latestUpdate(ws).player
+          const sec = BROADCAST_INTERVAL_MS / 1000
+          return { score: (after.score - score) / sec, ale: (after.resources.r1 - ale) / sec }
+        })
+      const rates = perSec()
+      for (const r of rates) {
+        expect(r.score).toBeGreaterThan(0)
+        expect(r.ale).toBeGreaterThan(0)
+      }
+
+      const before = [ws1, ws2].map((ws) => latestUpdate(ws).player)
+      m.handleMessage('p1', activatePactMsg('harvest-festival', 3))
+      // The 1s window, then one more plain second.
+      vi.advanceTimersByTime(2000)
+      for (let i = 0; i < 2; i++) {
+        const after = latestUpdate([ws1, ws2][i]).player
+        // 1s at ×100 plus 1s at ×1: 101 seconds' worth — never 0 or 2 window ticks off.
+        expect((after.score - before[i].score) / rates[i].score).toBeCloseTo(101, 6)
+        expect((after.resources.r1 - before[i].resources.r1) / rates[i].ale).toBeCloseTo(101, 6)
+      }
+      // The window has closed and the pact rests.
+      expect(latestUpdate(ws1).player.activePacts).toBeUndefined()
+      expect(latestUpdate(ws1).player.cooldowns).toEqual([
+        expect.objectContaining({ kind: 'pact', id: 'harvest-festival' }),
+      ])
+    })
   })
 
   // ── Match log ────────────────────────────────────────────────────
