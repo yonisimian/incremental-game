@@ -208,7 +208,7 @@ describe('effect hosts', () => {
     listEffectTypes().filter((type) => isEffectAllowedOn(type, host))
 
   // What the editor's "+ effect" picker offers per section (see EffectsHost).
-  it('offers only offensive effects on attacks, steals on active ones only', () => {
+  it('offers only offensive effects on attacks, one-shot strikes on active ones only', () => {
     expect(typesFor('passiveAttack')).toEqual(['enemyCostModifier', 'enemyProductionModifier'])
     // The debuff pair rides both kinds: always-on on a passive attack, a timed
     // window (`durationSec`) on an active one. The purchase lock
@@ -218,6 +218,7 @@ describe('effect hosts', () => {
       'enemyCostModifier',
       'enemyProductionModifier',
       'enemyPurchaseLock',
+      'shiftEnemyHighlight',
       'stealGenerator',
       'stealResource',
     ])

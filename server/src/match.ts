@@ -1186,17 +1186,20 @@ export class Match {
         }
         for (const result of moved) {
           // The same result, described once per side: `direction` is the only
-          // field that differs between the attacker's and the victim's copy.
+          // field that differs, except that a highlight shift hides where the
+          // victim's highlight landed from the attacker.
           const what =
             result.kind === 'resource'
               ? { kind: result.kind, resource: result.resource, amount: result.amount }
               : result.kind === 'generator'
                 ? { kind: result.kind, generator: result.generator, count: result.count }
-                : { kind: result.kind, durationSec: result.durationSec }
+                : result.kind === 'highlight'
+                  ? { kind: result.kind, to: result.to }
+                  : { kind: result.kind, durationSec: result.durationSec }
           attacker.attackEvents.push({
             attack: pending.attack,
             direction: 'outgoing',
-            ...what,
+            ...(what.kind === 'highlight' ? { kind: what.kind } : what),
             t: gameSec,
           })
           victim.attackEvents.push({

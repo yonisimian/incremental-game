@@ -17,11 +17,13 @@
 
 import { MAX_CPS, TICK_INTERVAL_MS, MAX_RESOURCE } from '../game-config.js'
 import {
+  attackShiftsHighlight,
   attackSteals,
   dueAttacks,
   generatorStealCount,
   resolveAttackStrike,
   resourceStealAmount,
+  shiftHighlight,
   sweepDebuffWindows,
 } from '../attacks.js'
 import { sweepCooldowns } from '../cooldowns.js'
@@ -406,7 +408,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
    * attack as authored in *this* mode definition, the attacker's logged power
    * and room under each generator's limit, and what this player holds now — so
    * a balance change to a steal, or to how much this player holds when hit,
-   * reaches the result.
+   * reaches the result. A highlight shift moves this player's highlight as it
+   * stands, by the server's own rule.
    */
   const landIncomingStrikes = (timeSec: number): void => {
     while (
@@ -430,6 +433,9 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
             owned - generatorStealCount(steal, owned, strike.power, room)
         }
       }
+      // A highlight shift is a rule on this player's own highlight, so it
+      // replays from the state as it stands, like the server applied it.
+      if (def && attackShiftsHighlight(def, state, modeDef)) shiftHighlight(state, modeDef)
       events.push({ timeSec, index: -1, kind: 'hit', label: `hit:${strike.attack}` })
     }
   }

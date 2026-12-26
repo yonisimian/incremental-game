@@ -58,6 +58,7 @@ import {
   applyHighlightSelection,
   isValidAttackActivation,
   applyAttackActivation,
+  attackSteals,
   applyPactActivation,
   getPactPrepareTimeSec,
   isValidPactActivation,
@@ -67,6 +68,7 @@ import {
   getPactIcon,
   getPactName,
   getResourceIcon,
+  getResourceName,
   getGeneratorIcon,
   getGeneratorName,
 } from '@game/shared'
@@ -1425,10 +1427,16 @@ function showAttackEvents(
         const full = (ev.noRoom ?? []).map(
           (g) => `${getGeneratorIcon(flavor, g)} ${getGeneratorName(flavor, g)}`,
         )
+        // An attack that steals nothing (a highlight shift) missed because
+        // there was nothing to act on, not nothing to take.
+        const def = modeDef.attacks.find((a) => a.id === ev.attack)
+        const steals = def ? attackSteals(def, state.player, modeDef).length > 0 : true
         spawnToast(
           full.length > 0
             ? `${name}: no room for more ${full.join(', ')}`
-            : `${name}: nothing to steal`,
+            : steals
+              ? `${name}: nothing to steal`
+              : `${name}: no effect`,
           'info',
           { icon },
         )
@@ -1448,6 +1456,21 @@ function showAttackEvents(
       } else {
         spawnToast(`${name}: debuffed for ${span}`, 'danger', { icon })
         shakeScreen('medium')
+      }
+      continue
+    }
+    if (ev.kind === 'highlight') {
+      // The snapshot already shows where the highlight went; the toast says
+      // why. The attacker is not told where it landed.
+      if (ev.direction === 'outgoing') {
+        spawnToast(`${name}: enemy highlight moved`, 'success', { icon })
+      } else {
+        const to =
+          ev.to === undefined
+            ? ''
+            : ` to ${getResourceIcon(flavor, ev.to)} ${getResourceName(flavor, ev.to)}`
+        spawnToast(`${name}: your highlight moved${to}`, 'danger', { icon })
+        shakeScreen('light')
       }
       continue
     }

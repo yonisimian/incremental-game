@@ -1096,7 +1096,9 @@ describe('validateModeDefinition — negative tests', () => {
     }
     expect(() => {
       validateModeDefinition('test', withAttackStat(power, lockOnly))
-    }).toThrow(/moves 'power' on attack 'a0', whose only effects are purchase locks/)
+    }).toThrow(
+      /moves 'power' on attack 'a0', whose only effects are purchase locks or highlight shifts/,
+    )
     // `duration` is the right lever, and stays legal.
     expect(() => {
       validateModeDefinition(

@@ -1770,6 +1770,90 @@ describe('Match', () => {
       expect(latestUpdate(ws2).player.meta.attacksSuffered).toBe(1)
     })
 
+    // ── Highlight shift ────────────────────────────────────────────
+
+    describe('misdirection (highlight shift)', () => {
+      const shiftUpgrade = mode.upgrades.find((u) =>
+        u.effects?.some(
+          (e) => e.type === 'unlockAttack' && (e as { attack?: string }).attack === 'misdirection',
+        ),
+      )!
+
+      function highlightMsg(highlight: string | null, seq: number) {
+        return JSON.stringify({
+          type: 'ACTION_BATCH',
+          seq,
+          actions: [{ type: 'set_highlight', timestamp: Date.now(), highlight }],
+        })
+      }
+
+      /** p1 holds Misdirection with Wood to fire it; p2 owns the highlight, on `highlight`. */
+      function arm(m: Match, highlight: string | null) {
+        m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+        m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
+        m.handleMessage('p1', buyMsg(shiftUpgrade.id, 2))
+        m.grantResourcesForTest('p1', { r0: 2000 })
+        m.grantResourcesForTest('p2', { r0: 5 })
+        m.handleMessage('p2', buyMsg('sh-unlock', 1))
+        m.handleMessage('p2', highlightMsg(highlight, 2))
+      }
+
+      const highlightEvents = (ws: WebSocket) =>
+        sentOfType(ws, 'STATE_UPDATE')
+          .flatMap((u) => u.attackEvents ?? [])
+          .filter((e) => e.attack === 'misdirection')
+
+      it("moves the victim's highlight on the strike and tells both sides", () => {
+        const m = enterPlaying()
+        arm(m, 'r0')
+        m.handleMessage('p1', activateMsg('misdirection', 3))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS + prepareMs('misdirection'))
+
+        expect(latestUpdate(ws2).player.meta.highlight).toBe('r1')
+        // The attacker learns the strike landed, not where the highlight went.
+        const outgoing = highlightEvents(ws1)
+        expect(outgoing).toEqual([
+          expect.objectContaining({ direction: 'outgoing', kind: 'highlight' }),
+        ])
+        expect(outgoing[0]).not.toHaveProperty('to')
+        expect(highlightEvents(ws2)).toEqual([
+          expect.objectContaining({ direction: 'incoming', kind: 'highlight', to: 'r1' }),
+        ])
+        expect(latestUpdate(ws2).player.meta.attacksSuffered).toBe(1)
+
+        // No lock: the victim can switch straight back.
+        m.handleMessage('p2', highlightMsg('r0', 3))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        expect(latestUpdate(ws2).player.meta.highlight).toBe('r0')
+      })
+
+      it('lights a resource on a victim highlighting nothing', () => {
+        const m = enterPlaying()
+        arm(m, null)
+        m.handleMessage('p1', activateMsg('misdirection', 3))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS + prepareMs('misdirection'))
+
+        expect(latestUpdate(ws2).player.meta.highlight).toBe(mode.resources[0])
+        expect(highlightEvents(ws2)).toEqual([
+          expect.objectContaining({ kind: 'highlight', to: mode.resources[0] }),
+        ])
+      })
+
+      it('is a miss against a victim with no highlight yet', () => {
+        const m = enterPlaying()
+        m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+        m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
+        m.handleMessage('p1', buyMsg(shiftUpgrade.id, 2))
+        m.grantResourcesForTest('p1', { r0: 2000 })
+        m.handleMessage('p1', activateMsg('misdirection', 3))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS + prepareMs('misdirection'))
+
+        expect(highlightEvents(ws1)).toEqual([
+          expect.objectContaining({ direction: 'outgoing', kind: 'none' }),
+        ])
+      })
+    })
+
     // ── Duration attacks ───────────────────────────────────────────
 
     /**

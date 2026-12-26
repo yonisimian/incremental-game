@@ -189,6 +189,7 @@ export interface PurchaseEvent {
 export type AttackEvent =
   | ResourceAttackEvent
   | GeneratorAttackEvent
+  | HighlightAttackEvent
   | DebuffAttackEvent
   | MissedAttackEvent
 
@@ -218,6 +219,20 @@ export interface GeneratorAttackEvent extends AttackEventBase {
   generator: string
   /** How many copies the strike moved. */
   count: number
+}
+
+/**
+ * A strike that moved the victim's highlight (see `shiftHighlight`). The
+ * victim's own snapshot already carries the new highlight; this tells both
+ * sides that it happened.
+ */
+export interface HighlightAttackEvent extends AttackEventBase {
+  kind: 'highlight'
+  /**
+   * Incoming only: abstract resource id the victim highlights now. Withheld
+   * from the attacker, since it would reveal what the victim highlighted.
+   */
+  to?: string
 }
 
 /**
