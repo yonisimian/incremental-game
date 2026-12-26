@@ -274,7 +274,13 @@ describe('generators panel — refund rate', () => {
       ...mode,
       upgrades: mode.upgrades.map((u) =>
         u.id === G0_UNLOCK
-          ? { ...u, effects: [...(u.effects ?? []), { type: 'generatorRefund', add: 0.2 }] }
+          ? {
+              ...u,
+              effects: [
+                ...(u.effects ?? []),
+                { type: 'generatorRefund', generator: 'all', add: 0.2 },
+              ],
+            }
           : u,
       ),
     })

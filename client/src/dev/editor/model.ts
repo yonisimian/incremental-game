@@ -9,6 +9,7 @@
 
 import type { CostScope, TreeFile, TreeUpgradeNode } from '@game/shared'
 import {
+  ALL_GENERATORS_ID,
   ENEMY_DATA_RATE_SUFFIX,
   enemyDataResourceKey,
   entityCostTargetKey,
@@ -1081,7 +1082,8 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
   if (
     newId === '' ||
     tree.generators.some((g) => g.id === newId) ||
-    tree.resources.includes(newId) // boot rejects a generator id equal to a resource key
+    tree.resources.includes(newId) || // boot rejects a generator id equal to a resource key
+    newId === ALL_GENERATORS_ID // reserved: "every generator" in generatorRefund/sellSurge
   )
     return false
   const gen = tree.generators.find((g) => g.id === oldId)

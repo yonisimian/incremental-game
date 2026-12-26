@@ -10,7 +10,7 @@ import type { EffectDef } from '../types.js'
  * Schema for the `sellSurge` effect's params.
  *
  * A short bonus per generator sold: each sale of `generator` (any generator
- * when absent) opens its own `durationSec` window, and while windows are open
+ * when it is `'all'`) opens its own `durationSec` window, and while windows are open
  * the effect feeds `perSold × open windows` to `field` at `stage` — e.g. +1
  * click income per sale for 10 s, so selling three gives +3, dropping by one as
  * each sale's window closes. At most `maxStacks` sales count at once; the cap
@@ -23,8 +23,8 @@ import type { EffectDef } from '../types.js'
  * not compound it.
  */
 const schema = z.strictObject({
-  /** Count only this generator's sales; absent = every generator. */
-  generator: z.string().optional(),
+  /** Count only this generator's sales, or `'all'` for every generator's. */
+  generator: z.string(),
   field: z.string(),
   stage: z.enum(MODIFIER_STAGES),
   /** The bonus per open window. */

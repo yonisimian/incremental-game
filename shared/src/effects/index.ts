@@ -187,6 +187,7 @@ export {
   addressableSourcesFor,
   addressableTargets,
   addressableTargetsFor,
+  ALL_GENERATORS_ID,
   ALL_GENERATORS_TARGET,
   ALL_PURCHASES_TARGET,
   ALL_UPGRADES_TARGET,

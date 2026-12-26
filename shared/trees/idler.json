@@ -2299,6 +2299,7 @@
                   "effects": [
                     {
                       "type": "generatorRefund",
+                      "generator": "all",
                       "add": 0.1
                     }
                   ],
@@ -2322,6 +2323,7 @@
                       "effects": [
                         {
                           "type": "sellSurge",
+                          "generator": "all",
                           "field": "clickIncome",
                           "stage": "additive",
                           "perSold": 1,

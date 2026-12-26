@@ -7,14 +7,14 @@ import type { EffectDef, GeneratorRefundOutput } from '../types.js'
  *
  * Raises the share of a generator's price a sale refunds: `add` percentage
  * points per level owned (`0.1` = +10%, so the usual 50% becomes 60%), for the
- * named `generator`, or every generator when it is absent. Stacks by adding
+ * named `generator`, or every generator when it is `'all'` (`ALL_GENERATORS_ID`). Stacks by adding
  * across upgrades and perks, and the total is capped at the mode's
  * `sellRefund.max` (see `getGeneratorRefundRate`): a refund at or above the
  * price would let a sell and rebuy make money.
  */
 const schema = z.strictObject({
-  /** The generator whose refund rises; absent = every generator. */
-  generator: z.string().optional(),
+  /** The generator whose refund rises, or `'all'` for every generator. */
+  generator: z.string(),
   /** Percentage points added to the refund rate per level (`0.1` = +10%). */
   add: z.number().gt(0).lt(1),
 })

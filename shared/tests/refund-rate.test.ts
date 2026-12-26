@@ -41,7 +41,7 @@ function upgrade(id: string, effects: EffectRef[], purchaseLimit = 5): UpgradeDe
 }
 
 /** +10% on every generator per level. */
-const ALL_UP = upgrade('u-all', [{ type: 'generatorRefund', add: 0.1 }])
+const ALL_UP = upgrade('u-all', [{ type: 'generatorRefund', generator: 'all', add: 0.1 }])
 /** +20% on g0 only. */
 const G0_UP = upgrade('u-g0', [{ type: 'generatorRefund', generator: 'g0', add: 0.2 }], 1)
 
@@ -101,8 +101,12 @@ describe('generatorRefund params', () => {
   const apply = (params: Record<string, unknown>): unknown =>
     applyEffect({ type: 'generatorRefund', ...params }, makeState(), mode)
 
-  it('echoes the raise, with or without a generator', () => {
-    expect(apply({ add: 0.1 })).toEqual({ kind: 'generatorRefund', add: 0.1 })
+  it('echoes the raise, for one generator or all', () => {
+    expect(apply({ generator: 'all', add: 0.1 })).toEqual({
+      kind: 'generatorRefund',
+      generator: 'all',
+      add: 0.1,
+    })
     expect(apply({ generator: 'g0', add: 0.1 })).toEqual({
       kind: 'generatorRefund',
       generator: 'g0',
@@ -111,8 +115,12 @@ describe('generatorRefund params', () => {
   })
 
   it('rejects a raise outside (0, 1)', () => {
-    expect(() => apply({ add: 0 })).toThrow()
-    expect(() => apply({ add: 1 })).toThrow()
+    expect(() => apply({ generator: 'all', add: 0 })).toThrow()
+    expect(() => apply({ generator: 'all', add: 1 })).toThrow()
+  })
+
+  it('requires a generator, so "all" is said outright', () => {
+    expect(() => apply({ add: 0.1 })).toThrow()
   })
 })
 
@@ -200,6 +208,21 @@ describe('sellRefund validation', () => {
     expect(() => {
       validateModeDefinition('test', makeMode({ rate: 0.5, max: 0.5 }))
     }).toThrow(/no room to raise the refund/u)
+  })
+
+  it('rejects a generator with the reserved id "all"', () => {
+    const mode = makeMode({ rate: 0.5, max: 0.8 }, [])
+    const def: ModeDefinition = {
+      ...mode,
+      generators: [...mode.generators, { ...G0, id: 'all' }],
+      flavors: mode.flavors.map((f) => ({
+        ...f,
+        generators: [...f.generators, { id: 'all', name: 'All', icon: '?' }],
+      })),
+    }
+    expect(() => {
+      validateModeDefinition('test', def)
+    }).toThrow(/reserved/u)
   })
 
   it('rejects a generatorRefund naming an unknown generator', () => {

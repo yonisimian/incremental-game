@@ -239,41 +239,38 @@ describe('effects editor — generatorLimit generator picker', () => {
   })
 })
 
-describe('effects editor — optional pickers', () => {
-  // `generatorRefund`'s `generator` is optional: absent means every generator.
-  // Its picker must offer that choice, open on it when unset, and clear the
-  // param again when picked.
-  it('offers "All generators", opens on it when unset, and clears back to it', () => {
+describe('effects editor — generator picker with "all"', () => {
+  // `generatorRefund`'s `generator` is required: a generator id, or `'all'` for
+  // every generator, offered first as "All generators".
+  it('offers All generators first, as a required field, and saves "all"', () => {
     const {
       attackSelect: generatorSelect,
       saved,
       labels,
     } = mount(idler(), {
       type: 'generatorRefund',
+      generator: 'g0',
       add: 0.1,
     })
     const select = generatorSelect()
-    expect(select.options[0].value).toBe('')
-    expect(select.options[0].textContent).toBe('All generators')
-    expect(select.value).toBe('')
-    // "All generators" is a choice, not a missing value: the label reads as required.
     expect(labels()[0]).toBe('generator')
+    expect(select.options[0].value).toBe('all')
+    expect(select.options[0].textContent).toBe('All generators')
+    expect(select.value).toBe('g0')
 
-    select.value = 'g0'
+    select.value = 'all'
     select.dispatchEvent(new Event('change'))
-    expect(saved()).toEqual({ type: 'generatorRefund', generator: 'g0', add: 0.1 })
-
-    select.value = ''
-    select.dispatchEvent(new Event('change'))
-    expect(saved()).toEqual({ type: 'generatorRefund', add: 0.1 })
+    expect(saved()).toEqual({ type: 'generatorRefund', generator: 'all', add: 0.1 })
   })
 
-  it('keeps a required picker without a blank option', () => {
+  it('offers no "all" where an effect needs one generator', () => {
     const { attackSelect: generatorSelect } = mount(idler(), {
       type: 'generatorCost',
       generator: 'g0',
       costFactor: 0.9,
     })
-    expect([...generatorSelect().options].map((o) => o.value)).not.toContain('')
+    const values = [...generatorSelect().options].map((o) => o.value)
+    expect(values).not.toContain('all')
+    expect(values).not.toContain('')
   })
 })

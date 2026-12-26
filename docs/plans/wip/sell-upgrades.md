@@ -61,8 +61,8 @@ New seed effect in `shared/src/effects/seed/generator-refund.ts`:
 
 ```ts
 const schema = z.strictObject({
-  /** Generator id, or absent for every generator. */
-  generator: z.string().optional(),
+  /** Generator id, or 'all' for every generator. */
+  generator: z.string(),
   /** Added to the refund rate per level owned (0.1 = +10 percentage points). */
   add: z.number().gt(0).lt(1),
 })
@@ -75,7 +75,7 @@ Additive percentage points, not a multiplier: "+10% refund" reads the same on th
 
 The refund settings move into the tree: an optional mode-level `sellRefund: { rate, max }` (idler: `{ rate: 0.5, max: 0.8 }`). Absent, the rate is `GENERATOR_SELL_REFUND_RATE` and the max equals it, and boot validation rejects a `generatorRefund` effect in a mode whose max leaves it no room (the `generatorLimit` reasoning: an upgrade that can never do anything is an authoring error). Optional, so the tree `version` does not change.
 
-`getGeneratorRefundRate(state, mode, generatorId)` in [generators.ts](../../../shared/src/generators.ts): the mode's `rate` + the sum of held `generatorRefund` outputs naming that generator or none, clamped to the mode's `max`. Walks `forEachHeldEffectSource`, so the effect may also sit on a perk (`hosts: ['upgrade', 'perk']`).
+`getGeneratorRefundRate(state, mode, generatorId)` in [generators.ts](../../../shared/src/generators.ts): the mode's `rate` + the sum of held `generatorRefund` outputs naming that generator or `'all'`, clamped to the mode's `max`. Walks `forEachHeldEffectSource`, so the effect may also sit on a perk (`hosts: ['upgrade', 'perk']`).
 
 **The cap is a hard requirement, not a tuning knob.** A sold copy is rebought at exactly the price its refund is based on (see the money-pump analysis in [sell generators](../done/26-sell-generators.md)), so a rate ≥ 100% prints money. Pacts can discount what you pay without touching the refund, so the safe ceiling sits below `100% × the deepest buy discount`. Idler sets `max: 0.8`, below any pact discount in idler today, and boot validation rejects a `max` of 1 or more.
 
@@ -104,8 +104,8 @@ Each sale opens its own `durationSec` window. While a window is open, the effect
 
 ```ts
 const schema = z.strictObject({
-  /** Count only this generator's sales; absent = every generator. */
-  generator: z.string().optional(),
+  /** Count only this generator's sales, or 'all' for every generator's. */
+  generator: z.string(),
   field: z.string(), // addressable target, validated at boot like relativeModifier
   stage: z.enum(MODIFIER_STAGES),
   perSold: z.number().gt(0),
@@ -157,6 +157,7 @@ The new upgrades go into [idler.json](../../../shared/trees/idler.json) through 
 
 - **New state:** `meta.sellTimes` (part 2 only). Justified: a timed bonus needs event times, and `generatorSales` keeps none. Pruned, so bounded by `maxStacks`.
 - **New effects:** `generatorRefund`, `sellSurge`. Parts 3 and 4 add no effect, only catalog keys.
+- **Reserved generator id:** `'all'` names every generator in `generatorRefund` and `sellSurge` (`ALL_GENERATORS_ID`), so `generator` is always set and a tree file says "all" outright. Boot rejects a generator with that id, and the editor refuses the rename.
 - **New tree field:** `sellRefund` (optional).
 - **New boot check:** a generator id may not equal a resource key, so `sales:refunded:<x>` is never ambiguous. The editor refuses such a rename.
 - **Signature changes:** `readSourceValue` gains `mode`; `addressableSourcesFor` gains generator ids; `getGeneratorSellRefund` gains `rate`. All internal, few call sites.

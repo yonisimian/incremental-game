@@ -757,6 +757,11 @@ describe('generators', () => {
     expect(renameGenerator(tree, tree.generators[0].id, tree.resources[0])).toBe(false)
   })
 
+  it('renameGenerator rejects the reserved id "all"', () => {
+    const tree = idler()
+    expect(renameGenerator(tree, tree.generators[0].id, 'all')).toBe(false)
+  })
+
   it('renameGenerator rewrites sales sources, which block removal', () => {
     const tree = idler()
     const id = tree.generators[0].id

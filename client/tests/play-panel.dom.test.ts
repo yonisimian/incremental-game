@@ -296,6 +296,7 @@ describe('sell surge', () => {
                 ...(u.effects ?? []),
                 {
                   type: 'sellSurge',
+                  generator: 'all',
                   field: 'clickIncome',
                   stage: 'additive',
                   perSold: 1,
