@@ -5,7 +5,7 @@
 // undo, coalescing a typing run, and re-mounting the section an edit was made
 // in with its selection kept.
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { initEditor } from '../src/dev/editor/index.js'
 
 let teardown: (() => void) | null = null
@@ -72,6 +72,14 @@ describe('editor undo / redo', () => {
     expect(drawn()).toHaveLength(before.length + 1)
   })
 
+  it('reads the physical key on a non-Latin layout', () => {
+    mount()
+    const before = drawn()
+    btn('#ed-add-btn').click()
+    expect(press('ז', { ctrlKey: true, code: 'KeyZ' }).defaultPrevented).toBe(true)
+    expect(drawn()).toEqual(before)
+  })
+
   it('leaves Ctrl+Z to the browser inside a text field', () => {
     mount()
     const before = drawn()
@@ -118,6 +126,15 @@ describe('editor undo / redo', () => {
     btn('#ed-add-btn').click()
     press('z')
     expect($('#ed-canvas').style.transform).toBe(zoomed)
+  })
+
+  it('recenters when an undo removes the category on the canvas', () => {
+    mount()
+    const centered = $('#ed-canvas').style.transform
+    btn('#ed-cat-add').click()
+    expect($('#ed-canvas').style.transform).not.toBe(centered)
+    btn('#ed-undo-btn').click()
+    expect($('#ed-canvas').style.transform).toBe(centered)
   })
 
   it('makes one drag one step', () => {
@@ -192,5 +209,14 @@ describe('editor undo / redo', () => {
     teardown?.()
     teardown = null
     expect(press('z').defaultPrevented).toBe(false)
+  })
+
+  it('removes every listener it put on the pane, which outlives it', () => {
+    const pane = document.createElement('div')
+    document.body.appendChild(pane)
+    const added = vi.spyOn(pane, 'addEventListener')
+    const removed = vi.spyOn(pane, 'removeEventListener')
+    initEditor(pane, 'idler')()
+    expect(removed.mock.calls).toEqual(added.mock.calls)
   })
 })

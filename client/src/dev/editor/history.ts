@@ -123,7 +123,7 @@ export class EditHistory<M> {
   }
 }
 
-/** Input types that edit text, where the browser's own undo applies. */
+/** Input types that don't edit text, so editor undo applies there. */
 const NON_TEXT_INPUTS = new Set([
   'button',
   'checkbox',
@@ -150,7 +150,10 @@ export function isTextEntry(el: Element | null): boolean {
  */
 export function undoShortcut(e: KeyboardEvent): 'undo' | 'redo' | null {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return null
-  const key = e.key.toLowerCase()
+  // A non-Latin layout (e.g. Hebrew) reports its own letter, so fall back to the physical key.
+  const key = /^[a-z]$/iu.test(e.key)
+    ? e.key.toLowerCase()
+    : e.code.replace(/^Key/u, '').toLowerCase()
   if (key === 'z') return e.shiftKey ? 'redo' : 'undo'
   if (key === 'y' && !e.shiftKey) return 'redo'
   return null

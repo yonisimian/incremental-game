@@ -150,7 +150,11 @@ export function createTreeView(): EditorView {
       // Keep the shown category valid across a re-mount (import / reset).
       const ids = (): string[] => tree.categories.map((c) => c.id)
       if (lastCategory === null || !ids().includes(lastCategory)) lastCategory = ids()[0]
-      if (categoryId !== null && !ids().includes(categoryId)) categoryId = lastCategory
+      if (categoryId !== null && !ids().includes(categoryId)) {
+        // The kept view framed the vanished category; center on the fallback instead.
+        categoryId = lastCategory
+        keptView = null
+      }
       if (
         selectedId !== null &&
         categoryId !== null &&

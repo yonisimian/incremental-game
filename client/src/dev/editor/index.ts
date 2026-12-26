@@ -22,7 +22,7 @@ import { parseTreeFile, type GameMode, type TreeFile } from '@game/shared'
 import { bundledTree } from '../bundled-modes.js'
 import { cloneTree } from './model.js'
 import { exportTree, importTreeFromFile, treeToJson } from './io.js'
-import { EditHistory, isTextEntry, undoShortcut } from './history.js'
+import { EditHistory, isTextEntry, undoShortcut, type HistoryMove } from './history.js'
 import type { EditorContext, EditorView } from './views/types.js'
 import { createTreeView } from './views/tree.js'
 import { createResourcesView } from './views/resources.js'
@@ -166,7 +166,7 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
   }
 
   // Restore an undo/redo snapshot, showing the section its edit was made in.
-  const restore = (move: { snapshot: string; meta: Section | undefined }, verb: string): void => {
+  const restore = (move: HistoryMove<Section>, verb: string): void => {
     state.tree = JSON.parse(move.snapshot) as TreeFile
     state.dirty = true
     const section = move.meta ?? state.section
@@ -196,9 +196,11 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
   }
 
   // A field's `change` ends its typing run, after the field's own handler ran.
-  pane.addEventListener('change', () => {
+  // The pane outlives this editor (re-entering the tab re-inits it), so teardown removes this.
+  const onChange = (): void => {
     history.seal()
-  })
+  }
+  pane.addEventListener('change', onChange)
 
   const onKeyDown = (e: KeyboardEvent): void => {
     const action = undoShortcut(e)
@@ -290,6 +292,7 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
 
   return () => {
     window.removeEventListener('keydown', onKeyDown)
+    pane.removeEventListener('change', onChange)
     current?.unmount()
     current = null
   }
