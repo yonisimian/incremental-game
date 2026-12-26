@@ -30,6 +30,7 @@ The harness builds `@game/shared`, the client in Vite's `e2e` mode, and the serv
 - Ordinary suites use production timing. Extended tests set server-only `GAME_TIME_SCALE=20`, preserving game-time durations while shortening wall-clock waits.
 - `GAME_TIME_SCALE` accepts only integers from 1 through 20; production defaults to 1.
 - Extended tests remain required in CI.
+- Tag a test `@chromium-only` when it needs a Chromium-only API, or when its assertions are about the server or the wire and can't fail differently in another engine. Firefox and WebKit then skip it; they are for rendering, input and browser APIs.
 
 ## Failure artifacts
 
