@@ -3,7 +3,8 @@
 /**
  * Unit coverage for the rest of the VFX module
  * ([../src/ui/vfx/index.ts](../src/ui/vfx/index.ts)): click popup/ripple, button
- * pulse, purchase flash, score bump, and screen shake.
+ * pulse, a pact's automatic click and its cursor, purchase flash, score bump,
+ * and screen shake.
  *
  * Two assertion shapes, both structural and deterministic under happy-dom + the
  * harness animate shim:
@@ -20,8 +21,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   bumpScore,
   flashPurchase,
+  hideAutoClickCursor,
   pulseClickButton,
   shakeScreen,
+  showAutoClickCursor,
+  spawnAutoClick,
   spawnClickPopup,
   spawnClickRipple,
 } from '../src/ui/vfx/index.js'
@@ -29,9 +33,10 @@ import { getLayer } from '../src/ui/vfx/shared.js'
 import { installAnimateShim, resetDom } from './dom-harness.js'
 
 /** Attach a `.click-card` (the popup/ripple anchor) to the body. */
-function mountClickCard(): HTMLElement {
+function mountClickCard(id?: string): HTMLElement {
   const card = document.createElement('div')
   card.className = 'click-card'
+  if (id) card.id = id
   document.body.appendChild(card)
   return card
 }
@@ -140,6 +145,107 @@ describe('vfx (DOM)', () => {
     })
   })
 
+  describe('automatic click', () => {
+    it('plays the auto-styled popup and ripple and presses the card', () => {
+      const card = mountClickCard()
+      const press = vi.spyOn(card, 'animate')
+
+      spawnAutoClick(3)
+
+      expect(getLayer().querySelector('.vfx-popup.vfx-popup--auto')?.textContent).toBe('+3')
+      expect(getLayer().querySelector('.vfx-ripple.vfx-ripple--auto')).not.toBeNull()
+      expect(press).toHaveBeenCalledTimes(1)
+
+      vi.advanceTimersByTime(1000)
+      expect(getLayer().children).toHaveLength(0)
+    })
+
+    it('never uses the real click classes alone', () => {
+      mountClickCard()
+      spawnAutoClick(3)
+      for (const el of getLayer().children) expect(el.className).toMatch(/--auto/)
+    })
+
+    it('no-ops when there is no click card (another panel is open)', () => {
+      spawnAutoClick(3)
+      expect(getLayer().children).toHaveLength(0)
+    })
+
+    it('keeps only the popup under reduced motion', () => {
+      const card = mountClickCard()
+      const press = vi.spyOn(card, 'animate')
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
+
+      spawnAutoClick(3)
+
+      vi.unstubAllGlobals()
+      expect(getLayer().querySelector('.vfx-popup--auto')).not.toBeNull()
+      expect(getLayer().querySelector('.vfx-ripple')).toBeNull()
+      expect(press).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('automatic-click cursor', () => {
+    const cursors = (): HTMLElement[] => [
+      ...document.querySelectorAll<HTMLElement>('.auto-click-cursor'),
+    ]
+
+    it('puts one hidden-from-AT cursor on the card, once', () => {
+      const card = mountClickCard('click-btn-r0')
+      showAutoClickCursor('click-btn-r0')
+      showAutoClickCursor('click-btn-r0')
+      expect(cursors()).toHaveLength(1)
+      expect(cursors()[0].parentElement).toBe(card)
+      expect(cursors()[0].getAttribute('aria-hidden')).toBe('true')
+    })
+
+    it('moves to another card, fading out the old one', () => {
+      mountClickCard('click-btn-r0')
+      const other = mountClickCard('click-btn-r1')
+      showAutoClickCursor('click-btn-r0')
+      showAutoClickCursor('click-btn-r1')
+      expect(document.querySelector('.auto-click-cursor:not([data-leaving])')?.parentElement).toBe(
+        other,
+      )
+      vi.advanceTimersByTime(250)
+      expect(cursors()).toHaveLength(1)
+    })
+
+    it('fades out and is removed when hidden', () => {
+      mountClickCard('click-btn-r0')
+      showAutoClickCursor('click-btn-r0')
+      hideAutoClickCursor()
+      expect(cursors()[0].hasAttribute('data-leaving')).toBe(true)
+      vi.advanceTimersByTime(250)
+      expect(cursors()).toHaveLength(0)
+    })
+
+    it('taps with each automatic click, the ring coming from its tip', () => {
+      mountClickCard('click-btn-r0')
+      showAutoClickCursor('click-btn-r0')
+      const tap = vi.spyOn(cursors()[0], 'animate')
+      const tip = vi.spyOn(cursors()[0], 'getBoundingClientRect')
+
+      spawnAutoClick(3, 'click-btn-r0')
+
+      expect(tap).toHaveBeenCalledTimes(1)
+      expect(tip).toHaveBeenCalled()
+    })
+
+    it('stays still under reduced motion, and leaves at once', () => {
+      mountClickCard('click-btn-r0')
+      vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
+      showAutoClickCursor('click-btn-r0')
+      const tap = vi.spyOn(cursors()[0], 'animate')
+
+      spawnAutoClick(3, 'click-btn-r0')
+      expect(tap).not.toHaveBeenCalled()
+      hideAutoClickCursor()
+
+      vi.unstubAllGlobals()
+      expect(cursors()).toHaveLength(0)
+    })
+  })
   describe('purchase flash', () => {
     it('flashes the purchased upgrade button and the resource bar', () => {
       const btn = document.createElement('button')

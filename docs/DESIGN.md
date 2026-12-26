@@ -542,6 +542,7 @@ incremental-game/
 │           ├── panels.ts        ← panel registry + tab-grid management
 │           ├── panels/          ← per-panel implementations
 │           │   ├── play-panel.ts       ← click cards, then the highlight switch + lantern meter
+│           │   ├── auto-click-vfx.ts   ← paces a partner pact's automatic clicks on the click cards
 │           │   ├── generators-panel.ts ← generator purchase cards
 │           │   └── upgrade-tree-panel.ts ← pan/zoom tree viewport
 │           ├── lobby.ts         ← lobby: Quick Match / Rooms
@@ -551,7 +552,7 @@ incremental-game/
 │           ├── screens.ts       ← waking, waiting, countdown, room screens
 │           ├── end.ts           ← end-of-round results screen
 │           └── vfx/
-│               ├── index.ts     ← barrel + click popup, ripple, pulse, flash
+│               ├── index.ts     ← barrel + click popup, ripple, pulse, automatic click + cursor, flash
 │               └── shared.ts    ← hasDom, getLayer, shakeScreen
 │
 └── server/                      ← Node.js WebSocket server

@@ -53,6 +53,7 @@ function makeState(
       meta: { highlight },
     },
     debuffs,
+    incomingAutoClicksPerSec: 0,
     paused: false,
   } as unknown as GameState
 }
