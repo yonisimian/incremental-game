@@ -3,6 +3,7 @@ import {
   formatPrerequisiteExpression,
   getPrerequisiteUpgradeIds,
   isPrerequisiteSatisfied,
+  prerequisiteUnlockSec,
   validateUpgradePrerequisites,
 } from '../src/prerequisites.js'
 import type { PrerequisiteMetaKey } from '../src/prerequisites.js'
@@ -149,6 +150,83 @@ describe('isPrerequisiteSatisfied', () => {
       )
     })
   })
+
+  describe('time prerequisites', () => {
+    const fiveMin: PrerequisiteExpression = { type: 'meta', key: 'gameSec', min: 300 }
+    const at = (gameSec: number, state = baseState): PlayerState => ({
+      ...state,
+      meta: { gameSec },
+    })
+
+    it('is locked before the game clock reaches min, and open from it on', () => {
+      expect(isPrerequisiteSatisfied(fiveMin, baseState)).toBe(false)
+      expect(isPrerequisiteSatisfied(fiveMin, at(299.9))).toBe(false)
+      expect(isPrerequisiteSatisfied(fiveMin, at(300))).toBe(true)
+    })
+
+    it('composes with upgrade prerequisites in all and any groups', () => {
+      const both: PrerequisiteExpression = {
+        type: 'all',
+        items: [{ type: 'upgrade', id: 'u0' }, fiveMin],
+      }
+      const either: PrerequisiteExpression = {
+        type: 'any',
+        items: [{ type: 'upgrade', id: 'u0' }, fiveMin],
+      }
+      expect(isPrerequisiteSatisfied(both, at(300))).toBe(false)
+      expect(isPrerequisiteSatisfied(both, at(300, ownedState))).toBe(true)
+      expect(isPrerequisiteSatisfied(either, at(300))).toBe(true)
+      expect(isPrerequisiteSatisfied(either, at(10))).toBe(false)
+    })
+  })
+})
+
+describe('prerequisiteUnlockSec', () => {
+  const time = (min: number): PrerequisiteExpression => ({ type: 'meta', key: 'gameSec', min })
+  const u0: PrerequisiteExpression = { type: 'upgrade', id: 'u0' }
+  const u1: PrerequisiteExpression = { type: 'upgrade', id: 'u1' }
+
+  it('needs no wait for no prerequisites or met non-time ones', () => {
+    expect(prerequisiteUnlockSec(undefined, baseState)).toBe(-Infinity)
+    expect(prerequisiteUnlockSec(u0, ownedState)).toBe(-Infinity)
+  })
+
+  it('cannot be waited out when an upgrade or counter is missing', () => {
+    expect(prerequisiteUnlockSec(u1, ownedState)).toBeNull()
+    expect(
+      prerequisiteUnlockSec({ type: 'meta', key: 'attacksSuffered', min: 1 }, baseState),
+    ).toBeNull()
+  })
+
+  it("is a time gate's min", () => {
+    expect(prerequisiteUnlockSec(time(300), baseState)).toBe(300)
+  })
+
+  it('waits for the latest member of an all group, or never if one is unmet', () => {
+    expect(prerequisiteUnlockSec({ type: 'all', items: [u0, time(300)] }, ownedState)).toBe(300)
+    expect(prerequisiteUnlockSec({ type: 'all', items: [time(30), time(300)] }, baseState)).toBe(
+      300,
+    )
+    expect(prerequisiteUnlockSec({ type: 'all', items: [u1, time(300)] }, ownedState)).toBeNull()
+  })
+
+  it('waits for the earliest reachable member of an any group', () => {
+    expect(prerequisiteUnlockSec({ type: 'any', items: [u1, time(300)] }, ownedState)).toBe(300)
+    expect(prerequisiteUnlockSec({ type: 'any', items: [time(30), time(300)] }, baseState)).toBe(30)
+    expect(prerequisiteUnlockSec({ type: 'any', items: [u1] }, ownedState)).toBeNull()
+    expect(prerequisiteUnlockSec({ type: 'any', items: [u0, time(300)] }, ownedState)).toBe(
+      -Infinity,
+    )
+  })
+
+  it('handles nesting', () => {
+    const expr: PrerequisiteExpression = {
+      type: 'all',
+      items: [u0, { type: 'any', items: [u1, time(60)] }, time(30)],
+    }
+    expect(prerequisiteUnlockSec(expr, ownedState)).toBe(60)
+    expect(prerequisiteUnlockSec(expr, baseState)).toBeNull()
+  })
 })
 
 describe('getPrerequisiteUpgradeIds', () => {
@@ -220,6 +298,27 @@ describe('formatPrerequisiteExpression', () => {
         ],
       }),
     ).toBe('u0 and being hit by an enemy attack')
+  })
+
+  it('renders a time prerequisite as a short duration of game time', () => {
+    const label = (min: number): string =>
+      formatPrerequisiteExpression({ type: 'meta', key: 'gameSec', min })
+    expect(label(30)).toBe('30s of game time')
+    expect(label(300)).toBe('5m of game time')
+    expect(label(5400)).toBe('1h 30m of game time')
+    expect(label(345_600)).toBe('4d of game time')
+    expect(
+      formatPrerequisiteExpression(
+        {
+          type: 'all',
+          items: [
+            { type: 'upgrade', id: 'u0' },
+            { type: 'meta', key: 'gameSec', min: 300 },
+          ],
+        },
+        () => 'Sawmill',
+      ),
+    ).toBe('Sawmill and 5m of game time')
   })
 })
 
@@ -330,13 +429,21 @@ describe('validateUpgradePrerequisites', () => {
   })
 
   it('rejects a meta min that is not a positive integer', () => {
-    for (const min of [0, -1, 1.5]) {
-      expect(() => {
-        validateUpgradePrerequisites([
-          makeUpgrade('u0', { type: 'meta', key: 'attacksSuffered', min }),
-        ])
-      }).toThrow(/invalid min/)
+    for (const key of ['attacksSuffered', 'gameSec'] as const) {
+      for (const min of [0, -1, 1.5]) {
+        expect(() => {
+          validateUpgradePrerequisites([makeUpgrade('u0', { type: 'meta', key, min })])
+        }).toThrow(/invalid min/)
+      }
     }
+  })
+
+  it('accepts a time gate of any length, round duration notwithstanding', () => {
+    expect(() => {
+      validateUpgradePrerequisites([
+        makeUpgrade('u0', { type: 'meta', key: 'gameSec', min: 345_600 }),
+      ])
+    }).not.toThrow()
   })
 
   describe('coming-soon reachability', () => {

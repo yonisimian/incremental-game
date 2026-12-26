@@ -77,6 +77,7 @@ function makeState(wood: number, owned: readonly string[]): GameState {
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 

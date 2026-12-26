@@ -135,6 +135,13 @@ describe('perk pick screen (DOM)', () => {
     perks.renderPerksScreen(pickState({ opponentReady: true }))
     expect(status()).toBe('Your opponent is ready')
   })
+
+  it('keeps the Confirm text node when the opponent gets ready', () => {
+    perks.renderPerksScreen(pickState({ selected: ['p-rich', 'p-ale'] }))
+    const label = confirmBtn().firstChild
+    perks.updatePerksScreen(pickState({ selected: ['p-rich', 'p-ale'], opponentReady: true }))
+    expect(confirmBtn().firstChild).toBe(label)
+  })
 })
 
 describe('room perk pick inputs (DOM)', () => {

@@ -6,7 +6,7 @@
 import { openModal } from './modal.js'
 
 const CONTACT_EMAIL = 'incremental@yonisimian.com'
-const LAST_UPDATED = 'December 20, 2026'
+const LAST_UPDATED = 'December 22, 2026'
 
 export function openPrivacy(): void {
   openModal(
@@ -22,7 +22,8 @@ export function openPrivacy(): void {
       <p>
         <strong>Your match</strong> runs in the server's memory. When a round ends, both players
         receive a record of it: moves, timings and scores, but no names. It's saved only if you
-        choose <em>Export log</em>, and only to your device.
+        choose <em>Export log</em>, and only to your device. While a match is on, this tab keeps
+        a random key for your seat in it, so a reload can rejoin; it's gone when the tab closes.
       </p>
       <p>
         <strong>Your settings</strong> stay in this browser. Clearing the site's data removes them.

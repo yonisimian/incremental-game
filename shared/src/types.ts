@@ -3,11 +3,12 @@ import type { PrerequisiteMetaKey } from './prerequisites.js'
 /**
  * Recursive prerequisite expression with AND / OR semantics.
  *
- * `upgrade` tests owned levels. `meta` tests a counter the server stamps on
- * `PlayerState.meta` (e.g. `attacksSuffered`, how many enemy strikes have
- * landed on this player) — the only prerequisite kind that reads live state
- * rather than the tree, which is what lets a node unlock in response to what
- * the *opponent* did. Its `key` is drawn from a whitelist
+ * `upgrade` tests owned levels. `meta` tests a number the server keeps on
+ * `PlayerState.meta`: `attacksSuffered`, how many enemy strikes have landed
+ * on this player, or `gameSec`, the round's game clock (a time gate). It is
+ * the only prerequisite kind that reads live state rather than the tree, which
+ * is what lets a node unlock in response to what the *opponent* did, or once
+ * enough time has passed. Its `key` is drawn from a whitelist
  * (`PREREQUISITE_META_KEYS`) so a typo fails at boot instead of locking the
  * node for good.
  */
@@ -22,7 +23,7 @@ export type PrerequisiteExpression =
   | {
       readonly type: 'meta'
       readonly key: PrerequisiteMetaKey
-      /** Satisfied once `state.meta[key]` reaches this (a positive integer). */
+      /** Satisfied once `state.meta[key]` reaches this (a positive integer; seconds for `gameSec`). */
       readonly min: number
     }
 
@@ -243,8 +244,9 @@ export type PactKind = 'active' | 'passive'
  * the owner draws *from the opponent*: a discount on what the enemy already
  * bought (`mirrorCostModifier`), a production bonus scaled by an enemy stat
  * (`mirrorStatModifier`). An `active` pact is *activated* for its
- * `activationCost`: its effects are in force for `durationSec` game seconds
- * (`PlayerState.activePacts`), then it rests for `cooldownSec`.
+ * `activationCost`: after an optional `prepareTimeSec` its effects are in
+ * force for `durationSec` game seconds (`PlayerState.activePacts`), then it
+ * rests for `cooldownSec`.
  * Display data lives in `PactFlavor`. `kind` groups pacts into separate blocks
  * in the panel.
  */
@@ -271,9 +273,16 @@ export interface PactDefinition {
    */
   readonly activationCost?: Readonly<Record<string, CostEntry>>
   /**
-   * Game seconds the pact stays in force after activation — its window opens
-   * on the activating tick (there is no preparation). Required on an active
-   * pact that carries effects; forbidden on a passive one.
+   * Game seconds between activation and the window opening — the pact twin of
+   * an attack's `prepareTimeSec`, frozen with the round like every timing.
+   * Absent or `0` opens the window on the activating tick. Active pacts only;
+   * forbidden on a passive one.
+   */
+  readonly prepareTimeSec?: number
+  /**
+   * Game seconds the pact stays in force once its window opens (after
+   * `prepareTimeSec`). Required on an active pact that carries effects;
+   * forbidden on a passive one.
    */
   readonly durationSec?: number
   /**
@@ -288,6 +297,14 @@ export interface PactDefinition {
    * mode does not cap the kind.
    */
   readonly slotCost?: number
+}
+
+/** One generator's sells this round (`PlayerState.generatorSales`). */
+export interface GeneratorSales {
+  /** Copies sold. */
+  readonly sold: number
+  /** Total refunded for them, in the generator's cost currency. */
+  readonly refunded: number
 }
 
 /** Full state of a single player within a match. */
@@ -307,6 +324,8 @@ export interface PlayerState {
    * repricing copies already bought. Absent (the default) = the authored base.
    */
   generatorCostBases?: Record<string, number>
+  /** This round's sells by generator ID, written by `applyGeneratorSell`. Absent until the first sell. */
+  generatorSales?: Record<string, GeneratorSales>
   /** Active attacks that have been paid for and are waiting out their preparation. */
   pendingAttacks: PendingAttack[]
   /**
@@ -344,6 +363,17 @@ export interface PlayerState {
    */
   incomingPurchaseLocks?: PurchaseLock[]
   /**
+   * What the opponent's passive attacks currently multiply this player's
+   * generator sell refund by (see `collectEnemyRefundFactor`), in `(0, 1)`,
+   * stamped by the server beside `incomingCostFactors` and absent when no cut
+   * is in force, which is the default (read as `1`).
+   *
+   * Read by every refund path — `applyGeneratorSell` on the server and in the
+   * client's optimistic sell and reconcile replay, and the card's Sell label —
+   * so both sides credit the same integer.
+   */
+  incomingRefundFactor?: number
+  /**
    * Discounts the pacts in force grant on this player's prices (see
    * `collectPactCostFactors`), stamped by the server on the same cadence as
    * `incomingCostFactors` and read by every price path through
@@ -380,11 +410,12 @@ export interface PlayerState {
    */
   cooldowns?: Cooldown[]
   /**
-   * Windows of this player's *activated* active pacts that are still open
-   * (see `applyPactActivation`). Absent when none. Unlike `activeDebuffs` this
-   * **is predicted** client-side: the activation opens the window on the spot,
-   * with no strike in between, so the client can push it exactly as the
-   * server will. Judged at read time; the server's sweep is hygiene.
+   * Windows of this player's *activated* active pacts that have not closed yet
+   * — still preparing, or open (see `applyPactActivation`). Absent when none.
+   * Unlike `activeDebuffs` this **is predicted** client-side: the activation
+   * stamps both ends of the window on the spot, with no strike in between, so
+   * the client can push it exactly as the server will. Judged at read time;
+   * the server's sweep is hygiene.
    */
   activePacts?: ActivePact[]
   /** Mode-specific metadata (e.g., idler highlight). */
@@ -404,10 +435,16 @@ export interface ActiveDebuff {
   readonly expiresAtSec: number
 }
 
-/** An open window of an activated active pact, on the signer's state. */
+/**
+ * The window of an activated active pact, on the signer's state: preparing
+ * while `meta.gameSec < opensAtSec`, in force from `opensAtSec` until
+ * `expiresAtSec`.
+ */
 export interface ActivePact {
   /** Pact id (matches {@link PactDefinition.id}). */
   readonly pact: string
+  /** The signer's `meta.gameSec` value at which the window opens (the end of preparation). */
+  readonly opensAtSec: number
   /** The signer's `meta.gameSec` value at which the window closes. */
   readonly expiresAtSec: number
 }

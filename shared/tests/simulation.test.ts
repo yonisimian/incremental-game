@@ -22,6 +22,24 @@ function makeMode(): ModeDefinition {
     { id: 'u_rep', cost: { r0: { baseCost: 20 } }, purchaseLimit: 3 },
     { id: 'cA', cost: { r0: { baseCost: 5 } }, purchaseLimit: 1, choiceGroup: 'grp' },
     { id: 'cB', cost: { r0: { baseCost: 5 } }, purchaseLimit: 1, choiceGroup: 'grp' },
+    {
+      id: 'u_timed',
+      cost: { r0: { baseCost: 1 } },
+      purchaseLimit: 1,
+      prerequisites: { type: 'meta', key: 'gameSec', min: 12 },
+    },
+    {
+      id: 'u_timed_after_rep',
+      cost: { r0: { baseCost: 1 } },
+      purchaseLimit: 1,
+      prerequisites: {
+        type: 'all',
+        items: [
+          { type: 'upgrade', id: 'u_rep' },
+          { type: 'meta', key: 'gameSec', min: 12 },
+        ],
+      },
+    },
   ]
   return {
     resources: ['r0'],
@@ -150,6 +168,36 @@ describe('simulate — wait predicates', () => {
     expect(result.events.find((e) => e.label === 'gen:g0')?.timeSec).toBe(5)
     expect(result.events.find((e) => e.label === 'highlight:r0')?.timeSec).toBe(8)
     expect(result.notReached).toHaveLength(0)
+  })
+})
+
+describe('simulate — time prerequisites', () => {
+  it('waits for a time gate instead of giving up on the buy', () => {
+    // Affordable at t=0.5, but the gate holds it until 12s of game time.
+    const result = simulate(strat([{ kind: 'buy', upgradeId: 'u_timed' }]), { modeDef: mode })
+    expect(result.events.find((e) => e.label === 'buy:u_timed')?.timeSec).toBe(12)
+    expect(result.notReached).toHaveLength(0)
+  })
+
+  it('reports a gate the round ends before as time-gated', () => {
+    const result = simulate(strat([{ kind: 'buy', upgradeId: 'u_timed' }]), {
+      modeDef: mode,
+      roundDurationSec: 10,
+    })
+    expect(result.notReached).toMatchObject([{ index: 0, reason: 'time-gated' }])
+  })
+
+  it('still gives up when an upgrade prerequisite is missing too', () => {
+    // Giving up moves the cursor on, so cA fires as soon as it's affordable.
+    const result = simulate(
+      strat([
+        { kind: 'buy', upgradeId: 'u_timed_after_rep' },
+        { kind: 'buy', upgradeId: 'cA' },
+      ]),
+      { modeDef: mode },
+    )
+    expect(result.events.map((e) => [e.label, e.timeSec])).toEqual([['buy:cA', 2.5]])
+    expect(result.notReached).toMatchObject([{ index: 0, reason: 'prerequisite' }])
   })
 })
 

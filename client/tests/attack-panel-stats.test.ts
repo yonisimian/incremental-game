@@ -1,5 +1,5 @@
 /**
- * The attack panel's derived stat line and params-aware cost row.
+ * The attack panel's derived stat line, timing chips and params-aware cost row.
  *
  * Node tier, not DOM: the panel renders by assigning one `innerHTML` string, so
  * a stub container is enough to fail truthfully — a happy-dom mount would only
@@ -79,9 +79,23 @@ const a0 = modeDef.attacks.find((a) => a.id === 'a0')!
 /** a0's authored Wood prepare cost, read from the tree rather than pinned here. */
 const a0Cost = getAttackPrepareCost(a0, NEUTRAL_ATTACK_PARAMS).r0
 
-/** a0's authored strike delay, and the card's spelling of a resolved one. */
+/** a0's authored strike delay and rest. */
 const a0Delay = a0.prepareTimeSec!
-const prepLabel = (seconds: number): string => `Prep ${String(Math.round(seconds * 10) / 10)}s`
+const a0Rest = a0.cooldownSec!
+
+/** A timing chip as the card spells it: `⏳ 3s`. */
+const ICON = { prepare: '⏳', duration: '⏱️', cooldown: '❄️' } as const
+type Timing = keyof typeof ICON
+
+/** The `kind` timing chip in `html` (first match), or `undefined` when there is none. */
+function chipOf(html: string, kind: Timing): { text: string; changed: boolean } | undefined {
+  const m = new RegExp(`<span class="([^"]*)" data-timing="${kind}"[^>]*>([^<]*)</span>`).exec(html)
+  return m ? { text: m[2], changed: m[1].includes('timing-chip--changed') } : undefined
+}
+
+/** The chip text for `seconds` of `kind`, at one decimal, trailing zeros trimmed. */
+const chipText = (kind: Timing, seconds: number): string =>
+  `${ICON[kind]} ${String(Math.round(seconds * 10) / 10)}s`
 
 /** A playing state with the attack panel + a0 unlocked, `wood` held, `stats` owned. */
 function makeState(wood: number, stats: Record<string, number> = {}): GameState {
@@ -120,6 +134,7 @@ function makeState(wood: number, stats: Record<string, number> = {}): GameState 
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 
@@ -146,20 +161,23 @@ describe('attackPanel — attackStat reporting', () => {
 
   it('reports the delay as resolved seconds, and never a cost factor (the cost row has it)', () => {
     const html = renderHtml(makeState(a0Cost, { 't-fast': 1, 't-cheap': 1 }))
-    expect(html).toContain(prepLabel(a0Delay / 2))
-    expect(html).not.toContain('Power ×')
+    expect(chipOf(html, 'prepare')).toEqual({
+      text: chipText('prepare', a0Delay / 2),
+      changed: true,
+    })
+    expect(html).not.toContain('attack-stats')
     expect(html).not.toContain('Cost ×')
   })
 
   it('reports an offset in the seconds it removes, not as a factor', () => {
     // The whole point of the absolute op: one level is one second, and the card
     // says so — a multiplier could not express it.
-    expect(renderHtml(makeState(a0Cost, { 't-sooner': 1 }))).toContain(prepLabel(a0Delay - 1))
-    expect(renderHtml(makeState(a0Cost, { 't-sooner': 2 }))).toContain(prepLabel(a0Delay - 2))
+    const prep = (stats: Record<string, number>): string | undefined =>
+      chipOf(renderHtml(makeState(a0Cost, stats)), 'prepare')?.text
+    expect(prep({ 't-sooner': 1 })).toBe(chipText('prepare', a0Delay - 1))
+    expect(prep({ 't-sooner': 2 })).toBe(chipText('prepare', a0Delay - 2))
     // Scaled first, then shifted — the same order the server stamps.
-    expect(renderHtml(makeState(a0Cost, { 't-fast': 1, 't-sooner': 1 }))).toContain(
-      prepLabel(a0Delay / 2 - 1),
-    )
+    expect(prep({ 't-fast': 1, 't-sooner': 1 })).toBe(chipText('prepare', a0Delay / 2 - 1))
   })
 
   it('quotes the discounted price in the cost row', () => {
@@ -178,19 +196,73 @@ describe('attackPanel — attackStat reporting', () => {
     const html = renderHtml(state)
     const passiveCard = html.slice(html.indexOf('Passive'))
     expect(passiveCard).toContain('Power ×2')
-    expect(passiveCard).not.toContain('Prep ')
+    // Never activated, so no timing to quote.
+    expect(passiveCard).not.toContain('timing-chip')
   })
 
   it('enables the button at a price only the discount makes affordable', () => {
     // Half the authored cost held: blocked at the authored price, armed at the
     // discounted one — the panel and `attackBlockReason` agreeing on one figure.
     const broke = renderHtml(makeState(a0Cost / 2))
-    expect(broke).toContain(`${formatNumber(a0Cost / 2)}/${formatNumber(a0Cost)} `)
+    expect(broke).toContain(`${formatNumber(a0Cost / 2)}</span>/${formatNumber(a0Cost)} `)
     expect(broke).toContain('disabled')
 
     const discounted = renderHtml(makeState(a0Cost / 2, { 't-cheap': 1 }))
     expect(discounted).not.toContain('attack-status--blocked')
     expect(discounted).toContain('attack-cost')
+  })
+})
+
+// ─── Timing chips ────────────────────────────────────────────────────
+
+describe('attackPanel — timing chips', () => {
+  it('quotes the authored timings while idle, unmarked, with no stat upgrade owned', () => {
+    const html = renderHtml(makeState(a0Cost))
+    expect(chipOf(html, 'prepare')).toEqual({ text: chipText('prepare', a0Delay), changed: false })
+    expect(chipOf(html, 'cooldown')).toEqual({ text: chipText('cooldown', a0Rest), changed: false })
+    expect(html).not.toContain('timing-chip--changed')
+  })
+
+  it('shows only the timings the attack has: a0 opens no window', () => {
+    expect(a0.durationSec).toBeUndefined()
+    expect(chipOf(renderHtml(makeState(a0Cost)), 'duration')).toBeUndefined()
+  })
+
+  it('quotes no prepare time for an instant strike, nor a cooldown for one that never rests', () => {
+    registerMode('idler', {
+      ...modeDef,
+      attacks: modeDef.attacks.map((a) =>
+        a.id === 'a0' ? { ...a, prepareTimeSec: undefined, cooldownSec: undefined } : a,
+      ),
+    })
+    try {
+      expect(renderHtml(makeState(a0Cost))).not.toContain('timing-chip')
+    } finally {
+      registerMode('idler', modeDef)
+    }
+  })
+
+  it('keeps the chips beside the live countdown while preparing and cooling', () => {
+    const preparing = makeState(a0Cost)
+    preparing.player.meta.gameSec = 10
+    preparing.player.pendingAttacks = [{ attack: 'a0', readyAtSec: 12 }]
+    const prepHtml = renderHtml(preparing)
+    expect(prepHtml).toContain('Striking in 2.0s')
+    expect(chipOf(prepHtml, 'prepare')?.text).toBe(chipText('prepare', a0Delay))
+
+    const cooling = makeState(a0Cost)
+    cooling.player.meta.gameSec = 10
+    cooling.player.cooldowns = [{ kind: 'attack', id: 'a0', untilSec: 15 }]
+    const coolHtml = renderHtml(cooling)
+    expect(coolHtml).toContain('Ready in 5.0s')
+    expect(chipOf(coolHtml, 'cooldown')?.text).toBe(chipText('cooldown', a0Rest))
+  })
+
+  it('names the authored value in a changed chip’s tooltip', () => {
+    const html = renderHtml(makeState(a0Cost, { 't-fast': 1 }))
+    expect(html).toContain(
+      `title="Prepare time ${String(a0Delay / 2)}s, ${String(a0Delay)}s before upgrades"`,
+    )
   })
 })
 
@@ -240,7 +312,7 @@ describe('attackPanel — debuff window status', () => {
     expect(card).not.toContain('Active for')
   })
 
-  it('reports a stretched window as resolved seconds on the stat line', () => {
+  it('quotes the window as a chip, marked once a stat stretches it', () => {
     // a0 is a steal with no window, so the line stays off until the attack
     // authors one — patch a duration in and hand the player a duration stat.
     const patched = {
@@ -269,9 +341,11 @@ describe('attackPanel — debuff window status', () => {
     }
     registerMode('idler', patched)
     try {
-      expect(renderHtml(makeState(a0Cost))).not.toContain('Lasts ')
-      expect(renderHtml(makeState(a0Cost, { 't-longer': 1 }))).toContain('Lasts 15s')
-      expect(renderHtml(makeState(a0Cost, { 't-longer': 2 }))).toContain('Lasts 22.5s')
+      const window = (stats: Record<string, number> = {}) =>
+        chipOf(renderHtml(makeState(a0Cost, stats)), 'duration')
+      expect(window()).toEqual({ text: chipText('duration', 10), changed: false })
+      expect(window({ 't-longer': 1 })).toEqual({ text: chipText('duration', 15), changed: true })
+      expect(window({ 't-longer': 2 })).toEqual({ text: chipText('duration', 22.5), changed: true })
     } finally {
       registerMode('idler', modeDef)
     }
@@ -318,7 +392,7 @@ describe('attackPanel — cooldown status', () => {
     expect(card).not.toContain('Ready in')
   })
 
-  it('reports a shortened cooldown as resolved seconds on the stat line', () => {
+  it('quotes the cooldown as a chip, marked once a stat shortens it', () => {
     const patched = {
       ...modeDef,
       attacks: modeDef.attacks.map((a) => (a.id === 'a0' ? { ...a, cooldownSec: 20 } : a)),
@@ -329,9 +403,11 @@ describe('attackPanel — cooldown status', () => {
     }
     registerMode('idler', patched)
     try {
-      expect(renderHtml(makeState(a0Cost))).not.toContain('Cooldown ')
-      expect(renderHtml(makeState(a0Cost, { 't-rest': 1 }))).toContain('Cooldown 16s')
-      expect(renderHtml(makeState(a0Cost, { 't-rest': 2 }))).toContain('Cooldown 12s')
+      const rest = (stats: Record<string, number> = {}) =>
+        chipOf(renderHtml(makeState(a0Cost, stats)), 'cooldown')
+      expect(rest()).toEqual({ text: chipText('cooldown', 20), changed: false })
+      expect(rest({ 't-rest': 1 })).toEqual({ text: chipText('cooldown', 16), changed: true })
+      expect(rest({ 't-rest': 2 })).toEqual({ text: chipText('cooldown', 12), changed: true })
     } finally {
       registerMode('idler', modeDef)
     }

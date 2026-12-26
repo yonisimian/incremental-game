@@ -70,6 +70,7 @@ function makeState(locks?: PurchaseLock[]): GameState {
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 

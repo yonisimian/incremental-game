@@ -26,6 +26,7 @@ vi.mock('../src/network.js', () => {
     sendQuickMatch: vi.fn(() => true),
     sendRoomCreate: vi.fn(() => true),
     sendRoomJoin: vi.fn(() => true),
+    sendRoomBrowse: vi.fn(() => true),
     sendRoomStart: vi.fn(),
     sendRoomUpdate: vi.fn(),
     sendQuit: vi.fn(() => true),
@@ -535,7 +536,8 @@ describe('game.ts', () => {
     const SIGN = 'sign-p-accord'
 
     /**
-     * Re-register the idler with one active pact (300 r0, 15s, 45s rest) and the
+     * Re-register the idler with one active pact (300 r0, 2s to prepare, 15s,
+     * 45s rest) and the
      * upgrade that signs it, on the module instance `game.ts` reads from.
      */
     async function withActivePact(): Promise<void> {
@@ -549,6 +551,7 @@ describe('game.ts', () => {
             id: PACT,
             kind: 'active',
             activationCost: { r0: { baseCost: 300 } },
+            prepareTimeSec: 2,
             durationSec: 15,
             cooldownSec: 45,
             effects: [
@@ -594,7 +597,7 @@ describe('game.ts', () => {
       })
     }
 
-    it('predicts the activation: pays, opens the window, stamps the rest, queues the action', async () => {
+    it('predicts the activation: pays, schedules the window, stamps the rest, queues the action', async () => {
       await withActivePact()
       enterIdlerPlaying(game)
       game.handleServerMessage(signerSnapshot())
@@ -605,8 +608,9 @@ describe('game.ts', () => {
 
       const p = game.getState().player
       expect(p.resources.r0).toBe(700)
-      expect(p.activePacts).toEqual([{ pact: PACT, expiresAtSec: 20 }])
-      expect(p.cooldowns).toEqual([{ kind: 'pact', id: PACT, untilSec: 65 }])
+      // Signed at 5: preparing until 7, open until 22, resting until 67.
+      expect(p.activePacts).toEqual([{ pact: PACT, opensAtSec: 7, expiresAtSec: 22 }])
+      expect(p.cooldowns).toEqual([{ kind: 'pact', id: PACT, untilSec: 67 }])
       expect(vi.mocked(queueAction)).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'activate_pact', pactId: PACT }),
       )
@@ -632,7 +636,7 @@ describe('game.ts', () => {
 
     it('keeps the enemy’s gift windows and the incoming click rate from each snapshot', () => {
       enterIdlerPlaying(game)
-      const window = { pact: 'p-accord', expiresAtSec: 20 }
+      const window = { pact: 'p-accord', opensAtSec: 0, expiresAtSec: 20 }
       game.handleServerMessage(
         makeStateUpdate({
           opponent: {
@@ -661,7 +665,9 @@ describe('game.ts', () => {
 
       // Not yet acked: the window must survive reconciliation, paid once.
       game.handleServerMessage(signerSnapshot())
-      expect(game.getState().player.activePacts).toEqual([{ pact: PACT, expiresAtSec: 20 }])
+      expect(game.getState().player.activePacts).toEqual([
+        { pact: PACT, opensAtSec: 7, expiresAtSec: 22 },
+      ])
       expect(game.getState().player.resources.r0).toBe(700)
 
       // A snapshot that can no longer afford it: the replay is refused.
@@ -871,6 +877,70 @@ describe('game.ts', () => {
       // selection — the replay has to re-apply the release, not just switches.
       game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: serverPlayer }))
       expect(game.getState().player.meta.highlight).toBeNull()
+    })
+  })
+
+  // ── A strike that moves the highlight ────────────────────────────
+
+  describe('highlight moved by an enemy strike', () => {
+    const highlightPlayer = (highlight: string | null) => ({
+      score: 5,
+      resources: { r0: 5, r1: 5 },
+      upgrades: { 'sh-unlock': 1 },
+      generators: {},
+      pendingAttacks: [],
+      meta: { highlight },
+    })
+    const moved = (to: string) =>
+      [{ attack: 'misdirection', direction: 'incoming', kind: 'highlight', to, t: 5 }] as const
+
+    it("adopts the server's moved highlight once the player's own switch is acked", () => {
+      enterIdlerPlaying(game)
+      game.handleServerMessage(makeStateUpdate({ player: highlightPlayer('r0') }))
+
+      // The player's switch (batch 1) reached the server before the strike,
+      // which then moved the highlight on: the acked switch must not be
+      // replayed over the server's answer.
+      game.setHighlight('r1')
+      game.handleServerMessage(
+        makeStateUpdate({
+          ackSeq: 1,
+          player: highlightPlayer('r0'),
+          attackEvents: [...moved('r0')],
+        }),
+      )
+      expect(game.getState().player.meta.highlight).toBe('r0')
+      expect(game.getConfirmedHighlight()).toBe('r0')
+    })
+
+    it('keeps a switch the player made after the strike, until the server acks it', () => {
+      enterIdlerPlaying(game)
+      game.handleServerMessage(makeStateUpdate({ player: highlightPlayer('r1') }))
+
+      // The strike moves the highlight r1 → r0.
+      game.handleServerMessage(
+        makeStateUpdate({
+          ackSeq: 0,
+          player: highlightPlayer('r0'),
+          attackEvents: [...moved('r0')],
+        }),
+      )
+      expect(game.getState().player.meta.highlight).toBe('r0')
+
+      // The player switches straight back (batch 1, not yet acked)…
+      game.setHighlight('r1')
+      expect(game.getState().player.meta.highlight).toBe('r1')
+
+      // …so a snapshot from before the server saw it must not flicker the
+      // highlight back to where the strike left it.
+      game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: highlightPlayer('r0') }))
+      expect(game.getState().player.meta.highlight).toBe('r1')
+      expect(game.getConfirmedHighlight()).toBe('r0')
+
+      // Once acked, the server's state carries it and nothing is replayed.
+      game.handleServerMessage(makeStateUpdate({ ackSeq: 1, player: highlightPlayer('r1') }))
+      expect(game.getState().player.meta.highlight).toBe('r1')
+      expect(game.getConfirmedHighlight()).toBe('r1')
     })
   })
 
@@ -1093,6 +1163,142 @@ describe('game.ts', () => {
     })
   })
 
+  // ── Browse rooms ─────────────────────────────────────────────────
+
+  describe('browse rooms', () => {
+    const room = {
+      code: 'ABCDEF',
+      host: 'Host',
+      settings: {
+        mode: 'idler' as const,
+        goal: defaultTimedGoal,
+        perkPick: { on: false, pick: 1, offered: 1 },
+        visibility: 'public' as const,
+      },
+    }
+
+    async function browseMock() {
+      const { sendRoomBrowse } = await import('../src/network.js')
+      vi.mocked(sendRoomBrowse).mockClear() // the mock instance outlives loadGame()
+      return vi.mocked(sendRoomBrowse)
+    }
+
+    it('opens from the lobby, asks for the list and shows it when it arrives', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      expect(sendRoomBrowse).toHaveBeenCalledOnce()
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().publicRooms).toBeNull()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 3 })
+      expect(game.getState().publicRooms).toEqual([room])
+      expect(game.getState().serverActiveRooms).toBe(3)
+    })
+
+    it('asks again every poll while open, and stops once left', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+      game.leaveBrowse()
+      expect(game.getState().screen).toBe('lobby')
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+    })
+
+    it('stops polling once a join lands in the room', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 1 })
+      game.handleServerMessage({
+        type: 'ROOM_JOINED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: ['Host', 'Me'],
+      })
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
+      expect(sendRoomBrowse).toHaveBeenCalledOnce()
+      expect(game.getState().screen).toBe('room')
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('ignores a list that arrives after leaving', () => {
+      game.browseRooms()
+      game.leaveBrowse()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 1 })
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('sends a host’s visibility change and applies it at once', async () => {
+      const { sendRoomUpdate } = await import('../src/network.js')
+      vi.mocked(sendRoomUpdate).mockClear()
+      const settings = { ...room.settings, visibility: 'private' as const }
+      game.handleServerMessage({ type: 'ROOM_CREATED', code: 'ABCDEF', settings, players: ['Me'] })
+      game.updateRoomSettings({ visibility: 'public' })
+      expect(sendRoomUpdate).toHaveBeenCalledWith({ visibility: 'public' })
+      expect(game.getState().roomSettings!.visibility).toBe('public')
+    })
+
+    it('creates a room and joins by code from the Rooms screen only', async () => {
+      const { sendRoomCreate, sendRoomJoin } = await import('../src/network.js')
+      vi.mocked(sendRoomCreate).mockClear()
+      vi.mocked(sendRoomJoin).mockClear()
+      expect(game.createRoom()).toBe(false)
+      expect(game.joinRoom('ABCDEF')).toBe(false)
+      expect(sendRoomCreate).not.toHaveBeenCalled()
+      expect(sendRoomJoin).not.toHaveBeenCalled()
+      game.browseRooms()
+      expect(game.joinRoom('ABCDEF')).toBe(true)
+      expect(sendRoomJoin).toHaveBeenCalledExactlyOnceWith('ABCDEF', '')
+      expect(game.createRoom()).toBe(true)
+      expect(sendRoomCreate).toHaveBeenCalledExactlyOnceWith('')
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      expect(game.getState().screen).toBe('room')
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('returns to the Rooms screen, polling again, on leaving or losing the room', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      game.cancelQueue()
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().roomCode).toBeNull()
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(2)
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      game.handleServerMessage({ type: 'ROOM_CLOSED', reason: 'expired' })
+      expect(game.getState().screen).toBe('browse')
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(4)
+    })
+
+    it('stays on the list when that room filled, and refreshes it', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.joinRoom('ABCDEF')
+      game.handleServerMessage({ type: 'ROOM_ERROR', reason: 'full' })
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().roomError).toBe('full')
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(2)
+    })
+  })
+
   // ── startRoomMatch ───────────────────────────────────────────────
 
   describe('startRoomMatch', () => {
@@ -1100,6 +1306,7 @@ describe('game.ts', () => {
       mode: 'idler' as const,
       goal: defaultTimedGoal,
       perkPick: { on: false, pick: 1, offered: 1 },
+      visibility: 'private' as const,
     }
 
     it('asks the server to start once the room is full', async () => {
@@ -1311,7 +1518,8 @@ describe('game.ts', () => {
           upgrades: { ...defaultUpgrades, 'a-unlock': 1, [A0]: 0, [A1]: 0, ...owned },
           generators: {},
           pendingAttacks: [],
-          meta: { highlight: 'r0' },
+          // Late enough in the round that the attack unlocks' time gates are open.
+          meta: { highlight: 'r0', gameSec: 3600 },
         },
       })
     }
@@ -1447,6 +1655,38 @@ describe('game.ts', () => {
     })
   })
 
+  // ── Idler: sell data ───────────────────────────────────────────────
+
+  describe('idler sell data', () => {
+    it('replays an unacked sell onto the server tally without counting it twice', () => {
+      enterIdlerPlaying(game)
+      const server = makeStateUpdate({
+        ackSeq: 0,
+        player: {
+          score: 0,
+          resources: { r0: 0, r1: 0 },
+          upgrades: { ...defaultUpgrades },
+          generators: { g0: 3 },
+          generatorSales: { g0: { sold: 1, refunded: 5 } },
+          pendingAttacks: [],
+          meta: { highlight: 'r0', gameSec: 20 },
+        },
+      })
+      game.handleServerMessage(server)
+
+      game.doSellGenerator('g0')
+      const predicted = structuredClone(game.getState().player)
+      expect(predicted.generatorSales?.g0.sold).toBe(2)
+      expect(predicted.generatorSales?.g0.refunded).toBe(5 + predicted.resources.r1)
+
+      // Unacked: the replay re-applies the sell on top of the server's tally,
+      // and must not have mutated the snapshot it was replayed from.
+      game.handleServerMessage(server)
+      expect(game.getState().player.generatorSales).toEqual(predicted.generatorSales)
+      expect(server.player.generatorSales).toEqual({ g0: { sold: 1, refunded: 5 } })
+    })
+  })
+
   // ── Idler: pact discount ───────────────────────────────────────────
 
   describe('idler pact discount', () => {
@@ -1488,6 +1728,66 @@ describe('game.ts', () => {
       game.handleServerMessage(snapshot(0))
       expect(game.getState().player.upgrades['be-af-mr']).toBe(1)
       expect(game.getState().player.resources.r0).toBe(2)
+    })
+  })
+
+  // ── Idler: enemy refund cut ────────────────────────────────────────
+
+  describe('idler refund cut', () => {
+    /** Three g0 owned, no Ale, and the opponent's refund cut stamped at half. */
+    function snapshot(ackSeq = 0): StateUpdateMessage {
+      return makeStateUpdate({
+        ackSeq,
+        player: {
+          score: 0,
+          resources: { r0: 0, r1: 0 },
+          upgrades: { ...defaultUpgrades, 'g1-g2': 1 },
+          generators: { g0: 3 },
+          pendingAttacks: [],
+          incomingRefundFactor: 0.5,
+          meta: { highlight: 'r0', gameSec: 20 },
+        },
+      })
+    }
+
+    const g0 = idlerDef.generators.find((g) => g.id === 'g0')!
+
+    it('predicts the sell at the stamped cut — the figure the card quotes', async () => {
+      enterIdlerPlaying(game)
+      game.handleServerMessage(snapshot())
+      const shared = await import('@game/shared')
+      const full = shared.getGeneratorSellRefund(g0, 3, 1)
+      const cut = shared.getGeneratorSellRefund(g0, 3, 0.5)
+      expect(cut).toBeLessThan(full)
+
+      // The card quotes the cut refund, marked down.
+      const { generatorsPanel } = await import('../src/ui/panels/generators-panel.js')
+      const { formatNumber } = await import('../src/ui/format-number.js')
+      const { DISCOUNTED_COST_MARKER } = await import('../src/ui/helpers.js')
+      const container = { innerHTML: '' } as HTMLElement
+      generatorsPanel.render(container, game.getState())
+      const icon = shared.getResourceIcon(shared.getModeFlavor(idlerDef), 'r1')
+      expect(container.innerHTML).toContain(
+        `+${icon}${formatNumber(cut)} ${DISCOUNTED_COST_MARKER}`,
+      )
+
+      // And the optimistic sell credits exactly that.
+      game.doSellGenerator('g0')
+      expect(game.getState().player.generators.g0).toBe(2)
+      expect(game.getState().player.resources.r1).toBe(cut)
+    })
+
+    it('replays an unacknowledged sell at the cut the server applied', async () => {
+      enterIdlerPlaying(game)
+      game.handleServerMessage(snapshot())
+      game.doSellGenerator('g0')
+
+      // The server has not seen the sell (ackSeq 0): the replay must refund it
+      // off the snapshot's stamp, or the balance would jump until the ack.
+      game.handleServerMessage(snapshot(0))
+      const shared = await import('@game/shared')
+      expect(game.getState().player.generators.g0).toBe(2)
+      expect(game.getState().player.resources.r1).toBe(shared.getGeneratorSellRefund(g0, 3, 0.5))
     })
   })
 
@@ -1562,7 +1862,7 @@ describe('game.ts', () => {
               upgrades: { 'sc-unlock': 1 },
               generators: {},
               pendingAttacks: [],
-              activePacts: [{ pact: 'p3', expiresAtSec: 12 }],
+              activePacts: [{ pact: 'p3', opensAtSec: 0, expiresAtSec: 12 }],
               meta: { highlight: 'r0', gameSec: 10 },
             },
             pactBonuses: [
@@ -1575,7 +1875,7 @@ describe('game.ts', () => {
                 ? {}
                 : {
                     pacts: ['p3'],
-                    pactWindows: [{ pact: 'p3', expiresAtSec: opponentWindowSec }],
+                    pactWindows: [{ pact: 'p3', opensAtSec: 0, expiresAtSec: opponentWindowSec }],
                   }),
             },
           })
@@ -1593,6 +1893,45 @@ describe('game.ts', () => {
         now.mockReturnValue(4200)
         game.doClick()
         expect(game.getState().player.resources.r0).toBe(5)
+      } finally {
+        now.mockRestore()
+      }
+    })
+
+    it('does not count an own window still preparing as keeping the bonus', () => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+      try {
+        enterIdlerPlaying(game)
+        game.handleServerMessage(
+          makeStateUpdate({
+            ackSeq: 999,
+            player: {
+              score: 0,
+              resources: { r0: 0, r1: 0 },
+              upgrades: { 'sc-unlock': 1 },
+              generators: {},
+              pendingAttacks: [],
+              activePacts: [{ pact: 'p3', opensAtSec: 20, expiresAtSec: 35 }],
+              meta: { highlight: 'r0', gameSec: 10 },
+            },
+            pactBonuses: [
+              { pact: 'p3', modifiers: [{ stage: 'additive', field: 'clickIncome', value: 4 }] },
+            ],
+            opponent: {
+              resources: {},
+              rates: {},
+              pacts: ['p3'],
+              pactWindows: [{ pact: 'p3', opensAtSec: 0, expiresAtSec: 12 }],
+            },
+          }),
+        )
+        game.doClick()
+        expect(game.getState().player.resources.r0).toBe(5)
+
+        // The opponent's window closes at 12; the player's own opens only at 20.
+        now.mockReturnValue(2600)
+        game.doClick()
+        expect(game.getState().player.resources.r0).toBe(6)
       } finally {
         now.mockRestore()
       }

@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/test.js'
-import { startRoomMatch, waitForEnded, waitForPlaying } from './fixtures/journeys.js'
+import { startRoomMatch, waitForPlaying } from './fixtures/journeys.js'
 import { WireObserver } from './fixtures/wire-observer.js'
 
 test('NET-01 failed health probe shows waking then reconnects', async ({ players, gameServer }) => {
@@ -86,18 +86,9 @@ test('NET-04 routed transport close shows the local disconnect UI', async ({ pla
   await expect(disconnected.page.locator('.disconnected-screen')).toBeVisible()
 })
 
-test('NET-04b abrupt page close produces an authoritative remote forfeit', async ({ players }) => {
-  const disconnected = await players.create('Forfeit-A')
-  const survivor = await players.create('Forfeit-B')
-  await Promise.all([disconnected.open(), survivor.open()])
-  await startRoomMatch(disconnected, survivor, { type: 'timed', durationSec: 35 })
-
-  await disconnected.page.close()
-  await waitForEnded(survivor)
-  await expect(survivor.page.locator('.result')).toContainText('Disconnected')
-})
-
-test('NET-05 disconnected queue entry cannot ghost-pair later players', async ({ players }) => {
+test('NET-05 disconnected queue entry cannot ghost-pair later players @chromium-only', async ({
+  players,
+}) => {
   const ghost = await players.create('Ghost')
   const first = await players.create('Live-A')
   const second = await players.create('Live-B')

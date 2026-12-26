@@ -3,6 +3,7 @@ import type WebSocket from 'ws'
 import type { GameMode, Goal, ModeDefinition, PlayerState, UpgradeDefinition } from '@game/shared'
 import {
   COUNTDOWN_SEC,
+  RECONNECT_GRACE_SEC,
   ROUND_DURATION_SEC,
   getAvailableUpgrades,
   getModeDefinition,
@@ -217,6 +218,32 @@ describe('Bot', () => {
       // held step is still the first plan target.
       const { incomingPurchaseLocks: _lifted, ...unlocked } = state
       expect(bot.decide(unlocked)).toContainEqual({ type: 'buy', upgradeId: 'be-af-mr' })
+    })
+
+    it('farms for the step after one waiting on a time gate', () => {
+      const gatedR0First: UpgradeDefinition[] = [
+        { ...idlerUpgrades[0], prerequisites: { type: 'meta', key: 'gameSec', min: 60 } },
+        {
+          id: 'trophy',
+          cost: { r1: { baseCost: 1000 } },
+          purchaseLimit: 1,
+          goalType: 'buy-upgrade',
+        },
+      ]
+      const bot = new IdlerBot(stubMode(gatedR0First))
+      const state = {
+        score: 0,
+        resources: { r0: 0, r1: 0 },
+        generators: {},
+        pendingAttacks: [],
+        meta: { highlight: 'r0' as const, gameSec: 5 },
+        upgrades: {},
+      }
+      expect(bot.decide(state)).toContainEqual({ type: 'set_highlight', highlight: 'r1' })
+
+      // Gate open: back to saving for the head step.
+      const opened = { ...state, meta: { highlight: 'r1' as const, gameSec: 60 } }
+      expect(bot.decide(opened)).toContainEqual({ type: 'set_highlight', highlight: 'r0' })
     })
 
     it('keeps clicking the score resource after the plan is exhausted', () => {
@@ -633,6 +660,8 @@ describe('Bot', () => {
       // the raid is paid from surplus once the plan is exhausted.
       m.grantResourcesForTest('bot-1', { r0: 50_000, r1: 50_000 })
       m.grantResourcesForTest('human', { r0: 5000 })
+      // Past the attack unlock's time gate, so the raid needn't wait for it.
+      m.advanceGameClockForTest(3600)
       // The plan buys one step per tick; give it a few seconds, then the
       // strike's own preparation time.
       vi.advanceTimersByTime(8000)
@@ -644,6 +673,31 @@ describe('Bot', () => {
         expect.objectContaining({ attack: 'a0', direction: 'incoming', kind: 'resource' }),
       )
       expect(latestUpdate(ws1).player.meta.attacksSuffered).toBeGreaterThanOrEqual(1)
+    })
+
+    it('bot goes on with its plan past a time-gated attack unlock, then raids', () => {
+      const timedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
+      const m = createBotMatch('idler', undefined, timedGoal)
+      m.start()
+      vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
+      m.grantResourcesForTest('bot-1', { r0: 50_000, r1: 50_000 })
+      m.grantResourcesForTest('human', { r0: 5000 })
+      const a0 = getModeDefinition('idler').attacks.find((a) => a.id === 'a0')!
+      const raids = () =>
+        sentOfType(ws1, 'STATE_UPDATE')
+          .flatMap((u) => u.attackEvents ?? [])
+          .filter((e) => e.attack === 'a0' && e.direction === 'incoming')
+
+      // The raid's unlock is still behind its gate, but the pacts after it in
+      // the plan are signed regardless.
+      vi.advanceTimersByTime(8000 + a0.prepareTimeSec! * 1000)
+      expect(latestUpdate(ws1).opponent.pacts).toEqual(['p1', 'p3'])
+      expect(raids()).toHaveLength(0)
+
+      // Once the gate opens, the waiting step is bought and the raid lands.
+      m.advanceGameClockForTest(3600)
+      vi.advanceTimersByTime(2000 + a0.prepareTimeSec! * 1000)
+      expect(raids().length).toBeGreaterThanOrEqual(1)
     })
 
     it('bot signs the mutual pacts, which the human sees as shared treaties', () => {
@@ -689,7 +743,9 @@ describe('Bot', () => {
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
 
-      m.handleDisconnect('human')
+      m.handleDisconnect('human', ws1)
+      expect(onEnd).not.toHaveBeenCalled() // the seat is held for the grace
+      vi.advanceTimersByTime(RECONNECT_GRACE_SEC * 1000)
 
       // onEnd should have been called (cleanup)
       expect(onEnd).toHaveBeenCalledOnce()

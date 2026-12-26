@@ -3,7 +3,9 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures/test.js'
 import {
   createRoom,
+  joinRoom,
   openPanel,
+  openRooms,
   pickPerks,
   resign,
   showUpgrade,
@@ -46,12 +48,15 @@ test('A11Y-01 major player screens have no serious or critical axe violations @c
   await expectNoSeriousViolations(first.page, 'how to play')
   await first.page.getByRole('button', { name: 'Close' }).click()
 
+  await openRooms(first.page)
+  await expect(first.page.locator('#browse-loading')).toHaveCount(0)
+  await expectNoSeriousViolations(first.page, 'rooms')
+
   await createRoom(first, { type: 'target-score', target: 100 })
   await expectNoSeriousViolations(first.page, 'room')
   await second.open()
   const code = (await first.page.locator('#room-code').textContent())!
-  await second.page.locator('#room-code-input').fill(code)
-  await second.page.locator('#join-room-btn').click()
+  await joinRoom(second, code)
   // A full room waits for the host: axe both sides of that state, then start.
   await expect(first.page.locator('#room-start-btn')).toBeVisible()
   await expectNoSeriousViolations(first.page, 'room-full-creator')
@@ -95,8 +100,7 @@ test('A11Y-02 waiting, perk pick, countdown, and load-error states pass axe @chr
   const second = await players.create('A11y-Count-B')
   await Promise.all([first.open(), second.open()])
   const room = await createRoom(first, { type: 'timed', durationSec: 10 }, true)
-  await second.page.locator('#room-code-input').fill(room)
-  await second.page.locator('#join-room-btn').click()
+  await joinRoom(second, room)
   await startRoom(first)
   await expect(second.page.locator('.perks-screen')).toBeVisible()
   await expectNoSeriousViolations(second.page, 'perk pick')

@@ -14,6 +14,7 @@ import {
   getUpgradeDescription,
   isUnlimited,
   formatPrerequisiteExpression,
+  prerequisiteUnlockSec,
   previewPurchase,
   readGameSec,
   type UpgradeDefinition,
@@ -51,7 +52,10 @@ interface DetailView {
   /** Rows saying what buying the next level changes; `''` when nothing moves. */
   readonly previewHtml: string
   readonly lockReason: string
-  /** Set while the lock reason is an enemy purchase lock ticking down. */
+  /**
+   * Set while the lock reason lifts on its own: an enemy purchase lock, or
+   * prerequisites that only wait on the game clock.
+   */
   readonly lockCountdown: Countdown | null
   readonly buyable: boolean
 }
@@ -96,14 +100,21 @@ function computeView(
   let lockReason = ''
   let lockCountdown: Countdown | null = null
   if (reason === 'coming-soon') lockReason = 'Not available yet — planned for a later update'
-  else if (reason === 'prerequisite')
+  else if (reason === 'prerequisite') {
     lockReason = `Requires ${formatPrerequisiteExpression(u.prerequisites, (id) => getUpgradeName(flavor, id))}`
-  else if (reason === 'choice-group')
+    // Count down only when waiting is enough — not while an upgrade is missing
+    // too, and not in the read-only reader, which has no round clock.
+    const unlockSec = readOnly ? null : prerequisiteUnlockSec(u.prerequisites, state.player)
+    if (unlockSec !== null) {
+      lockCountdown = { template: `${lockReason} — unlocks in {duration}`, untilSec: unlockSec }
+      lockReason = formatCountdown(lockCountdown, readGameSec(state.player))
+    }
+  } else if (reason === 'choice-group')
     lockReason = 'Another choice in this group has already been selected'
   else if (reason === 'attack-slots') lockReason = 'No attack slots left'
   else if (reason === 'pact-slots') lockReason = 'No pact slots left'
-  // The only reason that lifts on its own; the countdown is what tells the
-  // player to wait rather than look for a fix.
+  // Lifts on its own; the countdown is what tells the player to wait rather
+  // than look for a fix.
   else if (reason === 'locked-by-attack') {
     const attackLock = purchaseLockCountdown(state, 'upgrade', u.id)!
     lockCountdown = { ...attackLock, template: `Enemy attack — ${attackLock.template}` }

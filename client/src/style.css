@@ -175,6 +175,15 @@ body {
   background: rgba(56, 189, 248, 0.08);
 }
 
+.lobby-btn:disabled,
+.lobby-btn:disabled:hover {
+  cursor: default;
+  opacity: 0.6;
+  border-color: var(--border);
+  background: var(--surface);
+  transform: none;
+}
+
 .lobby-btn .btn-icon {
   font-size: 1.5rem;
 }
@@ -187,6 +196,17 @@ body {
 .lobby-btn .btn-desc {
   font-size: 0.85rem;
   color: var(--text-dim);
+}
+
+.lobby-btn.side-icon {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.75rem;
+  align-items: center;
+}
+
+.lobby-btn.side-icon .btn-icon {
+  grid-row: span 2;
 }
 
 .join-room-row {
@@ -235,6 +255,122 @@ body {
   border: 1px solid rgba(248, 113, 113, 0.3);
   border-radius: 6px;
   background: rgba(248, 113, 113, 0.08);
+}
+
+/* ─── Rooms Screen ─────────────────────────────────────────────────── */
+
+/* Fit the viewport (2rem = #app padding); a long list scrolls inside .browse-body. */
+.browse-screen {
+  max-height: calc(100dvh - 2rem);
+}
+
+.browse-screen h1 {
+  font-size: 2rem;
+}
+
+.browse-screen .quit-btn {
+  align-self: flex-start;
+}
+
+.browse-error-slot:empty {
+  display: none;
+}
+
+/* Fixed height; shrinks only when the viewport can't fit it. */
+.browse-panel {
+  width: 100%;
+  height: 22rem;
+  min-height: 10rem;
+  display: flex;
+  flex-direction: column;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--bg) 80%, black);
+  overflow: hidden;
+}
+
+.browse-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.browse-title {
+  font-size: 1.1rem;
+}
+
+.browse-count {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.browse-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.browse-body > .spinner,
+.browse-body > .status-text {
+  margin: auto;
+}
+
+.browse-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.browse-room {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.7rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.browse-room-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.browse-room-host {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.browse-room-host.unnamed {
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.browse-room-settings {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+/* Wrap between the parts, never inside one. */
+.browse-room-part {
+  white-space: nowrap;
 }
 
 /* ─── Room Screen ──────────────────────────────────────────────────── */
@@ -402,6 +538,11 @@ body {
   font-weight: 600;
 }
 
+.setting-hint {
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
 .setting-input {
   width: 100%;
   padding: 0.5rem 0.75rem;
@@ -420,7 +561,8 @@ body {
 }
 
 .mode-chips,
-.goal-chips {
+.goal-chips,
+.visibility-chips {
   width: 100%;
   display: flex;
   gap: 0.5rem;
@@ -429,6 +571,7 @@ body {
 
 .mode-chip,
 .goal-chip,
+.visibility-chip,
 .perk-toggle {
   flex-grow: 1;
   padding: 0.4rem 0.8rem;
@@ -446,12 +589,14 @@ body {
 
 .mode-chip:hover,
 .goal-chip:hover,
+.visibility-chip:hover,
 .perk-toggle:hover {
   border-color: var(--accent);
 }
 
 .mode-chip.selected,
 .goal-chip.selected,
+.visibility-chip.selected,
 .perk-toggle.selected {
   border-color: var(--accent);
   background: rgba(56, 189, 248, 0.12);
@@ -2131,6 +2276,33 @@ kbd {
   color: var(--accent);
 }
 
+/* An attack's or active pact's prepare time, duration and cooldown, always shown. */
+.timing-chips {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-top: 0.1rem;
+}
+
+.timing-chip {
+  padding: 0 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+  white-space: nowrap;
+  color: var(--text-muted, var(--text));
+}
+
+/* An upgrade moved this timing off the authored value — the stat line's accent. */
+.timing-chip--changed {
+  border-color: var(--accent);
+  font-weight: 600;
+  color: var(--accent);
+}
+
 .attack-status--preparing {
   color: var(--gold);
 }
@@ -2164,7 +2336,7 @@ kbd {
 }
 
 /* Gold, like the affordable price row: covered currencies light up as you save. */
-.attack-cost-part--met {
+.attack-cost-part[data-met] {
   color: var(--gold);
 }
 
@@ -2412,6 +2584,16 @@ kbd {
   font-weight: 600;
 }
 
+/* Signed; the window has not opened yet. */
+.pact-status--preparing {
+  color: var(--gold);
+}
+
+.pact-btn.preparing {
+  border-color: var(--gold);
+  opacity: 1;
+}
+
 /* The window is open. */
 .pact-status--active {
   color: var(--success);
@@ -2435,6 +2617,11 @@ kbd {
 .pact-status--blocked {
   font-weight: 400;
   color: var(--text-muted, var(--text));
+}
+
+/* As on the attack card: a covered currency lights up as you save. */
+.pact-cost-part[data-met] {
+  color: var(--gold);
 }
 
 .generator-card {

@@ -289,6 +289,21 @@ describe('tree codec — validation failures', () => {
     ).toThrow()
   })
 
+  it('accepts a time prerequisite on the game clock', () => {
+    const tree = minimalTree()
+    tree.categories[0].upgrades = [
+      {
+        id: 'a',
+        cost: { r0: { baseCost: 5 } },
+        purchaseLimit: 1,
+        prerequisites: { type: 'meta', key: 'gameSec', min: 300 },
+        offset: { x: 0, y: 0 },
+      },
+    ]
+    tree.flavors[0].upgrades = [flavorFor('a')]
+    expect(() => parseTreeFile(tree)).not.toThrow()
+  })
+
   it('rejects a cost entry with scaleType but no scaleFactor (must co-occur)', () => {
     const tree = minimalTree()
     tree.categories[0].upgrades = [
@@ -611,15 +626,24 @@ describe('tree codec — pacts', () => {
     })
   })
 
-  it('parses the active fields, rejecting non-positive timings', () => {
+  it('parses the active fields, rejecting non-positive windows and negative preparation', () => {
     const active = {
       kind: 'active',
       activationCost: { r0: { baseCost: 300 } },
+      prepareTimeSec: 5,
       durationSec: 15,
       cooldownSec: 45,
     }
     expect(parseTreeFile(treeWithPact(active)).pacts[0]).toEqual({ id: 'p0', ...active })
-    for (const bad of [{ durationSec: 0 }, { durationSec: -1 }, { cooldownSec: 0 }]) {
+    expect(parseTreeFile(treeWithPact({ ...active, prepareTimeSec: 0 })).pacts[0]).toMatchObject({
+      prepareTimeSec: 0,
+    })
+    for (const bad of [
+      { prepareTimeSec: -1 },
+      { durationSec: 0 },
+      { durationSec: -1 },
+      { cooldownSec: 0 },
+    ]) {
       expect(() => parseTreeFile(treeWithPact({ ...active, ...bad }))).toThrow()
     }
   })

@@ -12,6 +12,8 @@ import type { Strategy } from './strategies.js'
 export interface Option {
   value: string
   label: string
+  /** Hover text explaining the option, when it has one. */
+  hint?: string
 }
 
 /** Upgrade dropdown options (id → flavored name), in tree order. */
@@ -48,12 +50,12 @@ export function pactOptions(mode: ModeDefinition): Option[] {
     .map((p) => ({ value: p.id, label: names.get(p.id) ?? p.id }))
 }
 
-/** Perk checkbox options, in the tree's order (empty when the mode has none). */
+/** Perk checkbox options, in the tree's order (empty when the mode has none), each hinted with what the perk does. */
 export function perkOptions(mode: ModeDefinition): Option[] {
   const flavor = getModeFlavor(mode)
   return (mode.perks ?? []).map((p) => {
     const perk = getPerkFlavor(flavor, p.id)
-    return { value: p.id, label: `${perk.icon} ${perk.name}` }
+    return { value: p.id, label: `${perk.icon} ${perk.name}`, hint: perk.description }
   })
 }
 

@@ -45,6 +45,11 @@ export interface RoomJoinMessage {
   name: string
 }
 
+/** Sent while the browse screen is open: asks for the public rooms (`ROOM_LIST`). */
+export interface RoomBrowseMessage {
+  type: 'ROOM_BROWSE'
+}
+
 /** Sent by the room creator to change settings. */
 export interface RoomUpdateMessage {
   type: 'ROOM_UPDATE'
@@ -52,6 +57,8 @@ export interface RoomUpdateMessage {
   goal?: GoalChoice
   /** Perk pick settings to change; the server ignores bad fields and clamps the rest. */
   perkPick?: Partial<PerkPickSettings>
+  /** Whether the room is listed under Browse rooms. */
+  visibility?: RoomVisibility
 }
 
 /**
@@ -118,11 +125,26 @@ export interface RematchMessage {
   seatToken: string
 }
 
+/**
+ * Sent by a client that lost its connection mid-match (a reload, a dropped
+ * network) to take its seat back. Answered with `MATCH_RESUMED` (or, during
+ * the perk pick, `PERK_OFFER`; after the round, its `ROUND_END`), else
+ * `RESUME_FAILED`.
+ */
+export interface ResumeMessage {
+  type: 'RESUME'
+  matchId: string
+  /** The seat token from the match's `PERK_OFFER` / `ROUND_START`. */
+  seatToken: string
+}
+
 export type ClientMessage =
+  | ResumeMessage
   | ActionBatchMessage
   | QuickMatchMessage
   | RoomCreateMessage
   | RoomJoinMessage
+  | RoomBrowseMessage
   | RoomUpdateMessage
   | RoomStartMessage
   | QuitMessage
@@ -167,6 +189,7 @@ export interface PurchaseEvent {
 export type AttackEvent =
   | ResourceAttackEvent
   | GeneratorAttackEvent
+  | HighlightAttackEvent
   | DebuffAttackEvent
   | MissedAttackEvent
 
@@ -196,6 +219,20 @@ export interface GeneratorAttackEvent extends AttackEventBase {
   generator: string
   /** How many copies the strike moved. */
   count: number
+}
+
+/**
+ * A strike that moved the victim's highlight (see `shiftHighlight`). The
+ * victim's own snapshot already carries the new highlight; this tells both
+ * sides that it happened.
+ */
+export interface HighlightAttackEvent extends AttackEventBase {
+  kind: 'highlight'
+  /**
+   * Incoming only: abstract resource id the victim highlights now. Withheld
+   * from the attacker, since it would reveal what the victim highlighted.
+   */
+  to?: string
 }
 
 /**
@@ -403,12 +440,55 @@ export interface PerkOfferMessage {
   preselected: string[]
   /** Seconds to pick in. */
   deadlineSec: number
+  /** This player already confirmed `preselected` (a resumed pick); absent otherwise. */
+  confirmed?: boolean
 }
 
 /** Sent when the opponent has confirmed their perks — never which ones. */
 export interface PerkReadyMessage {
   type: 'PERK_READY'
 }
+
+/**
+ * The answer to a `RESUME` once the round is under way (countdown or play):
+ * what `ROUND_START` carries, plus where the round is. A `STATE_UPDATE`
+ * follows at once with the player's state — or, when the round ended while
+ * they were away, their `ROUND_END`.
+ */
+export interface MatchResumedMessage extends Omit<RoundStartMessage, 'type'> {
+  type: 'MATCH_RESUMED'
+  /**
+   * The last action batch the server took from this seat. The client numbers
+   * its next batches from here, dropping whatever it predicted but never got
+   * acknowledged.
+   */
+  ackSeq: number
+  /** Whole seconds of countdown left; 0 once the round is running. */
+  countdownSec: number
+}
+
+/** The `RESUME` came too late (the seat was forfeited, the match is gone) or named no seat. */
+export interface ResumeFailedMessage {
+  type: 'RESUME_FAILED'
+}
+
+/**
+ * The opponent's connection changed mid-match: it dropped, and their seat is
+ * held for `graceSec` before they forfeit, or they came back.
+ */
+export interface OpponentConnectionMessage {
+  type: 'OPPONENT_CONNECTION'
+  connected: boolean
+  /** While disconnected: game seconds left before they forfeit. */
+  graceSec?: number
+}
+
+/**
+ * The close code the server ends a socket with when another connection took
+ * its seat (the same match resumed from a duplicated tab). The replaced client
+ * must not resume again, or the two would take the seat back and forth.
+ */
+export const SEAT_REPLACED_CLOSE_CODE = 4000
 
 /** Why the round ended. */
 export type RoundEndReason = 'complete' | 'safety-cap' | 'quit' | 'forfeit'
@@ -452,12 +532,36 @@ export interface RoundEndMessage {
 
 // ─── Room Messages (Server → Client) ────────────────────────────────
 
+/**
+ * Who can find a room: `private` only by its code or invite link, `public` is
+ * also listed under Browse rooms while it waits for a second player. Every
+ * room starts private.
+ */
+export type RoomVisibility = 'private' | 'public'
+
 /** Room settings payload. */
 export interface RoomSettings {
   mode: GameMode
   goal: GoalChoice
   /** How the match picks perks (see `perk-pick.ts`). */
   perkPick: PerkPickSettings
+  visibility: RoomVisibility
+}
+
+/** One public room waiting for a second player, as the browse list shows it. */
+export interface PublicRoom {
+  code: string
+  /** The host's display name (may be empty). */
+  host: string
+  settings: RoomSettings
+}
+
+/** Answer to `ROOM_BROWSE`: every public room with a free seat, oldest first. */
+export interface RoomListMessage {
+  type: 'ROOM_LIST'
+  rooms: PublicRoom[]
+  /** Every room not yet started, private or public: what `MAX_ROOMS` caps. */
+  activeRooms: number
 }
 
 /**
@@ -505,7 +609,7 @@ export interface RoomPlayerLeftMessage {
   promoted: boolean
 }
 
-/** Room was destroyed (e.g., TTL expiry). Player is returned to lobby. */
+/** Room was destroyed (e.g., TTL expiry). Player is returned to the Rooms screen. */
 export interface RoomClosedMessage {
   type: 'ROOM_CLOSED'
   reason: 'expired'
@@ -534,6 +638,9 @@ export interface ServerStatusMessage {
 export type ServerMessage =
   | StateUpdateMessage
   | RoundStartMessage
+  | MatchResumedMessage
+  | ResumeFailedMessage
+  | OpponentConnectionMessage
   | PerkOfferMessage
   | PerkReadyMessage
   | RoundEndMessage
@@ -544,4 +651,5 @@ export type ServerMessage =
   | RoomPlayerLeftMessage
   | RoomClosedMessage
   | RoomErrorMessage
+  | RoomListMessage
   | ServerStatusMessage
