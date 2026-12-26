@@ -7,7 +7,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parseTreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { cloneTree } from '../src/dev/editor/model.js'
 import { buildEffectsSection } from '../src/dev/editor/effects-editor.js'
 
@@ -19,7 +19,7 @@ interface EffectEntry {
 function mount(initial: EffectEntry) {
   let effects: readonly EffectEntry[] = [initial]
   const section = buildEffectsSection({
-    tree: cloneTree(parseTreeFile(idlerTreeFile)),
+    tree: cloneTree(parseTreeFile(testTreeFile)),
     effectHost: 'upgrade',
     getEffects: () => effects,
     setEffects: (next) => {
@@ -98,7 +98,7 @@ describe('effects editor — per-field errors', () => {
   })
 
   it('keeps a field error after an edit that rebuilds the form', () => {
-    const attacks = parseTreeFile(idlerTreeFile).attacks
+    const attacks = parseTreeFile(testTreeFile).attacks
     const [first, second] = attacks.filter((a) => a.kind === 'active')
     // `0` has no mirrored value, so the option repair leaves it invalid.
     const form = mount({

@@ -19,6 +19,13 @@ const joinRoom = vi.fn(() => true)
 const leaveBrowse = vi.fn()
 const updateRoomSettings = vi.fn()
 
+// The tests load a second, test-only tree; the live client loads one mode, so a
+// room row has no mode to name.
+vi.mock('@game/shared', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@game/shared')>()),
+  getAvailableModes: () => ['test'],
+}))
+
 vi.mock('../src/game.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/game.js')>()),
   quickMatch: vi.fn(),
@@ -49,11 +56,11 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-const timed = () => getModeDefinition('idler').goals.find((g) => g.type === 'timed')!
+const timed = () => getModeDefinition('test').goals.find((g) => g.type === 'timed')!
 
 function settings(overrides: Partial<RoomSettings> = {}): RoomSettings {
   return {
-    mode: 'idler',
+    mode: 'test',
     goal: { ...timed(), durationSec: 90 },
     perkPick: { on: true, pick: 1, offered: 3 },
     visibility: 'public',
@@ -138,7 +145,7 @@ describe('rooms screen (DOM)', () => {
       ]),
     )
     const [alice, unnamed] = rows()
-    const modeName = getModeFlavor(getModeDefinition('idler')).displayName
+    const modeName = getModeFlavor(getModeDefinition('test')).displayName
     expect(alice.querySelector('.browse-room-host')!.textContent).toBe('Alice')
     const details = alice.querySelector('.browse-room-settings')!.textContent
     // The only mode loaded, so naming it tells rooms apart from nothing.
@@ -210,7 +217,7 @@ describe('rooms screen (DOM)', () => {
   })
 
   it('formats a large target score', () => {
-    const goal = getModeDefinition('idler').goals.find((g) => g.type === 'target-score')!
+    const goal = getModeDefinition('test').goals.find((g) => g.type === 'target-score')!
     renderBrowseScreen(
       browseState([
         {

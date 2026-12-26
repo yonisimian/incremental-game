@@ -39,7 +39,7 @@ let perks: typeof import('../src/ui/perks.js')
 let espionage: typeof import('../src/ui/panels/espionage-panel.js')
 
 beforeAll(async () => {
-  const base = getModeDefinition('idler')
+  const base = getModeDefinition('test')
   const patched: ModeDefinition = {
     ...base,
     perks: PERKS,
@@ -53,7 +53,7 @@ beforeAll(async () => {
       })),
     })),
   }
-  registerMode('idler', patched)
+  registerMode('test', patched)
   // `ui/helpers.ts` resolves `#app` at import time, so it must exist first.
   document.body.innerHTML = '<div id="app"></div>'
   screens = await import('../src/ui/screens.js')
@@ -68,7 +68,7 @@ beforeEach(() => {
 function pickState(overrides: Partial<PerkPickState> = {}): GameState {
   return {
     screen: 'perks',
-    mode: 'idler',
+    mode: 'test',
     opponentName: 'Rival',
     resigning: false,
     perkPick: {
@@ -147,10 +147,10 @@ describe('perk pick screen (DOM)', () => {
 describe('room perk pick inputs (DOM)', () => {
   const TWO_OF_THREE = { on: true, pick: 2, offered: 3 }
 
-  function roomState(isRoomCreator: boolean, perkPick = TWO_OF_THREE, mode = 'idler'): GameState {
+  function roomState(isRoomCreator: boolean, perkPick = TWO_OF_THREE, mode = 'test'): GameState {
     return {
       roomCode: 'ABC123',
-      roomSettings: { mode, goal: getDefaultGoal('idler'), perkPick },
+      roomSettings: { mode, goal: getDefaultGoal('test'), perkPick },
       roomPlayers: ['Me'],
       isRoomCreator,
     } as unknown as GameState
@@ -203,11 +203,11 @@ describe('room perk pick inputs (DOM)', () => {
 
 describe('enemy perks in the espionage panel (DOM)', () => {
   function playing(owned: string[], opponentPerks?: string[]): GameState {
-    const player = createInitialState(getModeDefinition('idler'))
+    const player = createInitialState(getModeDefinition('test'))
     for (const id of owned) player.upgrades[id] = 1
     return {
       screen: 'playing',
-      mode: 'idler',
+      mode: 'test',
       player,
       opponent: { resources: {}, rates: {}, ...(opponentPerks ? { perks: opponentPerks } : {}) },
       opponentPurchaseFeed: [],

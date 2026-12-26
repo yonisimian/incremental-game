@@ -506,6 +506,7 @@ incremental-game/
 │   ├── package.json
 │   ├── tsconfig.json
 │   ├── trees/                   ← canonical tree data (idler.json — single source of truth)
+│   ├── test-trees/              ← test.json, the test-only tree unit tests run on (never served)
 │   └── src/
 │       ├── index.ts             ← barrel export
 │       ├── messages.ts          ← WebSocket message type definitions

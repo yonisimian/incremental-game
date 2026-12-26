@@ -36,6 +36,14 @@ Walk these in order; stop at the first "yes". A feature may land in **more than 
 3. **Worth depends on a real boundary** — the WS, server authority, the round timer, two players, real layout? → **one e2e happy-path**, not a matrix. e2e proves the wire is connected; it must not re-test logic a unit already covers.
 4. **Refactor gate:** if the interesting logic is only reachable through a real browser, that's a smell — extract it into a pure function (tier 1) and leave a thin DOM/e2e seam.
 
+## Which tree a unit test uses
+
+Unit tests (`shared`, `server`, `client`) test mechanics on the **`test` mode**: [shared/test-trees/test.json](../../shared/test-trees/test.json), a tree that exists only for tests. It is never served or shown in the lobby, and it changes only when a test needs it, so balance passes and tree-editor sessions on the shipped trees don't break mechanics tests. Each package's `tests/setup.ts` registers it beside the shipped trees.
+
+- A mechanics test reads `getModeDefinition('test')`. When it needs a node the test tree lacks, it adds that node to `test.json` (or builds the node inline in the test), never borrows one from `idler`.
+- A test **about the shipped content** (a golden layout, an authored pact's numbers, a category list) reads `getModeDefinition(DEFAULT_MODE)` and is expected to fail when that content changes.
+- ESLint rejects the literal `'idler'` in unit tests, to keep the two apart. e2e tests run the real server, so they use the shipped trees.
+
 ## UI wiring (`screens.ts` / `playing.ts` / `end.ts`)
 
 This glue is `getElementById().addEventListener(...)`. Split each listener by what its handler asserts — the dividing line is **does the assertion cross the client/server boundary?**

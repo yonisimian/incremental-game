@@ -8,6 +8,7 @@ import {
   collectModifiers,
   createInitialState,
   debuffedHighlightFactor,
+  DEFAULT_MODE,
   getHighlightMultiplier,
   getModeDefinition,
   HIGHLIGHT_FACTOR_TARGET,
@@ -35,13 +36,13 @@ function surgeMode(): ModeDefinition {
     { id: 'flare', cost: {}, purchaseLimit: 1, effects: [surge('flare')] },
     { id: 'reflare', cost: {}, purchaseLimit: Infinity, effects: [surge('reflare')] },
   ]
-  const { categories: _categories, ...idler } = getModeDefinition('idler')
+  const { categories: _categories, ...test } = getModeDefinition('test')
   return {
-    ...idler,
+    ...test,
     upgrades,
     flavors: [
       {
-        ...idler.flavors[0],
+        ...test.flavors[0],
         upgrades: upgrades.map((u) => ({ id: u.id, name: u.id, icon: '🎇', description: u.id })),
         categories: [],
       },
@@ -258,7 +259,7 @@ describe('highlight surge window', () => {
 
 describe('idler flare', () => {
   it('surges the highlight ×10 for a minute', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition(DEFAULT_MODE)
     const flare = mode.upgrades.find((u) => u.id === 'sh-flare')
     expect(flare?.purchaseLimit).toBe(1)
     expect(flare?.effects).toEqual([

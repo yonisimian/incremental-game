@@ -17,7 +17,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parseTreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import { cloneTree, walkPositioned } from '../src/dev/editor/model.js'
 import { buildEffectsSection } from '../src/dev/editor/effects-editor.js'
 
@@ -28,7 +28,7 @@ interface EffectEntry {
 
 type Tree = ReturnType<typeof parseTreeFile>
 
-const idler = (): Tree => cloneTree(parseTreeFile(idlerTreeFile))
+const testTree = (): Tree => cloneTree(parseTreeFile(testTreeFile))
 
 const activeId = (tree: Tree): string => tree.attacks.find((a) => a.kind === 'active')!.id
 const passiveId = (tree: Tree): string => tree.attacks.find((a) => a.kind === 'passive')!.id
@@ -64,7 +64,7 @@ beforeEach(() => {
 
 describe('effects editor — attackStat stat picker', () => {
   it('drops the activation-only stats when the attack becomes a passive one', () => {
-    const tree = idler()
+    const tree = testTree()
     const { attackSelect, statSelect, statOptions, saved } = mount(tree, {
       type: 'attackStat',
       attack: activeId(tree),
@@ -97,7 +97,7 @@ describe('effects editor — attackStat stat picker', () => {
   })
 
   it('restores the full list when the attack goes back to an active one', () => {
-    const tree = idler()
+    const tree = testTree()
     const { attackSelect, statOptions, saved } = mount(tree, {
       type: 'attackStat',
       attack: passiveId(tree),
@@ -116,7 +116,7 @@ describe('effects editor — attackStat stat picker', () => {
   })
 
   it('titles the operator field and says which ops are relative', () => {
-    const tree = idler()
+    const tree = testTree()
     const { opSelect, labels, saved } = mount(tree, {
       type: 'attackStat',
       attack: activeId(tree),
@@ -139,7 +139,7 @@ describe('effects editor — attackStat stat picker', () => {
   })
 
   it('offers the absolute op on prepare time alone', () => {
-    const tree = idler()
+    const tree = testTree()
     const { statSelect, opSelect, saved } = mount(tree, {
       type: 'attackStat',
       attack: activeId(tree),
@@ -162,7 +162,7 @@ describe('effects editor — attackStat stat picker', () => {
   })
 
   it('cascades attack → stat → op in one edit', () => {
-    const tree = idler()
+    const tree = testTree()
     const { attackSelect, statOptions, opSelect, saved } = mount(tree, {
       type: 'attackStat',
       attack: activeId(tree),
@@ -193,7 +193,7 @@ describe('effects editor — attackStat stat picker', () => {
 
 describe('effects editor — upgradeLimit upgrade picker', () => {
   it('lists only limited upgrades, with a note under the picker saying so', () => {
-    const tree = idler()
+    const tree = testTree()
     const section = buildEffectsSection({
       tree,
       effectHost: 'upgrade',
@@ -220,7 +220,7 @@ describe('effects editor — upgradeLimit upgrade picker', () => {
 
 describe('effects editor — generatorLimit generator picker', () => {
   it('notes under the picker that generators without a limit are not listed', () => {
-    const tree = idler()
+    const tree = testTree()
     for (const g of tree.generators) delete g.limit
     const section = buildEffectsSection({
       tree,
