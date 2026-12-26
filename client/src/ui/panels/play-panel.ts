@@ -2,17 +2,15 @@ import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { doClick, getClickTarget, setHighlight } from '../../game.js'
 import { countdownSpan } from '../counters.js'
-import { formatDecimal, formatMultiplier } from '../format-number.js'
+import { formatMultiplier } from '../format-number.js'
+import { formatModifierValue, modifierTargetLabel } from '../modifier-label.js'
 import {
   activeHighlightSurges,
   activeSellSurges,
-  ALL_GENERATORS_FIELD,
-  ALL_RESOURCES_FIELD,
   debuffedHighlightFactor,
   getHighlightMultiplier,
   getModeDefinition,
   getModeFlavor,
-  getGeneratorIcon,
   getResourceIcon,
   getResourceName,
   getUpgradeName,
@@ -22,7 +20,7 @@ import {
   readGameSec,
   readHighlight,
 } from '@game/shared'
-import type { ActiveSellSurge, ModeDefinition, ModeFlavor } from '@game/shared'
+import type { ModeDefinition } from '@game/shared'
 import { BATTERY_BAR_ID, renderBatteryBar, syncBatteryBar } from './battery-bar.js'
 import { syncAutoClickVfx } from './auto-click-vfx.js'
 
@@ -189,29 +187,6 @@ function syncSurge(
     .join('')
 }
 
-/** A pipeline field as a short label: `👆` for clicks, an icon for a resource or generator. */
-function fieldLabel(flavor: ModeFlavor, modeDef: ModeDefinition, field: string): string {
-  if (field === 'clickIncome') return '👆'
-  if (field === ALL_RESOURCES_FIELD) return 'all'
-  if (field === ALL_GENERATORS_FIELD) return 'all generators'
-  if (modeDef.resources.includes(field)) return getResourceIcon(flavor, field)
-  const base = /^b(\d+)$/u.exec(field)
-  const baseResource = base ? modeDef.resources[Number(base[1])] : undefined
-  if (baseResource !== undefined) return getResourceIcon(flavor, baseResource)
-  return getGeneratorIcon(flavor, field)
-}
-
-/** One surge as `+3 👆` (adding), `+30% 🪵` (increased) or `×1.3 🪵` (multiplying). */
-function surgeBonus(flavor: ModeFlavor, modeDef: ModeDefinition, s: ActiveSellSurge): string {
-  const amount =
-    s.stage === 'additive'
-      ? `+${formatMultiplier(s.value)}`
-      : s.stage === 'increased'
-        ? `+${formatDecimal(s.value * 100, 1)}%`
-        : `×${formatMultiplier(s.value)}`
-  return `${amount} ${fieldLabel(flavor, modeDef, s.field)}`
-}
-
 /**
  * The sell-surge line: each held surge with a window open, its bonus at the
  * current stacks, and a countdown to the next stack dropping. Rewritten only
@@ -235,7 +210,10 @@ function syncSellSurge(
   const spans = surges
     .map((s) =>
       countdownSpan(
-        { template: `💸 ${surgeBonus(flavor, modeDef, s)} · {}s`, untilSec: s.nextDropSec },
+        {
+          template: `💸 ${modifierTargetLabel(s.field, modeDef, flavor)} ${formatModifierValue(s)} · {}s`,
+          untilSec: s.nextDropSec,
+        },
         gameSec,
       ),
     )

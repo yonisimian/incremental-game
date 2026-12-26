@@ -331,14 +331,14 @@ describe('sell surge', () => {
 
   it('shows the stacked bonus and the time to the next drop', () => {
     render(soldState(5, [2, 4]))
-    expect(slot().textContent).toBe('💸 +2 👆 · 7.0s')
+    expect(slot().textContent).toBe('💸 per click +2 · 7.0s')
     expect(slot().querySelector<HTMLElement>('[data-until]')!.dataset.until).toBe('12')
   })
 
   it('steps down as windows close, then empties', () => {
     render(soldState(5, [2, 4]))
     update(soldState(12.5, [2, 4]))
-    expect(slot().textContent).toBe('💸 +1 👆 · 1.5s')
+    expect(slot().textContent).toBe('💸 per click +1 · 1.5s')
     update(soldState(14, [2, 4]))
     expect(slot().childElementCount).toBe(0)
   })

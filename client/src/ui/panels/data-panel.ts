@@ -4,7 +4,7 @@ import { roundStats } from '../../stats/round-stats.js'
 import { formatDecimal, formatMultiplier, formatNumber, formatSec } from '../format-number.js'
 import { describePurchaseTarget, formatCostSum, formatPercentChange, setText } from '../helpers.js'
 import { attackLifecycle, pactLifecycle } from '../lifecycle.js'
-import { modifierTargetLabel } from '../modifier-label.js'
+import { formatModifierValue, modifierTargetLabel } from '../modifier-label.js'
 import { countdownSpan } from '../counters.js'
 import { pactDiscountTexts, pactWorthText } from '../pact-worth.js'
 import { attackPanel } from './attack-panel.js'
@@ -248,13 +248,6 @@ function generatorDetail(out: GeneratorOutput, delivered: number): string {
 // only state a rule ("1% per 1000 🪵"), so this section reports what the rule is
 // paying right now. Rows are rebuilt (not patched) because both the upgrades on
 // show and the fields they hit change during a round.
-
-/** A modifier's current value ("×1.04", "+3", "+12%"). */
-function formatModifierValue(m: Modifier): string {
-  if (m.stage === 'additive') return `+${formatAmount(m.value)}`
-  if (m.stage === 'increased') return `+${formatDecimal(m.value * 100, 1)}%`
-  return `×${formatMultiplier(m.value)}`
-}
 
 /**
  * One upgrade's live contribution. A bonus that hits every resource with the
