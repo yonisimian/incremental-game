@@ -11,15 +11,19 @@
  * keeps the running timer, so the cadence stays even across snapshots; a new
  * rate restarts it.
  *
+ * While the clicks come, a cursor sits on that card ({@link showAutoClickCursor}),
+ * tapping with each click, and moves with the card the clicks land on.
+ *
  * Display only: the income itself arrives with the next snapshot, as it always
  * did. The effects follow the server-confirmed rate, so they start and stop up
  * to one snapshot after the pact window opens or closes.
  */
 
 import { getModeDefinition } from '@game/shared'
+import type { ModeDefinition } from '@game/shared'
 import { getAutoClickTarget, getState, predictClickIncome } from '../../game.js'
 import type { GameState } from '../../game.js'
-import { spawnAutoClick } from '../vfx/index.js'
+import { hideAutoClickCursor, showAutoClickCursor, spawnAutoClick } from '../vfx/index.js'
 
 /** Past this rate the effects bundle clicks, so a big gift doesn't flood the card. */
 export const MAX_AUTO_CLICK_EFFECTS_PER_SEC = 8
@@ -29,26 +33,37 @@ let rate = 0
 let timer: ReturnType<typeof setInterval> | null = null
 
 /**
- * Start, retime or stop the effects from the latest state. Called from the Play
- * panel's `update`, so it runs on every `STATE_UPDATE` and every local action.
+ * Start, retime or stop the effects from the latest state, and put the cursor on
+ * the card the clicks land on. Called from the Play panel's `update`, so it runs
+ * on every `STATE_UPDATE` and every local action (a click moves the target).
  */
 export function syncAutoClickVfx(state: Readonly<GameState>): void {
   const clicksPerSec = state.paused ? 0 : state.incomingAutoClicksPerSec
-  if (clicksPerSec <= 0) {
+  if (clicksPerSec <= 0 || !state.mode) {
     stopAutoClickVfx()
     return
   }
+  showAutoClickCursor(clickCardId(getModeDefinition(state.mode)))
   if (timer !== null && clicksPerSec === rate) return
-  stopAutoClickVfx()
+  // Retime without hiding the cursor, so a new rate doesn't make it blink.
+  if (timer !== null) clearInterval(timer)
   rate = clicksPerSec
   timer = setInterval(playAutoClick, 1000 / Math.min(rate, MAX_AUTO_CLICK_EFFECTS_PER_SEC))
 }
 
-/** Stop the effects. */
+/** Stop the effects and take the cursor away. */
 export function stopAutoClickVfx(): void {
-  if (timer !== null) clearInterval(timer)
+  // The cursor is shown only while the timer runs.
+  if (timer === null) return
+  clearInterval(timer)
   timer = null
   rate = 0
+  hideAutoClickCursor()
+}
+
+/** The click card the automatic clicks land on. */
+function clickCardId(modeDef: ModeDefinition): string {
+  return `click-btn-${getAutoClickTarget(modeDef)}`
 }
 
 function playAutoClick(): void {
@@ -61,6 +76,8 @@ function playAutoClick(): void {
     return
   }
   const target = getAutoClickTarget(getModeDefinition(state.mode))
+  const anchor = `click-btn-${target}`
   const clicksPerEffect = rate / Math.min(rate, MAX_AUTO_CLICK_EFFECTS_PER_SEC)
-  spawnAutoClick(predictClickIncome() * clicksPerEffect, `click-btn-${target}`, `header-${target}`)
+  showAutoClickCursor(anchor)
+  spawnAutoClick(predictClickIncome() * clicksPerEffect, anchor, `header-${target}`)
 }

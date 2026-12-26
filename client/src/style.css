@@ -3057,6 +3057,40 @@ kbd {
   box-shadow: none;
 }
 
+/* The hand that makes a partner pact's automatic clicks: a pointer in the
+   card's bottom-left corner, its tip at the box's top right, pointing at the
+   card's center. It scales about the tip when it taps. */
+.auto-click-cursor {
+  position: absolute;
+  left: 0.4rem;
+  bottom: 0.35rem;
+  display: block;
+  line-height: 0;
+  pointer-events: none;
+  transform-origin: top right;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+  animation: auto-click-cursor-in 0.2s ease-out;
+}
+
+.auto-click-cursor path {
+  fill: var(--success);
+  stroke: rgba(0, 0, 0, 0.75);
+  stroke-width: 1.2;
+  stroke-linejoin: round;
+}
+
+@keyframes auto-click-cursor-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auto-click-cursor {
+    animation: none;
+  }
+}
+
 /* ─── Theme Scaffolding ─────────────────────────────────────────────── */
 /* Scoped per-theme overrides. Add theme-specific rules here. */
 .theme-medieval {

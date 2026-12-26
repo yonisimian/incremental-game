@@ -3,7 +3,7 @@
 // A partner's auto-click pact (Drum Accord) plays its clicks on the Play
 // panel's click cards: one auto-styled click effect per click, paced from the
 // rate the server reports, and none without a gift, while paused, or off the
-// Play panel. Driven through the real Play panel on the idler mode, so the
+// Play panel; and a cursor on the card the clicks land on while they come. Driven through the real Play panel on the idler mode, so the
 // wiring from `update` is covered too. DOM tier because the effects are nodes in
 // the VFX layer.
 
@@ -13,11 +13,14 @@ import type { Panel } from '../src/ui/panels.js'
 import { installAnimateShim, resetDom } from './dom-harness.js'
 
 let current: GameState
+/** Where the automatic clicks land: the player's last clicked resource. */
+let autoTarget = 'r0'
 
 vi.mock('../src/game.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/game.js')>()),
   getState: () => current,
   predictClickIncome: () => 2,
+  getAutoClickTarget: () => autoTarget,
   setHighlight: vi.fn(),
   doClick: vi.fn(),
 }))
@@ -84,6 +87,7 @@ function spawnedDuring(ms: number): number {
 }
 
 beforeEach(() => {
+  autoTarget = 'r0'
   vi.useFakeTimers()
   installAnimateShim()
   resetDom()
@@ -157,5 +161,54 @@ describe('auto-click effects', () => {
     card.className = 'click-card'
     document.body.appendChild(card)
     expect(spawnedDuring(1000)).toBe(0)
+  })
+})
+
+/** The cursors in place (not fading out), by the card each sits on. */
+const cursorCards = (): string[] =>
+  [...document.querySelectorAll('.auto-click-cursor:not([data-leaving])')].map(
+    (el) => el.parentElement!.id,
+  )
+
+describe('auto-click cursor', () => {
+  it('sits on the card the clicks land on while they come, one at a time', () => {
+    show(makeState(3))
+    expect(cursorCards()).toEqual(['click-btn-r0'])
+    update(makeState(3))
+    vi.advanceTimersByTime(1000)
+    expect(cursorCards()).toEqual(['click-btn-r0'])
+  })
+
+  it('does not show without an incoming gift', () => {
+    show(makeState(0))
+    expect(cursorCards()).toEqual([])
+  })
+
+  it('moves to the card the player clicks next', () => {
+    show(makeState(3))
+    autoTarget = 'r1'
+    update(makeState(3))
+    expect(cursorCards()).toEqual(['click-btn-r1'])
+  })
+
+  it('stays put, the same element, when the rate changes', () => {
+    show(makeState(3))
+    const cursor = document.querySelector('.auto-click-cursor')
+    update(makeState(5))
+    expect(document.querySelectorAll('.auto-click-cursor')).toHaveLength(1)
+    expect(document.querySelector('.auto-click-cursor')).toBe(cursor)
+  })
+
+  it('fades out when the gift ends and while the round is paused', () => {
+    show(makeState(3))
+    update(makeState(0))
+    expect(cursorCards()).toEqual([])
+    vi.advanceTimersByTime(250)
+    expect(document.querySelector('.auto-click-cursor')).toBeNull()
+
+    update(makeState(3))
+    expect(cursorCards()).toEqual(['click-btn-r0'])
+    update(makeState(3, true))
+    expect(cursorCards()).toEqual([])
   })
 })

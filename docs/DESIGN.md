@@ -535,7 +535,7 @@ incremental-game/
 │           ├── screens.ts       ← waking, waiting, countdown, room screens
 │           ├── end.ts           ← end-of-round results screen
 │           └── vfx/
-│               ├── index.ts     ← barrel + click popup, ripple, pulse, automatic click, flash
+│               ├── index.ts     ← barrel + click popup, ripple, pulse, automatic click + cursor, flash
 │               └── shared.ts    ← hasDom, getLayer, shakeScreen
 │
 └── server/                      ← Node.js WebSocket server
