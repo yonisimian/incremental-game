@@ -13,11 +13,11 @@ import { roundStats } from '../src/stats/round-stats.js'
 import { dataPanel } from '../src/ui/panels/data-panel.js'
 
 // `sc-unlock` grants +1 clickIncome, so an un-debuffed click is worth 1.
-function makeIdlerState(debuffs: Modifier[] = []): GameState {
+function makeTestModeState(debuffs: Modifier[] = []): GameState {
   const goal = { type: 'timed' as const, label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal,
     player: {
       score: 0,
@@ -71,13 +71,13 @@ function sectionOf(el: HTMLElement, id: string): HTMLElement {
   return el.querySelector(`#${id}`)!.closest<HTMLElement>('.data-section')!
 }
 
-/** An idler state owning `upgrades` (on top of `sc-unlock`), its clock at `gameSec`. */
+/** A test-mode state owning `upgrades` (on top of `sc-unlock`), its clock at `gameSec`. */
 function withUpgrades(
   upgrades: Record<string, number>,
   gameSec = 0,
   player: Partial<PlayerState> = {},
 ): GameState {
-  const state = makeIdlerState()
+  const state = makeTestModeState()
   state.player = {
     ...state.player,
     ...player,
@@ -87,14 +87,14 @@ function withUpgrades(
   return state
 }
 
-/** Run `fn` with the idler mode stripped of its attacks and pacts. */
+/** Run `fn` with the test mode stripped of its attacks and pacts. */
 function withoutAttacksOrPacts(fn: () => void): void {
-  const modeDef = getModeDefinition('idler')
-  registerMode('idler', { ...modeDef, attacks: [], pacts: [] })
+  const modeDef = getModeDefinition('test')
+  registerMode('test', { ...modeDef, attacks: [], pacts: [] })
   try {
     fn()
   } finally {
-    registerMode('idler', modeDef)
+    registerMode('test', modeDef)
   }
 }
 
@@ -105,7 +105,7 @@ function firstRow(el: HTMLElement, listId: string): HTMLElement {
 
 describe('data panel — per-click income display', () => {
   it('shows a plain figure when no debuff is active', () => {
-    const el = render(makeIdlerState()).querySelector('#data-click-income')!
+    const el = render(makeTestModeState()).querySelector('#data-click-income')!
     expect(el.textContent).toBe('1')
     expect(el.querySelector('.data-value-debuffed')).toBeNull()
     expect(el.querySelector('.data-value-base')).toBeNull()
@@ -113,7 +113,7 @@ describe('data panel — per-click income display', () => {
 
   it('shows the debuffed figure in red with the un-debuffed value in parentheses', () => {
     const debuffs: Modifier[] = [{ stage: 'multiplicative', field: 'clickIncome', value: 0.5 }]
-    const el = render(makeIdlerState(debuffs)).querySelector('#data-click-income')!
+    const el = render(makeTestModeState(debuffs)).querySelector('#data-click-income')!
     const debuffed = el.querySelector('.data-value-debuffed')
     const base = el.querySelector('.data-value-base')
     expect(debuffed?.textContent).toBe('0.5')
@@ -124,7 +124,7 @@ describe('data panel — per-click income display', () => {
     // `less-click-power-add` is a −2 additive clickIncome debuff; against a base
     // of 1 it floors the credit to 0, still shown as debuffed 0 vs base (1).
     const debuffs: Modifier[] = [{ stage: 'additive', field: 'clickIncome', value: -2 }]
-    const el = render(makeIdlerState(debuffs)).querySelector('#data-click-income')!
+    const el = render(makeTestModeState(debuffs)).querySelector('#data-click-income')!
     expect(el.querySelector('.data-value-debuffed')?.textContent).toBe('0')
     expect(el.querySelector('.data-value-base')?.textContent).toBe('(1)')
   })
@@ -163,7 +163,7 @@ describe('data panel — attacks section', () => {
   })
 
   it('is hidden until the attack tab unlocks or an enemy strike lands', () => {
-    expect(sectionOf(render(makeIdlerState()), 'data-attacks').style.display).toBe('none')
+    expect(sectionOf(render(makeTestModeState()), 'data-attacks').style.display).toBe('none')
     const hit = withUpgrades({}, 0, { meta: { attacksSuffered: 1 } })
     const el = render(hit)
     expect(sectionOf(el, 'data-attacks').style.display).toBe('')
@@ -212,7 +212,7 @@ describe('data panel — attacks section', () => {
   })
 
   it('reports an active attack cooling down, its resolved stats and its haul', () => {
-    const a0 = getModeDefinition('idler').attacks.find((a) => a.id === 'a0')!
+    const a0 = getModeDefinition('test').attacks.find((a) => a.id === 'a0')!
     roundStats.recordAttackEvents([
       { attack: 'a0', direction: 'outgoing', kind: 'resource', resource: 'r0', amount: 120, t: 6 },
     ])
@@ -252,8 +252,8 @@ describe('data panel — pacts section', () => {
   })
 
   it('is hidden until the relations tab unlocks or an enemy treaty reaches the player', () => {
-    expect(sectionOf(render(makeIdlerState()), 'data-pacts').style.display).toBe('none')
-    const reached = makeIdlerState()
+    expect(sectionOf(render(makeTestModeState()), 'data-pacts').style.display).toBe('none')
+    const reached = makeTestModeState()
     reached.opponentPacts = ['p1']
     expect(sectionOf(render(reached), 'data-pacts').style.display).toBe('')
   })
@@ -283,7 +283,7 @@ describe('data panel — pacts section', () => {
   })
 
   it("counts an active pact's activations, time active and spend", () => {
-    const modeDef = getModeDefinition('idler')
+    const modeDef = getModeDefinition('test')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
     const opened = 2
     const expiresAtSec = opened + accord.durationSec!
@@ -302,7 +302,7 @@ describe('data panel — pacts section', () => {
 
   it('counts an activation the server has not confirmed yet', () => {
     // A predicted window in the reconciled state, with no snapshot recorded.
-    const modeDef = getModeDefinition('idler')
+    const modeDef = getModeDefinition('test')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
     const state = withUpgrades({ 'ir-unlock': 1, 'pact-drum-accord': 1 }, 3, {
       activePacts: [{ pact: 'drum-accord', opensAtSec: 3, expiresAtSec: 3 + accord.durationSec! }],
@@ -312,7 +312,7 @@ describe('data panel — pacts section', () => {
   })
 
   it('counts down a preparing pact and counts its activation before it opens', () => {
-    const modeDef = getModeDefinition('idler')
+    const modeDef = getModeDefinition('test')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
     // Signed at 3; opens after its preparation.
     const opensAtSec = 3 + accord.prepareTimeSec!
@@ -380,12 +380,12 @@ describe('data panel — generator breakdown', () => {
 
 describe('data panel — sales', () => {
   it('hides the section until something is sold', () => {
-    const el = render(makeIdlerState())
+    const el = render(makeTestModeState())
     expect(sectionOf(el, 'data-sales').style.display).toBe('none')
   })
 
   it('shows copies sold and refunds per currency, with a row per generator', () => {
-    // g0 and g2 are paid in r1, g3 in r0 (see shared/trees/idler.json).
+    // g0 and g2 are paid in r1, g3 in r0 (see shared/test-trees/test.json).
     const el = render(
       withUpgrades({}, 0, {
         generatorSales: {

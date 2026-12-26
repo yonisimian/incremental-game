@@ -337,6 +337,12 @@ let browseTimer: ReturnType<typeof setInterval> | null = null
  * (each click action already carries its own resource).
  */
 let clickTarget: string | null = null
+/**
+ * Client-only mirror of the server's `lastClickResource`: the resource the
+ * player last clicked, where a `partnerAutoClick` pact's automatic clicks land.
+ * `null` (the score resource) until the first click of the match.
+ */
+let lastClickResource: string | null = null
 /** The highlight as of the last `STATE_UPDATE`, before unacked actions are replayed. */
 let confirmedHighlight: string | null = null
 
@@ -658,6 +664,7 @@ export function doClick(target?: string): void {
   // Optimistic local update
   const income = computeClickIncome(state.player)
   creditResource(state.player, resource, income, modeDef.scoreResource)
+  lastClickResource = resource
 
   // Local click telemetry (data panel) — counted once per real click, never in
   // reconciliation, so optimistic re-application can't double-count.
@@ -684,6 +691,22 @@ export function getClickTarget(modeDef: ModeDefinition): string {
   return clickTarget && modeDef.resources.includes(clickTarget)
     ? clickTarget
     : modeDef.scoreResource
+}
+
+/**
+ * Where the automatic clicks a partner's pact grants land: the resource the
+ * player last clicked, the score resource before their first click — the same
+ * rule the server credits them by (`Match.applyAutoClicks`).
+ */
+export function getAutoClickTarget(modeDef: ModeDefinition): string {
+  return lastClickResource && modeDef.resources.includes(lastClickResource)
+    ? lastClickResource
+    : modeDef.scoreResource
+}
+
+/** What one click pays the player right now, as a real click would be predicted. */
+export function predictClickIncome(): number {
+  return computeClickIncome(state.player)
 }
 
 /** Cycle the Space hotkey's click target to the next clickable resource. */
@@ -970,6 +993,7 @@ export function resetForMatch(): void {
 /** Clear match and room state back to the lobby screen, without rendering. */
 function clearMatch(): void {
   clickTarget = null
+  lastClickResource = null
   state.screen = 'lobby'
   state.mode = null
   state.goal = null
@@ -1204,6 +1228,7 @@ function enterRound(msg: RoundStartMessage | MatchResumedMessage): void {
   roundStats.reset()
   pendingBatches.length = 0
   clickTarget = null
+  lastClickResource = null
   resetSeq()
 }
 

@@ -1,0 +1,3138 @@
+{
+  "version": 6,
+  "resources": ["r0", "r1"],
+  "scoreResource": "r0",
+  "clicksEnabled": true,
+  "highlightEnabled": true,
+  "initialResources": {
+    "r0": 50,
+    "r1": 20
+  },
+  "initialMeta": {
+    "highlight": "r0"
+  },
+  "startingEffects": [
+    {
+      "type": "baseModifier",
+      "stage": "additive",
+      "field": "b0",
+      "value": 1
+    },
+    {
+      "type": "baseModifier",
+      "stage": "additive",
+      "field": "b1",
+      "value": 1
+    },
+    {
+      "type": "attackSlots",
+      "attackKind": "active",
+      "value": 3
+    },
+    {
+      "type": "attackSlots",
+      "attackKind": "passive",
+      "value": 4
+    },
+    {
+      "type": "pactSlots",
+      "pactKind": "passive",
+      "value": 2
+    }
+  ],
+  "generators": [
+    {
+      "id": "g0",
+      "cost": {
+        "r1": {
+          "baseCost": 10,
+          "scaleType": "exponential",
+          "scaleFactor": 1.15
+        }
+      },
+      "production": {
+        "resource": "r0",
+        "rate": 0.5
+      }
+    },
+    {
+      "id": "g1",
+      "cost": {
+        "r1": {
+          "baseCost": 10,
+          "scaleType": "exponential",
+          "scaleFactor": 1.15
+        }
+      },
+      "production": {
+        "resource": "r1",
+        "rate": 1
+      }
+    },
+    {
+      "id": "g2",
+      "cost": {
+        "r1": {
+          "baseCost": 50,
+          "scaleType": "exponential",
+          "scaleFactor": 1.2
+        }
+      },
+      "production": {
+        "resource": "r0",
+        "rate": 5
+      }
+    },
+    {
+      "id": "g3",
+      "cost": {
+        "r0": {
+          "baseCost": 600,
+          "scaleType": "exponential",
+          "scaleFactor": 1.5
+        }
+      },
+      "production": {
+        "resource": "r1",
+        "rate": 10
+      }
+    }
+  ],
+  "attacks": [
+    {
+      "id": "a0",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 1000
+        }
+      },
+      "prepareTimeSec": 6,
+      "cooldownSec": 10,
+      "effects": [
+        {
+          "type": "stealResource",
+          "resource": "r0",
+          "fraction": 0.1
+        }
+      ]
+    },
+    {
+      "id": "a1",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 100
+        },
+        "r1": {
+          "baseCost": 100
+        }
+      },
+      "prepareTimeSec": 3,
+      "effects": [
+        {
+          "type": "stealResource",
+          "resource": "r1",
+          "amount": 500
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "enemyProductionModifier",
+          "stage": "multiplicative",
+          "field": "r0",
+          "value": 0.9
+        }
+      ]
+    },
+    {
+      "id": "a4",
+      "kind": "active",
+      "prepareCost": {
+        "r1": {
+          "baseCost": 10
+        }
+      },
+      "prepareTimeSec": 10,
+      "effects": [
+        {
+          "type": "stealGenerator",
+          "generator": "g0",
+          "fraction": 0.5
+        }
+      ]
+    },
+    {
+      "id": "a5",
+      "kind": "active",
+      "prepareCost": {
+        "r1": {
+          "baseCost": 10
+        }
+      },
+      "prepareTimeSec": 8,
+      "effects": [
+        {
+          "type": "stealGenerator",
+          "generator": "g2",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "less-click-power",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "enemyProductionModifier",
+          "stage": "multiplicative",
+          "field": "clickIncome",
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "id": "less-click-power-add",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "enemyProductionModifier",
+          "stage": "additive",
+          "field": "clickIncome",
+          "value": -2
+        }
+      ]
+    },
+    {
+      "id": "less-highlight-power",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "enemyProductionModifier",
+          "stage": "multiplicative",
+          "field": "highlightFactor",
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "id": "less-highlight-power-add",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "enemyProductionModifier",
+          "stage": "additive",
+          "field": "highlightFactor",
+          "value": -1
+        }
+      ]
+    },
+    {
+      "id": "numb-hands",
+      "kind": "active",
+      "prepareCost": {
+        "r1": {
+          "baseCost": 50
+        }
+      },
+      "prepareTimeSec": 8,
+      "durationSec": 15,
+      "effects": [
+        {
+          "type": "enemyProductionModifier",
+          "stage": "multiplicative",
+          "field": "clickIncome",
+          "value": 0.05
+        }
+      ]
+    },
+    {
+      "id": "fog-of-war",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 400
+        }
+      },
+      "prepareTimeSec": 3,
+      "durationSec": 8,
+      "effects": [
+        {
+          "type": "enemyProductionModifier",
+          "stage": "multiplicative",
+          "field": "highlightFactor",
+          "value": 0.5
+        }
+      ]
+    },
+    {
+      "id": "termite-swarm",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 800
+        },
+        "r1": {
+          "baseCost": 40
+        }
+      },
+      "prepareTimeSec": 15,
+      "durationSec": 67,
+      "effects": [
+        {
+          "type": "enemyProductionModifier",
+          "stage": "multiplicative",
+          "field": "r0",
+          "value": 0.78
+        }
+      ]
+    },
+    {
+      "id": "embargo",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 600
+        },
+        "r1": {
+          "baseCost": 30
+        }
+      },
+      "prepareTimeSec": 10,
+      "durationSec": 10,
+      "effects": [
+        {
+          "type": "enemyPurchaseLock",
+          "target": "purchases"
+        }
+      ]
+    },
+    {
+      "id": "crooked-pawnbroker",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "enemyRefundModifier",
+          "refundFactor": 0.5
+        }
+      ]
+    },
+    {
+      "id": "misdirection",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 150
+        }
+      },
+      "prepareTimeSec": 2,
+      "cooldownSec": 15,
+      "effects": [
+        {
+          "type": "shiftEnemyHighlight"
+        }
+      ]
+    }
+  ],
+  "pacts": [
+    {
+      "id": "highlighted-clicks",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "mirrorStatModifier",
+          "source": "peakCps",
+          "field": "highlightFactor",
+          "stage": "multiplicative",
+          "perUnit": 1.2
+        }
+      ]
+    },
+    {
+      "id": "p1",
+      "kind": "passive",
+      "mutual": true,
+      "effects": [
+        {
+          "type": "mirrorStatModifier",
+          "source": "upgrade:sh-mf-hp",
+          "field": "clickIncome",
+          "stage": "additive",
+          "perUnit": 2
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "mirrorCostModifier",
+          "target": "upgrades",
+          "costFactor": 0.75
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "kind": "passive",
+      "mutual": true,
+      "effects": [
+        {
+          "type": "mirrorStatModifier",
+          "source": "generator:g0",
+          "field": "r0",
+          "stage": "multiplicative",
+          "perUnit": 0.02,
+          "cap": 0.5
+        }
+      ]
+    },
+    {
+      "id": "drum-accord",
+      "kind": "active",
+      "activationCost": {
+        "r0": {
+          "baseCost": 300
+        }
+      },
+      "prepareTimeSec": 5,
+      "durationSec": 15,
+      "cooldownSec": 45,
+      "effects": [
+        {
+          "type": "pactProductionModifier",
+          "stage": "multiplicative",
+          "field": "clickIncome",
+          "value": 2
+        },
+        {
+          "type": "partnerAutoClick",
+          "clicksPerSec": 3
+        }
+      ]
+    },
+    {
+      "id": "harvest-festival",
+      "kind": "active",
+      "mutual": true,
+      "activationCost": {
+        "r0": {
+          "baseCost": 1500
+        }
+      },
+      "durationSec": 1,
+      "cooldownSec": 90,
+      "effects": [
+        {
+          "type": "pactProductionModifier",
+          "stage": "multiplicative",
+          "field": "r0",
+          "value": 100
+        },
+        {
+          "type": "pactProductionModifier",
+          "stage": "multiplicative",
+          "field": "r1",
+          "value": 100
+        }
+      ]
+    }
+  ],
+  "perks": [
+    {
+      "id": "head-start",
+      "start": {
+        "resources": {
+          "r0": 200,
+          "r1": 50
+        }
+      }
+    },
+    {
+      "id": "workshop",
+      "start": {
+        "generators": {
+          "g0": 3
+        },
+        "upgrades": {
+          "g1-g2": 1
+        }
+      }
+    },
+    {
+      "id": "spotlight",
+      "start": {
+        "upgrades": {
+          "sh-unlock": 1
+        }
+      }
+    },
+    {
+      "id": "strong-arm",
+      "effects": [
+        {
+          "type": "baseModifier",
+          "stage": "multiplicative",
+          "field": "clickIncome",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "well-oiled",
+      "effects": [
+        {
+          "type": "baseModifier",
+          "stage": "multiplicative",
+          "field": "allGenerators",
+          "value": 1.25
+        }
+      ]
+    },
+    {
+      "id": "deep-roots",
+      "effects": [
+        {
+          "type": "baseModifier",
+          "stage": "multiplicative",
+          "field": "b0",
+          "value": 1.5
+        },
+        {
+          "type": "baseModifier",
+          "stage": "multiplicative",
+          "field": "b1",
+          "value": 1.5
+        }
+      ]
+    },
+    {
+      "id": "specialist-generators",
+      "effects": [
+        {
+          "type": "upgradeCost",
+          "category": "c3",
+          "costFactor": 0.75
+        }
+      ]
+    },
+    {
+      "id": "specialist-click",
+      "effects": [
+        {
+          "type": "upgradeCost",
+          "category": "c4",
+          "costFactor": 0.75
+        }
+      ]
+    }
+  ],
+  "goals": [
+    {
+      "type": "buy-upgrade",
+      "label": "🏆 Race to Buy",
+      "safetyCapSec": 600
+    },
+    {
+      "type": "target-score",
+      "label": "🎯 Race to Score",
+      "target": 30000000,
+      "safetyCapSec": 300
+    },
+    {
+      "type": "timed",
+      "label": "⏱ Timed",
+      "durationSec": 120
+    }
+  ],
+  "flavors": [
+    {
+      "id": "medieval",
+      "displayName": "Test",
+      "themeClass": "theme-medieval",
+      "scoreLabel": "Total",
+      "resources": [
+        {
+          "key": "r0",
+          "displayName": "Wood",
+          "icon": "🪵"
+        },
+        {
+          "key": "r1",
+          "displayName": "Ale",
+          "icon": "🍺"
+        }
+      ],
+      "showClickStats": false,
+      "upgrades": [
+        {
+          "id": "goal",
+          "name": "👑 Royal Throne",
+          "icon": "👑",
+          "description": "Carved from the finest oak. Cements your reign."
+        },
+        {
+          "id": "be-af-mr",
+          "name": "🌱 Axe Handling",
+          "icon": "🌱",
+          "description": "+1 base 🪵/sec per level."
+        },
+        {
+          "id": "be-mf-mr",
+          "name": "🌱 Sharpen Axe",
+          "icon": "🌱",
+          "description": "×1.1 base 🪵/sec per level."
+        },
+        {
+          "id": "be-mr-bank",
+          "name": "🌱 Wood Bank",
+          "icon": "🌱",
+          "description": "+1% base 🪵/sec for every 1,000 🪵 you hold."
+        },
+        {
+          "id": "be-af-sr",
+          "name": "🌱 Brewing for Dummies",
+          "icon": "🌱",
+          "description": "+1 base 🍺/sec per level."
+        },
+        {
+          "id": "be-mf-sr",
+          "name": "🌱 Secret Recipe",
+          "icon": "🌱",
+          "description": "×1.1 base 🍺/sec per level."
+        },
+        {
+          "id": "be-sr-bank",
+          "name": "🌱 Ale Bank",
+          "icon": "🌱",
+          "description": "+1% base 🍺/sec for every 1,000 🍺 you hold."
+        },
+        {
+          "id": "ae-mf-ar-time",
+          "name": "🌳 Timed Schedule",
+          "icon": "🌳",
+          "description": "All production grows the longer you own this: +10% per minute since purchase, up to ×10."
+        },
+        {
+          "id": "ae-atf",
+          "name": "🌳 Better Timing",
+          "icon": "🌳",
+          "description": "Timed Schedule grows +10% per minute faster, per level. Each level only counts time from when you buy it."
+        },
+        {
+          "id": "ae-tf-retro",
+          "name": "🌳 Retro Time",
+          "icon": "🌳",
+          "description": "Better Timing levels count all the time since you bought Timed Schedule, not just since each level — an instant boost."
+        },
+        {
+          "id": "g1-g2",
+          "name": "⚙️ First Generation",
+          "icon": "⚙️",
+          "description": "Unlock the Generators panel with Woodcutters (🪵) and Brewers (🍺)."
+        },
+        {
+          "id": "g1-af",
+          "name": "⚙️ Stronger Woodcutters",
+          "icon": "⚙️",
+          "description": "+1 🪵/sec per Woodcutter, per level."
+        },
+        {
+          "id": "g1-mf",
+          "name": "⚙️ Efficient Woodcutters",
+          "icon": "⚙️",
+          "description": "×1.1 Woodcutter output per level."
+        },
+        {
+          "id": "g1-dp",
+          "name": "⚙️ Cheaper Woodcutters",
+          "icon": "⚙️",
+          "description": "Woodcutters cost 10% less per level."
+        },
+        {
+          "id": "g1-dpf",
+          "name": "⚙️ Bulk Woodcutters",
+          "icon": "⚙️",
+          "description": "Woodcutter price growth −15% per level, starting with your next Woodcutter."
+        },
+        {
+          "id": "g3-g4",
+          "name": "⚙️ Second Generation",
+          "icon": "⚙️",
+          "description": "Unlock Sawmills (🪵) and Taverns (🍺)."
+        },
+        {
+          "id": "lower-g",
+          "name": "⚙️ Pyramid",
+          "icon": "⚙️",
+          "description": "Each generator type produces +10% more for every generator you own of the types below it (Woodcutter → Brewer → Sawmill → Tavern). Exclusive with Socialism and Capitalism."
+        },
+        {
+          "id": "balance-g",
+          "name": "⚙️ Socialism",
+          "icon": "⚙️",
+          "description": "All production up to ×2, growing the more evenly your generators are owned — full bonus when you own the same number of each. Exclusive with Pyramid and Capitalism."
+        },
+        {
+          "id": "higher-g",
+          "name": "⚙️ Capitalism",
+          "icon": "⚙️",
+          "description": "Your most-owned generator type produces ×3. Exclusive with Pyramid and Socialism."
+        },
+        {
+          "id": "sc-unlock",
+          "name": "🖱️ Click",
+          "icon": "🖱️",
+          "description": "Unlock clicking: earn 1 resource per click."
+        },
+        {
+          "id": "sc-af-cp",
+          "name": "🖱️ Stronger Click",
+          "icon": "🖱️",
+          "description": "+1 per click, per level."
+        },
+        {
+          "id": "sc-mf-cp",
+          "name": "🖱️ Smarter Click",
+          "icon": "🖱️",
+          "description": "×1.1 per-click income per level."
+        },
+        {
+          "id": "sh-unlock",
+          "name": "🔎 Highlight",
+          "icon": "🔎",
+          "description": "Unlock highlighting: the resource you highlight is produced ×2."
+        },
+        {
+          "id": "sh-mf-hp",
+          "name": "🔎 Clearer Lens",
+          "icon": "🔎",
+          "description": "×1.1 highlight bonus per level."
+        },
+        {
+          "id": "sh-flare",
+          "name": "🎇 Flare",
+          "icon": "🎇",
+          "description": "Light a flare: your highlight is ×10 for 60 seconds (×2 becomes ×20). The minute runs out even while nothing is highlighted, so pick your moment."
+        },
+        {
+          "id": "shb-unlock",
+          "name": "🪔 Lantern",
+          "icon": "🪔",
+          "description": "Unlock the lantern: it refills while nothing is highlighted and burns while a resource is. Highlight income is ×1.5 while it holds oil."
+        },
+        {
+          "id": "shb-bp",
+          "name": "🪔 Brighter Flame",
+          "icon": "🪔",
+          "description": "The lit lantern boosts highlight income by a further +0.25×."
+        },
+        {
+          "id": "shb-mc",
+          "name": "🪔 Bigger Reservoir",
+          "icon": "🪔",
+          "description": "The lantern holds 5 more oil, so it burns 5 seconds longer."
+        },
+        {
+          "id": "shb-mf-cs",
+          "name": "🪔 Quicker Refill",
+          "icon": "🪔",
+          "description": "Refill 0.5 more oil per second while nothing is highlighted."
+        },
+        {
+          "id": "shb-mf-ds",
+          "name": "🪔 Slower Burn",
+          "icon": "🪔",
+          "description": "Burn 10% less oil per second while a resource is highlighted."
+        },
+        {
+          "id": "shb-hcp",
+          "name": "🪔 Full Flame",
+          "icon": "🪔",
+          "description": "+0.5× more while the lantern is at least three-quarters full. Rewards short bursts."
+        },
+        {
+          "id": "shb-lcp",
+          "name": "🪔 Last Drop",
+          "icon": "🪔",
+          "description": "+0.5× more while the lantern is down to its last quarter. Rewards long holds."
+        },
+        {
+          "id": "sb-unlock",
+          "name": "🏛️ Bank",
+          "icon": "🏛️",
+          "description": "Unlock the Bank."
+        },
+        {
+          "id": "a-unlock",
+          "name": "💥 Warfare",
+          "icon": "💥",
+          "description": "Unlock the Attack panel."
+        },
+        {
+          "id": "ir-unlock",
+          "name": "🌍 Diplomacy",
+          "icon": "🌍",
+          "description": "Unlock the Relations panel, where you sign pacts."
+        },
+        {
+          "id": "e-se-mr",
+          "name": "🕵 First Spy",
+          "icon": "🕵",
+          "description": "Unlock the Espionage panel and see the enemy's 🪵."
+        },
+        {
+          "id": "e-se-mr-ps",
+          "name": "🕵 Better Spy",
+          "icon": "🕵",
+          "description": "See the enemy's 🪵 per second."
+        },
+        {
+          "id": "e-se-pk",
+          "name": "🕵 Dossier",
+          "icon": "🕵",
+          "description": "See which perks the enemy took."
+        },
+        {
+          "id": "e-se-sr",
+          "name": "🕵 Second Spy",
+          "icon": "🕵",
+          "description": "See the enemy's 🍺."
+        },
+        {
+          "id": "e-se-sr-ps",
+          "name": "🕵 Better Second Spy",
+          "icon": "🕵",
+          "description": "See the enemy's 🍺 per second."
+        },
+        {
+          "id": "e-se-cps",
+          "name": "🕵 Click Counter",
+          "icon": "🕵",
+          "description": "See the enemy's peak clicks per second."
+        },
+        {
+          "id": "e-se-p",
+          "name": "🕵 Purchase Receipts",
+          "icon": "🕵",
+          "description": "Get notified whenever the enemy buys an upgrade or a generator."
+        },
+        {
+          "id": "e-p-ug",
+          "name": "🕵 Itemized Receipts",
+          "icon": "🕵",
+          "description": "Notifications say whether the enemy bought an upgrade or a generator."
+        },
+        {
+          "id": "e-p-g",
+          "name": "🕵 Know the Generator",
+          "icon": "🕵",
+          "description": "Notifications name the generator the enemy bought."
+        },
+        {
+          "id": "e-p-u",
+          "name": "🕵 Know the Upgrade",
+          "icon": "🕵",
+          "description": "Notifications name the upgrade the enemy bought."
+        },
+        {
+          "id": "d-alert",
+          "name": "🛡️ Early warning",
+          "icon": "🛡️",
+          "description": "Get warned 5 seconds before an enemy attack lands on you. Unlocks after you have been hit once."
+        },
+        {
+          "id": "d-as",
+          "name": "🛡️ Longer warning",
+          "icon": "🛡️",
+          "description": "+1 second of warning per level."
+        },
+        {
+          "id": "d-aa",
+          "name": "🛡️ Know the attack",
+          "icon": "🛡️",
+          "description": "The warning names the incoming attack."
+        },
+        {
+          "id": "sc-pcps",
+          "name": "🖱️ Gotta Click Fast",
+          "icon": "🖱️",
+          "description": "+1 click income for every click/sec of your peak click speed."
+        },
+        {
+          "id": "node",
+          "name": "🪓 Steal Wood",
+          "icon": "🪓",
+          "description": "Unlock Steal Wood: take 10% of the enemy's 🪵."
+        },
+        {
+          "id": "node-2",
+          "name": "🍺 Ale Heist",
+          "icon": "🍺",
+          "description": "Unlock Ale Heist: take up to 500 of the enemy's 🍺."
+        },
+        {
+          "id": "node-3",
+          "name": "🍄 Dry Rot",
+          "icon": "🍄",
+          "description": "Unlock Dry Rot: a passive attack that cuts the enemy's 🪵 production by 10%."
+        },
+        {
+          "id": "node-5",
+          "name": "🪓 Raid Woodcutters",
+          "icon": "🪓",
+          "description": "Unlock Raid Woodcutters: steal half the enemy's Woodcutters."
+        },
+        {
+          "id": "node-6",
+          "name": "🏗️ Poach Sawmill",
+          "icon": "🏗️",
+          "description": "Unlock Poach Sawmill: steal one of the enemy's Sawmills."
+        },
+        {
+          "id": "node-7",
+          "name": "💥 Click Sabotage",
+          "icon": "💥",
+          "description": "Unlock Less Click Power and Less Click Power (flat): two passive attacks that cut the enemy's click income."
+        },
+        {
+          "id": "node-8",
+          "name": "🌫️ Highlight Sabotage",
+          "icon": "🌫️",
+          "description": "Unlock Dim Highlight and Dim Highlight (flat): two passive attacks that weaken the enemy's highlight."
+        },
+        {
+          "id": "pact-node",
+          "name": "🏮 Borrowed Glow",
+          "icon": "🏮",
+          "description": "Sign Borrowed Glow: your highlight grows with the enemy's peak click speed."
+        },
+        {
+          "id": "pact-node-2",
+          "name": "🔎 Shared Lens",
+          "icon": "🔎",
+          "description": "Sign Shared Lens: +2 click income per enemy Clearer Lens level, both ways."
+        },
+        {
+          "id": "pact-node-3",
+          "name": "📜 Shared research",
+          "icon": "📜",
+          "description": "Sign Shared research: upgrades the enemy owns cost you 25% less."
+        },
+        {
+          "id": "pact-node-4",
+          "name": "🪵 Trade route",
+          "icon": "🪵",
+          "description": "Sign Trade route: +2% wood per enemy woodcutter, both ways."
+        },
+        {
+          "id": "unlock-numb-hands",
+          "name": "✋ Numb Hands",
+          "icon": "✋",
+          "description": "Unlock Numb Hands: a 15s click blackout."
+        },
+        {
+          "id": "unlock-fog-of-war",
+          "name": "🌫️ Fog of War",
+          "icon": "🌫️",
+          "description": "Unlock Fog of War: halve their highlight for 8s."
+        },
+        {
+          "id": "unlock-termite-swarm",
+          "name": "🐛 Termite Swarm",
+          "icon": "🐛",
+          "description": "Unlock Termite Swarm: −22% enemy Wood for 67s."
+        },
+        {
+          "id": "slot-active-1",
+          "name": "⚔️ War Room",
+          "icon": "⚔️",
+          "description": "+1 active attack slot."
+        },
+        {
+          "id": "unlock-embargo",
+          "name": "🚫 Embargo",
+          "icon": "🚫",
+          "description": "Unlock Embargo: the enemy can buy nothing for 10s."
+        },
+        {
+          "id": "unlock-crooked-pawnbroker",
+          "name": "🪙 Crooked Pawnbroker",
+          "icon": "🪙",
+          "description": "Unlock Crooked Pawnbroker: a passive attack that halves the enemy's generator sell refund."
+        },
+        {
+          "id": "unlock-misdirection",
+          "name": "🔀 Misdirection",
+          "icon": "🔀",
+          "description": "Unlock Misdirection: a cheap strike that moves the enemy's highlight."
+        },
+        {
+          "id": "pact-drum-accord",
+          "name": "Drum Accord",
+          "icon": "🥁",
+          "description": "Unlock the Drum Accord pact."
+        },
+        {
+          "id": "pact-harvest-festival",
+          "name": "Harvest Festival",
+          "icon": "🎉",
+          "description": "Unlock the Harvest Festival pact."
+        }
+      ],
+      "generators": [
+        {
+          "id": "g0",
+          "name": "Woodcutter",
+          "icon": "🪓"
+        },
+        {
+          "id": "g1",
+          "name": "Brewer",
+          "icon": "🍺"
+        },
+        {
+          "id": "g2",
+          "name": "Sawmill",
+          "icon": "🏗️"
+        },
+        {
+          "id": "g3",
+          "name": "Tavern",
+          "icon": "🍻"
+        }
+      ],
+      "attacks": [
+        {
+          "id": "a0",
+          "name": "Steal Wood",
+          "icon": "🪓",
+          "description": "Steal 10% of the enemy's Wood. (does not affect score)"
+        },
+        {
+          "id": "a1",
+          "name": "Ale Heist",
+          "icon": "🍺",
+          "description": "Steal up to 500 of the enemy's Ale. (does not affect score)"
+        },
+        {
+          "id": "a2",
+          "name": "Dry Rot",
+          "icon": "🍄",
+          "description": "Passively reduces the enemy's Wood production by 10% while unlocked."
+        },
+        {
+          "id": "a4",
+          "name": "Raid Woodcutters",
+          "icon": "🪓",
+          "description": "Steal half the enemy's Woodcutters — they produce for you from now on. (does not affect score)"
+        },
+        {
+          "id": "a5",
+          "name": "Poach Sawmill",
+          "icon": "🏗️",
+          "description": "Steal one of the enemy's Sawmills, even one you haven't unlocked yourself. (does not affect score)"
+        },
+        {
+          "id": "less-click-power",
+          "name": "Less Click Power",
+          "icon": "💥",
+          "description": "Passively halves the enemy's per-click income while unlocked."
+        },
+        {
+          "id": "less-click-power-add",
+          "name": "Less Click Power (flat)",
+          "icon": "💥",
+          "description": "Passively takes a flat 2 off the enemy's per-click income while unlocked."
+        },
+        {
+          "id": "less-highlight-power",
+          "name": "Dim Highlight",
+          "icon": "🌫️",
+          "description": "Passively cuts the enemy's highlight bonus in half while unlocked."
+        },
+        {
+          "id": "less-highlight-power-add",
+          "name": "Dim Highlight (flat)",
+          "icon": "🌫️",
+          "description": "Passively subtracts 1 from the enemy's highlight factor while unlocked — enough to cancel a small highlight's bonus, though never below a neutral ×1."
+        },
+        {
+          "id": "numb-hands",
+          "name": "Numb Hands",
+          "icon": "✋",
+          "description": "Enemy clicks earn 95% less for 15s."
+        },
+        {
+          "id": "fog-of-war",
+          "name": "Fog of War",
+          "icon": "🌫️",
+          "description": "Halves the enemy's highlight bonus for 8s."
+        },
+        {
+          "id": "termite-swarm",
+          "name": "Termite Swarm",
+          "icon": "🐛",
+          "description": "Enemy Wood production −22% for 67s."
+        },
+        {
+          "id": "embargo",
+          "name": "Embargo",
+          "icon": "🚫",
+          "description": "The enemy cannot buy upgrades or generators for 10s. Time it for when they are saving up."
+        },
+        {
+          "id": "crooked-pawnbroker",
+          "name": "Crooked Pawnbroker",
+          "icon": "🪙",
+          "description": "Passively halves what the enemy gets back for selling generators while unlocked."
+        },
+        {
+          "id": "misdirection",
+          "name": "Misdirection",
+          "icon": "🔀",
+          "description": "Moves the enemy's highlight to their next resource, or lights one up if nothing is highlighted, burning their lantern's oil. They can switch straight back."
+        }
+      ],
+      "pacts": [
+        {
+          "id": "highlighted-clicks",
+          "name": "Borrowed Glow",
+          "icon": "🏮",
+          "description": "Your highlight grows with the enemy's fastest clicking: +120% per click/s of their peak."
+        },
+        {
+          "id": "p1",
+          "name": "Shared Lens",
+          "icon": "🔎",
+          "description": "+2 click income per level of the enemy's Clearer Lens. The enemy gains the same from yours."
+        },
+        {
+          "id": "p2",
+          "name": "Shared research",
+          "icon": "📜",
+          "description": "Upgrades the enemy already owns cost 25% less for you, while they stay ahead."
+        },
+        {
+          "id": "p3",
+          "name": "Trade route",
+          "icon": "🪵",
+          "description": "+2% wood per enemy woodcutter, up to +50%. The enemy gains the same from yours."
+        },
+        {
+          "id": "drum-accord",
+          "name": "Drum Accord",
+          "icon": "🥁",
+          "description": "5s after signing, your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
+        },
+        {
+          "id": "harvest-festival",
+          "name": "Harvest Festival",
+          "icon": "🎉",
+          "description": "Both sides produce ×100 for 1s: a hundred seconds of output at once. Whoever produces more gains more, so sign it when you out-produce the enemy."
+        }
+      ],
+      "categories": [
+        {
+          "id": "c0",
+          "name": "Goal",
+          "icon": "👑",
+          "color": "#facc15"
+        },
+        {
+          "id": "c1",
+          "name": "Base Production",
+          "icon": "🌱",
+          "color": "#4ade80"
+        },
+        {
+          "id": "c2",
+          "name": "Global Production",
+          "icon": "🌳",
+          "color": "#2dd4bf"
+        },
+        {
+          "id": "c3",
+          "name": "Generators",
+          "icon": "⚙️",
+          "color": "#fb923c"
+        },
+        {
+          "id": "c4",
+          "name": "Click",
+          "icon": "🖱️",
+          "color": "#60a5fa"
+        },
+        {
+          "id": "c5",
+          "name": "Highlight",
+          "icon": "🔎",
+          "color": "#c084fc"
+        },
+        {
+          "id": "c6",
+          "name": "Attack",
+          "icon": "💥",
+          "color": "#f87171"
+        },
+        {
+          "id": "c7",
+          "name": "Diplomacy",
+          "icon": "🌍",
+          "color": "#f472b6"
+        },
+        {
+          "id": "c8",
+          "name": "Espionage",
+          "icon": "🕵",
+          "color": "#94a3b8"
+        }
+      ],
+      "perks": [
+        {
+          "id": "head-start",
+          "name": "Head start",
+          "icon": "🎒",
+          "description": "Start with 200 more 🪵 and 50 more 🍺."
+        },
+        {
+          "id": "workshop",
+          "name": "Workshop",
+          "icon": "🏭",
+          "description": "Start with ⚙️ First Generation bought and 3 🪓 Woodcutters."
+        },
+        {
+          "id": "spotlight",
+          "name": "Spotlight",
+          "icon": "🔦",
+          "description": "Start with 🔎 Highlight bought."
+        },
+        {
+          "id": "strong-arm",
+          "name": "Strong arm",
+          "icon": "💪",
+          "description": "Clicks earn 50% more."
+        },
+        {
+          "id": "well-oiled",
+          "name": "Well oiled",
+          "icon": "🛢️",
+          "description": "Generators produce 25% more."
+        },
+        {
+          "id": "deep-roots",
+          "name": "Deep roots",
+          "icon": "🌱",
+          "description": "Base 🪵 and 🍺 production is 50% higher."
+        },
+        {
+          "id": "specialist-generators",
+          "name": "Generator specialist",
+          "icon": "🔧",
+          "description": "Generator upgrades cost 25% less."
+        },
+        {
+          "id": "specialist-click",
+          "name": "Click specialist",
+          "icon": "🖱️",
+          "description": "Click upgrades cost 25% less."
+        }
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": "c0",
+      "upgrades": [
+        {
+          "id": "goal",
+          "cost": {
+            "r0": {
+              "baseCost": 30000000
+            }
+          },
+          "purchaseLimit": 1,
+          "goalType": "buy-upgrade",
+          "offset": {
+            "x": 336,
+            "y": 240
+          }
+        }
+      ]
+    },
+    {
+      "id": "c1",
+      "upgrades": [
+        {
+          "id": "be-af-mr",
+          "cost": {
+            "r0": {
+              "baseCost": 10,
+              "scaleType": "linear",
+              "scaleFactor": 5
+            }
+          },
+          "purchaseLimit": null,
+          "effects": [
+            {
+              "type": "baseModifier",
+              "stage": "additive",
+              "field": "b0",
+              "value": 1
+            }
+          ],
+          "offset": {
+            "x": 984,
+            "y": 240
+          },
+          "children": [
+            {
+              "id": "be-mf-mr",
+              "cost": {
+                "r0": {
+                  "baseCost": 40,
+                  "scaleType": "exponential",
+                  "scaleFactor": 1.15
+                }
+              },
+              "purchaseLimit": null,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "be-af-mr",
+                "minLevel": 4
+              },
+              "effects": [
+                {
+                  "type": "baseModifier",
+                  "stage": "multiplicative",
+                  "field": "b0",
+                  "value": 1.1
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 96
+              },
+              "children": [
+                {
+                  "id": "be-mr-bank",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 1000
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "be-mf-mr",
+                    "minLevel": 5
+                  },
+                  "effects": [
+                    {
+                      "type": "relativeModifier",
+                      "source": "resource:r0",
+                      "field": "b0",
+                      "stage": "multiplicative",
+                      "factor": 1e-5
+                    }
+                  ],
+                  "offset": {
+                    "x": 0,
+                    "y": 96
+                  }
+                }
+              ]
+            },
+            {
+              "id": "be-af-sr",
+              "cost": {
+                "r0": {
+                  "baseCost": 10,
+                  "scaleType": "linear",
+                  "scaleFactor": 5
+                },
+                "r1": {
+                  "baseCost": 10
+                }
+              },
+              "purchaseLimit": null,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "be-af-mr"
+              },
+              "effects": [
+                {
+                  "type": "baseModifier",
+                  "stage": "additive",
+                  "field": "b1",
+                  "value": 1
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 96
+              },
+              "children": [
+                {
+                  "id": "be-mf-sr",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 40,
+                      "scaleType": "exponential",
+                      "scaleFactor": 1.15
+                    },
+                    "r1": {
+                      "baseCost": 20,
+                      "scaleType": "linear",
+                      "scaleFactor": 20
+                    }
+                  },
+                  "purchaseLimit": null,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "be-af-sr",
+                    "minLevel": 4
+                  },
+                  "effects": [
+                    {
+                      "type": "baseModifier",
+                      "stage": "multiplicative",
+                      "field": "b1",
+                      "value": 1.1
+                    }
+                  ],
+                  "offset": {
+                    "x": 0,
+                    "y": 96
+                  },
+                  "children": [
+                    {
+                      "id": "be-sr-bank",
+                      "cost": {
+                        "r0": {
+                          "baseCost": 400
+                        },
+                        "r1": {
+                          "baseCost": 1000
+                        }
+                      },
+                      "purchaseLimit": 1,
+                      "prerequisites": {
+                        "type": "upgrade",
+                        "id": "be-mf-sr",
+                        "minLevel": 5
+                      },
+                      "effects": [
+                        {
+                          "type": "relativeModifier",
+                          "source": "resource:r1",
+                          "field": "b1",
+                          "stage": "multiplicative",
+                          "factor": 1e-5
+                        }
+                      ],
+                      "offset": {
+                        "x": 0,
+                        "y": 96
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "upgrades": [
+        {
+          "id": "ae-mf-ar-time",
+          "cost": {
+            "r0": {
+              "baseCost": 500
+            },
+            "r1": {
+              "baseCost": 150
+            }
+          },
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "timeScaledModifier",
+              "clock": "ae-mf-ar-time",
+              "field": "allResources",
+              "stage": "multiplicative",
+              "perMinute": 0.1,
+              "maxFactor": 10
+            }
+          ],
+          "offset": {
+            "x": 1464,
+            "y": 336
+          },
+          "children": [
+            {
+              "id": "ae-atf",
+              "cost": {
+                "r0": {
+                  "baseCost": 100,
+                  "scaleType": "exponential",
+                  "scaleFactor": 2
+                }
+              },
+              "purchaseLimit": null,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "ae-mf-ar-time"
+              },
+              "effects": [
+                {
+                  "type": "timeFactorBoost",
+                  "clock": "ae-mf-ar-time",
+                  "perMinute": 0.1
+                }
+              ],
+              "offset": {
+                "x": 0,
+                "y": 96
+              },
+              "children": [
+                {
+                  "id": "ae-tf-retro",
+                  "cost": {
+                    "r1": {
+                      "baseCost": 10000
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "ae-atf",
+                    "minLevel": 2
+                  },
+                  "effects": [
+                    {
+                      "type": "timeRetroactive",
+                      "clock": "ae-mf-ar-time"
+                    }
+                  ],
+                  "offset": {
+                    "x": 0,
+                    "y": 96
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "upgrades": [
+        {
+          "id": "g1-g2",
+          "cost": {
+            "r0": {
+              "baseCost": 50
+            }
+          },
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "panelUnlock",
+              "panel": "generators"
+            },
+            {
+              "type": "generatorUnlock",
+              "generator": "g0"
+            },
+            {
+              "type": "generatorUnlock",
+              "generator": "g1"
+            }
+          ],
+          "offset": {
+            "x": 240,
+            "y": 912
+          },
+          "children": [
+            {
+              "id": "g1-af",
+              "cost": {
+                "r0": {
+                  "baseCost": 15,
+                  "scaleType": "linear",
+                  "scaleFactor": 7
+                }
+              },
+              "purchaseLimit": null,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "g1-g2"
+              },
+              "effects": [
+                {
+                  "type": "baseModifier",
+                  "stage": "additive",
+                  "field": "g0",
+                  "value": 1
+                }
+              ],
+              "offset": {
+                "x": 120,
+                "y": 96
+              },
+              "children": [
+                {
+                  "id": "g1-dp",
+                  "cost": {
+                    "r1": {
+                      "baseCost": 10,
+                      "scaleType": "linear",
+                      "scaleFactor": 5
+                    }
+                  },
+                  "purchaseLimit": null,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "g1-af"
+                  },
+                  "effects": [
+                    {
+                      "type": "generatorCost",
+                      "generator": "g0",
+                      "costFactor": 0.9
+                    }
+                  ],
+                  "offset": {
+                    "x": 48,
+                    "y": 96
+                  },
+                  "children": [
+                    {
+                      "id": "g1-dpf",
+                      "cost": {
+                        "r0": {
+                          "baseCost": 50,
+                          "scaleType": "exponential",
+                          "scaleFactor": 2
+                        },
+                        "r1": {
+                          "baseCost": 50,
+                          "scaleType": "linear",
+                          "scaleFactor": 50
+                        }
+                      },
+                      "purchaseLimit": null,
+                      "prerequisites": {
+                        "type": "upgrade",
+                        "id": "g1-dp"
+                      },
+                      "effects": [
+                        {
+                          "type": "generatorCost",
+                          "generator": "g0",
+                          "scalingFactor": 0.85
+                        }
+                      ],
+                      "offset": {
+                        "x": 0,
+                        "y": 96
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "g1-mf",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 40,
+                      "scaleType": "exponential",
+                      "scaleFactor": 1.15
+                    }
+                  },
+                  "purchaseLimit": null,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "g1-af"
+                  },
+                  "effects": [
+                    {
+                      "type": "baseModifier",
+                      "stage": "multiplicative",
+                      "field": "g0",
+                      "value": 1.1
+                    }
+                  ],
+                  "offset": {
+                    "x": -48,
+                    "y": 96
+                  }
+                }
+              ]
+            },
+            {
+              "id": "g3-g4",
+              "cost": {
+                "r0": {
+                  "baseCost": 400
+                },
+                "r1": {
+                  "baseCost": 80
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "g1-g2"
+              },
+              "effects": [
+                {
+                  "type": "generatorUnlock",
+                  "generator": "g2"
+                },
+                {
+                  "type": "generatorUnlock",
+                  "generator": "g3"
+                }
+              ],
+              "offset": {
+                "x": 0,
+                "y": 288
+              },
+              "children": [
+                {
+                  "id": "higher-g",
+                  "cost": {
+                    "r1": {
+                      "baseCost": 700
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "choiceGroup": "g-choice",
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "g3-g4"
+                  },
+                  "effects": [
+                    {
+                      "type": "dominantGenerator",
+                      "multiplier": 3
+                    }
+                  ],
+                  "offset": {
+                    "x": -192,
+                    "y": 120
+                  }
+                },
+                {
+                  "id": "balance-g",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 500
+                    },
+                    "r1": {
+                      "baseCost": 500
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "choiceGroup": "g-choice",
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "g3-g4"
+                  },
+                  "effects": [
+                    {
+                      "type": "balancedGenerators",
+                      "multiplier": 2
+                    }
+                  ],
+                  "offset": {
+                    "x": -96,
+                    "y": 120
+                  }
+                },
+                {
+                  "id": "lower-g",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 1000
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "choiceGroup": "g-choice",
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "g3-g4"
+                  },
+                  "effects": [
+                    {
+                      "type": "lowerTierBoost",
+                      "perUnit": 0.1
+                    }
+                  ],
+                  "offset": {
+                    "x": 0,
+                    "y": 120
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "upgrades": [
+        {
+          "id": "sc-unlock",
+          "cost": {
+            "r0": {
+              "baseCost": 50
+            }
+          },
+          "purchaseLimit": 1,
+          "startOwned": true,
+          "effects": [
+            {
+              "type": "systemUnlock",
+              "system": "click"
+            },
+            {
+              "type": "baseModifier",
+              "stage": "additive",
+              "field": "clickIncome",
+              "value": 1
+            }
+          ],
+          "offset": {
+            "x": 888,
+            "y": 912
+          },
+          "children": [
+            {
+              "id": "sc-af-cp",
+              "cost": {
+                "r0": {
+                  "baseCost": 25,
+                  "scaleType": "exponential",
+                  "scaleFactor": 1.15
+                }
+              },
+              "purchaseLimit": null,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sc-unlock"
+              },
+              "effects": [
+                {
+                  "type": "baseModifier",
+                  "stage": "additive",
+                  "field": "clickIncome",
+                  "value": 1
+                }
+              ],
+              "offset": {
+                "x": 0,
+                "y": 96
+              },
+              "children": [
+                {
+                  "id": "sc-mf-cp",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 200,
+                      "scaleType": "exponential",
+                      "scaleFactor": 1.5
+                    }
+                  },
+                  "purchaseLimit": null,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "sc-af-cp"
+                  },
+                  "effects": [
+                    {
+                      "type": "baseModifier",
+                      "stage": "multiplicative",
+                      "field": "clickIncome",
+                      "value": 1.1
+                    }
+                  ],
+                  "offset": {
+                    "x": 0,
+                    "y": 96
+                  }
+                }
+              ]
+            },
+            {
+              "id": "sb-unlock",
+              "cost": {
+                "r0": {
+                  "baseCost": 50
+                }
+              },
+              "purchaseLimit": 1,
+              "comingSoon": true,
+              "offset": {
+                "x": 96,
+                "y": 192
+              }
+            },
+            {
+              "id": "sc-pcps",
+              "cost": {
+                "r0": {
+                  "baseCost": 800
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sc-unlock"
+              },
+              "effects": [
+                {
+                  "type": "relativeModifier",
+                  "source": "meta:peakCps",
+                  "field": "clickIncome",
+                  "stage": "additive",
+                  "factor": 1
+                }
+              ],
+              "offset": {
+                "x": 192,
+                "y": 0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "upgrades": [
+        {
+          "id": "sh-unlock",
+          "cost": {
+            "r0": {
+              "baseCost": 50
+            }
+          },
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "highlightMultiplier",
+              "multiplier": 2
+            },
+            {
+              "type": "systemUnlock",
+              "system": "highlight"
+            }
+          ],
+          "offset": {
+            "x": 1440,
+            "y": 912
+          },
+          "children": [
+            {
+              "id": "sh-mf-hp",
+              "cost": {
+                "r0": {
+                  "baseCost": 50,
+                  "scaleType": "exponential",
+                  "scaleFactor": 1.15
+                }
+              },
+              "purchaseLimit": null,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sh-unlock"
+              },
+              "effects": [
+                {
+                  "type": "highlightMultiplier",
+                  "multiplier": 1.1
+                }
+              ],
+              "offset": {
+                "x": 96,
+                "y": 96
+              }
+            },
+            {
+              "id": "sh-flare",
+              "cost": {
+                "r0": {
+                  "baseCost": 2500
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sh-unlock"
+              },
+              "effects": [
+                {
+                  "type": "highlightSurge",
+                  "clock": "sh-flare",
+                  "factor": 10,
+                  "durationSec": 60
+                }
+              ],
+              "offset": {
+                "x": -96,
+                "y": 96
+              }
+            },
+            {
+              "id": "shb-unlock",
+              "cost": {
+                "r0": {
+                  "baseCost": 100
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sh-unlock"
+              },
+              "effects": [
+                {
+                  "type": "systemUnlock",
+                  "system": "highlightBattery"
+                }
+              ],
+              "offset": {
+                "x": 0,
+                "y": 96
+              },
+              "children": [
+                {
+                  "id": "shb-bp",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 100,
+                      "scaleType": "exponential",
+                      "scaleFactor": 1.2
+                    }
+                  },
+                  "purchaseLimit": null,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "shb-unlock"
+                  },
+                  "effects": [
+                    {
+                      "type": "batteryStat",
+                      "stat": "factor",
+                      "op": "add",
+                      "value": 0.25
+                    }
+                  ],
+                  "offset": {
+                    "x": 96,
+                    "y": 96
+                  }
+                },
+                {
+                  "id": "shb-mc",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 75,
+                      "scaleType": "exponential",
+                      "scaleFactor": 1.15
+                    }
+                  },
+                  "purchaseLimit": null,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "shb-unlock"
+                  },
+                  "effects": [
+                    {
+                      "type": "batteryStat",
+                      "stat": "maxCharge",
+                      "op": "add",
+                      "value": 5
+                    }
+                  ],
+                  "offset": {
+                    "x": 0,
+                    "y": 96
+                  },
+                  "children": [
+                    {
+                      "id": "shb-mf-cs",
+                      "cost": {
+                        "r0": {
+                          "baseCost": 75,
+                          "scaleType": "exponential",
+                          "scaleFactor": 1.15
+                        }
+                      },
+                      "purchaseLimit": null,
+                      "prerequisites": {
+                        "type": "upgrade",
+                        "id": "shb-mc"
+                      },
+                      "effects": [
+                        {
+                          "type": "batteryStat",
+                          "stat": "chargeRate",
+                          "op": "add",
+                          "value": 0.5
+                        }
+                      ],
+                      "offset": {
+                        "x": 48,
+                        "y": 96
+                      },
+                      "children": [
+                        {
+                          "id": "shb-lcp",
+                          "cost": {
+                            "r0": {
+                              "baseCost": 250
+                            }
+                          },
+                          "purchaseLimit": 1,
+                          "choiceGroup": "battery-choice",
+                          "prerequisites": {
+                            "type": "upgrade",
+                            "id": "shb-mf-cs"
+                          },
+                          "effects": [
+                            {
+                              "type": "batteryBand",
+                              "band": "low",
+                              "threshold": 0.25,
+                              "bonus": 0.5
+                            }
+                          ],
+                          "offset": {
+                            "x": 0,
+                            "y": 96
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "id": "shb-mf-ds",
+                      "cost": {
+                        "r0": {
+                          "baseCost": 75,
+                          "scaleType": "exponential",
+                          "scaleFactor": 1.15
+                        }
+                      },
+                      "purchaseLimit": null,
+                      "prerequisites": {
+                        "type": "upgrade",
+                        "id": "shb-mc"
+                      },
+                      "effects": [
+                        {
+                          "type": "batteryStat",
+                          "stat": "drainRate",
+                          "op": "mult",
+                          "value": 0.9
+                        }
+                      ],
+                      "offset": {
+                        "x": -48,
+                        "y": 96
+                      },
+                      "children": [
+                        {
+                          "id": "shb-hcp",
+                          "cost": {
+                            "r0": {
+                              "baseCost": 250
+                            }
+                          },
+                          "purchaseLimit": 1,
+                          "choiceGroup": "battery-choice",
+                          "prerequisites": {
+                            "type": "upgrade",
+                            "id": "shb-mf-ds"
+                          },
+                          "effects": [
+                            {
+                              "type": "batteryBand",
+                              "band": "high",
+                              "threshold": 0.75,
+                              "bonus": 0.5
+                            }
+                          ],
+                          "offset": {
+                            "x": 0,
+                            "y": 96
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c6",
+      "upgrades": [
+        {
+          "id": "a-unlock",
+          "cost": {
+            "r0": {
+              "baseCost": 50
+            }
+          },
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "panelUnlock",
+              "panel": "attack"
+            }
+          ],
+          "offset": {
+            "x": 312,
+            "y": 1872
+          },
+          "children": [
+            {
+              "id": "node",
+              "cost": {
+                "r0": {
+                  "baseCost": 150
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 30
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "a0"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 96
+              },
+              "children": [
+                {
+                  "id": "node-2",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 40
+                    },
+                    "r1": {
+                      "baseCost": 20
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "all",
+                    "items": [
+                      {
+                        "type": "upgrade",
+                        "id": "a-unlock"
+                      },
+                      {
+                        "type": "meta",
+                        "key": "gameSec",
+                        "min": 30
+                      }
+                    ]
+                  },
+                  "effects": [
+                    {
+                      "type": "unlockAttack",
+                      "attack": "a1"
+                    }
+                  ],
+                  "offset": {
+                    "x": 0,
+                    "y": 96
+                  }
+                }
+              ]
+            },
+            {
+              "id": "node-3",
+              "cost": {
+                "r0": {
+                  "baseCost": 80
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 60
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "a2"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 96
+              }
+            },
+            {
+              "id": "node-5",
+              "cost": {
+                "r1": {
+                  "baseCost": 30
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 60
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "a4"
+                },
+                {
+                  "type": "panelUnlock",
+                  "panel": "generators"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 288
+              }
+            },
+            {
+              "id": "node-6",
+              "cost": {
+                "r1": {
+                  "baseCost": 50
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 90
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "a5"
+                },
+                {
+                  "type": "panelUnlock",
+                  "panel": "generators"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 288
+              }
+            },
+            {
+              "id": "node-7",
+              "cost": {
+                "r0": {
+                  "baseCost": 120
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "less-click-power"
+                },
+                {
+                  "type": "unlockAttack",
+                  "attack": "less-click-power-add"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 384
+              }
+            },
+            {
+              "id": "node-8",
+              "cost": {
+                "r0": {
+                  "baseCost": 120
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "less-highlight-power"
+                },
+                {
+                  "type": "unlockAttack",
+                  "attack": "less-highlight-power-add"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 480
+              }
+            },
+            {
+              "id": "unlock-numb-hands",
+              "cost": {
+                "r0": {
+                  "baseCost": 100
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "numb-hands"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 384
+              }
+            },
+            {
+              "id": "unlock-fog-of-war",
+              "cost": {
+                "r0": {
+                  "baseCost": 80
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "fog-of-war"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 480
+              }
+            },
+            {
+              "id": "unlock-termite-swarm",
+              "cost": {
+                "r1": {
+                  "baseCost": 60
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 90
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "termite-swarm"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 192
+              }
+            },
+            {
+              "id": "slot-active-1",
+              "cost": {
+                "r0": {
+                  "baseCost": 150
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "attackSlots",
+                  "attackKind": "active",
+                  "value": 1
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 576
+              }
+            },
+            {
+              "id": "unlock-embargo",
+              "cost": {
+                "r0": {
+                  "baseCost": 150
+                },
+                "r1": {
+                  "baseCost": 50
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "all",
+                "items": [
+                  {
+                    "type": "upgrade",
+                    "id": "a-unlock"
+                  },
+                  {
+                    "type": "meta",
+                    "key": "gameSec",
+                    "min": 120
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "embargo"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 672
+              }
+            },
+            {
+              "id": "unlock-crooked-pawnbroker",
+              "cost": {
+                "r0": {
+                  "baseCost": 100
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "crooked-pawnbroker"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 768
+              }
+            },
+            {
+              "id": "unlock-misdirection",
+              "cost": {
+                "r0": {
+                  "baseCost": 60
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "misdirection"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 768
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c7",
+      "upgrades": [
+        {
+          "id": "ir-unlock",
+          "cost": {
+            "r0": {
+              "baseCost": 50
+            }
+          },
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "panelUnlock",
+              "panel": "international-relationship"
+            }
+          ],
+          "offset": {
+            "x": 984,
+            "y": 1872
+          },
+          "children": [
+            {
+              "id": "pact-node",
+              "cost": {
+                "r0": {
+                  "baseCost": 60
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "ir-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockPact",
+                  "pact": "highlighted-clicks"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 96
+              },
+              "children": [
+                {
+                  "id": "pact-node-2",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 80
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "ir-unlock"
+                  },
+                  "effects": [
+                    {
+                      "type": "unlockPact",
+                      "pact": "p1"
+                    }
+                  ],
+                  "offset": {
+                    "x": 0,
+                    "y": 96
+                  }
+                }
+              ]
+            },
+            {
+              "id": "pact-node-3",
+              "cost": {
+                "r0": {
+                  "baseCost": 150
+                },
+                "r1": {
+                  "baseCost": 50
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "ir-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockPact",
+                  "pact": "p2"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 96
+              }
+            },
+            {
+              "id": "pact-node-4",
+              "cost": {
+                "r0": {
+                  "baseCost": 100
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "ir-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockPact",
+                  "pact": "p3"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 192
+              }
+            },
+            {
+              "id": "pact-drum-accord",
+              "cost": {
+                "r0": {
+                  "baseCost": 1200
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "ir-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockPact",
+                  "pact": "drum-accord"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 288
+              }
+            },
+            {
+              "id": "pact-harvest-festival",
+              "cost": {
+                "r0": {
+                  "baseCost": 4000
+                },
+                "r1": {
+                  "baseCost": 500
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "ir-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockPact",
+                  "pact": "harvest-festival"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 288
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c8",
+      "upgrades": [
+        {
+          "id": "e-se-mr",
+          "cost": {
+            "r0": {
+              "baseCost": 20
+            }
+          },
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "panelUnlock",
+              "panel": "espionage"
+            },
+            {
+              "type": "accessEnemyData",
+              "data": "r0"
+            }
+          ],
+          "offset": {
+            "x": 1464,
+            "y": 1872
+          },
+          "children": [
+            {
+              "id": "e-se-pk",
+              "cost": {
+                "r0": {
+                  "baseCost": 25
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "e-se-mr"
+              },
+              "effects": [
+                {
+                  "type": "accessEnemyData",
+                  "data": "perks"
+                }
+              ],
+              "offset": {
+                "x": -96,
+                "y": 96
+              }
+            },
+            {
+              "id": "e-se-sr",
+              "cost": {
+                "r0": {
+                  "baseCost": 15
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "e-se-mr"
+              },
+              "effects": [
+                {
+                  "type": "accessEnemyData",
+                  "data": "r1"
+                }
+              ],
+              "offset": {
+                "x": 96,
+                "y": 96
+              }
+            },
+            {
+              "id": "e-se-mr-ps",
+              "cost": {
+                "r0": {
+                  "baseCost": 30
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "e-se-mr"
+              },
+              "effects": [
+                {
+                  "type": "accessEnemyData",
+                  "data": "r0:rate"
+                }
+              ],
+              "offset": {
+                "x": 0,
+                "y": 96
+              },
+              "children": [
+                {
+                  "id": "e-se-sr-ps",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 30
+                    },
+                    "r1": {
+                      "baseCost": 10
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "all",
+                    "items": [
+                      {
+                        "type": "upgrade",
+                        "id": "e-se-sr"
+                      },
+                      {
+                        "type": "upgrade",
+                        "id": "e-se-mr-ps"
+                      }
+                    ]
+                  },
+                  "effects": [
+                    {
+                      "type": "accessEnemyData",
+                      "data": "r1:rate"
+                    }
+                  ],
+                  "offset": {
+                    "x": 96,
+                    "y": 96
+                  }
+                },
+                {
+                  "id": "e-se-cps",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 40
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "e-se-mr-ps"
+                  },
+                  "effects": [
+                    {
+                      "type": "accessEnemyData",
+                      "data": "peakCps"
+                    }
+                  ],
+                  "offset": {
+                    "x": -96,
+                    "y": 96
+                  }
+                },
+                {
+                  "id": "e-se-p",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 50
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "e-se-mr-ps"
+                  },
+                  "effects": [
+                    {
+                      "type": "accessEnemyData",
+                      "data": "purchases"
+                    }
+                  ],
+                  "offset": {
+                    "x": 0,
+                    "y": 96
+                  },
+                  "children": [
+                    {
+                      "id": "e-p-ug",
+                      "cost": {
+                        "r0": {
+                          "baseCost": 40
+                        }
+                      },
+                      "purchaseLimit": 1,
+                      "prerequisites": {
+                        "type": "upgrade",
+                        "id": "e-se-p"
+                      },
+                      "effects": [
+                        {
+                          "type": "accessEnemyData",
+                          "data": "purchaseKind"
+                        }
+                      ],
+                      "offset": {
+                        "x": 0,
+                        "y": 96
+                      },
+                      "children": [
+                        {
+                          "id": "e-p-u",
+                          "cost": {
+                            "r0": {
+                              "baseCost": 60
+                            }
+                          },
+                          "purchaseLimit": 1,
+                          "prerequisites": {
+                            "type": "upgrade",
+                            "id": "e-p-ug"
+                          },
+                          "effects": [
+                            {
+                              "type": "accessEnemyData",
+                              "data": "purchaseUpgradeId"
+                            }
+                          ],
+                          "offset": {
+                            "x": -48,
+                            "y": 96
+                          }
+                        },
+                        {
+                          "id": "e-p-g",
+                          "cost": {
+                            "r0": {
+                              "baseCost": 60
+                            }
+                          },
+                          "purchaseLimit": 1,
+                          "prerequisites": {
+                            "type": "upgrade",
+                            "id": "e-p-ug"
+                          },
+                          "effects": [
+                            {
+                              "type": "accessEnemyData",
+                              "data": "purchaseGeneratorId"
+                            }
+                          ],
+                          "offset": {
+                            "x": 48,
+                            "y": 96
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "d-alert",
+              "cost": {
+                "r0": {
+                  "baseCost": 30
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "meta",
+                "key": "attacksSuffered",
+                "min": 1
+              },
+              "effects": [
+                {
+                  "type": "attackAlert",
+                  "leadSec": 5
+                }
+              ],
+              "offset": {
+                "x": 0,
+                "y": 504
+              },
+              "children": [
+                {
+                  "id": "d-as",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 20,
+                      "scaleType": "exponential",
+                      "scaleFactor": 1.5
+                    }
+                  },
+                  "purchaseLimit": 5,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "d-alert"
+                  },
+                  "effects": [
+                    {
+                      "type": "attackAlert",
+                      "leadSec": 1
+                    }
+                  ],
+                  "offset": {
+                    "x": -48,
+                    "y": 96
+                  }
+                },
+                {
+                  "id": "d-aa",
+                  "cost": {
+                    "r0": {
+                      "baseCost": 80
+                    }
+                  },
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "d-alert"
+                  },
+                  "effects": [
+                    {
+                      "type": "attackAlert",
+                      "revealAttack": true
+                    }
+                  ],
+                  "offset": {
+                    "x": 48,
+                    "y": 96
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

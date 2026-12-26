@@ -14,7 +14,7 @@ import {
 function makeState(): GameState {
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: null,
     player: {
       score: 42,
@@ -68,7 +68,7 @@ describe('paintCounters', () => {
       <span id="timer"${TIME_LEFT_ATTR}>?</span>
       <p id="countdown">${countdownSpan({ template: 'lands in {}s', untilSec: 14 }, 0)}</p>
     `
-    syncCounters(makeState(), getModeDefinition('idler'), {})
+    syncCounters(makeState(), getModeDefinition('test'), {})
     paintCounters()
 
     const text = (id: string) => document.getElementById(id)?.textContent
@@ -82,7 +82,7 @@ describe('paintCounters', () => {
 
   it('leaves a counter it does not track yet alone', () => {
     document.body.innerHTML = `<span id="unknown"${counterAttr('theirs', 'r1')}>kept</span>`
-    syncCounters(makeState(), getModeDefinition('idler'), {})
+    syncCounters(makeState(), getModeDefinition('test'), {})
     paintCounters()
     expect(document.getElementById('unknown')?.textContent).toBe('kept')
   })
@@ -94,7 +94,7 @@ describe('paintCounters', () => {
       <span id="own-r0"${counterAttr('own', 'r0')}>?</span>
       <span id="timer"${TIME_LEFT_ATTR}>?</span>
     `
-    const modeDef = getModeDefinition('idler')
+    const modeDef = getModeDefinition('test')
     const live = { ...makeState(), matchId: 'counters-resign', paused: false, timeLeft: 5 }
     syncCounters(live, modeDef, { r0: 10 })
 

@@ -26,7 +26,7 @@ const { upgradeTreePanel } = await import('../src/ui/panels/upgrade-tree-panel.j
 const { closeUpgradeDetail } = await import('../src/ui/upgrade-detail.js')
 const { setTreeVisibility } = await import('../src/ui/tree-visibility.js')
 
-const mode = getModeDefinition('idler')
+const mode = getModeDefinition('test')
 
 function makeState(wood: number, owned: Record<string, number> = {}): GameState {
   const player = createInitialState(mode)
@@ -34,7 +34,7 @@ function makeState(wood: number, owned: Record<string, number> = {}): GameState 
   player.upgrades = { ...player.upgrades, ...owned }
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player,
     opponent: { score: 0, resources: {}, rates: {} },

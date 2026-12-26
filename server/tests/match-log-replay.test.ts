@@ -39,9 +39,9 @@ describe('match log replay', () => {
    * against the idler bot, which builds an economy, attacks and signs pacts.
    */
   function playRound(): MatchLog {
-    const mode = getModeDefinition('idler')
-    const bot = createBot('idler', mode, getAvailableUpgrades(mode, GOAL))
-    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', GOAL, { bot })
+    const mode = getModeDefinition('test')
+    const bot = createBot('test', mode, getAvailableUpgrades(mode, GOAL))
+    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'test', GOAL, { bot })
     m.start()
     vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
 

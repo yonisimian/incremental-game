@@ -6,7 +6,7 @@
 // Only one tree ships, so a second mode is bundled here as a copy of it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getAvailableModes, getModeDefinition, registerMode } from '@game/shared'
+import { DEFAULT_MODE, getAvailableModes, getModeDefinition, registerMode } from '@game/shared'
 import { initDevPanel } from '../src/dev/ui.js'
 import { resetDom } from './dom-harness.js'
 
@@ -21,7 +21,7 @@ vi.mock('../src/dev/bundled-modes.js', async (importOriginal) => {
   const actual = await importOriginal<BundledModes>()
   const trees = new Map([
     ...actual.BUNDLED_TREES,
-    ['idler-copy', actual.BUNDLED_TREES.get('idler')],
+    ['idler-copy', actual.BUNDLED_TREES.get(DEFAULT_MODE)],
   ])
   return {
     ...actual,
@@ -48,7 +48,7 @@ function openTab(selector: string): void {
 
 beforeEach(() => {
   localStorage.clear()
-  registerMode(COPY, getModeDefinition('idler'))
+  registerMode(COPY, getModeDefinition(DEFAULT_MODE))
   root = document.createElement('div')
   document.body.append(root)
   initDevPanel(root)
@@ -61,14 +61,14 @@ afterEach(() => {
 describe('bundled trees', () => {
   it('bundles every tree file, keyed by file name, default mode first', async () => {
     const actual = await vi.importActual<BundledModes>('../src/dev/bundled-modes.js')
-    expect([...actual.BUNDLED_TREES.keys()]).toEqual(['idler'])
+    expect([...actual.BUNDLED_TREES.keys()]).toEqual([DEFAULT_MODE])
   })
 })
 
 describe('dev panel tree picker (DOM)', () => {
   it('lists every loaded tree and starts on the default mode', () => {
     expect([...picker().options].map((o) => o.value)).toEqual(getAvailableModes())
-    expect(picker().value).toBe('idler')
+    expect(picker().value).toBe(DEFAULT_MODE)
   })
 
   it('remounts the queue tab with the selected tree’s strategies', () => {
