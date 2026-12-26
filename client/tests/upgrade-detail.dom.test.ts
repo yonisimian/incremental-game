@@ -96,6 +96,7 @@ function makeState(owned: Record<string, number>): GameState {
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 

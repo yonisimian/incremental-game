@@ -1,4 +1,9 @@
-import { activeDebuffExpiresAtSec, activePactExpiresAtSec, cooldownUntilSec } from '@game/shared'
+import {
+  activeDebuffExpiresAtSec,
+  activePactExpiresAtSec,
+  cooldownUntilSec,
+  preparingPactOpensAtSec,
+} from '@game/shared'
 import type { AttackBlockReason, PlayerState } from '@game/shared'
 import type { Countdown } from './format-number.js'
 
@@ -6,7 +11,7 @@ import type { Countdown } from './format-number.js'
 // — one reading for the attack and relations cards and the data panel's rows,
 // so their countdowns never disagree. Each card picks its own classes per phase.
 
-/** A timed phase: striking (attacks only), the window open, or the rest after it. */
+/** A timed phase: preparing (an attack's strike, a pact's window), the window open, or the rest after it. */
 type LifecyclePhase = 'preparing' | 'active' | 'cooling'
 
 /** A phase and its countdown. */
@@ -46,11 +51,16 @@ export function attackLifecycle(
   }
 }
 
-/** The timed phase of active pact `pactId` — window open, then cooling down — or `null`. */
+/**
+ * The timed phase of active pact `pactId` — preparing, window open, then
+ * cooling down — or `null`. The order `pactBlockReason` ranks them in.
+ */
 export function pactLifecycle(
   player: Readonly<PlayerState>,
   pactId: string,
-): LifecycleCountdown<'active' | 'cooling'> | null {
+): LifecycleCountdown | null {
+  const opensAt = preparingPactOpensAtSec(player, pactId)
+  if (opensAt !== null) return { phase: 'preparing', template: 'Starts in {}s', untilSec: opensAt }
   const expiresAt = activePactExpiresAtSec(player, pactId)
   if (expiresAt !== null)
     return { phase: 'active', template: 'Active for {}s', untilSec: expiresAt }

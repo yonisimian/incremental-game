@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
-import { MAX_TARGET_SCORE, RANDOM_GOAL } from '@game/shared'
+import { MAX_ROOMS, MAX_TARGET_SCORE, RANDOM_GOAL } from '@game/shared'
 
 function mockWs(): WebSocket {
   return { readyState: 1, send: vi.fn() } as unknown as WebSocket
@@ -76,6 +76,7 @@ describe('rooms', () => {
   let getRoomByPlayerId: (typeof import('../src/matchmaking.js'))['getRoomByPlayerId']
   let removeFromAll: (typeof import('../src/matchmaking.js'))['removeFromAll']
   let reopenRoom: (typeof import('../src/matchmaking.js'))['reopenRoom']
+  let listPublicRooms: (typeof import('../src/matchmaking.js'))['listPublicRooms']
 
   beforeEach(async () => {
     vi.resetModules()
@@ -94,6 +95,7 @@ describe('rooms', () => {
     getRoomByPlayerId = mod.getRoomByPlayerId
     removeFromAll = mod.removeFromAll
     reopenRoom = mod.reopenRoom
+    listPublicRooms = mod.listPublicRooms
   })
 
   describe('reopenRoom', () => {
@@ -103,6 +105,7 @@ describe('rooms', () => {
       goal: RANDOM_GOAL,
       perkPick: { on: false, pick: 1, offered: 1 },
       lastPerks: null,
+      visibility: 'private' as const,
     }
 
     it('seats both players back in a room with the old code, host seat and settings', () => {
@@ -117,6 +120,20 @@ describe('rooms', () => {
       expect(getRoomByPlayerId('p1')).toBe(res.room)
       expect(getRoomByPlayerId('p2')).toBe(res.room)
       expect(getRoomCount()).toBe(1)
+    })
+
+    it('keeps a public room public, listed again once a seat frees', () => {
+      const res = reopenRoom(
+        player('p1'),
+        player('p2'),
+        { ...snapshot, visibility: 'public' },
+        noop,
+      )
+      if (!res.ok) throw new Error('reopen failed')
+      expect(res.room.visibility).toBe('public')
+      expect(listPublicRooms()).toEqual([]) // full
+      leaveRoom('p2')
+      expect(listPublicRooms().map((r) => r.code)).toEqual(['ABCDEF'])
     })
 
     it('picks a fresh code when the old one is taken', () => {
@@ -197,6 +214,12 @@ describe('rooms', () => {
     expect(res.ok).toBe(false)
     if (res.ok) return
     expect(res.reason).toBe('already_in_room')
+  })
+
+  it('refuses a room past the cap', () => {
+    for (let i = 0; i < MAX_ROOMS; i += 1) createRoom(player(`p${i}`), noop)
+    expect(createRoom(player('extra'), noop)).toEqual({ ok: false, reason: 'room_limit' })
+    expect(getRoomCount()).toBe(MAX_ROOMS)
   })
 
   it('joins a room by code and keeps the full room waiting for its host', () => {
@@ -443,5 +466,89 @@ describe('rooms', () => {
     vi.advanceTimersByTime(10 * 60 * 1000 + 1)
     expect(onExpire).toHaveBeenCalledOnce()
     expect(getRoomCount()).toBe(0)
+  })
+
+  describe('visibility and the browse list', () => {
+    /** A room by `host`, made public. */
+    function publicRoom(host: string): string {
+      const res = createRoom(player(host), noop)
+      if (!res.ok) throw new Error('create failed')
+      updateRoomSettings(host, { visibility: 'public' })
+      return res.room.code
+    }
+
+    it('starts every room private and unlisted', () => {
+      const res = createRoom(player('p1'), noop)
+      if (!res.ok) throw new Error('create failed')
+      expect(res.room.visibility).toBe('private')
+      expect(listPublicRooms()).toEqual([])
+    })
+
+    it('lets the host switch a room public and back', () => {
+      createRoom(player('p1'), noop)
+      const open = updateRoomSettings('p1', { visibility: 'public' })
+      expect(open).toMatchObject({ ok: true, settings: { visibility: 'public' } })
+      expect(listPublicRooms()).toHaveLength(1)
+      const closed = updateRoomSettings('p1', { visibility: 'private' })
+      expect(closed).toMatchObject({ ok: true, settings: { visibility: 'private' } })
+      expect(listPublicRooms()).toEqual([])
+    })
+
+    it('ignores a visibility change from the guest, and a bad value', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      expect(updateRoomSettings('p2', { visibility: 'private' })).toEqual({ ok: false })
+      updateRoomSettings('p1', { visibility: 'hidden' })
+      expect(getRoomByPlayerId('p1')!.visibility).toBe('public')
+    })
+
+    it('lists public rooms with their host and settings, oldest first', () => {
+      const first = publicRoom('p1')
+      createRoom(player('p2'), noop) // private
+      const second = publicRoom('p3')
+      updateRoomSettings('p3', { goal: { type: 'timed', durationSec: 90, label: '' } })
+      const listed = listPublicRooms()
+      expect(listed.map((r) => r.code)).toEqual([first, second])
+      expect(listed[0]).toMatchObject({ host: 'Player p1', settings: { visibility: 'public' } })
+      expect(listed[1].settings.goal).toMatchObject({ type: 'timed', durationSec: 90 })
+    })
+
+    it('drops a room once it is full, and lists it again when a seat frees', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      expect(listPublicRooms()).toEqual([])
+      leaveRoom('p2')
+      expect(listPublicRooms().map((r) => r.code)).toEqual([code])
+    })
+
+    it('never lists a room whose match started', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      startRoom('p1')
+      leaveRoom('p2')
+      expect(listPublicRooms()).toEqual([])
+    })
+
+    it('lists the promoted guest as host when the host leaves', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      leaveRoom('p1')
+      expect(listPublicRooms()).toMatchObject([{ code, host: 'Player p2' }])
+    })
+
+    it('joins a private room by its code', () => {
+      const res = createRoom(player('p1'), noop)
+      if (!res.ok) throw new Error('create failed')
+      expect(joinRoom(player('p2'), res.room.code).ok).toBe(true)
+    })
+
+    it('answers full to a join that lost the race for the seat', () => {
+      const code = publicRoom('p1')
+      joinRoom(player('p2'), code)
+      expect(joinRoom(player('p3'), code)).toEqual({
+        ok: false,
+        reason: 'full',
+      })
+    })
   })
 })

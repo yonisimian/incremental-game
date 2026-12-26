@@ -11,6 +11,7 @@ import { dominantGenerator } from './seed/dominant-generator.js'
 import { enemyCostModifier } from './seed/enemy-cost-modifier.js'
 import { enemyProductionModifier } from './seed/enemy-production-modifier.js'
 import { enemyPurchaseLock } from './seed/enemy-purchase-lock.js'
+import { enemyRefundModifier } from './seed/enemy-refund-modifier.js'
 import { generatorCost } from './seed/generator-cost.js'
 import { generatorLimit } from './seed/generator-limit.js'
 import { upgradeCost } from './seed/upgrade-cost.js'
@@ -24,6 +25,7 @@ import { pactSlots } from './seed/pact-slots.js'
 import { partnerAutoClick } from './seed/partner-auto-click.js'
 import { panelUnlock } from './seed/panel-unlock.js'
 import { relativeModifier } from './seed/relative-modifier.js'
+import { shiftEnemyHighlight } from './seed/shift-enemy-highlight.js'
 import { stealGenerator } from './seed/steal-generator.js'
 import { stealResource } from './seed/steal-resource.js'
 import { systemUnlock } from './seed/system-unlock.js'
@@ -58,6 +60,7 @@ registerEffect('unlockPact', unlockPact)
 registerEffect('enemyProductionModifier', enemyProductionModifier)
 registerEffect('enemyCostModifier', enemyCostModifier)
 registerEffect('enemyPurchaseLock', enemyPurchaseLock)
+registerEffect('enemyRefundModifier', enemyRefundModifier)
 registerEffect('mirrorCostModifier', mirrorCostModifier)
 registerEffect('mirrorStatModifier', mirrorStatModifier)
 registerEffect('pactProductionModifier', pactProductionModifier)
@@ -65,6 +68,7 @@ registerEffect('pactSlots', pactSlots)
 registerEffect('partnerAutoClick', partnerAutoClick)
 registerEffect('stealResource', stealResource)
 registerEffect('stealGenerator', stealGenerator)
+registerEffect('shiftEnemyHighlight', shiftEnemyHighlight)
 registerEffect('timeScaledModifier', timeScaledModifier)
 registerEffect('timeFactorBoost', timeFactorBoost)
 registerEffect('timeRetroactive', timeRetroactive)
@@ -92,10 +96,12 @@ export type {
   EnemyModifierOutput,
   EnemyCostOutput,
   EnemyPurchaseLockOutput,
+  EnemyRefundOutput,
   MirrorCostOutput,
   MirrorModifierOutput,
   ResourceStealOutput,
   GeneratorStealOutput,
+  HighlightShiftOutput,
   TimeFactorBoostOutput,
   TimeRetroactiveOutput,
 } from './types.js'
@@ -160,6 +166,7 @@ export type { PactSlotsParams } from './seed/pact-slots.js'
 export type { EnemyProductionModifierParams } from './seed/enemy-production-modifier.js'
 export type { EnemyCostModifierParams } from './seed/enemy-cost-modifier.js'
 export type { EnemyPurchaseLockParams } from './seed/enemy-purchase-lock.js'
+export type { EnemyRefundModifierParams } from './seed/enemy-refund-modifier.js'
 export type { MirrorCostModifierParams } from './seed/mirror-cost-modifier.js'
 export type { MirrorStatModifierParams } from './seed/mirror-stat-modifier.js'
 export type { StealResourceParams } from './seed/steal-resource.js'

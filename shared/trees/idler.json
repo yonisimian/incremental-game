@@ -313,6 +313,32 @@
           "target": "purchases"
         }
       ]
+    },
+    {
+      "id": "crooked-pawnbroker",
+      "kind": "passive",
+      "effects": [
+        {
+          "type": "enemyRefundModifier",
+          "refundFactor": 0.5
+        }
+      ]
+    },
+    {
+      "id": "misdirection",
+      "kind": "active",
+      "prepareCost": {
+        "r0": {
+          "baseCost": 150
+        }
+      },
+      "prepareTimeSec": 2,
+      "cooldownSec": 15,
+      "effects": [
+        {
+          "type": "shiftEnemyHighlight"
+        }
+      ]
     }
   ],
   "pacts": [
@@ -377,6 +403,7 @@
           "baseCost": 300
         }
       },
+      "prepareTimeSec": 5,
       "durationSec": 15,
       "cooldownSec": 45,
       "effects": [
@@ -389,6 +416,32 @@
         {
           "type": "partnerAutoClick",
           "clicksPerSec": 3
+        }
+      ]
+    },
+    {
+      "id": "harvest-festival",
+      "kind": "active",
+      "mutual": true,
+      "activationCost": {
+        "r0": {
+          "baseCost": 1500
+        }
+      },
+      "durationSec": 1,
+      "cooldownSec": 90,
+      "effects": [
+        {
+          "type": "pactProductionModifier",
+          "stage": "multiplicative",
+          "field": "r0",
+          "value": 100
+        },
+        {
+          "type": "pactProductionModifier",
+          "stage": "multiplicative",
+          "field": "r1",
+          "value": 100
         }
       ]
     }
@@ -1007,10 +1060,28 @@
           "description": "Unlock Embargo: the enemy can buy nothing for 10s."
         },
         {
+          "id": "unlock-crooked-pawnbroker",
+          "name": "🪙 Crooked Pawnbroker",
+          "icon": "🪙",
+          "description": "Unlock Crooked Pawnbroker: a passive attack that halves the enemy's generator sell refund."
+        },
+        {
+          "id": "unlock-misdirection",
+          "name": "🔀 Misdirection",
+          "icon": "🔀",
+          "description": "Unlock Misdirection: a cheap strike that moves the enemy's highlight."
+        },
+        {
           "id": "pact-drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
           "description": "Unlock the Drum Accord pact."
+        },
+        {
+          "id": "pact-harvest-festival",
+          "name": "Harvest Festival",
+          "icon": "🎉",
+          "description": "Unlock the Harvest Festival pact."
         }
       ],
       "generators": [
@@ -1113,6 +1184,18 @@
           "name": "Embargo",
           "icon": "🚫",
           "description": "The enemy cannot buy upgrades or generators for 10s. Time it for when they are saving up."
+        },
+        {
+          "id": "crooked-pawnbroker",
+          "name": "Crooked Pawnbroker",
+          "icon": "🪙",
+          "description": "Passively halves what the enemy gets back for selling generators while unlocked."
+        },
+        {
+          "id": "misdirection",
+          "name": "Misdirection",
+          "icon": "🔀",
+          "description": "Moves the enemy's highlight to their next resource, or lights one up if nothing is highlighted, burning their lantern's oil. They can switch straight back."
         }
       ],
       "pacts": [
@@ -1144,7 +1227,13 @@
           "id": "drum-accord",
           "name": "Drum Accord",
           "icon": "🥁",
-          "description": "Your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
+          "description": "5s after signing, your clicks are worth ×2 for 15s — but the enemy gets 3 automatic clicks per second for as long."
+        },
+        {
+          "id": "harvest-festival",
+          "name": "Harvest Festival",
+          "icon": "🎉",
+          "description": "Both sides produce ×100 for 1s: a hundred seconds of output at once. Whoever produces more gains more, so sign it when you out-produce the enemy."
         }
       ],
       "categories": [
@@ -2951,6 +3040,52 @@
                 "x": 48,
                 "y": 672
               }
+            },
+            {
+              "id": "unlock-crooked-pawnbroker",
+              "cost": {
+                "r0": {
+                  "baseCost": 100
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "crooked-pawnbroker"
+                }
+              ],
+              "offset": {
+                "x": -48,
+                "y": 768
+              }
+            },
+            {
+              "id": "unlock-misdirection",
+              "cost": {
+                "r0": {
+                  "baseCost": 60
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "a-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockAttack",
+                  "attack": "misdirection"
+                }
+              ],
+              "offset": {
+                "x": 48,
+                "y": 768
+              }
             }
           ]
         }
@@ -3095,6 +3230,32 @@
               ],
               "offset": {
                 "x": 48,
+                "y": 288
+              }
+            },
+            {
+              "id": "pact-harvest-festival",
+              "cost": {
+                "r0": {
+                  "baseCost": 4000
+                },
+                "r1": {
+                  "baseCost": 500
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "ir-unlock"
+              },
+              "effects": [
+                {
+                  "type": "unlockPact",
+                  "pact": "harvest-festival"
+                }
+              ],
+              "offset": {
+                "x": -48,
                 "y": 288
               }
             }

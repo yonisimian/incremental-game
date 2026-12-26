@@ -611,15 +611,24 @@ describe('tree codec — pacts', () => {
     })
   })
 
-  it('parses the active fields, rejecting non-positive timings', () => {
+  it('parses the active fields, rejecting non-positive windows and negative preparation', () => {
     const active = {
       kind: 'active',
       activationCost: { r0: { baseCost: 300 } },
+      prepareTimeSec: 5,
       durationSec: 15,
       cooldownSec: 45,
     }
     expect(parseTreeFile(treeWithPact(active)).pacts[0]).toEqual({ id: 'p0', ...active })
-    for (const bad of [{ durationSec: 0 }, { durationSec: -1 }, { cooldownSec: 0 }]) {
+    expect(parseTreeFile(treeWithPact({ ...active, prepareTimeSec: 0 })).pacts[0]).toMatchObject({
+      prepareTimeSec: 0,
+    })
+    for (const bad of [
+      { prepareTimeSec: -1 },
+      { durationSec: 0 },
+      { durationSec: -1 },
+      { cooldownSec: 0 },
+    ]) {
       expect(() => parseTreeFile(treeWithPact({ ...active, ...bad }))).toThrow()
     }
   })

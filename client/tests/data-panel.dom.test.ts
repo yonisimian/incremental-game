@@ -160,6 +160,13 @@ describe('data panel — attacks section', () => {
     expect(now).toContain('💸 upgrades +25% cost')
   })
 
+  it('shows for an enemy refund cut alone, listing it as on the player now', () => {
+    const el = render(withUpgrades({}, 0, { incomingRefundFactor: 0.5 }))
+    expect(sectionOf(el, 'data-attacks').style.display).toBe('')
+    const now = el.querySelector('#data-atk-now')!.textContent.replace(/\s+/g, ' ')
+    expect(now).toContain('🪙 Generator refunds −50% refund')
+  })
+
   it('is left out of a mode without attacks, even with nothing gating the tab', () => {
     withoutAttacksOrPacts(() => {
       const el = render(withUpgrades({}, 0, { meta: { attacksSuffered: 1 } }))
@@ -245,9 +252,9 @@ describe('data panel — pacts section', () => {
     const opened = 2
     const expiresAtSec = opened + accord.durationSec!
     const state = withUpgrades({ 'ir-unlock': 1, 'pact-drum-accord': 1 }, opened + 5, {
-      activePacts: [{ pact: 'drum-accord', expiresAtSec }],
+      activePacts: [{ pact: 'drum-accord', opensAtSec: opened, expiresAtSec }],
     })
-    roundStats.recordPactWindows(state.player, modeDef)
+    roundStats.recordPactWindows(state.player)
     const row = firstRow(render(state), 'data-pact-list')
     expect(row.querySelector('.data-item-status')?.textContent).toBe(
       `Active for ${(expiresAtSec - opened - 5).toFixed(1)}s`,
@@ -262,9 +269,26 @@ describe('data panel — pacts section', () => {
     const modeDef = getModeDefinition('idler')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
     const state = withUpgrades({ 'ir-unlock': 1, 'pact-drum-accord': 1 }, 3, {
-      activePacts: [{ pact: 'drum-accord', expiresAtSec: 3 + accord.durationSec! }],
+      activePacts: [{ pact: 'drum-accord', opensAtSec: 3, expiresAtSec: 3 + accord.durationSec! }],
     })
     const row = firstRow(render(state), 'data-pact-list')
+    expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^1 activation · 0s active/)
+  })
+
+  it('counts down a preparing pact and counts its activation before it opens', () => {
+    const modeDef = getModeDefinition('idler')
+    const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
+    // Signed at 3; opens after its preparation.
+    const opensAtSec = 3 + accord.prepareTimeSec!
+    const state = withUpgrades({ 'ir-unlock': 1, 'pact-drum-accord': 1 }, 4, {
+      activePacts: [
+        { pact: 'drum-accord', opensAtSec, expiresAtSec: opensAtSec + accord.durationSec! },
+      ],
+    })
+    const row = firstRow(render(state), 'data-pact-list')
+    expect(row.querySelector('.data-item-status')?.textContent).toBe(
+      `Starts in ${(opensAtSec - 4).toFixed(1)}s`,
+    )
     expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^1 activation · 0s active/)
   })
 
@@ -281,7 +305,7 @@ describe('data panel — pacts section', () => {
   it('lists the enemy treaties reaching the player, with countdowns and auto-clicks', () => {
     const state = withUpgrades({}, 5)
     state.opponentPacts = ['drum-accord']
-    state.opponentPactWindows = [{ pact: 'drum-accord', expiresAtSec: 12 }]
+    state.opponentPactWindows = [{ pact: 'drum-accord', opensAtSec: 0, expiresAtSec: 12 }]
     state.incomingAutoClicksPerSec = 2.5
     const el = render(state)
     expect(el.querySelector('#data-pact-own')?.hasAttribute('hidden')).toBe(true)

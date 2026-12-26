@@ -106,6 +106,7 @@ function makeState(opts: {
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 
@@ -275,17 +276,65 @@ describe('relations panel', () => {
       expect(card).not.toContain('disabled')
     })
 
+    it('quotes the window and the rest as timing chips, in every phase', () => {
+      registerMode('idler', withDrums())
+      const chips = (state: GameState): string[] =>
+        [...drumsCard(render(state)).matchAll(/data-timing="(\w+)"[^>]*>([^<]*)</g)].map(
+          (m) => `${m[1]} ${m[2]}`,
+        )
+      const expected = ['duration ⏱️ 15s', 'cooldown ❄️ 45s']
+      expect(chips(signerState(1000))).toEqual(expected)
+      expect(
+        chips(
+          signerState(1000, { activePacts: [{ pact: DRUMS, opensAtSec: 0, expiresAtSec: 17.4 }] }),
+        ),
+      ).toEqual(expected)
+      expect(
+        chips(signerState(1000, { cooldowns: [{ kind: 'pact', id: DRUMS, untilSec: 22.5 }] })),
+      ).toEqual(expected)
+      // No upgrade moves a pact's timings, so none reads as changed.
+      expect(drumsCard(render(signerState(1000)))).not.toContain('timing-chip--changed')
+    })
+
+    it('leads with a prepare chip when the pact has a prepare time', () => {
+      const def = withDrums()
+      registerMode('idler', {
+        ...def,
+        pacts: def.pacts.map((p) => (p.id === DRUMS ? { ...p, prepareTimeSec: 5 } : p)),
+      })
+      const card = drumsCard(render(signerState(1000)))
+      expect(card).toMatch(/data-timing="prepare"[^>]*>⏳ 5s<[\s\S]*data-timing="duration"/)
+    })
+
+    it('shows no cooldown chip for a pact that never rests, and no chips on passive pacts', () => {
+      const def = withDrums()
+      registerMode('idler', {
+        ...def,
+        pacts: def.pacts.map((p) => (p.id === DRUMS ? { ...p, cooldownSec: undefined } : p)),
+      })
+      const state = signerState(1000)
+      state.player.upgrades[signer('p2')] = 1
+      const html = render(state)
+      expect(drumsCard(html)).toContain('data-timing="duration"')
+      expect(drumsCard(html)).not.toContain('data-timing="cooldown"')
+      expect(html.match(/timing-chip"/g)).toHaveLength(1)
+    })
+
     it('shows the shortfall and disables the button when short', () => {
       registerMode('idler', withDrums())
       const card = drumsCard(render(signerState(120)))
-      expect(card).toContain('120/300 🪵')
+      expect(card).toContain(
+        '<span class="pact-cost-part" data-covers="r0:300"><span data-counter="own:r0">120</span>/300 🪵',
+      )
       expect(card).toContain('pact-status--blocked')
       expect(card).toContain('disabled')
     })
 
     it('counts the open window down with what it is worth, disabled', () => {
       registerMode('idler', withDrums())
-      const state = signerState(1000, { activePacts: [{ pact: DRUMS, expiresAtSec: 17.4 }] })
+      const state = signerState(1000, {
+        activePacts: [{ pact: DRUMS, opensAtSec: 0, expiresAtSec: 17.4 }],
+      })
       state.pactBonuses = [
         { pact: DRUMS, modifiers: [{ stage: 'multiplicative', field: 'clickIncome', value: 2 }] },
       ]
@@ -308,7 +357,7 @@ describe('relations panel', () => {
 
     it('shows the enemy’s gift window as a shared treaty, with its countdown and rate', () => {
       registerMode('idler', withDrums())
-      const window = { pact: DRUMS, expiresAtSec: 17.4 }
+      const window = { pact: DRUMS, opensAtSec: 0, expiresAtSec: 17.4 }
       const receiving = makeState({ shared: [DRUMS], windows: [window], autoClicks: 3 })
       receiving.player.meta.gameSec = 10
       const html = render(receiving)
@@ -326,7 +375,7 @@ describe('relations panel', () => {
       // Both signed Drum Accord; only the enemy's window is open, gifting 3 clicks/s.
       const state = signerState(1000)
       state.opponentPacts = [DRUMS]
-      state.opponentPactWindows = [{ pact: DRUMS, expiresAtSec: 17.4 }]
+      state.opponentPactWindows = [{ pact: DRUMS, opensAtSec: 0, expiresAtSec: 17.4 }]
       state.incomingAutoClicksPerSec = 3
       const html = render(state)
       // No duplicate shared card: the viewer's own card carries the window.
