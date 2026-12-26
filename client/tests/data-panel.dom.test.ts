@@ -130,6 +130,33 @@ describe('data panel — per-click income display', () => {
   })
 })
 
+describe('data panel — highlight surge', () => {
+  /** The highlight unlocked and a Flare bought at game second 10. */
+  const flare = (gameSec: number): GameState =>
+    withUpgrades({ 'sh-unlock': 1, 'sh-flare': 1 }, gameSec, {
+      meta: { purchaseTimes: { 'sh-flare': [10] } },
+    })
+
+  it('lists an open surge with its countdown and folds it into the multiplier', () => {
+    const el = render(flare(25))
+    expect(el.querySelector<HTMLElement>('#data-surge')!.hidden).toBe(false)
+    const row = el.querySelector('#data-surge-list .data-bonus-row')!
+    expect(row.querySelector('.data-bonus-name')!.textContent).toBe('🎇 Flare')
+    expect(row.querySelector('.data-bonus-value')!.textContent).toBe('×10 for 45.0s')
+    expect(row.querySelector<HTMLElement>('[data-until]')!.dataset.until).toBe('70')
+    expect(el.querySelector('#data-hl-mult')!.textContent).toBe('×20')
+    // Its live worth also shows among the live bonuses.
+    expect(el.querySelector('#data-bonus-list')!.textContent).toContain('🎇 Flare')
+  })
+
+  it('hides the block once the window closes', () => {
+    const el = render(flare(25))
+    dataPanel.update?.(flare(70))
+    expect(el.querySelector<HTMLElement>('#data-surge')!.hidden).toBe(true)
+    expect(el.querySelector('#data-hl-mult')!.textContent).toBe('×2')
+  })
+})
+
 describe('data panel — attacks section', () => {
   beforeEach(() => {
     roundStats.reset()

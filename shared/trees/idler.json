@@ -808,6 +808,12 @@
           "description": "×1.1 highlight bonus per level."
         },
         {
+          "id": "sh-flare",
+          "name": "🎇 Flare",
+          "icon": "🎇",
+          "description": "Light a flare: your highlight is ×10 for 60 seconds (×2 becomes ×20). The minute runs out even while nothing is highlighted, so pick your moment."
+        },
+        {
           "id": "shb-unlock",
           "name": "🪔 Lantern",
           "icon": "🪔",
@@ -2469,6 +2475,31 @@
               ],
               "offset": {
                 "x": 96,
+                "y": 96
+              }
+            },
+            {
+              "id": "sh-flare",
+              "cost": {
+                "r0": {
+                  "baseCost": 2500
+                }
+              },
+              "purchaseLimit": 1,
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sh-unlock"
+              },
+              "effects": [
+                {
+                  "type": "highlightSurge",
+                  "clock": "sh-flare",
+                  "factor": 10,
+                  "durationSec": 60
+                }
+              ],
+              "offset": {
+                "x": -96,
                 "y": 96
               }
             },

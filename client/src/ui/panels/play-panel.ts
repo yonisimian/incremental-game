@@ -1,17 +1,21 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { doClick, getClickTarget, setHighlight } from '../../game.js'
+import { countdownSpan } from '../counters.js'
 import { formatMultiplier } from '../format-number.js'
 import {
+  activeHighlightSurges,
   debuffedHighlightFactor,
   getHighlightMultiplier,
   getModeDefinition,
   getModeFlavor,
   getResourceIcon,
   getResourceName,
+  getUpgradeName,
   isClickUnlocked,
   isHighlightActive,
   isHighlightBatteryActive,
+  readGameSec,
   readHighlight,
 } from '@game/shared'
 import type { ModeDefinition } from '@game/shared'
@@ -28,6 +32,7 @@ const CLICK_SLOT_ID = 'play-click-slot'
 const HIGHLIGHT_SLOT_ID = 'play-highlight-slot'
 const HIGHLIGHT_ROW_ID = 'highlight-row'
 const OFF_SEGMENT_ID = 'highlight-seg-off'
+const SURGE_ID = 'highlight-surge'
 
 const segmentId = (key: string): string => `highlight-seg-${key}`
 
@@ -86,6 +91,7 @@ function renderHighlightRow(state: Readonly<GameState>): string {
           <span id="highlight-off-name">Off</span>
         </button>
       </div>
+      <p class="highlight-surge" id="${SURGE_ID}" hidden></p>
     </div>
   `
 }
@@ -131,9 +137,50 @@ function syncHighlightRow(
     offName.textContent = lantern ? 'Charge' : 'Off'
   }
 
+  // The meter sits right under the switch it drains with, above the surge line.
   const bar = row.querySelector(`#${BATTERY_BAR_ID}`)
-  if (lantern && !bar) row.insertAdjacentHTML('beforeend', renderBatteryBar(state))
+  const switchEl = row.querySelector('.highlight-switch')
+  if (lantern && !bar) switchEl?.insertAdjacentHTML('afterend', renderBatteryBar(state))
   else if (!lantern && bar) bar.remove()
+
+  syncSurge(row, state, modeDef, current === null)
+}
+
+/**
+ * The surge line under the switch: each open surge window (a bought Flare)
+ * with its factor and a countdown the counters painter ticks every frame. It
+ * stays while the highlight is released — the window runs out regardless —
+ * but dims, since the factor lands nowhere until a resource is held. Rewritten
+ * only when the set of windows changes, so the painter's text is not reset.
+ */
+function syncSurge(
+  row: HTMLElement,
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+  released: boolean,
+): void {
+  const line = row.querySelector<HTMLElement>(`#${SURGE_ID}`)
+  if (!line) return
+  const surges = activeHighlightSurges(state.player, modeDef)
+  line.hidden = surges.length === 0
+  line.classList.toggle('idle', released)
+  line.title = released ? 'Highlight a resource to use it: the timer keeps running' : ''
+  const key = surges.map((s) => `${s.clock}:${s.factor}:${s.endsAtSec}`).join('|')
+  if (line.dataset.surges === key) return
+  line.dataset.surges = key
+  const flavor = getModeFlavor(modeDef)
+  const gameSec = readGameSec(state.player)
+  line.innerHTML = surges
+    .map((s) =>
+      countdownSpan(
+        {
+          template: `${getUpgradeName(flavor, s.clock)} ×${formatMultiplier(s.factor)} · {}s`,
+          untilSec: s.endsAtSec,
+        },
+        gameSec,
+      ),
+    )
+    .join('')
 }
 
 function renderPlayContent(state: Readonly<GameState>): string {

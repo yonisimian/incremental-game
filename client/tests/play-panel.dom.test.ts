@@ -6,7 +6,8 @@
 // becomes 🪔 Charge once the lantern is unlocked) with the lantern meter under
 // it. DOM tier because the order and the row are about the rendered panel.
 
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getModeDefinition } from '@game/shared'
 import type { Modifier } from '@game/shared'
 import type { GameState } from '../src/game.js'
 import type { Panel } from '../src/ui/panels.js'
@@ -20,11 +21,13 @@ vi.mock('../src/game.js', async (importOriginal) => ({
 }))
 
 let playPanel: Panel
+let counters: typeof import('../src/ui/counters.js')
 
 beforeAll(async () => {
   // `ui/helpers.ts` resolves `#app` at import time, so it must exist first.
   document.body.innerHTML = '<div id="app"></div>'
   ;({ playPanel } = await import('../src/ui/panels/play-panel.js'))
+  counters = await import('../src/ui/counters.js')
 })
 
 beforeEach(() => {
@@ -35,6 +38,7 @@ beforeEach(() => {
 const CLICK = 'sc-unlock'
 const HIGHLIGHT = 'sh-unlock'
 const LANTERN = 'shb-unlock'
+const FLARE = 'sh-flare'
 
 function makeState(
   owned: string[],
@@ -197,8 +201,82 @@ describe('highlight row', () => {
     expect(document.getElementById('battery-bar')).toBeNull()
     update(makeState([HIGHLIGHT, LANTERN]))
     const row = document.getElementById('highlight-row')!
-    expect([...row.children].map((el) => el.className)).toEqual(['highlight-switch', 'battery-bar'])
+    expect([...row.children].map((el) => el.className)).toEqual([
+      'highlight-switch',
+      'battery-bar',
+      'highlight-surge',
+    ])
     update(makeState([HIGHLIGHT]))
     expect(document.getElementById('battery-bar')).toBeNull()
+  })
+})
+
+describe('highlight surge', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  /** The highlight unlocked and a Flare bought at game second 10, seen at `gameSec`. */
+  function flareState(gameSec: number, highlight: string | null = 'r0'): GameState {
+    const state = makeState([HIGHLIGHT, FLARE], highlight)
+    state.player.meta = { highlight, gameSec, purchaseTimes: { [FLARE]: [10] } }
+    return {
+      ...state,
+      matchId: 'play-panel-surge',
+      opponent: { score: 0, resources: {}, rates: {} },
+      timeLeft: 100,
+    }
+  }
+
+  const line = (): HTMLElement => document.getElementById('highlight-surge')!
+
+  it('stays hidden until a Flare is bought', () => {
+    render(makeState([HIGHLIGHT]))
+    expect(line().hidden).toBe(true)
+  })
+
+  it('shows the surge with its countdown and folds it into the multiplier', () => {
+    render(flareState(25))
+    expect(line().hidden).toBe(false)
+    expect(line().classList.contains('idle')).toBe(false)
+    expect(line().textContent).toBe('🎇 Flare ×10 · 45.0s')
+    const countdown = line().querySelector<HTMLElement>('[data-until]')!
+    expect(countdown.dataset.until).toBe('70')
+    // The held ×2 surges to ×20.
+    expect(mults()).toEqual(['×20'])
+  })
+
+  it('counts down between snapshots off the predicted game clock', () => {
+    let now = 5_000
+    vi.spyOn(performance, 'now').mockImplementation(() => now)
+    const state = { ...flareState(25), paused: false }
+    render(state)
+    counters.syncCounters(state, getModeDefinition('idler'), {})
+    counters.paintCounters()
+    expect(line().textContent).toBe('🎇 Flare ×10 · 45.0s')
+    now += 400
+    counters.paintCounters()
+    expect(line().textContent).toBe('🎇 Flare ×10 · 44.6s')
+  })
+
+  it('keeps the countdown element across snapshots of the same window', () => {
+    render(flareState(25))
+    const countdown = line().querySelector('[data-until]')
+    update(flareState(25.5))
+    expect(line().querySelector('[data-until]')).toBe(countdown)
+  })
+
+  it('dims while released, as the timer keeps running', () => {
+    render(flareState(25, null))
+    expect(line().hidden).toBe(false)
+    expect(line().classList.contains('idle')).toBe(true)
+    expect(line().title).toMatch(/timer keeps running/u)
+  })
+
+  it('goes back once the window closes', () => {
+    render(flareState(25))
+    update(flareState(70))
+    expect(line().hidden).toBe(true)
+    expect(mults()).toEqual(['×2'])
   })
 })

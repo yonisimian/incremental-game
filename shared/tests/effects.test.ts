@@ -84,6 +84,7 @@ describe('effect registry', () => {
       'generatorLimit',
       'generatorUnlock',
       'highlightMultiplier',
+      'highlightSurge',
       'lowerTierBoost',
       'mirrorCostModifier',
       'mirrorStatModifier',
@@ -116,6 +117,7 @@ describe('effect registry', () => {
     expect(listEffectTypes().filter(isDynamicEffect)).toEqual([
       'balancedGenerators',
       'dominantGenerator',
+      'highlightSurge',
       'lowerTierBoost',
       'relativeModifier',
       'timeScaledModifier',
