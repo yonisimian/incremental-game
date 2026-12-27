@@ -1,6 +1,6 @@
 # `relativeModifier`: more sources, and steps
 
-## Status: In progress · `feat/relative-modifier-steps` · PR not opened yet
+## Status: In progress · `feat/relative-modifier-steps` · [#244](https://github.com/yonisimian/incremental-game/pull/244)
 
 Grows from the board card _Enhance Relative Modifier_ (deleted in this branch). The card's request for a friendlier editor form is dropped: it named nothing specific, and a new card will say what's wanted.
 
