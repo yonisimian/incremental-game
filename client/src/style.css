@@ -919,6 +919,36 @@ body {
   height: calc(100dvh - 4rem);
 }
 
+/* Wide screens: a backdrop behind the phone-width play column, and a frame
+   around the column, so the space either side reads as deliberate. */
+@media (min-width: 1080px) {
+  :root {
+    background-image:
+      radial-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+      radial-gradient(
+        ellipse at 50% 0%,
+        color-mix(in srgb, var(--accent) 7%, transparent),
+        transparent 70%
+      );
+    background-size:
+      24px 24px,
+      100% 100%;
+    background-attachment: fixed;
+  }
+
+  /* Behind the column's content; painted over the root backdrop only. */
+  .playing-screen::before {
+    content: '';
+    position: absolute;
+    inset: -0.75rem;
+    z-index: -1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  }
+}
+
 .playing-top {
   display: flex;
   flex-direction: column;
