@@ -11,15 +11,23 @@ import { readSourceValue } from '../addressable.js'
  * Schema for the `relativeModifier` effect's params.
  *
  * A state-relative production bonus: read a scalar from `source` (a state field
- * — see the addressable-field catalog), scale it by `factor`, and contribute it
- * to `field` at the given pipeline `stage`. (E.g. "add peak CPS to click income"
- * or "+1% rate per 1000 of a resource held".)
+ * — see the addressable-field catalog), count the whole `step`s in it, and
+ * contribute `steps × factor` to `field` at the given pipeline `stage`. (E.g.
+ * "add peak CPS to click income", "+1% rate per 1000 of a resource held", or
+ * with `step: 10` "+10% for every 10 generators owned".)
  *
  * `source` is a namespaced key (`resource:r0` = a stockpile, `meta:peakCps` =
- * live peak CPS, `sales:sold:g0` / `sales:refunded:r1` = this round's sales).
+ * live peak CPS, `generator:g0` / `generators` = copies owned, `upgrade:u3` = an
+ * upgrade's level, `sales:sold:g0` / `sales:refunded:r1` = this round's sales).
  * `field` is a `Modifier` target (`clickIncome`, a resource rate, or a
- * generator). `factor` defaults to `1`. `validateModeDefinition` rejects an
- * unknown `source`/`field` at boot.
+ * generator). `validateModeDefinition` rejects an unknown `source`/`field` at
+ * boot.
+ *
+ * `step` (default `1`) is how much of the source makes one step, and `factor`
+ * (default `1`) is what each step is worth. The source is always rounded down
+ * to whole steps, so the bonus jumps once per full step and holds in between —
+ * which, at the default `step: 1`, also drops a fractional source's fraction
+ * (a peak CPS of 3.7 counts as 3).
  *
  * Because it returns a raw {@link Modifier} (not a `baseModifier` output), the
  * value is applied verbatim — it does *not* compound with the owning upgrade's
@@ -36,18 +44,19 @@ const schema = z.strictObject({
   field: z.string(),
   stage: z.enum(MODIFIER_STAGES),
   factor: z.number().gt(0).optional(),
+  step: z.number().gt(0).optional(),
 })
 
 /** Params for the `relativeModifier` effect (inferred from its schema). */
 export type RelativeModifierParams = z.infer<typeof schema>
 
 /**
- * Reads `source` from state and emits a modifier on `field`. For `additive` and
- * `increased` the value is `source × factor`; for `multiplicative` it's
- * `1 + source × factor` (so a source of 0 is a no-op rather than zeroing
- * income). Inactive (returns `null`) when the source is non-positive or
- * unrecognized — which also keeps a 0 source from neutralizing a multiplicative
- * target.
+ * Reads `source` from state, counts its whole steps (`floor(source / step)`),
+ * and emits a modifier on `field`. For `additive` and `increased` the value is
+ * `steps × factor`; for `multiplicative` it's `1 + steps × factor` (so no steps
+ * is a no-op rather than zeroing income). Inactive (returns `null`) when the
+ * source is unrecognized or holds no whole step — which also keeps a 0 source
+ * from neutralizing a multiplicative target.
  */
 function apply(
   p: RelativeModifierParams,
@@ -55,9 +64,10 @@ function apply(
   mode: ModeDefinition,
 ): Modifier | null {
   const v = readSourceValue(p.source, state, mode)
-  if (v === null || v <= 0) return null
-  const factor = p.factor ?? 1
-  return bonusModifier(p.stage, p.field, v * factor)
+  if (v === null) return null
+  const steps = Math.floor(v / (p.step ?? 1))
+  if (steps <= 0) return null
+  return bonusModifier(p.stage, p.field, steps * (p.factor ?? 1))
 }
 
 export const relativeModifier: EffectDef<RelativeModifierParams> = { schema, apply, dynamic: true }

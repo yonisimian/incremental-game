@@ -1896,6 +1896,60 @@ describe('relativeModifier effect', () => {
     })
   })
 
+  describe('steps', () => {
+    const owned = (count: number, params: Partial<EffectRef> = {}): unknown =>
+      applyRel(
+        {
+          type: 'relativeModifier',
+          source: 'generators',
+          field: 'r1',
+          stage: 'increased',
+          factor: 0.1,
+          step: 10,
+          ...params,
+        },
+        (s) => {
+          s.generators.g0 = count
+        },
+      )
+
+    it('pays once per full step and holds in between', () => {
+      expect(owned(9)).toBeNull()
+      expect(owned(10)).toEqual({ stage: 'increased', field: 'r1', value: 0.1 })
+      expect(owned(19)).toEqual({ stage: 'increased', field: 'r1', value: 0.1 })
+      expect(owned(25)).toEqual({ stage: 'increased', field: 'r1', value: 0.2 })
+    })
+
+    it('counts steps before the multiplicative 1 + …', () => {
+      expect(owned(30, { stage: 'multiplicative' })).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 3 * 0.1,
+      })
+    })
+
+    it('defaults to a step of 1, which drops a fractional source’s fraction', () => {
+      const peak = (cps: number): unknown =>
+        applyRel(
+          {
+            type: 'relativeModifier',
+            source: 'meta:peakCps',
+            field: 'clickIncome',
+            stage: 'additive',
+          },
+          (s) => {
+            s.meta.peakCps = cps
+          },
+        )
+      expect(peak(3.7)).toEqual({ stage: 'additive', field: 'clickIncome', value: 3 })
+      expect(peak(0.9)).toBeNull()
+    })
+
+    it('rejects a non-positive step', () => {
+      for (const step of [0, -10]) expect(() => owned(10, { step })).toThrow(/step/u)
+    })
+  })
+
   describe('owned-copy and upgrade-level sources', () => {
     const read = (source: string, mutate?: (s: PlayerState) => void): unknown =>
       applyRel(
