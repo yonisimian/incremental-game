@@ -23,9 +23,9 @@ import { readSourceValue } from '../addressable.js'
  * generator). `validateModeDefinition` rejects an unknown `source`/`field` at
  * boot.
  *
- * `step` is how much of the source makes one step, and `factor` (default `1`)
- * is what each step is worth. `step` is required in the editor, which seeds it
- * at `1`; a ref that leaves it out parses as `1`. The source is always rounded down
+ * `step` is how much of the source makes one step, and `factor` is what each
+ * step is worth. Both are required in the editor, which seeds them at `1`; a
+ * ref that leaves one out parses as `1`. The source is always rounded down
  * to whole steps, so the bonus jumps once per full step and holds in between —
  * which, at the default `step: 1`, also drops a fractional source's fraction
  * (a peak CPS of 3.7 counts as 3).
@@ -44,7 +44,7 @@ const schema = z.strictObject({
   source: z.string(),
   field: z.string(),
   stage: z.enum(MODIFIER_STAGES),
-  factor: z.number().gt(0).optional(),
+  factor: z.number().gt(0).default(1),
   step: z.number().gt(0).default(1),
 })
 
@@ -68,7 +68,7 @@ function apply(
   if (v === null) return null
   const steps = Math.floor(v / p.step)
   if (steps <= 0) return null
-  return bonusModifier(p.stage, p.field, steps * (p.factor ?? 1))
+  return bonusModifier(p.stage, p.field, steps * p.factor)
 }
 
 export const relativeModifier: EffectDef<RelativeModifierParams> = { schema, apply, dynamic: true }
