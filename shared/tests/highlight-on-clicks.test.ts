@@ -38,7 +38,7 @@ function makeUpgrade(id: string, effects: EffectRef[], purchaseLimit = 1): Upgra
 const UPGRADES: UpgradeDefinition[] = [
   makeUpgrade('hl', [{ type: 'highlightMultiplier', multiplier: 2 }]),
   makeUpgrade('lens', [{ type: 'highlightMultiplier', multiplier: 1.5 }], 5),
-  makeUpgrade('hand', [{ type: 'highlightOnClicks' }]),
+  makeUpgrade('hand', [{ type: 'systemUnlock', system: 'highlightOnClicks' }]),
 ]
 
 function makeMode(overrides?: Partial<ModeDefinition>): ModeDefinition {

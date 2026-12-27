@@ -2596,7 +2596,8 @@
               },
               "effects": [
                 {
-                  "type": "highlightOnClicks"
+                  "type": "systemUnlock",
+                  "system": "highlightOnClicks"
                 }
               ],
               "offset": {

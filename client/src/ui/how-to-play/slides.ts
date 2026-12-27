@@ -137,7 +137,7 @@ export const SLIDES: readonly Slide[] = [
       faster. <kbd>Tab</kbd> moves the highlight to the next resource.</p>
       <p>${unlockedBy(ctx, systemUnlock('highlightBattery'))} boosts it further. It drains
       while a resource is highlighted and refills while none is.</p>
-      <p>Or take ${unlockedBy(ctx, (effect) => effect.type === 'highlightOnClicks')} instead: the
+      <p>Or take ${unlockedBy(ctx, systemUnlock('highlightOnClicks'))} instead: the
       highlight then boosts your clicks on that resource, not its production.</p>`,
   },
   {

@@ -83,7 +83,6 @@ describe('effect registry', () => {
       'generatorLimit',
       'generatorUnlock',
       'highlightMultiplier',
-      'highlightOnClicks',
       'lowerTierBoost',
       'mirrorCostModifier',
       'mirrorStatModifier',

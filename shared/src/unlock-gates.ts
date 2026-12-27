@@ -246,17 +246,13 @@ export function isHighlightBatteryActive(
 
 /**
  * Whether the highlight boosts this player's clicks instead of their production:
- * a `highlightOnClicks` grant is in force (an owned upgrade, or the mode's
- * starting effects). Off by default, like the battery — a mode that never
- * mentions it keeps the highlight on production.
+ * the `highlightOnClicks` system is granted. Off by default, like the battery —
+ * a mode that never mentions it keeps the highlight on production.
  *
  * Implies `isHighlightActive`: there is nothing to move while the highlight is
  * locked.
  */
 export function isHighlightOnClicks(state: Readonly<PlayerState>, mode: ModeDefinition): boolean {
   if (!isHighlightActive(state, mode)) return false
-  const gate = gateIndex(mode, 'highlightOnClicks', (out) =>
-    'kind' in out && out.kind === 'highlightOnClicks' ? out.kind : null,
-  ).get('highlightOnClicks')
-  return isGranted(state, gate)
+  return isGranted(state, systemGate(mode, 'highlightOnClicks'))
 }

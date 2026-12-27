@@ -230,7 +230,7 @@ describe('previewPurchase', () => {
   })
 
   it('shows moving the highlight onto clicks: production down, the highlighted click up', () => {
-    const u0 = makeUpgrade('u0', [{ type: 'highlightOnClicks' }])
+    const u0 = makeUpgrade('u0', [{ type: 'systemUnlock', system: 'highlightOnClicks' }])
     const mode = makeMode({
       clicksEnabled: true,
       highlightEnabled: true,
