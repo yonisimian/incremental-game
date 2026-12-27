@@ -53,7 +53,6 @@ import {
   grantUpgradeLevel,
   isClickUnlocked,
   isHighlightActive,
-  isHighlightOnClicks,
   readHighlight,
   readGameSec,
   applyHighlightSelection,
@@ -748,8 +747,7 @@ export function setHighlight(target: string | null): void {
 export function cycleHighlight(): void {
   if (!state.mode) return
   const modeDef = getModeDefinition(state.mode)
-  if (!isHighlightActive(state.player, modeDef) || isHighlightOnClicks(state.player, modeDef))
-    return
+  if (!isHighlightActive(state.player, modeDef)) return
   const cycle: (string | null)[] = [...modeDef.resources, null]
   setHighlight(cycle[(cycle.indexOf(readHighlight(state.player)) + 1) % cycle.length])
 }

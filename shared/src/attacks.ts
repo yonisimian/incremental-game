@@ -687,10 +687,11 @@ export function revertReachSec(attacker: Readonly<PlayerState>, mode: ModeDefini
  * a resource, and against a charging battery it starts the drain.
  *
  * Goes through `applyHighlightSelection`, the mechanic's one validator, so a
- * victim whose highlight is still locked is left alone. Returns what moved, or
- * `null` when nothing did (locked, or a one-resource mode with nothing to move
- * to). Mutates `victim`. Deterministic, so a replay re-applies it from the
- * replayed player's own highlight with no log of its own.
+ * victim whose highlight is still locked, or boosts every click, is left alone.
+ * Returns what moved, or `null` when nothing did (locked, on clicks, or a
+ * one-resource mode with nothing to move to). Mutates `victim`. Deterministic,
+ * so a replay re-applies it from the replayed player's own highlight with no
+ * log of its own.
  */
 export function shiftHighlight(
   victim: PlayerState,

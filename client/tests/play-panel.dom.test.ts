@@ -230,6 +230,14 @@ describe('highlight on clicks (👆 Guiding Hand)', () => {
     expect(note()).not.toBeNull()
   })
 
+  it('brings the switch back when the server refuses the predicted purchase', () => {
+    render(makeState([CLICK, HIGHLIGHT], 'r0'))
+    update(makeState([CLICK, HIGHLIGHT, HAND], 'r0'))
+    update(makeState([CLICK, HIGHLIGHT], 'r0'))
+    expect(note()).toBeNull()
+    expect(pressed()).toEqual(['r0'])
+  })
+
   it('marks a multiplier an incoming highlight debuff holds down', () => {
     const debuff: Modifier = { stage: 'multiplicative', field: 'highlightFactor', value: 0.5 }
     render(makeState([CLICK, HIGHLIGHT, HAND], 'r0', [debuff]))

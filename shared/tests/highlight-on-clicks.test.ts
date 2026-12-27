@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  applyHighlightSelection,
   BATTERY_CHARGE_KEY,
   batteryFactor,
   collectModifiers,
@@ -12,6 +13,7 @@ import {
   isHighlightOnClicks,
   isValidPurchase,
   resolveEnemyDebuffs,
+  shiftHighlight,
 } from '../src/index.js'
 import type {
   EffectRef,
@@ -176,6 +178,21 @@ describe('getHighlightTarget / isHighlightOnClicks', () => {
   it('is off while the highlight itself is locked', () => {
     const mode = makeMode({ highlightEnabled: false })
     expect(isHighlightOnClicks(makeState({ hand: 1 }), mode)).toBe(false)
+  })
+})
+
+describe('the highlight pick while on clicks', () => {
+  it('refuses a selection, so the held resource stays put', () => {
+    const state = makeState({ hl: 1, hand: 1 })
+    expect(applyHighlightSelection(state, makeMode(), 'r1')).toBe(false)
+    expect(applyHighlightSelection(state, makeMode(), null)).toBe(false)
+    expect(state.meta.highlight).toBe('r0')
+  })
+
+  it('leaves a Misdirection strike nothing to move', () => {
+    const state = makeState({ hl: 1, hand: 1 })
+    expect(shiftHighlight(state, makeMode())).toBeNull()
+    expect(state.meta.highlight).toBe('r0')
   })
 })
 

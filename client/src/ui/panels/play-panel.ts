@@ -324,11 +324,9 @@ export const playPanel: Panel = {
 
     // Highlight row: present only while highlighting is unlocked; the meter
     // inside it follows the battery's own gate. Guiding Hand swaps the switch
-    // for the note, once (unlocks never revert).
-    if (
-      isHighlightOnClicks(state.player, modeDef) &&
-      highlightSlot.querySelector(`#${HIGHLIGHT_ROW_ID}`)
-    )
+    // for the note, and back if the server refuses the predicted purchase.
+    const hasNote = highlightSlot.querySelector(`#${HIGHLIGHT_NOTE_ID}`) !== null
+    if (highlightSlot.firstElementChild && hasNote !== isHighlightOnClicks(state.player, modeDef))
       highlightSlot.innerHTML = ''
     if (
       syncSlot(highlightSlot, isHighlightActive(state.player, modeDef), () =>
