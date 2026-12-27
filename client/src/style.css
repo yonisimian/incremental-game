@@ -1565,6 +1565,13 @@ kbd {
   cursor: grab;
 }
 
+/* In the Upgrades panel the map takes the whole panel area. */
+.panel-container > .tree-viewport {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
 .tree-viewport.panning {
   cursor: grabbing;
 }
