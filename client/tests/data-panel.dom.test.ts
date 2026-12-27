@@ -134,33 +134,26 @@ describe('data panel — highlight on clicks', () => {
   const HIGHLIGHT = { 'sh-unlock': 1 }
   const HAND = { 'sh-unlock': 1, 'sh-clicks': 1 }
 
-  it('reports the highlight on production, with no highlighted-click row', () => {
+  it('reports the highlight on production', () => {
     const el = render(withUpgrades(HIGHLIGHT))
     expect(el.querySelector('#data-hl-target')!.textContent).toBe('🪵 production')
-    expect(el.querySelector<HTMLElement>('#data-click-hl-row')!.hidden).toBe(true)
-  })
-
-  it('reports the highlight on clicks and prices a highlighted click apart from a plain one', () => {
-    const el = render(withUpgrades(HAND))
-    expect(el.querySelector('#data-hl-target')!.textContent).toBe('🪵 per click')
-    expect(el.querySelector<HTMLElement>('#data-click-hl-row')!.hidden).toBe(false)
-    expect(el.querySelector('#data-click-hl-label')!.textContent).toBe('Per 🪵 click')
-    expect(el.querySelector('#data-click-hl-income')!.textContent).toBe('2')
     expect(el.querySelector('#data-click-income')!.textContent).toBe('1')
   })
 
-  it('shows an incoming highlight debuff on the highlighted click', () => {
-    const state = withUpgrades(HAND)
-    state.debuffs = [{ stage: 'multiplicative', field: 'highlightFactor', value: 0.5 }]
-    const el = render(state).querySelector('#data-click-hl-income')!
-    expect(el.querySelector('.data-value-debuffed')?.textContent).toBe('1.5')
-    expect(el.querySelector('.data-value-base')?.textContent).toBe('(2)')
+  it('reports the highlight on every click, even while released', () => {
+    const el = render(withUpgrades(HAND, 0, { meta: { highlight: null } }))
+    expect(el.querySelector('#data-hl-current')!.textContent).toBe('👆 Every click')
+    expect(el.querySelector('#data-hl-target')!.textContent).toBe('per click')
+    expect(el.querySelector('#data-hl-mult')!.textContent).toBe('×2')
+    expect(el.querySelector('#data-click-income')!.textContent).toBe('2')
   })
 
-  it('hides the highlighted-click row while released', () => {
-    const el = render(withUpgrades(HAND, 0, { meta: { highlight: null } }))
-    expect(el.querySelector<HTMLElement>('#data-click-hl-row')!.hidden).toBe(true)
-    expect(el.querySelector('#data-hl-target')!.textContent).toBe('—')
+  it('shows an incoming highlight debuff on the per-click figure', () => {
+    const state = withUpgrades(HAND)
+    state.debuffs = [{ stage: 'multiplicative', field: 'highlightFactor', value: 0.5 }]
+    const el = render(state).querySelector('#data-click-income')!
+    expect(el.querySelector('.data-value-debuffed')?.textContent).toBe('1.5')
+    expect(el.querySelector('.data-value-base')?.textContent).toBe('(2)')
   })
 })
 

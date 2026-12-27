@@ -138,7 +138,7 @@ export const SLIDES: readonly Slide[] = [
       <p>${unlockedBy(ctx, systemUnlock('highlightBattery'))} boosts it further. It drains
       while a resource is highlighted and refills while none is.</p>
       <p>Or take ${unlockedBy(ctx, systemUnlock('highlightOnClicks'))} instead: the
-      highlight then boosts your clicks on that resource, not its production.</p>`,
+      highlight then boosts every click, not production.</p>`,
   },
   {
     id: 'generators',

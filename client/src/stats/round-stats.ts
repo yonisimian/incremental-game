@@ -3,6 +3,7 @@ import {
   type ModeDefinition,
   type PlayerState,
   isHighlightActive,
+  isHighlightOnClicks,
   pactWindowOpenedAtSec,
   readGameSec,
   readHighlight,
@@ -143,14 +144,14 @@ class RoundStats {
    * buckets account for the whole round rather than silently crediting a
    * resource the player wasn't holding. Uses the server's `meta.gameSec` clock so
    * paused time isn't counted; dwell only accrues while the highlight mechanic is
-   * active.
+   * active and picks a resource (not while it boosts every click).
    */
   recordTick(player: Readonly<PlayerState>, modeDef: ModeDefinition): void {
     const gameSec = readGameSec(player)
     const delta = gameSec - this.lastHighlightGameSec
     this.lastHighlightGameSec = gameSec
     if (delta <= 0) return
-    if (!isHighlightActive(player, modeDef)) return
+    if (!isHighlightActive(player, modeDef) || isHighlightOnClicks(player, modeDef)) return
     const highlight = readHighlight(player)
     if (highlight === null) {
       this.highlight.releasedSec += delta

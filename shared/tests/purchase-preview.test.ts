@@ -229,7 +229,7 @@ describe('previewPurchase', () => {
     expect(p.resources).toEqual({})
   })
 
-  it('shows moving the highlight onto clicks: production down, the highlighted click up', () => {
+  it('shows moving the highlight onto clicks: production down, every click up', () => {
     const u0 = makeUpgrade('u0', [{ type: 'systemUnlock', system: 'highlightOnClicks' }])
     const mode = makeMode({
       clicksEnabled: true,
@@ -246,6 +246,13 @@ describe('previewPurchase', () => {
     const p = previewPurchase(state, mode, { kind: 'upgrade', id: 'u0' })
     expect(p.click).toEqual({ before: 1, after: 2 })
     expect(p.resources.r0.total).toEqual({ before: 20, after: 10 })
+
+    const released = previewPurchase(makeState({ meta: { highlight: null } }), mode, {
+      kind: 'upgrade',
+      id: 'u0',
+    })
+    expect(released.click).toEqual({ before: 1, after: 2 })
+    expect(released.resources).toEqual({})
   })
 
   it('previews empty for an upgrade with no production effect', () => {

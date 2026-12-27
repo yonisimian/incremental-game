@@ -2,7 +2,6 @@ import type { Modifier, ModifierStage } from '../modifiers/types.js'
 import { computePassiveRates } from '../modifiers/pipeline.js'
 import {
   ALL_GENERATORS_FIELD,
-  clickIncomeOnField,
   HIGHLIGHTED_FIELD,
   ALL_RESOURCES_FIELD,
   INCOMING_CLICK_INCOME_FIELD,
@@ -1462,15 +1461,14 @@ export function applyHighlightSelection(
  * (compounding `multiplier ^ owned`, matching `collectModifiers`) — times the
  * highlight battery's current factor.
  *
- * Returns `1` when nothing boosts the highlight, and also while nothing is
- * highlighted, since the effects go inactive with no resource to land on.
- * Otherwise independent of *which* resource is highlighted (the factor only
- * moves between resources).
+ * Returns `1` when nothing boosts the highlight, and also while the bonus has
+ * nowhere to land (nothing highlighted and not on clicks). Otherwise independent
+ * of *which* resource is highlighted (the factor only moves between resources).
  */
 export function getHighlightMultiplier(state: Readonly<PlayerState>, mode: ModeDefinition): number {
-  // Released → no bonus lands anywhere, so report neutral rather than the
-  // battery factor alone (which has no resource to multiply).
-  if (readHighlight(state) === null) return 1
+  // No target → no bonus lands anywhere, so report neutral rather than the
+  // battery factor alone.
+  if (getHighlightTarget(state, mode) === null) return 1
   let mult = batteryFactor(state, mode)
   forEachHeldEffectOutput(state, mode, 'highlightMultiplier', (out, owned) => {
     if ('kind' in out && out.kind === 'baseModifier' && out.stage === 'multiplicative') {
@@ -1482,9 +1480,9 @@ export function getHighlightMultiplier(state: Readonly<PlayerState>, mode: ModeD
 
 /**
  * The pipeline field the highlight bonus lands on for this player right now:
- * the highlighted resource's production (its resource id), or — while a
- * `highlightOnClicks` upgrade is held — the player's clicks on that resource
- * ({@link clickIncomeOnField}). `null` while nothing is highlighted.
+ * every click (`clickIncome`) while a `highlightOnClicks` grant is in force,
+ * else the highlighted resource's production (its resource id), or `null` while
+ * nothing is highlighted.
  *
  * The one place that decides it, so every highlight bonus follows it: the
  * `highlightMultiplier` effects and the lantern (`collectModifiers`), and the
@@ -1494,9 +1492,7 @@ export function getHighlightTarget(
   state: Readonly<PlayerState>,
   mode: ModeDefinition,
 ): string | null {
-  const highlight = readHighlight(state)
-  if (highlight === null) return null
-  return isHighlightOnClicks(state, mode) ? clickIncomeOnField(highlight) : highlight
+  return isHighlightOnClicks(state, mode) ? 'clickIncome' : readHighlight(state)
 }
 
 /**
@@ -1636,7 +1632,7 @@ function collectRawModifiers(
     else acc.multiplicative *= value
   }
   // Where a `highlightMultiplier` bonus (emitted on the `HIGHLIGHTED_FIELD`
-  // sentinel) lands: the highlighted resource, or clicks on it.
+  // sentinel) lands: the highlighted resource, every click, or nowhere.
   const highlightTarget = getHighlightTarget(state, mode)
   const routeModifier = (mod: Modifier): void => {
     if (mod.field === HIGHLIGHTED_FIELD) {
@@ -2178,7 +2174,7 @@ export function collectEnemyCostFactors(
  * *highlight bonus* (see {@link debuffedHighlightFactor}), which the pipeline
  * can't express directly — so they are folded into a single multiplicative
  * modifier on whichever resource `victim` is holding: the ratio F' / F between
- * the debuffed and live composite factor — or on their clicks on it, when the
+ * the debuffed and live composite factor — or on every click, when the
  * highlight boosts clicks ({@link getHighlightTarget}), so a debuff always bites
  * where the bonus is. One modifier, not one per entry, so the bonus is scaled
  * once rather than re-dividing the ratio against F.

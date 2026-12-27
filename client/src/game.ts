@@ -49,6 +49,7 @@ import {
   grantUpgradeLevel,
   isClickUnlocked,
   isHighlightActive,
+  isHighlightOnClicks,
   readHighlight,
   readGameSec,
   applyHighlightSelection,
@@ -565,7 +566,7 @@ export function doClick(target?: string): void {
   const resource = target && modeDef.resources.includes(target) ? target : getClickTarget(modeDef)
 
   // Optimistic local update
-  const income = computeClickIncome(state.player, resource)
+  const income = computeClickIncome(state.player)
   creditResource(state.player, resource, income, modeDef.scoreResource)
 
   // Local click telemetry (data panel) — counted once per real click, never in
@@ -628,12 +629,13 @@ export function setHighlight(target: string | null): void {
 /**
  * Step the highlight to its next mode (the Tab key): each resource in order,
  * then released, then round again. An unrecognized current value steps to the
- * first resource. No-op while the highlight is locked.
+ * first resource. No-op while the highlight is locked or boosts every click.
  */
 export function cycleHighlight(): void {
   if (!state.mode) return
   const modeDef = getModeDefinition(state.mode)
-  if (!isHighlightActive(state.player, modeDef)) return
+  if (!isHighlightActive(state.player, modeDef) || isHighlightOnClicks(state.player, modeDef))
+    return
   const cycle: (string | null)[] = [...modeDef.resources, null]
   setHighlight(cycle[(cycle.indexOf(readHighlight(state.player)) + 1) % cycle.length])
 }
@@ -1022,9 +1024,9 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
       switch (action.kind) {
         case 'click': {
           if (!modeDef) break
+          const income = computeClickIncome(reconciled)
           const target = modeDef.resources.includes(action.resource) ? action.resource : undefined
           if (!target) break
-          const income = computeClickIncome(reconciled, target)
           creditResource(reconciled, target, income, modeDef.scoreResource)
           break
         }
@@ -1330,11 +1332,7 @@ function isPactWindowClosing(pactId: string, player: Readonly<PlayerState>): boo
   return windows.every((w) => w.expiresAtSec <= cutoffSec)
 }
 
-/**
- * What one click on `resource` pays `player` (a plain click when omitted — the
- * figure differs only on the resource a highlight on clicks scales).
- */
-function computeClickIncome(player: PlayerState, resource?: string): number {
+function computeClickIncome(player: PlayerState): number {
   const mode = state.mode
   if (!mode) return 1
   const modeDef = getModeDefinition(mode)
@@ -1344,7 +1342,7 @@ function computeClickIncome(player: PlayerState, resource?: string): number {
   // passive rate. Resolved against the clicking player, since they arrive
   // unresolved.
   const modifiers = [...collectModifiers(player, modeDef), ...externalModifiers(player, modeDef)]
-  return pipelineClickIncome(modifiers, resource)
+  return pipelineClickIncome(modifiers)
 }
 
 function clonePlayerState(s: Readonly<PlayerState>): PlayerState {

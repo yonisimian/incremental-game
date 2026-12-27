@@ -758,7 +758,7 @@
           "id": "sh-clicks",
           "name": "👆 Guiding Hand",
           "icon": "👆",
-          "description": "The highlight stops boosting production: its whole bonus goes to your clicks on the highlighted resource instead. Exclusive with Lantern."
+          "description": "The highlight stops boosting production: its whole bonus goes to every click instead, whatever you click. Exclusive with Lantern."
         },
         {
           "id": "shb-unlock",

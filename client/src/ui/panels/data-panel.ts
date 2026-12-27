@@ -874,10 +874,6 @@ function renderSkeleton(
             <span class="data-stat-label">Per click</span>
             <span class="data-stat-value" id="data-click-income">—</span>
           </div>
-          <div class="data-stat" id="data-click-hl-row" hidden>
-            <span class="data-stat-label" id="data-click-hl-label">Per highlighted click</span>
-            <span class="data-stat-value" id="data-click-hl-income">—</span>
-          </div>
           <div class="data-stat">
             <span class="data-stat-label">Peak CPS</span>
             <span class="data-stat-value" id="data-click-peak">—</span>
@@ -1052,34 +1048,19 @@ function updateNumbers(state: Readonly<GameState>): void {
     const ownModifiers = collectModifiers(state.player, modeDef)
     // The un-debuffed figure keeps the pact bonuses in: they are this player's
     // to enjoy, so the before/after pair below isolates what the enemy takes.
+    const baseClick = computeClickIncome([...ownModifiers, ...bonuses])
+    const clickIncome = computeClickIncome([...ownModifiers, ...debuffs, ...bonuses])
     const fmt = (n: number) => formatNumber(n, Number.isInteger(n) ? 0 : 1)
-    // One click's worth on `resource` (a plain click when omitted). While an
-    // enemy debuff is dragging the figure below its un-debuffed worth, show the
-    // debuffed value in red with the base value alongside in parentheses;
-    // otherwise just the plain figure.
-    const showClickIncome = (id: string, resource?: string): void => {
-      const el = document.getElementById(id)
-      if (!el) return
-      const base = computeClickIncome([...ownModifiers, ...bonuses], resource)
-      const income = computeClickIncome([...ownModifiers, ...debuffs, ...bonuses], resource)
-      if (income !== base) {
-        el.innerHTML = `<span class="data-value-debuffed">${fmt(income)}</span> <span class="data-value-base">(${fmt(base)})</span>`
+    const clickEl = document.getElementById('data-click-income')
+    if (clickEl) {
+      // While an enemy debuff is dragging the figure below its un-debuffed
+      // worth, show the debuffed value in red with the base value alongside in
+      // parentheses; otherwise just the plain figure.
+      if (clickIncome !== baseClick) {
+        clickEl.innerHTML = `<span class="data-value-debuffed">${fmt(clickIncome)}</span> <span class="data-value-base">(${fmt(baseClick)})</span>`
       } else {
-        el.textContent = fmt(income)
+        clickEl.textContent = fmt(clickIncome)
       }
-    }
-    showClickIncome('data-click-income')
-    // While the highlight boosts clicks, clicks on the highlighted resource pay
-    // differently from the plain figure above: show them in a row of their own.
-    const highlighted = isHighlightOnClicks(state.player, modeDef)
-      ? readHighlight(state.player)
-      : null
-    const hlRow = document.getElementById('data-click-hl-row')
-    if (hlRow) hlRow.hidden = highlighted === null
-    if (highlighted !== null) {
-      const flavor = getModeFlavor(modeDef)
-      setText('data-click-hl-label', `Per ${getResourceIcon(flavor, highlighted)} click`)
-      showClickIncome('data-click-hl-income', highlighted)
     }
     setText('data-click-peak', formatNumber(roundStats.peakCps, 1))
     setText('data-click-avg', formatNumber(roundStats.averageCps(state.player), 1))
@@ -1094,20 +1075,24 @@ function updateNumbers(state: Readonly<GameState>): void {
   if (modeDef.highlightEnabled) {
     const flavor = getModeFlavor(modeDef)
     const current = readHighlight(state.player)
+    // Where the bonus lands: the held resource's production, every click, or nowhere.
+    const target = getHighlightTarget(state.player, modeDef)
     setText(
       'data-hl-current',
-      current === null
-        ? 'Released'
-        : `${getResourceIcon(flavor, current)} ${getResourceName(flavor, current)}`,
+      isHighlightOnClicks(state.player, modeDef)
+        ? '👆 Every click'
+        : current === null
+          ? 'Released'
+          : `${getResourceIcon(flavor, current)} ${getResourceName(flavor, current)}`,
     )
-    // The multiplier reads *debuffed* while a resource is held: incoming
-    // highlight debuffs scale its bonus (see `debuffedHighlightFactor`), so it
-    // matches the production it buys. When a debuff drags it below its
-    // un-debuffed worth, show the debuffed value in red with the base alongside
-    // in parentheses — the same before/after the clicking section uses. Released,
-    // the factor lands nowhere and `getHighlightMultiplier` reports a neutral ×1.
+    // The multiplier reads *debuffed* while the bonus lands somewhere: incoming
+    // highlight debuffs scale it (see `debuffedHighlightFactor`), so it matches
+    // what it buys. When a debuff drags it below its un-debuffed worth, show the
+    // debuffed value in red with the base alongside in parentheses — the same
+    // before/after the clicking section uses. With no target, the factor lands
+    // nowhere and `getHighlightMultiplier` reports a neutral ×1.
     const factor = getHighlightMultiplier(state.player, modeDef)
-    const held = current !== null
+    const held = target !== null
     const mult = held ? debuffedHighlightFactor(factor, state.debuffs) : factor
     const multEl = document.getElementById('data-hl-mult')
     if (multEl) {
@@ -1117,8 +1102,6 @@ function updateNumbers(state: Readonly<GameState>): void {
         multEl.textContent = `×${formatMultiplier(mult)}`
       }
     }
-    // Where the bonus lands: the held resource's production, or clicks on it.
-    const target = getHighlightTarget(state.player, modeDef)
     setText('data-hl-target', target === null ? '—' : modifierTargetLabel(target, modeDef, flavor))
     updateBattery(state, modeDef)
     for (const r of modeDef.resources) {

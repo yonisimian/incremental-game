@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   BATTERY_CHARGE_KEY,
   batteryFactor,
-  clickIncomeOnField,
   collectModifiers,
   computeClickIncome,
   computePassiveRates,
   createInitialState,
+  getHighlightMultiplier,
   getHighlightTarget,
   getModeDefinition,
   isHighlightOnClicks,
@@ -22,7 +22,7 @@ import type {
 } from '../src/index.js'
 
 // The `highlightOnClicks` switch moves every highlight bonus off the highlighted
-// resource's production and onto clicks on that resource.
+// resource's production and onto every click.
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
@@ -93,88 +93,60 @@ function makeState(upgrades: Record<string, number>, highlight: string | null = 
   }
 }
 
-/** Production rates and per-click income on each resource, with `extra` modifiers merged in. */
+/** Production rates and per-click income, with `extra` modifiers merged in. */
 function income(
   state: PlayerState,
   mode: ModeDefinition,
   extra: readonly Modifier[] = [],
-): { rates: Record<string, number>; click: Record<string, number>; plainClick: number } {
+): { rates: Record<string, number>; click: number } {
   const modifiers = [...collectModifiers(state, mode), ...extra]
   return {
     rates: computePassiveRates(modifiers, mode.resources),
-    click: {
-      r0: computeClickIncome(modifiers, 'r0'),
-      r1: computeClickIncome(modifiers, 'r1'),
-    },
-    plainClick: computeClickIncome(modifiers),
+    click: computeClickIncome(modifiers),
   }
 }
 
 // ─── Tests ───────────────────────────────────────────────────────────
 
-describe('computeClickIncome — per-resource click field', () => {
-  const mods: Modifier[] = [
-    { stage: 'additive', field: 'clickIncome', value: 2 },
-    { stage: 'multiplicative', field: clickIncomeOnField('r1'), value: 3 },
-  ]
-
-  it('scales only clicks on the resource it names', () => {
-    expect(computeClickIncome(mods, 'r1')).toBe(6)
-    expect(computeClickIncome(mods, 'r0')).toBe(2)
-  })
-
-  it('is ignored by a plain click', () => {
-    expect(computeClickIncome(mods)).toBe(2)
-  })
-
-  it('scales own power before an incoming flat drain', () => {
-    const drained = [
-      ...mods,
-      { stage: 'additive' as const, field: 'clickIncome:incoming', value: -1 },
-    ]
-    expect(computeClickIncome(drained, 'r1')).toBe(5)
-  })
-})
-
 describe('highlight on production (no switch)', () => {
   it('boosts the highlighted production and leaves clicks plain', () => {
     const { rates, click } = income(makeState({ hl: 1 }), makeMode())
     expect(rates).toEqual({ r0: 2, r1: 1 })
-    expect(click).toEqual({ r0: 3, r1: 3 })
+    expect(click).toBe(3)
+  })
+
+  it('boosts nothing while released', () => {
+    const state = makeState({ hl: 1 }, null)
+    expect(income(state, makeMode())).toEqual({ rates: { r0: 1, r1: 1 }, click: 3 })
+    expect(getHighlightMultiplier(state, makeMode())).toBe(1)
   })
 })
 
 describe('highlight on clicks', () => {
-  it('moves the bonus from production onto clicks on the highlighted resource', () => {
-    const { rates, click, plainClick } = income(makeState({ hl: 1, hand: 1 }), makeMode())
+  it('moves the bonus from production onto every click', () => {
+    const { rates, click } = income(makeState({ hl: 1, hand: 1 }), makeMode())
     expect(rates).toEqual({ r0: 1, r1: 1 })
-    expect(click).toEqual({ r0: 6, r1: 3 })
-    expect(plainClick).toBe(3)
+    expect(click).toBe(6)
   })
 
-  it('follows a switch of the highlighted resource', () => {
-    const { rates, click } = income(makeState({ hl: 1, hand: 1 }, 'r1'), makeMode())
-    expect(rates).toEqual({ r0: 1, r1: 1 })
-    expect(click).toEqual({ r0: 3, r1: 6 })
+  it('ignores which resource is highlighted, or whether one is', () => {
+    for (const held of ['r1', null]) {
+      const state = makeState({ hl: 1, hand: 1 }, held)
+      expect(income(state, makeMode())).toEqual({ rates: { r0: 1, r1: 1 }, click: 6 })
+      expect(getHighlightMultiplier(state, makeMode())).toBe(2)
+    }
   })
 
   it('carries every highlight multiplier, compounded by owned count', () => {
     const { click } = income(makeState({ hl: 1, lens: 2, hand: 1 }), makeMode())
-    expect(click.r0).toBeCloseTo(3 * 2 * 1.5 ** 2)
-    expect(click.r1).toBe(3)
+    expect(click).toBeCloseTo(3 * 2 * 1.5 ** 2)
   })
 
   it('carries a mode-level highlight multiplier too', () => {
     const mode = makeMode({
       effects: [...makeMode().effects!, { type: 'highlightMultiplier', multiplier: 4 }],
     })
-    expect(income(makeState({ hand: 1 }), mode).click.r0).toBe(12)
-  })
-
-  it('boosts nothing while released', () => {
-    const { rates, click } = income(makeState({ hl: 1, hand: 1 }, null), makeMode())
-    expect(rates).toEqual({ r0: 1, r1: 1 })
-    expect(click).toEqual({ r0: 3, r1: 3 })
+    expect(income(makeState({ hand: 1 }), mode).click).toBe(12)
   })
 
   it('moves the lantern’s share along with the rest', () => {
@@ -187,21 +159,18 @@ describe('highlight on clicks', () => {
     expect(lantern).toBeGreaterThan(1)
     const { rates, click } = income(state, mode)
     expect(rates).toEqual({ r0: 1, r1: 1 })
-    expect(click.r0).toBeCloseTo(3 * 2 * lantern)
+    expect(click).toBeCloseTo(3 * 2 * lantern)
   })
 })
 
 describe('getHighlightTarget / isHighlightOnClicks', () => {
-  it('names the highlighted resource until the switch is owned', () => {
+  it('names the highlighted resource until the switch is owned, then every click', () => {
     const mode = makeMode()
     expect(isHighlightOnClicks(makeState({ hl: 1 }), mode)).toBe(false)
     expect(getHighlightTarget(makeState({ hl: 1 }), mode)).toBe('r0')
+    expect(getHighlightTarget(makeState({ hl: 1 }, null), mode)).toBeNull()
     expect(isHighlightOnClicks(makeState({ hand: 1 }), mode)).toBe(true)
-    expect(getHighlightTarget(makeState({ hand: 1 }), mode)).toBe(clickIncomeOnField('r0'))
-  })
-
-  it('is null while released', () => {
-    expect(getHighlightTarget(makeState({ hand: 1 }, null), makeMode())).toBeNull()
+    expect(getHighlightTarget(makeState({ hand: 1 }, null), mode)).toBe('clickIncome')
   })
 
   it('is off while the highlight itself is locked', () => {
@@ -226,26 +195,29 @@ describe('incoming highlight debuffs and pact boosts on clicks', () => {
       { stage: 'multiplicative', field: 'highlightFactor', value: 0.5 },
     ])
     expect(rates).toEqual({ r0: 1, r1: 1 })
-    expect(click).toEqual({ r0: 4.5, r1: 3 })
+    expect(click).toBe(4.5)
   })
 
   it('can cancel the bonus but never push the click below a plain one', () => {
     const { click } = withIncoming([{ stage: 'additive', field: 'highlightFactor', value: -5 }])
-    expect(click).toEqual({ r0: 3, r1: 3 })
+    expect(click).toBe(3)
   })
 
-  it('lands a pact boost on the highlighted clicks too', () => {
+  it('lands a pact boost on clicks too', () => {
     // A pact bonus goes through the same resolver: ×1.5 on the bonus → ×2.5.
     const { rates, click } = withIncoming([
       { stage: 'multiplicative', field: 'highlightFactor', value: 1.5 },
     ])
     expect(rates).toEqual({ r0: 1, r1: 1 })
-    expect(click.r0).toBeCloseTo(7.5)
+    expect(click).toBeCloseTo(7.5)
   })
 
-  it('keeps a click-income debuff on every click', () => {
-    const { click } = withIncoming([{ stage: 'multiplicative', field: 'clickIncome', value: 0.5 }])
-    expect(click).toEqual({ r0: 3, r1: 1.5 })
+  it('applies an incoming click drain after the boosted own power', () => {
+    const { click } = withIncoming([
+      { stage: 'additive', field: 'clickIncome', value: -1 },
+      { stage: 'multiplicative', field: 'clickIncome', value: 0.5 },
+    ])
+    expect(click).toBe(2)
   })
 })
 
@@ -273,12 +245,11 @@ describe('idler tree: 👆 Guiding Hand', () => {
     expect(isValidPurchase(withLantern, 'sh-clicks', upgradeMap, def)).toBe(false)
   })
 
-  it('turns the ×2 highlight from production into a ×2 on highlighted clicks', () => {
+  it('turns the ×2 highlight from production into a ×2 on every click', () => {
     const before = income(idler({ 'sh-unlock': 1 }), def)
     const after = income(idler({ 'sh-unlock': 1, 'sh-clicks': 1 }), def)
     expect(after.rates.r0).toBeCloseTo(before.rates.r0 / 2)
     expect(after.rates.r1).toBeCloseTo(before.rates.r1)
-    expect(after.click.r0).toBeCloseTo(before.click.r0 * 2)
-    expect(after.click.r1).toBeCloseTo(before.click.r1)
+    expect(after.click).toBeCloseTo(before.click * 2)
   })
 })

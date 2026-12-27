@@ -205,40 +205,27 @@ describe('highlight row', () => {
 
 describe('highlight on clicks (👆 Guiding Hand)', () => {
   const HAND = 'sh-clicks'
+  const note = (): HTMLElement | null => container.querySelector('#highlight-on-clicks')
 
-  /** The visible click-card badges, by resource. */
-  const cardBadges = (): Record<string, string> =>
-    Object.fromEntries(
-      [...container.querySelectorAll<HTMLElement>('.click-card-mult')]
-        .filter((el) => !el.hidden)
-        .map((el) => [el.closest('.click-card')!.id.replace('click-btn-', ''), el.textContent]),
-    )
+  it('replaces the switch with a note naming the click boost', () => {
+    render(makeState([CLICK, HIGHLIGHT, HAND], null))
+    expect(container.querySelector('#highlight-row')).toBeNull()
+    expect(note()!.textContent).toBe('👆 Boosts every click ×2')
+  })
 
-  it('shows no card badge while the highlight boosts production', () => {
+  it('swaps the switch for the note when bought mid-round', () => {
     render(makeState([CLICK, HIGHLIGHT], 'r0'))
-    expect(cardBadges()).toEqual({})
-    expect(mults()).toEqual(['×2'])
+    expect(note()).toBeNull()
+    update(makeState([CLICK, HIGHLIGHT, HAND], 'r0'))
+    expect(container.querySelector('#highlight-row')).toBeNull()
+    expect(note()).not.toBeNull()
   })
 
-  it('marks the held segment 👆 and badges the highlighted click card', () => {
-    render(makeState([CLICK, HIGHLIGHT, HAND], 'r0'))
-    expect(mults()).toEqual(['×2 👆'])
-    expect(cardBadges()).toEqual({ r0: '×2' })
-  })
-
-  it('moves the badge with the highlight, and drops it while released', () => {
-    render(makeState([CLICK, HIGHLIGHT, HAND], 'r0'))
-    update(makeState([CLICK, HIGHLIGHT, HAND], 'r1'))
-    expect(cardBadges()).toEqual({ r1: '×2' })
-    update(makeState([CLICK, HIGHLIGHT, HAND], null))
-    expect(cardBadges()).toEqual({})
-  })
-
-  it('marks a badge an incoming highlight debuff holds down', () => {
+  it('marks a multiplier an incoming highlight debuff holds down', () => {
     const debuff: Modifier = { stage: 'multiplicative', field: 'highlightFactor', value: 0.5 }
     render(makeState([CLICK, HIGHLIGHT, HAND], 'r0', [debuff]))
-    const badge = container.querySelector<HTMLElement>('#click-btn-r0 .click-card-mult')!
-    expect(badge.textContent).toBe('×1.5')
-    expect(badge.classList.contains('debuffed')).toBe(true)
+    const mult = note()!.querySelector('.highlight-mult')!
+    expect(mult.textContent).toBe('×1.5')
+    expect(mult.classList.contains('debuffed')).toBe(true)
   })
 })

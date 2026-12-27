@@ -930,6 +930,13 @@ body {
   color: var(--danger);
 }
 
+/* Stands in for the switch while the highlight boosts every click. */
+.highlight-note {
+  margin: 0;
+  padding-inline: 1.5rem;
+  text-align: left;
+}
+
 /* Too narrow for "🪵 Wood ×1.65": the icons name the resources. Visually hidden
    only, as the icons are aria-hidden. */
 @container (max-width: 300px) {
@@ -1063,21 +1070,6 @@ kbd {
   position: absolute;
   top: 0.35rem;
   right: 0.35rem;
-}
-
-/* The highlight's multiplier, on the card whose clicks it boosts. */
-.click-card-mult {
-  position: absolute;
-  top: 0.35rem;
-  left: 0.35rem;
-  font-size: 0.7rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
-}
-
-.click-card-mult.debuffed {
-  color: var(--danger);
 }
 
 .click-cards-hotkey {
