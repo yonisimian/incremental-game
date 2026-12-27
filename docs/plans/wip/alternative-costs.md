@@ -48,14 +48,14 @@ The tree file `version` goes from 6 to 7, and every upgrade's `cost` in [shared/
 - [tree/schema.ts](../../../shared/src/tree/schema.ts): the upgrade node's `cost` becomes `z.array(CostSchema).min(1)`, and `CURRENT_TREE_VERSION` becomes 7. The one-shot rule (no scaling at `purchaseLimit: 1`) covers every option.
 - [upgrade-costs.ts](../../../shared/src/upgrade-costs.ts):
   - `getUpgradeNextCost` gains a required `option: number`, so every caller says which option it prices (the same reasoning as its required `factors`).
-  - New `pickUpgradeCost(state, mode, def)`: the index of the first affordable option, or `null` if none is.
+  - New `pickUpgradeCost(state, mode, def, resources?)`: the index of the first affordable option, or `null` if none is. `resources` defaults to the player's stockpile; the bot passes the wallet it spends from within one turn.
   - `getCostCurrency` reads the first option, and its comment (which still says costs are single-currency) is corrected.
 - [purchase-validation.ts](../../../shared/src/purchase-validation.ts): `purchaseBlockReason` takes an optional `option`. Given, it checks that option, and an index the upgrade doesn't have is `unknown`. Absent, it is `unaffordable` only when no option is affordable.
 - [modes/index.ts](../../../shared/src/modes/index.ts):
   - `applyPurchase` takes the option and deducts it.
-  - `validateModeDefinition` checks each option's currencies like `cost`'s, and rejects an empty option.
+  - `validateModeDefinition` rejects an upgrade with no cost option (a mode built in code) and an option naming an unknown resource. Upgrade cost currencies weren't checked at all before. An empty option is allowed and free, as an empty cost was, since a new editor node starts with one.
 - [match-log.ts](../../../shared/src/match-log.ts): the logged `buy` gains `costOption?: number`, so a replay charges the same option.
-- [simulation/apply.ts](../../../shared/src/simulation/apply.ts): a simulated buy pays through `pickUpgradeCost`. Strategy files don't change.
+- [simulation/strategy.ts](../../../shared/src/simulation/strategy.ts) and [simulation/apply.ts](../../../shared/src/simulation/apply.ts): a strategy's `buy` gains the same optional `costOption`, because a replay turns logged actions straight into strategy actions. A buy that names an option pays it; one that doesn't pays through `pickUpgradeCost`. Existing strategy files stay valid.
 
 **server**
 
@@ -64,9 +64,9 @@ The tree file `version` goes from 6 to 7, and every upgrade's `cost` in [shared/
 
 **client**
 
-- [game.ts](../../../client/src/game.ts): `doBuy(upgradeId, option?)`. Without an option it picks through `pickUpgradeCost`. The resolved option goes on the queued action, on the predicted buy, and on the reconcile replay, which deducts through `applyPurchase` instead of its own copy of the deduction loop.
+- [game.ts](../../../client/src/game.ts): `doBuy(upgradeId, option?)`. Without an option it picks through `pickUpgradeCost`. The resolved option goes on the queued action (only when it isn't the first), on the predicted buy, and on the reconcile replay. The replay keeps its own deduction loop rather than calling `applyPurchase`, which also dates the purchase, a change this branch doesn't need.
 - [ui/helpers.ts](../../../client/src/ui/helpers.ts): `formatUpgradeCost` lists every option, `400 🪵 or 100 🪵  100 🍺 or 300 🍺`, each with its own inflation/discount marker.
-- [ui/upgrade-detail.ts](../../../client/src/ui/upgrade-detail.ts): with several options, one Buy button per option, labelled with its price and enabled when that option is affordable. The focus trap cycles through every button.
+- [ui/upgrade-detail.ts](../../../client/src/ui/upgrade-detail.ts): with several options, one Buy button per option, labelled `Buy · <price>` and enabled when that option is affordable. A single option keeps the plain Buy. The focus trap cycles through every button, and the button row wraps.
 - [ui/hotkeys.ts](../../../client/src/ui/hotkeys.ts) and the dev strategies ([strategies.ts](../../../client/src/dev/strategies.ts)): sorting by price uses the first option.
 
 **editor** ([inspector.ts](../../../client/src/dev/editor/inspector.ts), [model.ts](../../../client/src/dev/editor/model.ts))
@@ -83,13 +83,13 @@ The tree file `version` goes from 6 to 7, and every upgrade's `cost` in [shared/
   - `purchaseBlockReason` with and without an option, and with an index the upgrade doesn't have.
   - `applyPurchase` deducts the chosen option.
   - Boot rejects an empty option or one naming an unknown resource. The schema rejects an empty `cost` list, a version-6 file, and scaling on a one-shot option.
-  - A match-log replay with a `costOption` buy ends in the same state.
-  - The test tree ([test.json](../../../shared/test-trees/test.json)) gains one upgrade with three options for these.
+  - A simulated buy pays the option it names, or the first affordable one when it names none, and waits on a named option the player can't afford.
+  - The test tree ([test.json](../../../shared/test-trees/test.json)) gains `pay-any-way` in category `c8`, with three options: 400 r0 doubling per level, 100 r0 + 100 r1, and 300 r1 plus 50 per level. It stays out of `c0`, the trophy island, which UI tests expect to hold only the goal.
   - Every test that builds an upgrade inline wraps its cost in a list. The compiler finds them (about 40 files).
-- server: a buy with `costOption` charges that option, an unaffordable or out-of-range option is refused, and the bot buys an upgrade it can only afford through an alternative.
+- server: a buy with `costOption` charges that option and is logged with it, an unaffordable or out-of-range option is refused, a buy naming no option pays the first and logs none, and the bot buys an upgrade it can only afford through an alternative. The match-log replay test buys `pay-any-way` through its second option, so a real match's log replays it exactly.
 - client:
-  - Reconcile replays a `costOption` buy without flicker.
-  - `formatUpgradeCost` lists every option.
+  - A quick buy pays the first affordable option and sends its index (none for the first); a named option is paid or refused; reconcile replays a `costOption` buy without flicker.
+  - The popup's price label lists every option.
   - A DOM test of the detail popup: one Buy button per option, each enabled by its own affordability, each queueing the matching buy.
   - The editor adds, edits and removes alternative costs, and renaming a resource rewrites them.
 

@@ -297,3 +297,60 @@ describe('upgrade detail — raised level limit', () => {
     expect(levelText()).toBe(`${max}/${max + 2}`)
   })
 })
+
+describe('upgrade detail — cost options', () => {
+  // The test tree's `pay-any-way`: 400 r0, or 100 r0 + 100 r1, or 300 r1.
+  const ID = 'pay-any-way'
+
+  function holding(resources: Record<string, number>): GameState {
+    const state = makeState({})
+    state.player.resources = { ...state.player.resources, r0: 0, r1: 0, ...resources }
+    return state
+  }
+
+  function buyButtons(): HTMLButtonElement[] {
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('.upgrade-detail-buy'))
+  }
+
+  it('keeps a single plain Buy for an upgrade payable one way', () => {
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(LEVELLED.id)
+    expect(buyButtons().map((b) => b.textContent)).toEqual(['Buy'])
+  })
+
+  it('offers a Buy per cost option, each naming its price, and lists every price', () => {
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(ID)
+    const labels = buyButtons().map((b) => b.textContent)
+    expect(labels).toHaveLength(3)
+    for (const label of labels) expect(label).toMatch(/^Buy · \d/u)
+    expect(labels[0]).toContain('400')
+    expect(labels[2]).toContain('300')
+    expect(document.getElementById('upgrade-detail-cost')!.textContent.split(' or ')).toHaveLength(
+      3,
+    )
+  })
+
+  it('enables each Buy by its own price', () => {
+    current = holding({ r0: 150, r1: 150 })
+    openUpgradeDetail(ID)
+    expect(buyButtons().map((b) => b.disabled)).toEqual([true, false, true])
+  })
+
+  it('pays the option whose Buy was clicked', async () => {
+    const { doBuy } = await import('../src/game.js')
+    vi.mocked(doBuy).mockClear()
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(ID)
+    buyButtons()[2].click()
+    expect(doBuy).toHaveBeenCalledWith(ID, 2)
+  })
+
+  it('tracks each price’s affordability while open', () => {
+    current = holding({ r0: 150, r1: 150 })
+    openUpgradeDetail(ID)
+    current = holding({ r1: 1000 })
+    updateUpgradeDetail(current)
+    expect(buyButtons().map((b) => b.disabled)).toEqual([true, true, false])
+  })
+})

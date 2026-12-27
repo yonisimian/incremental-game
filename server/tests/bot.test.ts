@@ -196,6 +196,29 @@ describe('Bot', () => {
       expect(actions).toContainEqual({ type: 'buy', upgradeId: 'be-af-mr', costOption: 0 })
     })
 
+    it('pays through the first cost option its wallet covers', () => {
+      // be-af-mr payable as 5 r0 or 5 r1; holding only r1, the bot pays the second way.
+      const upgrades = idlerUpgrades.map((u) =>
+        u.id === 'be-af-mr'
+          ? { ...u, cost: [{ r0: { baseCost: 5 } }, { r1: { baseCost: 5 } }] }
+          : u,
+      )
+      const bot = new IdlerBot(stubMode(upgrades))
+      const state = {
+        score: 0,
+        resources: { r0: 0, r1: 5 },
+        generators: {},
+        pendingAttacks: [],
+        meta: { highlight: 'r0' as const },
+        upgrades: { 'be-af-mr': 0, u0: 0, u1: 0, u2: 0 },
+      }
+      expect(bot.decide(state)).toContainEqual({
+        type: 'buy',
+        upgradeId: 'be-af-mr',
+        costOption: 1,
+      })
+    })
+
     // The plan advances on *emitting* a buy, so a buy the server would
     // drop for an enemy purchase lock has to be held back, or the bot steps
     // past the upgrade for good.

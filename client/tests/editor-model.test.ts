@@ -703,6 +703,19 @@ describe('resources', () => {
     expect(() => toModeDefinition(tree)).not.toThrow()
   })
 
+  it('renameResource rewrites every cost option, and any option blocks removal', () => {
+    const tree = testTree()
+    // pay-any-way: 400 r0 | 100 r0 + 100 r1 | 300 r1
+    expect(resourceReferences(tree, 'r1')).toContain("upgrade 'pay-any-way' cost")
+    expect(renameResource(tree, 'r1', 'ale')).toBe(true)
+    expect(findNode(tree, 'pay-any-way')!.cost.map((option) => Object.keys(option))).toEqual([
+      ['r0'],
+      ['r0', 'ale'],
+      ['ale'],
+    ])
+    expect(() => toModeDefinition(tree)).not.toThrow()
+  })
+
   it('setInitialResource and setScoreResource update the tree', () => {
     const tree = testTree()
     const key = addResource(tree)

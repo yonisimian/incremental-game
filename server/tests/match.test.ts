@@ -3530,6 +3530,63 @@ describe('Match', () => {
       expect(p1.samples.at(-1)).toMatchObject({ t: 1, score: log.result.scores[0] })
     })
 
+    // ── Cost options ──────────────────────────────────────────────
+    // The test tree's `pay-any-way`: 400 r0, or 100 r0 + 100 r1, or 300 r1.
+
+    function buyOptionMsg(costOption: unknown, seq: number) {
+      return JSON.stringify({
+        type: 'ACTION_BATCH',
+        seq,
+        actions: [{ type: 'buy', timestamp: Date.now(), upgradeId: 'pay-any-way', costOption }],
+      })
+    }
+
+    it('charges the cost option a buy names, and logs it', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', { r1: 10_000 })
+      m.handleMessage('p1', buyOptionMsg(2, 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+
+      // Both players earn the same income, so p2 is p1 without the grant and the buy.
+      const mine = latestUpdate(ws1).player
+      const theirs = latestUpdate(ws2).player
+      expect(mine.upgrades['pay-any-way']).toBe(1)
+      expect(mine.resources.r0).toBeCloseTo(theirs.resources.r0, 5)
+      expect(mine.resources.r1).toBeCloseTo(theirs.resources.r1 + 10_000 - 300, 5)
+
+      m.handleMessage('p1', quitMsg())
+      expect(logOf(ws1).players[0].actions).toEqual([
+        { t: 0, kind: 'buy', upgradeId: 'pay-any-way', costOption: 2 },
+      ])
+    })
+
+    it('refuses a named cost option the player cannot afford, though another is affordable', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', { r1: 10_000 }) // option 2 affordable, option 0 (400 r0) not
+      m.handleMessage('p1', buyOptionMsg(0, 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      expect(latestUpdate(ws1).player.upgrades['pay-any-way']).toBe(0)
+    })
+
+    it('refuses a cost option the upgrade does not have', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', { r0: 10_000, r1: 10_000 })
+      for (const [seq, costOption] of [3, -1, 0.5, 'x'].entries())
+        m.handleMessage('p1', buyOptionMsg(costOption, seq + 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      expect(latestUpdate(ws1).player.upgrades['pay-any-way']).toBe(0)
+    })
+
+    it('pays the first option when a buy names none, logging no option', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', { r0: 10_000 })
+      m.handleMessage('p1', buyMsg('pay-any-way', 1))
+      m.handleMessage('p1', quitMsg())
+      expect(logOf(ws1).players[0].actions).toEqual([
+        { t: 0, kind: 'buy', upgradeId: 'pay-any-way' },
+      ])
+    })
+
     it('logs a strike with the power and holdings a replay needs to re-size it', () => {
       const m = enterPlaying()
       openTimeGates(m)
