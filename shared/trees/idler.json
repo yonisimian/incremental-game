@@ -2045,6 +2045,11 @@
                   "r1": {
                     "baseCost": 80
                   }
+                },
+                {
+                  "r0": {
+                    "baseCost": 700
+                  }
                 }
               ],
               "purchaseLimit": 1,
@@ -3462,6 +3467,16 @@
                   },
                   "r1": {
                     "baseCost": 50
+                  }
+                },
+                {
+                  "r0": {
+                    "baseCost": 300
+                  }
+                },
+                {
+                  "r1": {
+                    "baseCost": 120
                   }
                 }
               ],

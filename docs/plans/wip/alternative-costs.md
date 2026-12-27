@@ -34,7 +34,7 @@ One list rather than a `cost` plus an `altCosts` list: no option is stored apart
 
 Upgrades only. Generators stay single-currency: a sale refunds in the cost currency, and a copy bought one of several ways would need to remember how it was paid. Attack and pact activation costs could become option lists the same way later.
 
-No idler upgrade gets a second option in this branch. The mechanic lands with tests on the test tree, and idler upgrades take it later in the editor.
+Two idler upgrades take options in this branch, so the mechanic shows up in play: Second Generation (`g3-g4`) costs 400 🪵 + 80 🍺 or 700 🪵, and Embargo (`unlock-embargo`) costs 150 🪵 + 50 🍺, 300 🪵 or 120 🍺. Each keeps its old price as the first option, so a quick buy pays what it did before whenever that is affordable. The tests stay on the test tree.
 
 ### Format change
 
@@ -97,4 +97,4 @@ The tree file `version` goes from 6 to 7, and every upgrade's `cost` in [shared/
 
 - **Who chooses:** a quick buy pays the first affordable option, and the detail popup lets the player pick any.
 - **How many:** a list, not a single alternative, and `cost` itself is the list rather than a `cost` plus an `altCosts` list.
-- **Content:** none in this branch. The idler tree takes alternative costs later.
+- **Content:** the mechanic was planned to land without content, then two idler upgrades took options in this branch: `g3-g4` (two) and `unlock-embargo` (three). Other upgrades take them later in the editor.
