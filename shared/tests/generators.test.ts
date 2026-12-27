@@ -417,7 +417,7 @@ describe('isGeneratorUnlocked', () => {
 function makeUpgrade(overrides: Partial<UpgradeDefinition>): UpgradeDefinition {
   return {
     id: 'u0',
-    cost: { r0: { baseCost: 10 } },
+    cost: [{ r0: { baseCost: 10 } }],
     purchaseLimit: 1,
     ...overrides,
   }
@@ -618,7 +618,7 @@ describe('forward-only cost scaling', () => {
   it('anchors through applyPurchase', () => {
     const mode = makeModeWithUpgrades([expDef], [dpf])
     const state = makeState({ resources: { r0: 100 }, generators: { g0: 4 } })
-    applyPurchase(state, 'u-dpf', mode)
+    applyPurchase(state, 'u-dpf', mode, 0)
     expect(state.upgrades['u-dpf']).toBe(1)
     expect(price(expDef, state, mode, 4)).toBeCloseTo(50.625)
   })

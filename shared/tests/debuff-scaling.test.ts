@@ -83,7 +83,7 @@ const DEBUFF_ATTACK: AttackDefinition = {
 
 const UNLOCK_A0: UpgradeDefinition = {
   id: 'unlock-a0',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 1,
   effects: [{ type: 'unlockAttack', attack: 'a0' }],
 }
@@ -91,7 +91,7 @@ const UNLOCK_A0: UpgradeDefinition = {
 /** Doubles a0's debuff strength per level. */
 const A0_POWER: UpgradeDefinition = {
   id: 'a0-power',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 3,
   effects: [{ type: 'attackStat', attack: 'a0', stat: 'power', op: 'mult', value: 2 }],
 }

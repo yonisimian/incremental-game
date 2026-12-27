@@ -215,12 +215,12 @@ describe('getAvailableUpgrades', () => {
   // Build a small synthetic mode so the test is independent of real mode tuning.
   const untagged: UpgradeDefinition = {
     id: 'untagged',
-    cost: { r0: { baseCost: 10 } },
+    cost: [{ r0: { baseCost: 10 } }],
     purchaseLimit: 1,
   }
   const trophy: UpgradeDefinition = {
     id: 'trophy',
-    cost: { r0: { baseCost: 100 } },
+    cost: [{ r0: { baseCost: 100 } }],
     purchaseLimit: 1,
     goalType: 'buy-upgrade',
   }
@@ -300,7 +300,7 @@ describe('isPanelUnlocked', () => {
 describe('systemUnlock effect gating', () => {
   const gateUpgrade = (system: string): UpgradeDefinition => ({
     id: `u-${system}`,
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     effects: [{ type: 'systemUnlock', system }],
   })
@@ -398,7 +398,7 @@ describe('collectModifiers', () => {
   it('scales unlimited upgrade modifiers by owned count', () => {
     const unlimitedUpgrade: UpgradeDefinition = {
       id: 'uUnlim',
-      cost: { r0: { baseCost: 10 } },
+      cost: [{ r0: { baseCost: 10 } }],
       purchaseLimit: Infinity,
       effects: [{ type: 'baseModifier', stage: 'additive', field: 'r0', value: 5 }],
     }
@@ -464,7 +464,7 @@ describe('collectEnemyDebuffs', () => {
         ...base.upgrades,
         {
           id: 'unlock-a-empty',
-          cost: {},
+          cost: [{}],
           purchaseLimit: 1,
           effects: [{ type: 'unlockAttack', attack: 'a-empty' }],
         },
@@ -744,7 +744,7 @@ describe('applyPurchase', () => {
     const def = getModeDefinition('test')
     const state = makeState(def)
     state.resources.r0 = 100
-    applyPurchase(state, 'sc-af-cp', def) // costs 25 r0
+    applyPurchase(state, 'sc-af-cp', def, 0) // costs 25 r0
     expect(state.resources.r0).toBe(75)
     expect(state.upgrades['sc-af-cp']).toBe(1)
   })
@@ -752,7 +752,7 @@ describe('applyPurchase', () => {
   it('increments count for unlimited upgrades', () => {
     const unlimitedUpgrade: UpgradeDefinition = {
       id: 'uUnlim',
-      cost: { r1: { baseCost: 10 } },
+      cost: [{ r1: { baseCost: 10 } }],
       purchaseLimit: Infinity,
       effects: [{ type: 'baseModifier', stage: 'additive', field: 'r0', value: 5 }],
     }
@@ -762,9 +762,9 @@ describe('applyPurchase', () => {
     }
     const state = makeState(customDef)
     state.resources.r1 = 30
-    applyPurchase(state, 'uUnlim', customDef)
-    applyPurchase(state, 'uUnlim', customDef)
-    applyPurchase(state, 'uUnlim', customDef)
+    applyPurchase(state, 'uUnlim', customDef, 0)
+    applyPurchase(state, 'uUnlim', customDef, 0)
+    applyPurchase(state, 'uUnlim', customDef, 0)
     expect(state.upgrades.uUnlim).toBe(3)
     expect(state.resources.r1).toBe(0)
   })
@@ -774,20 +774,20 @@ describe('applyPurchase', () => {
     const state = makeState(def)
     const fin: UpgradeDefinition = {
       id: 'uF1',
-      cost: { r0: { baseCost: 5 } },
+      cost: [{ r0: { baseCost: 5 } }],
       purchaseLimit: 3,
       effects: [{ type: 'baseModifier', stage: 'additive', field: 'r0', value: 2 }],
     }
     const testMode = { ...def, upgrades: [...def.upgrades, fin] } as ModeDefinition
 
     state.resources.r0 = 100
-    applyPurchase(state, 'uF1', testMode)
-    applyPurchase(state, 'uF1', testMode)
-    applyPurchase(state, 'uF1', testMode)
+    applyPurchase(state, 'uF1', testMode, 0)
+    applyPurchase(state, 'uF1', testMode, 0)
+    applyPurchase(state, 'uF1', testMode, 0)
     expect(state.upgrades.uF1).toBe(3)
 
     // Fourth purchase should be blocked
-    applyPurchase(state, 'uF1', testMode)
+    applyPurchase(state, 'uF1', testMode, 0)
     expect(state.upgrades.uF1).toBe(3)
   })
 
@@ -795,7 +795,7 @@ describe('applyPurchase', () => {
     const def = getModeDefinition('test')
     const state = makeState(def)
     state.resources.r0 = 999
-    applyPurchase(state, 'bogus', def)
+    applyPurchase(state, 'bogus', def, 0)
     expect(state.resources.r0).toBe(999)
   })
 })
@@ -808,7 +808,7 @@ describe('purchase timestamps (state.meta.purchaseTimes)', () => {
     const state = createInitialState(def)
     state.resources.r0 = 300
     state.meta.gameSec = 5
-    applyPurchase(state, 'sc-af-cp', def) // costs 25 r0
+    applyPurchase(state, 'sc-af-cp', def, 0) // costs 25 r0
     expect(state.upgrades['sc-af-cp']).toBe(1)
     expect(readPurchaseTimes(state, 'sc-af-cp')).toEqual([5])
   })
@@ -819,7 +819,7 @@ describe('purchase timestamps (state.meta.purchaseTimes)', () => {
   it('repeated purchase does not overwrite the first timestamp', () => {
     const unlimitedUpgrade: UpgradeDefinition = {
       id: 'uRepeat',
-      cost: { r0: { baseCost: 10 } },
+      cost: [{ r0: { baseCost: 10 } }],
       purchaseLimit: Infinity,
     }
     const customDef: ModeDefinition = {
@@ -829,9 +829,9 @@ describe('purchase timestamps (state.meta.purchaseTimes)', () => {
     const state = createInitialState(customDef)
     state.resources.r0 = 100
     state.meta.gameSec = 2
-    applyPurchase(state, 'uRepeat', customDef) // first buy at gameSec=2
+    applyPurchase(state, 'uRepeat', customDef, 0) // first buy at gameSec=2
     state.meta.gameSec = 10
-    applyPurchase(state, 'uRepeat', customDef) // second buy at gameSec=10
+    applyPurchase(state, 'uRepeat', customDef, 0) // second buy at gameSec=10
     expect(readPurchaseTimes(state, 'uRepeat')).toEqual([2]) // still original timestamp
     expect(state.upgrades.uRepeat).toBe(2)
   })
@@ -843,11 +843,11 @@ describe('purchase timestamps (state.meta.purchaseTimes)', () => {
     state.resources.r0 = 10_000
     state.resources.r1 = 10_000
     state.meta.gameSec = 3
-    applyPurchase(state, 'ae-mf-ar-time', def)
+    applyPurchase(state, 'ae-mf-ar-time', def, 0)
     state.meta.gameSec = 8
-    applyPurchase(state, 'ae-atf', def)
+    applyPurchase(state, 'ae-atf', def, 0)
     state.meta.gameSec = 20
-    applyPurchase(state, 'ae-atf', def)
+    applyPurchase(state, 'ae-atf', def, 0)
     expect(readPurchaseTimes(state, 'ae-mf-ar-time')).toEqual([3])
     expect(readPurchaseTimes(state, 'ae-atf')).toEqual([8, 20])
   })

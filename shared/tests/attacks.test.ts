@@ -94,21 +94,21 @@ const WINDOWLESS_DEBUFF_ATTACK: AttackDefinition = {
 /** Upgrade that unlocks a0 when owned. */
 const UNLOCK_A0: UpgradeDefinition = {
   id: 'unlock-a0',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 1,
   effects: [{ type: 'unlockAttack', attack: 'a0' }],
 }
 
 const UNLOCK_A2: UpgradeDefinition = {
   id: 'unlock-a2',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 1,
   effects: [{ type: 'unlockAttack', attack: 'a2' }],
 }
 
 const UNLOCK_A3: UpgradeDefinition = {
   id: 'unlock-a3',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 1,
   effects: [{ type: 'unlockAttack', attack: 'a3' }],
 }
@@ -117,7 +117,7 @@ const UNLOCK_A3: UpgradeDefinition = {
 function statUpgrade(id: string, params: Record<string, unknown>): UpgradeDefinition {
   return {
     id,
-    cost: { r0: { baseCost: 0 } },
+    cost: [{ r0: { baseCost: 0 } }],
     purchaseLimit: 3,
     effects: [{ type: 'attackStat', ...params }],
   }
@@ -816,7 +816,7 @@ describe('resolveAttackStrike — stealGenerator', () => {
         ...base.upgrades,
         {
           id: 'unlock-g0',
-          cost: { r0: { baseCost: 0 } },
+          cost: [{ r0: { baseCost: 0 } }],
           purchaseLimit: 1,
           effects: [{ type: 'generatorUnlock', generator: 'g0' }],
         },

@@ -91,7 +91,7 @@ function node(
   offset: { x: number; y: number },
   extra?: Partial<TreeUpgradeNode>,
 ): TreeUpgradeNode {
-  return { id, cost: {}, purchaseLimit: 1, offset, ...extra }
+  return { id, cost: [{}], purchaseLimit: 1, offset, ...extra }
 }
 
 /** Put `roots` in the first category and empty the rest. */

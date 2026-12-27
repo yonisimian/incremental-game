@@ -566,7 +566,7 @@ describe('game.ts', () => {
           {
             id: SIGN,
             category: base.upgrades[0].category,
-            cost: {},
+            cost: [{}],
             purchaseLimit: 1,
             effects: [{ type: 'unlockPact', pact: PACT }],
           },

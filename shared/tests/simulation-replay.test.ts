@@ -23,7 +23,7 @@ const RAID = 'raid'
 
 function makeMode(opts: { fraction?: number; prepareCost?: number; clicks?: boolean } = {}) {
   const upgrades: UpgradeDefinition[] = [
-    { id: 'cA', cost: { r0: { baseCost: 5 } }, purchaseLimit: 1 },
+    { id: 'cA', cost: [{ r0: { baseCost: 5 } }], purchaseLimit: 1 },
   ]
   const raid: AttackDefinition = {
     id: RAID,

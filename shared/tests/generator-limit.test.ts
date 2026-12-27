@@ -46,7 +46,7 @@ const raise = (generator: string, value = 1): EffectRef => ({
 })
 
 function upgrade(id: string, effects: EffectRef[], purchaseLimit = 1): UpgradeDefinition {
-  return { id, cost: { r0: { baseCost: 10 } }, purchaseLimit, effects }
+  return { id, cost: [{ r0: { baseCost: 10 } }], purchaseLimit, effects }
 }
 
 /** +1 copy of g0 per level, two levels. */

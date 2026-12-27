@@ -19,18 +19,18 @@ import type { QueueStrategy } from '../src/simulation/index.js'
 
 function makeMode(): ModeDefinition {
   const upgrades: UpgradeDefinition[] = [
-    { id: 'u_rep', cost: { r0: { baseCost: 20 } }, purchaseLimit: 3 },
-    { id: 'cA', cost: { r0: { baseCost: 5 } }, purchaseLimit: 1, choiceGroup: 'grp' },
-    { id: 'cB', cost: { r0: { baseCost: 5 } }, purchaseLimit: 1, choiceGroup: 'grp' },
+    { id: 'u_rep', cost: [{ r0: { baseCost: 20 } }], purchaseLimit: 3 },
+    { id: 'cA', cost: [{ r0: { baseCost: 5 } }], purchaseLimit: 1, choiceGroup: 'grp' },
+    { id: 'cB', cost: [{ r0: { baseCost: 5 } }], purchaseLimit: 1, choiceGroup: 'grp' },
     {
       id: 'u_timed',
-      cost: { r0: { baseCost: 1 } },
+      cost: [{ r0: { baseCost: 1 } }],
       purchaseLimit: 1,
       prerequisites: { type: 'meta', key: 'gameSec', min: 12 },
     },
     {
       id: 'u_timed_after_rep',
-      cost: { r0: { baseCost: 1 } },
+      cost: [{ r0: { baseCost: 1 } }],
       purchaseLimit: 1,
       prerequisites: {
         type: 'all',

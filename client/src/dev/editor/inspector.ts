@@ -235,63 +235,120 @@ function buildParentSection(ctx: InspectorContext): HTMLElement {
 function buildCostSection(ctx: InspectorContext): { element: HTMLElement; refresh: () => void } {
   const section = el('div', 'ed-section')
   section.append(el('h4', 'ed-section-title', 'Cost'))
-  const rows = el('div', 'ed-rows')
-  const add = el('button', 'ed-btn', '+ currency')
-  add.type = 'button'
+  const blocks = el('div', 'ed-rows')
+  const addOption = el('button', 'ed-btn', '+ alternative cost')
+  addOption.type = 'button'
+  addOption.title = 'Another way to pay: a buy pays exactly one cost option in full'
 
-  // Column titles aligned with the cost-row controls below (shared grid).
-  const header = el('div', 'ed-cost-row ed-cost-header')
-  header.append(
-    el('span', 'ed-cost-th', 'Currency'),
-    el('span', 'ed-cost-th', 'Cost'),
-    el('span', 'ed-cost-th', 'Scaling'),
-    el('span', 'ed-cost-th', 'Factor'),
-    el('span', 'ed-cost-th'),
-  )
-
-  // The cost map is the model; rows are rebuilt from it after any structural
-  // change (currency picked, row added/removed) so each dropdown can exclude
-  // currencies already chosen in sibling rows — preventing duplicate keys that
-  // would otherwise silently merge on save.
+  // The cost options are the model; every block is rebuilt from them after any
+  // structural change (an option or a currency added or removed, a currency
+  // picked), so each dropdown can exclude currencies already chosen in its
+  // sibling rows — preventing duplicate keys that would otherwise silently merge
+  // on save.
   const render = (): void => {
-    rows.replaceChildren()
-    const used = new Set(Object.keys(ctx.node.cost))
-    if (used.size > 0) rows.append(header)
-    for (const [key, entry] of Object.entries(ctx.node.cost)) {
-      // Offer this row's own currency plus any not used by another row.
-      const available = ctx.currencies.filter((c) => c.key === key || !used.has(c.key))
-      rows.append(buildCostRow(ctx, key, entry, available, render))
-    }
-    // Disable adding when every currency is already in use (or none exist).
-    const free = ctx.currencies.filter((c) => !used.has(c.key))
-    add.disabled = free.length === 0
+    blocks.replaceChildren()
+    const several = ctx.node.cost.length > 1
+    ctx.node.cost.forEach((_, option) => {
+      blocks.append(buildCostOptionBlock(ctx, option, several, render))
+    })
   }
 
-  add.addEventListener('click', () => {
-    const free = ctx.currencies.find((c) => !(c.key in ctx.node.cost))
-    if (!free) return
-    ctx.node.cost = { ...ctx.node.cost, [free.key]: { baseCost: 0 } }
+  addOption.addEventListener('click', () => {
+    const first = ctx.currencies.at(0)
+    ctx.node.cost = [...ctx.node.cost, first ? { [first.key]: { baseCost: 0 } } : {}]
     ctx.onChange()
     render()
   })
 
   render()
-  section.append(rows, add)
+  section.append(blocks, addOption)
   section.append(
     el(
       'p',
       'ed-hint',
-      'Each currency has an optional per-level scaling: Flat (constant), Linear (baseCost + factor·level), or Exponential (baseCost·factor^level). Level-0 price is the base above. One-shot upgrades (purchase limit 1) ignore scaling.',
+      'Each currency has an optional per-level scaling: Flat (constant), Linear (baseCost + factor·level), or Exponential (baseCost·factor^level). Level-0 price is the base above. One-shot upgrades (purchase limit 1) ignore scaling. With alternative costs, a buy pays exactly one option in full: a quick buy the first the player can afford, the detail popup the one they pick.',
     ),
   )
   return { element: section, refresh: render }
 }
 
+/** Replace cost option `option` of the node with `next`, keeping the others. */
+function setCostOption(
+  ctx: InspectorContext,
+  option: number,
+  next: Record<string, CostEntry>,
+): void {
+  ctx.node.cost = ctx.node.cost.map((o, i) => (i === option ? next : o))
+}
+
+/**
+ * The rows of one cost option: a label and a remove button when the upgrade has
+ * several, the column header, one row per currency, and `+ currency`.
+ */
+function buildCostOptionBlock(
+  ctx: InspectorContext,
+  option: number,
+  several: boolean,
+  rerender: () => void,
+): HTMLElement {
+  const block = el('div', 'ed-rows')
+  const cost = ctx.node.cost[option]
+  if (several) {
+    const label = el('div', 'ed-row')
+    const remove = el('button', 'ed-btn ed-btn-remove', 'Remove this option')
+    remove.type = 'button'
+    remove.addEventListener('click', () => {
+      ctx.node.cost = ctx.node.cost.filter((_, i) => i !== option)
+      ctx.onChange()
+      rerender()
+    })
+    label.append(
+      el('span', 'ed-hint', option === 0 ? 'Option 1' : `Option ${option + 1} (or)`),
+      remove,
+    )
+    block.append(label)
+  }
+
+  // Column titles aligned with the cost-row controls below (shared grid).
+  const used = new Set(Object.keys(cost))
+  if (used.size > 0) {
+    const header = el('div', 'ed-cost-row ed-cost-header')
+    header.append(
+      el('span', 'ed-cost-th', 'Currency'),
+      el('span', 'ed-cost-th', 'Cost'),
+      el('span', 'ed-cost-th', 'Scaling'),
+      el('span', 'ed-cost-th', 'Factor'),
+      el('span', 'ed-cost-th'),
+    )
+    block.append(header)
+  }
+  for (const [key, entry] of Object.entries(cost)) {
+    // Offer this row's own currency plus any not used by another row.
+    const available = ctx.currencies.filter((c) => c.key === key || !used.has(c.key))
+    block.append(buildCostRow(ctx, option, key, entry, available, rerender))
+  }
+
+  const add = el('button', 'ed-btn', '+ currency')
+  add.type = 'button'
+  // Disable adding when every currency is already in use (or none exist).
+  const free = ctx.currencies.find((c) => !used.has(c.key))
+  add.disabled = free === undefined
+  add.addEventListener('click', () => {
+    if (!free) return
+    setCostOption(ctx, option, { ...cost, [free.key]: { baseCost: 0 } })
+    ctx.onChange()
+    rerender()
+  })
+  block.append(add)
+  return block
+}
+
 /**
  * A single cost row: currency dropdown + level-0 base + per-currency scaling
- * (Flat/Linear/Exponential) + growth factor. Mutates the currency's
- * {@link CostEntry} in `ctx.node.cost` in place; structural edits (currency
- * change, removal) call `rerender` so sibling rows refresh available currencies.
+ * (Flat/Linear/Exponential) + growth factor. Writes the currency's
+ * {@link CostEntry} into cost option `option` of `ctx.node.cost`; structural
+ * edits (currency change, removal) call `rerender` so sibling rows refresh
+ * available currencies.
  *
  * "Flat" writes an entry with no scaling; its factor box is disabled.
  * A one-shot upgrade (`purchaseLimit === 1`) is only ever bought at level 0, so
@@ -300,6 +357,7 @@ function buildCostSection(ctx: InspectorContext): { element: HTMLElement; refres
  */
 function buildCostRow(
   ctx: InspectorContext,
+  option: number,
   key: string,
   entry: CostEntry,
   available: readonly Currency[],
@@ -341,6 +399,8 @@ function buildCostRow(
   const remove = el('button', 'ed-btn ed-btn-remove', '✕')
   remove.type = 'button'
 
+  const current = (): Record<string, CostEntry> => ctx.node.cost[option]
+
   // Write this currency's entry from the current controls (Flat = no scaling).
   const commit = (): void => {
     const scaleType = typeSelect.value as 'flat' | 'linear' | 'exponential'
@@ -349,7 +409,7 @@ function buildCostRow(
       scaleType === 'flat'
         ? { baseCost }
         : { baseCost, scaleType, scaleFactor: Number(factorInput.value) || 0 }
-    ctx.node.cost = { ...ctx.node.cost, [key]: next }
+    setCostOption(ctx, option, { ...current(), [key]: next })
     ctx.onChange()
   }
 
@@ -357,8 +417,8 @@ function buildCostRow(
   keySelect.addEventListener('change', () => {
     const nextKey = keySelect.value
     const next: Record<string, CostEntry> = {}
-    for (const [k, v] of Object.entries(ctx.node.cost)) next[k === key ? nextKey : k] = v
-    ctx.node.cost = next
+    for (const [k, v] of Object.entries(current())) next[k === key ? nextKey : k] = v
+    setCostOption(ctx, option, next)
     ctx.onChange()
     rerender()
   })
@@ -374,7 +434,11 @@ function buildCostRow(
   })
   factorInput.addEventListener('change', commit)
   remove.addEventListener('click', () => {
-    ctx.node.cost = Object.fromEntries(Object.entries(ctx.node.cost).filter(([k]) => k !== key))
+    setCostOption(
+      ctx,
+      option,
+      Object.fromEntries(Object.entries(current()).filter(([k]) => k !== key)),
+    )
     ctx.onChange()
     rerender()
   })
@@ -419,8 +483,10 @@ function buildPurchaseLimitSection(ctx: InspectorContext, onLimitChange?: () => 
     // inert. Normalize its cost to flat entries so we never persist — or ship —
     // dead scaling (the scale controls are also disabled while one-shot).
     if (limit === 1) {
-      ctx.node.cost = Object.fromEntries(
-        Object.entries(ctx.node.cost).map(([key, entry]) => [key, { baseCost: entry.baseCost }]),
+      ctx.node.cost = ctx.node.cost.map((option) =>
+        Object.fromEntries(
+          Object.entries(option).map(([key, entry]) => [key, { baseCost: entry.baseCost }]),
+        ),
       )
     }
     ctx.onChange()

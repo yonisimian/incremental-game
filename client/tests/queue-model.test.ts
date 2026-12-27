@@ -20,8 +20,8 @@ function makeMode(): ModeDefinition {
     resources: ['r0', 'r1'],
     scoreResource: 'r0',
     upgrades: [
-      { id: 'u0', cost: { r0: { baseCost: 10 } }, purchaseLimit: 3 },
-      { id: 'u1', cost: { r0: { baseCost: 20 } }, purchaseLimit: 1 },
+      { id: 'u0', cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 3 },
+      { id: 'u1', cost: [{ r0: { baseCost: 20 } }], purchaseLimit: 1 },
     ],
     goals: [{ type: 'timed', label: '⏱', durationSec: 30 }],
     clicksEnabled: true,

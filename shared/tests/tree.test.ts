@@ -95,7 +95,7 @@ describe('tree codec — purchaseLimit sentinel', () => {
   it('maps null to Infinity when assembling the runtime definition', () => {
     const tree = minimalTree()
     tree.categories[0].upgrades = [
-      { id: 'a', cost: { r0: { baseCost: 5 } }, purchaseLimit: null, offset: { x: 0, y: 0 } },
+      { id: 'a', cost: [{ r0: { baseCost: 5 } }], purchaseLimit: null, offset: { x: 0, y: 0 } },
     ]
     tree.flavors[0].upgrades = [flavorFor('a')]
     expect(toModeDefinition(tree).upgrades[0].purchaseLimit).toBe(Infinity)
@@ -104,7 +104,7 @@ describe('tree codec — purchaseLimit sentinel', () => {
   it('preserves the null sentinel across a round-trip (Infinity is not JSON-encodable)', () => {
     const tree = minimalTree()
     tree.categories[0].upgrades = [
-      { id: 'a', cost: { r0: { baseCost: 5 } }, purchaseLimit: null, offset: { x: 0, y: 0 } },
+      { id: 'a', cost: [{ r0: { baseCost: 5 } }], purchaseLimit: null, offset: { x: 0, y: 0 } },
     ]
     tree.flavors[0].upgrades = [flavorFor('a')]
     const back = parseTreeFile(JSON.parse(serializeTree(tree)) as unknown)
@@ -136,7 +136,7 @@ describe('tree codec — versioning', () => {
 describe('tree codec — categories', () => {
   const leaf = (id: string, extra: Partial<TreeUpgradeNode> = {}): TreeUpgradeNode => ({
     id,
-    cost: { r0: { baseCost: 1 } },
+    cost: [{ r0: { baseCost: 1 } }],
     purchaseLimit: 1,
     offset: { x: 0, y: 0 },
     ...extra,
@@ -249,7 +249,7 @@ describe('tree codec — validation failures', () => {
   it('rejects an unknown key on an upgrade node (strict schema catches typos)', () => {
     const tree = minimalTree()
     tree.categories[0].upgrades = [
-      { id: 'a', cost: { r0: { baseCost: 5 } }, purchaseLimit: 1, offset: { x: 0, y: 0 } },
+      { id: 'a', cost: [{ r0: { baseCost: 5 } }], purchaseLimit: 1, offset: { x: 0, y: 0 } },
     ]
     tree.flavors[0].upgrades = [flavorFor('a')]
     expect(() =>
@@ -262,7 +262,7 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 5 } },
+        cost: [{ r0: { baseCost: 5 } }],
         purchaseLimit: 1,
         prerequisites: { type: 'meta', key: 'attacksSuffered', min: 1 },
         offset: { x: 0, y: 0 },
@@ -297,7 +297,7 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 5 } },
+        cost: [{ r0: { baseCost: 5 } }],
         purchaseLimit: 1,
         prerequisites: { type: 'meta', key: 'gameSec', min: 300 },
         offset: { x: 0, y: 0 },
@@ -312,7 +312,7 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 5, scaleType: 'exponential' } },
+        cost: [{ r0: { baseCost: 5, scaleType: 'exponential' } }],
         purchaseLimit: null,
         offset: { x: 0, y: 0 },
       },
@@ -326,7 +326,7 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 0 } },
+        cost: [{ r0: { baseCost: 0 } }],
         purchaseLimit: null,
         offset: { x: 0, y: 0 },
       },
@@ -340,7 +340,7 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 5, scaleType: 'exponential', scaleFactor: 0 } },
+        cost: [{ r0: { baseCost: 5, scaleType: 'exponential', scaleFactor: 0 } }],
         purchaseLimit: null,
         offset: { x: 0, y: 0 },
       },
@@ -375,7 +375,7 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 5, scaleFactor: 1.15 } },
+        cost: [{ r0: { baseCost: 5, scaleFactor: 1.15 } }],
         purchaseLimit: null,
         offset: { x: 0, y: 0 },
       },
@@ -389,7 +389,7 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 5, scaleType: 'exponential', scaleFactor: 1.15 } },
+        cost: [{ r0: { baseCost: 5, scaleType: 'exponential', scaleFactor: 1.15 } }],
         purchaseLimit: 1,
         offset: { x: 0, y: 0 },
       },
@@ -403,11 +403,11 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 5 } },
+        cost: [{ r0: { baseCost: 5 } }],
         purchaseLimit: 1,
         offset: { x: 0, y: 0 },
         children: [
-          { id: 'a', cost: { r0: { baseCost: 5 } }, purchaseLimit: 1, offset: { x: 0, y: 150 } },
+          { id: 'a', cost: [{ r0: { baseCost: 5 } }], purchaseLimit: 1, offset: { x: 0, y: 150 } },
         ],
       },
     ]
@@ -420,7 +420,7 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 5 } },
+        cost: [{ r0: { baseCost: 5 } }],
         purchaseLimit: 1,
         offset: { x: 0, y: 0 },
         effects: [{ type: 'doesNotExist' }],
@@ -435,7 +435,7 @@ describe('tree codec — validation failures', () => {
     tree.categories[0].upgrades = [
       {
         id: 'a',
-        cost: { r0: { baseCost: 5 } },
+        cost: [{ r0: { baseCost: 5 } }],
         purchaseLimit: 1,
         offset: { x: 0, y: 0 },
         effects: [{ type: 'highlightMultiplier', multiplier: 2, boostUpgradeId: 'b' }],

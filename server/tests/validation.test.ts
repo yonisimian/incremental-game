@@ -115,8 +115,8 @@ describe('isValidPurchase', () => {
 })
 describe('isValidPurchase — choice groups', () => {
   const groupUpgrades: UpgradeDefinition[] = [
-    { id: 'choice-a', cost: { r0: { baseCost: 10 } }, purchaseLimit: 1, choiceGroup: 'branch' },
-    { id: 'choice-b', cost: { r0: { baseCost: 10 } }, purchaseLimit: 1, choiceGroup: 'branch' },
+    { id: 'choice-a', cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 1, choiceGroup: 'branch' },
+    { id: 'choice-b', cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 1, choiceGroup: 'branch' },
   ]
   const groupMap = new Map(groupUpgrades.map((u) => [u.id, u]))
   const groupMode = { ...testDef, upgrades: groupUpgrades }
@@ -144,7 +144,7 @@ describe('isValidPurchase — choice groups', () => {
 })
 
 describe('isValidPurchase — coming soon', () => {
-  const soon: UpgradeDefinition = { id: 'soon', cost: {}, purchaseLimit: 1, comingSoon: true }
+  const soon: UpgradeDefinition = { id: 'soon', cost: [{}], purchaseLimit: 1, comingSoon: true }
   const soonMode = { ...testDef, upgrades: [soon] }
 
   it('rejects a free, unlocked upgrade that is marked coming soon', () => {
@@ -166,7 +166,7 @@ describe('isValidPurchase — goal-tagged upgrades', () => {
   // upgrade map under any other goal. Validation enforces this purely via
   // map presence — no signature change in isValidPurchase.
 
-  const trophyCost = testDef.upgrades.find((u) => u.id === 'goal')!.cost.r0.baseCost
+  const trophyCost = testDef.upgrades.find((u) => u.id === 'goal')!.cost[0].r0.baseCost
 
   function makeAffordableState(): PlayerState {
     return {
@@ -219,18 +219,18 @@ describe('isValidPurchase — goal-tagged upgrades', () => {
 describe('isValidPurchase — prerequisites', () => {
   // Self-contained prerequisite fixtures (independent of any mode's tree).
   const prereqUpgrades: UpgradeDefinition[] = [
-    { id: 'root', cost: { r0: { baseCost: 1 } }, purchaseLimit: 1 },
-    { id: 'a', cost: { r0: { baseCost: 1 } }, purchaseLimit: 1 },
-    { id: 'b', cost: { r0: { baseCost: 1 } }, purchaseLimit: 1 },
+    { id: 'root', cost: [{ r0: { baseCost: 1 } }], purchaseLimit: 1 },
+    { id: 'a', cost: [{ r0: { baseCost: 1 } }], purchaseLimit: 1 },
+    { id: 'b', cost: [{ r0: { baseCost: 1 } }], purchaseLimit: 1 },
     {
       id: 'andChild', // requires root
-      cost: { r0: { baseCost: 1 } },
+      cost: [{ r0: { baseCost: 1 } }],
       purchaseLimit: 1,
       prerequisites: { type: 'all', items: [{ type: 'upgrade', id: 'root' }] },
     },
     {
       id: 'orChild', // requires a OR b
-      cost: { r0: { baseCost: 1 } },
+      cost: [{ r0: { baseCost: 1 } }],
       purchaseLimit: 1,
       prerequisites: {
         type: 'any',

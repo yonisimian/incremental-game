@@ -38,7 +38,7 @@ const G1: GeneratorDefinition = {
 }
 
 function upgrade(id: string, effects: EffectRef[], purchaseLimit = 5): UpgradeDefinition {
-  return { id, cost: { r0: { baseCost: 0 } }, purchaseLimit, effects }
+  return { id, cost: [{ r0: { baseCost: 0 } }], purchaseLimit, effects }
 }
 
 /** +10% on every generator per level. */

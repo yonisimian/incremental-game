@@ -10,7 +10,7 @@ import { visibleUpgradeIds } from '../src/ui/tree-visibility.js'
 //   and  = all(a, b)      or  = any(a, b)
 //   lvl  = a level 2+     meta = 1 attack suffered
 function upgrade(id: string, prerequisites?: UpgradeDefinition['prerequisites']) {
-  return { id, cost: {}, purchaseLimit: 1, prerequisites } satisfies UpgradeDefinition
+  return { id, cost: [{}], purchaseLimit: 1, prerequisites } satisfies UpgradeDefinition
 }
 
 const tree: UpgradeDefinition[] = [

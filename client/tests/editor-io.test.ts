@@ -59,9 +59,9 @@ describe('importTreeFromFile', () => {
       .map((id) => findNode(tree, id)!)
       .find((n) => n.purchaseLimit === 1)
     if (!oneShot) throw new Error('fixture: test tree has no one-shot upgrade')
-    const currency = Object.keys(oneShot.cost)[0]
-    oneShot.cost[currency] = {
-      baseCost: oneShot.cost[currency].baseCost,
+    const currency = Object.keys(oneShot.cost[0])[0]
+    oneShot.cost[0][currency] = {
+      baseCost: oneShot.cost[0][currency].baseCost,
       scaleType: 'exponential',
       scaleFactor: 1.5,
     }

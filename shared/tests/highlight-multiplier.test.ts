@@ -9,7 +9,7 @@ import type { EffectRef, PlayerState, UpgradeDefinition } from '../src/types.js'
 function makeUpgrade(id: string, effects: EffectRef[], purchaseLimit = 5): UpgradeDefinition {
   return {
     id,
-    cost: { r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } },
+    cost: [{ r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } }],
     purchaseLimit,
     effects,
   }

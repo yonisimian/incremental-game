@@ -27,14 +27,14 @@ const REWIND: AttackDefinition = {
 /** Doubles the rewind's magnitude — and so how far back it reaches — per level. */
 const REWIND_POWER: UpgradeDefinition = {
   id: 'rewind-power',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 3,
   effects: [{ type: 'attackStat', attack: 'rewind', stat: 'power', op: 'mult', value: 2 }],
 }
 
 const UNLOCK_REWIND: UpgradeDefinition = {
   id: 'unlock-rewind',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 1,
   effects: [{ type: 'unlockAttack', attack: 'rewind' }],
 }

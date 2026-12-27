@@ -40,7 +40,7 @@ const DOUBLE_ALL: EnemyCostFactor[] = [
 
 const UPGRADE: UpgradeDefinition = {
   id: 'u-test',
-  cost: { r0: { baseCost: 100 } },
+  cost: [{ r0: { baseCost: 100 } }],
   purchaseLimit: 1,
 }
 
@@ -105,7 +105,7 @@ describe('upgrade price label', () => {
   // A whole-scope attack names every upgrade, but a price it didn't move has
   // nothing to explain — a free upgrade must not render as a bare "⬆".
   it('leaves a price the attack did not move unmarked', () => {
-    const free: UpgradeDefinition = { id: 'u-free', cost: {}, purchaseLimit: 1 }
+    const free: UpgradeDefinition = { id: 'u-free', cost: [{}], purchaseLimit: 1 }
     expect(formatUpgradeCost(makeState(DOUBLE_ALL), free, flavor)).not.toContain(
       INFLATED_COST_MARKER,
     )
@@ -146,7 +146,7 @@ describe('upgrade price label', () => {
   it('marks a growth-inflated price only once it has actually moved', () => {
     const expo: UpgradeDefinition = {
       id: 'u-expo',
-      cost: { r0: { baseCost: 100, scaleType: 'exponential', scaleFactor: 2 } },
+      cost: [{ r0: { baseCost: 100, scaleType: 'exponential', scaleFactor: 2 } }],
       purchaseLimit: 5,
     }
     const steepen = makeState([{ scope: 'upgrade', scalingFactor: 2 }])

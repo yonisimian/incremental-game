@@ -80,7 +80,7 @@ function makeValidDef(overrides?: Partial<ModeDefinition>): ModeDefinition {
   const base: ModeDefinition = {
     resources: ['r0'],
     scoreResource: 'r0',
-    upgrades: [{ id: 'u0', cost: { r0: { baseCost: 10 } }, purchaseLimit: 1 }],
+    upgrades: [{ id: 'u0', cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 1 }],
     goals: [{ type: 'timed', label: '⏱ Timed', durationSec: 30 }],
     clicksEnabled: true,
     highlightEnabled: false,
@@ -319,7 +319,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [{ type: 'generatorUnlock', generator: 'g-missing' }],
         },
@@ -335,7 +335,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [{ type: 'unlockAttack', attack: 'a-missing' }],
         },
@@ -352,7 +352,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [{ type: 'unlockAttack', attack: 'a0' }],
         },
@@ -908,7 +908,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [{ type: 'stealResource', resource: 'r0', fraction: 0.1 }],
         },
@@ -963,7 +963,7 @@ describe('validateModeDefinition — negative tests', () => {
   ): ModeDefinition {
     const base = makeValidDef({
       attacks,
-      upgrades: [{ id: 'u0', cost: { r0: { baseCost: 10 } }, purchaseLimit, effects: [ref] }],
+      upgrades: [{ id: 'u0', cost: [{ r0: { baseCost: 10 } }], purchaseLimit, effects: [ref] }],
     })
     return withFlavor(base, {
       attacks: attacks.map((a) => ({ id: a.id, name: a.id, icon: '⚔️', description: '' })),
@@ -1365,7 +1365,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [{ type: 'unlockPact', pact: 'p-missing' }],
         },
@@ -1382,7 +1382,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [{ type: 'unlockPact', pact: 'p0' }],
         },
@@ -1443,7 +1443,7 @@ describe('validateModeDefinition — negative tests', () => {
         ...none.upgrades,
         {
           id: 'u-raise',
-          cost: { r0: { baseCost: 1 } },
+          cost: [{ r0: { baseCost: 1 } }],
           purchaseLimit: 1,
           effects: [{ type: 'pactSlots', pactKind: 'passive', value: 1 }],
         },
@@ -1775,7 +1775,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [{ type: 'generatorCost', generator: 'g-missing', costFactor: 0.95 }],
         },
@@ -1810,7 +1810,7 @@ describe('validateModeDefinition — negative tests', () => {
         upgrades: [
           {
             id: 'u0',
-            cost: { r0: { baseCost: 10 } },
+            cost: [{ r0: { baseCost: 10 } }],
             purchaseLimit: 1,
             effects: [{ type: 'generatorCost', generator: 'g0', costFactor: 0.95 }],
           },
@@ -1828,7 +1828,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [{ type: 'accessEnemyData', data: 'r-missing' }],
         },
@@ -1844,7 +1844,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [{ type: 'accessEnemyData', data: 'r-missing:rate' }],
         },
@@ -1860,7 +1860,7 @@ describe('validateModeDefinition — negative tests', () => {
       upgrades: [
         {
           id: 'u0',
-          cost: { r0: { baseCost: 10 } },
+          cost: [{ r0: { baseCost: 10 } }],
           purchaseLimit: 1,
           effects: [
             { type: 'accessEnemyData', data: 'r0' },

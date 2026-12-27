@@ -32,7 +32,7 @@ import { formatNumber } from '../src/ui/format-number.js'
 function statUpgrade(id: string, params: Record<string, unknown>): UpgradeDefinition {
   return {
     id,
-    cost: { r0: { baseCost: 0 } },
+    cost: [{ r0: { baseCost: 0 } }],
     purchaseLimit: 3,
     effects: [{ type: 'attackStat', attack: 'a0', ...params }],
   }

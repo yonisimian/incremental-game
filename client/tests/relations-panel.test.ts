@@ -238,7 +238,7 @@ describe('relations panel', () => {
           {
             id: SIGN_DRUMS,
             category: base.upgrades[0].category,
-            cost: {},
+            cost: [{}],
             purchaseLimit: 1,
             effects: [{ type: 'unlockPact', pact: DRUMS }],
           },

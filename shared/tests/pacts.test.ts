@@ -157,12 +157,12 @@ describe('readEnemyStat', () => {
 
 const U_FLAT: UpgradeDefinition = {
   id: 'u-flat',
-  cost: { r0: { baseCost: 100 } },
+  cost: [{ r0: { baseCost: 100 } }],
   purchaseLimit: 5,
 }
 const U_EXPO: UpgradeDefinition = {
   id: 'u-expo',
-  cost: { r0: { baseCost: 100, scaleType: 'exponential', scaleFactor: 2 } },
+  cost: [{ r0: { baseCost: 100, scaleType: 'exponential', scaleFactor: 2 } }],
   purchaseLimit: 5,
 }
 const G0: GeneratorDefinition = {
@@ -253,7 +253,7 @@ const TARIFF: AttackDefinition = {
 function sign(pactId: string): UpgradeDefinition {
   return {
     id: `sign-${pactId}`,
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     effects: [{ type: 'unlockPact', pact: pactId }],
   }
@@ -262,7 +262,7 @@ function sign(pactId: string): UpgradeDefinition {
 function arm(attackId: string): UpgradeDefinition {
   return {
     id: `arm-${attackId}`,
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     effects: [{ type: 'unlockAttack', attack: attackId }],
   }
@@ -772,19 +772,19 @@ describe('pact slots', () => {
   const EXTRA: PactDefinition = { id: 'p-extra', kind: 'passive' }
   const SECOND_ROUTE: UpgradeDefinition = {
     id: 'route-research',
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     effects: [{ type: 'unlockPact', pact: 'p-research' }],
   }
   const RAISE: UpgradeDefinition = {
     id: 'raise',
-    cost: {},
+    cost: [{}],
     purchaseLimit: 3,
     effects: [{ type: 'pactSlots', pactKind: 'passive', value: 1 }],
   }
   const UNLOCK_AND_RAISE: UpgradeDefinition = {
     id: 'unlock-and-raise',
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     effects: [
       { type: 'unlockPact', pact: EXTRA.id },
@@ -794,7 +794,7 @@ describe('pact slots', () => {
   /** One node signing two passive pacts at once. */
   const TWO_AT_ONCE: UpgradeDefinition = {
     id: 'sign-two',
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     effects: [
       { type: 'unlockPact', pact: EXTRA.id },
@@ -990,10 +990,10 @@ describe('pactCostFactors (the stamped read)', () => {
 describe('prices under a pact discount', () => {
   it('quotes and charges the discounted integer for an upgrade', () => {
     const owner = stamped(player({ signed: ['p-research'] }), player({ upgrades: { 'u-flat': 1 } }))
-    const quoted = getUpgradeNextCost(U_FLAT, 0, upgradeCostFactors(owner, MODE, 'u-flat')).r0
+    const quoted = getUpgradeNextCost(U_FLAT, 0, upgradeCostFactors(owner, MODE, 'u-flat'), 0).r0
     expect(quoted).toBe(75)
     const before = owner.resources.r0
-    applyPurchase(owner, 'u-flat', MODE)
+    applyPurchase(owner, 'u-flat', MODE, 0)
     expect(before - owner.resources.r0).toBe(quoted)
     // Level for level with the partner now: the discount is gone.
     expect(collectPactCostFactors(owner, player({ upgrades: { 'u-flat': 1 } }), MODE)).toEqual([])
@@ -1018,9 +1018,9 @@ describe('prices under a pact discount', () => {
     expect(owner.pactCostFactors?.map((f) => f.id)).toEqual(['u-flat', 'arm-a-tariff'])
     const factors = upgradeCostFactors(owner, MODE, 'u-flat')
     expect(factors.costFactor).toBeCloseTo(0.9375)
-    expect(getUpgradeNextCost(U_FLAT, 0, factors)).toEqual({ r0: 94 })
+    expect(getUpgradeNextCost(U_FLAT, 0, factors, 0)).toEqual({ r0: 94 })
     // The un-mirrored upgrade still pays the full tariff.
-    expect(getUpgradeNextCost(U_EXPO, 0, upgradeCostFactors(owner, MODE, 'u-expo'))).toEqual({
+    expect(getUpgradeNextCost(U_EXPO, 0, upgradeCostFactors(owner, MODE, 'u-expo'), 0)).toEqual({
       r0: 125,
     })
   })
@@ -1125,7 +1125,7 @@ describe('collectPactBonuses', () => {
     expect(resolveEnemyDebuffs(pactModifiers([bonus]), owner, MODE)).toEqual([])
     const glow: UpgradeDefinition = {
       id: 'u-glow',
-      cost: {},
+      cost: [{}],
       purchaseLimit: 1,
       effects: [{ type: 'highlightMultiplier', multiplier: 2 }],
     }

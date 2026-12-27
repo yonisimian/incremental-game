@@ -929,9 +929,12 @@ export class Match {
         }
         this.applyClick(player, action.resource)
       } else if (action.type === 'buy' && action.upgradeId) {
-        if (!isValidPurchase(player.state, action.upgradeId, this.upgradeMap, this.modeDef))
+        // Actions arrive unparsed: anything but a whole index in range fails
+        // validation as `unknown`. Absent pays the first option.
+        const option = action.costOption ?? 0
+        if (!isValidPurchase(player.state, action.upgradeId, this.upgradeMap, this.modeDef, option))
           continue
-        this.applyPurchase(player, action.upgradeId)
+        this.applyPurchase(player, action.upgradeId, option)
         if (this.checkBuyUpgradeWin(action.upgradeId, player)) break
       } else if (action.type === 'set_highlight' && action.highlight !== undefined) {
         // `null` is a real selection (release the highlight); only `undefined`
@@ -992,9 +995,10 @@ export class Match {
         botPlayer.recentClickTimestamps.push(now)
         this.applyClick(botPlayer, action.resource)
       } else if (action.type === 'buy') {
-        if (!isValidPurchase(botPlayer.state, action.upgradeId, this.upgradeMap, this.modeDef))
+        const { upgradeId, costOption } = action
+        if (!isValidPurchase(botPlayer.state, upgradeId, this.upgradeMap, this.modeDef, costOption))
           continue
-        this.applyPurchase(botPlayer, action.upgradeId)
+        this.applyPurchase(botPlayer, upgradeId, costOption)
         if (this.checkBuyUpgradeWin(action.upgradeId, botPlayer)) break
       } else if (action.type === 'buy_generator') {
         if (!isValidGeneratorPurchase(botPlayer.state, action.generatorId, this.modeDef)) continue
@@ -1327,11 +1331,12 @@ export class Match {
     this.recorder.click(this.seatOf(player), readGameSec(player.state), res)
   }
 
-  private applyPurchase(player: MatchPlayer, upgradeId: string): void {
-    applyPurchase(player.state, upgradeId, this.modeDef)
+  private applyPurchase(player: MatchPlayer, upgradeId: string, costOption: number): void {
+    applyPurchase(player.state, upgradeId, this.modeDef, costOption)
     player.stats.upgradesPurchased.push(upgradeId)
     this.recordPurchase(player, 'upgrade', upgradeId)
-    this.logAction(player, { kind: 'buy', upgradeId })
+    // The first option is the default, so only another one is logged.
+    this.logAction(player, { kind: 'buy', upgradeId, ...(costOption > 0 && { costOption }) })
   }
 
   private applyGeneratorPurchase(player: MatchPlayer, generatorId: string): void {

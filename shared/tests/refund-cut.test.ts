@@ -56,7 +56,7 @@ const ATTACKS = [HALF_REFUND, FIFTH_OFF, TARIFF_G0]
 /** Doubles `a-fifth`'s strength per level, by the distance from neutral. */
 const POWER_UP: UpgradeDefinition = {
   id: 'u-power',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 3,
   effects: [{ type: 'attackStat', attack: 'a-fifth', stat: 'power', op: 'mult', value: 2 }],
 }
@@ -64,7 +64,7 @@ const POWER_UP: UpgradeDefinition = {
 function gate(attackId: string): UpgradeDefinition {
   return {
     id: `unlock-${attackId}`,
-    cost: { r0: { baseCost: 0 } },
+    cost: [{ r0: { baseCost: 0 } }],
     purchaseLimit: 1,
     effects: [{ type: 'unlockAttack', attack: attackId }],
   }

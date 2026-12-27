@@ -16,7 +16,7 @@ function upgrade(
   effects: EffectRef[] = [],
   extra: Partial<UpgradeDefinition> = {},
 ): UpgradeDefinition {
-  return { id, cost: { r0: { baseCost: 10 } }, purchaseLimit: 1, effects, ...extra }
+  return { id, cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 1, effects, ...extra }
 }
 
 const raise = (target: string, value = 1): EffectRef => ({
@@ -140,7 +140,7 @@ describe('buying past the authored limit', () => {
     expect(isMaxed(state, mode, AXES)).toBe(true)
     expect(blockReason(state, mode, 'axes')).toBe('maxed')
 
-    applyPurchase(state, 'mines', mode)
+    applyPurchase(state, 'mines', mode, 0)
     expect(isMaxed(state, mode, AXES)).toBe(false)
     expect(blockReason(state, mode, 'axes')).toBeNull()
   })
@@ -148,12 +148,12 @@ describe('buying past the authored limit', () => {
   it('buys the extra level and stops at the raised limit', () => {
     const mode = makeMode()
     const state = makeState(mode, { axes: 3, mines: 1 })
-    applyPurchase(state, 'axes', mode)
+    applyPurchase(state, 'axes', mode, 0)
     expect(state.upgrades.axes).toBe(4)
     expect(blockReason(state, mode, 'axes')).toBe('maxed')
 
     // `applyPurchase` itself refuses past the raised limit too.
-    applyPurchase(state, 'axes', mode)
+    applyPurchase(state, 'axes', mode, 0)
     expect(state.upgrades.axes).toBe(4)
   })
 })

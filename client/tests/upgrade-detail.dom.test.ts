@@ -35,7 +35,7 @@ const LEVELLED = base.upgrades.find(
 )!
 const RAISER: UpgradeDefinition = {
   id: 'test-raiser',
-  cost: {},
+  cost: [{}],
   purchaseLimit: 1,
   effects: [{ type: 'upgradeLimit', upgrade: LEVELLED.id, value: 2 }],
 }
@@ -140,7 +140,7 @@ describe('upgrade detail — attack slots', () => {
 describe('upgrade detail — choice group', () => {
   const pick = (id: string): UpgradeDefinition => ({
     id,
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     choiceGroup: 'fork',
   })
@@ -157,7 +157,7 @@ describe('upgrade detail — choice group', () => {
 })
 
 describe('upgrade detail — coming soon', () => {
-  const soon: UpgradeDefinition = { id: 'soon', cost: {}, purchaseLimit: 1, comingSoon: true }
+  const soon: UpgradeDefinition = { id: 'soon', cost: [{}], purchaseLimit: 1, comingSoon: true }
 
   it('says the upgrade is not available yet and disables Buy, even when free', () => {
     current = { ...makeState({}), upgrades: [...mode.upgrades, soon] }
@@ -174,7 +174,7 @@ describe('upgrade detail — time prerequisite', () => {
     prerequisites: UpgradeDefinition['prerequisites'],
   ): UpgradeDefinition => ({
     id,
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     prerequisites,
   })

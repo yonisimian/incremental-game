@@ -114,7 +114,7 @@ describe('computeRateBreakdown', () => {
     // report three times g0's share, not an equal one.
     const boost: UpgradeDefinition = {
       id: 'u0',
-      cost: { r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } },
+      cost: [{ r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } }],
       purchaseLimit: 1,
       effects: [{ type: 'baseModifier', stage: 'multiplicative', field: 'g1', value: 3 }],
     }
@@ -132,7 +132,7 @@ describe('computeRateBreakdown', () => {
   it('buckets always sum to the authoritative total', () => {
     const upgrade: UpgradeDefinition = {
       id: 'u0',
-      cost: { r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } },
+      cost: [{ r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } }],
       purchaseLimit: 5,
       effects: [{ type: 'baseModifier', stage: 'additive', field: 'r0', value: 1.5 }],
     }
@@ -196,7 +196,7 @@ describe('collectGeneratorOutputs', () => {
   function makeBoost(id: string, effects: UpgradeDefinition['effects']): UpgradeDefinition {
     return {
       id,
-      cost: { r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } },
+      cost: [{ r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } }],
       purchaseLimit: 5,
       effects,
     }

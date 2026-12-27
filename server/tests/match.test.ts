@@ -60,11 +60,11 @@ function wireHazards(node: unknown, path = '$', out: string[] = []): string[] {
 /** Enough of both currencies to walk the test tree's unlock chains (attack, pact, espionage). */
 const UNLOCK_FUNDS = { r0: 20_000, r1: 5_000 }
 
-/** Exactly the authored level-0 price of `upgrades`, summed per currency. */
+/** Exactly the authored level-0 price of `upgrades` (their first cost option), summed per currency. */
 function priceOf(...upgrades: UpgradeDefinition[]): Record<string, number> {
   const total: Record<string, number> = {}
   for (const u of upgrades)
-    for (const [r, e] of Object.entries(u.cost)) total[r] = (total[r] ?? 0) + e.baseCost
+    for (const [r, e] of Object.entries(u.cost[0])) total[r] = (total[r] ?? 0) + e.baseCost
   return total
 }
 
@@ -87,7 +87,7 @@ function withFixtureAttack(attack: Omit<AttackDefinition, 'id'>): ModeDefinition
         id: FIXTURE_UNLOCK,
         // Its parent's category: prerequisites can't cross categories.
         category: base.upgrades.find((u) => u.id === 'a-unlock')!.category,
-        cost: {},
+        cost: [{}],
         purchaseLimit: 1,
         prerequisites: { type: 'upgrade', id: 'a-unlock' },
         effects: [{ type: 'unlockAttack', attack: FIXTURE_ATTACK }],
@@ -595,7 +595,7 @@ describe('Match', () => {
         expect(latestUpdate(ws1).player.incomingCostFactors).toBeUndefined()
 
         const def = patched.upgrades.find((u) => u.id === 'sh-unlock')!
-        const price = getUpgradeNextCost(def, 0, NEUTRAL_COST_FACTORS).r0
+        const price = getUpgradeNextCost(def, 0, NEUTRAL_COST_FACTORS, 0).r0
         // p2 holds more than the authored price and still can't buy: validation
         // charges the inflated one.
         m.handleMessage('p2', buyMsg('sh-unlock', 1))
@@ -2218,7 +2218,7 @@ describe('Match', () => {
           {
             id: FIXTURE_REST,
             category: def.upgrades.find((u) => u.id === 'a-unlock')!.category,
-            cost: {},
+            cost: [{}],
             purchaseLimit: 1,
             prerequisites: { type: 'upgrade', id: 'a-unlock' },
             effects: [
@@ -2465,7 +2465,7 @@ describe('Match', () => {
         const node = (id: string, effects: ModeDefinition['upgrades'][number]['effects']) => ({
           id,
           category: base.upgrades[0].category,
-          cost: {},
+          cost: [{}],
           purchaseLimit: 1,
           effects,
         })

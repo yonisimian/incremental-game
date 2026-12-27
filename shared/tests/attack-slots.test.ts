@@ -29,7 +29,7 @@ const PASSIVE_B: AttackDefinition = { id: 'p1', kind: 'passive' }
 const ATTACKS = [ACTIVE_A, ACTIVE_B, PASSIVE_A, PASSIVE_B]
 
 function upgrade(id: string, effects: EffectRef[], extra: Partial<UpgradeDefinition> = {}) {
-  return { id, cost: { r0: { baseCost: 10 } }, purchaseLimit: 1, effects, ...extra }
+  return { id, cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 1, effects, ...extra }
 }
 
 const UNLOCK_A0 = upgrade('unlock-a0', [{ type: 'unlockAttack', attack: 'a0' }])

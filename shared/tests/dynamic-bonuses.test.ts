@@ -11,7 +11,7 @@ import type {
 // ─── Helpers ─────────────────────────────────────────────────────────
 
 function makeUpgrade(id: string, effects: EffectRef[]): UpgradeDefinition {
-  return { id, cost: { r0: { baseCost: 10 } }, purchaseLimit: 5, effects }
+  return { id, cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 5, effects }
 }
 
 function makeGen(id: string, resource: string, rate: number): GeneratorDefinition {

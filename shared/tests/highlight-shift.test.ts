@@ -23,7 +23,7 @@ const SHIFT: AttackDefinition = {
 /** Gates the highlight behind an upgrade, for the locked-victim case. */
 const HIGHLIGHT_GATE: UpgradeDefinition = {
   id: 'sh-unlock',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 1,
   effects: [{ type: 'systemUnlock', system: 'highlight' }],
 }
@@ -169,7 +169,7 @@ describe('shiftEnemyHighlight authoring', () => {
       upgrades: [
         {
           id: 'shift-power',
-          cost: { r0: { baseCost: 0 } },
+          cost: [{ r0: { baseCost: 0 } }],
           purchaseLimit: 1,
           effects: [{ type: 'attackStat', attack: 'shift', stat: 'power', op: 'mult', value: 2 }],
         },
