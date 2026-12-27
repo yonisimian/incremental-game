@@ -276,7 +276,8 @@ export function renameNode(tree: TreeFile, oldId: string, newId: string): boolea
   // A time clock is addressed by upgrade id too, so the `clock` param cascades
   // exactly like a prerequisite — left dangling it would stop the clock from ever
   // starting, and `validateModeDefinition` refuses to boot on it. So does an
-  // `upgrade:<id>` key on a cost effect's `target` or a pact mirror's `source`.
+  // `upgrade:<id>` key on a cost effect's `target`, or a pact mirror's or
+  // `relativeModifier`'s `source`.
   for (const ref of allEffectRefs(tree)) {
     if (isTimeEffectType(ref.type) && ref.clock === oldId) ref.clock = newId
     renameEntityKey(ref, 'upgrade', oldId, newId)
@@ -680,12 +681,13 @@ function* allEffectRefs(tree: TreeFile): Generator<EffectRefMut> {
 /**
  * The param through which `ref` may name one upgrade or generator by a
  * namespaced key (`upgrade:<id>` / `generator:<id>`): the cost effects'
- * `target` (an attack's inflation, a pact's mirrored discount) and the pact
- * mirror's `source`. `null` for every other effect.
+ * `target` (an attack's inflation, a pact's mirrored discount), and the
+ * `source` of a pact mirror or a `relativeModifier`. `null` for every other
+ * effect.
  */
 function entityKeyParam(ref: EffectRefMut): 'target' | 'source' | null {
   if (ref.type === 'enemyCostModifier' || ref.type === 'mirrorCostModifier') return 'target'
-  if (ref.type === 'mirrorStatModifier') return 'source'
+  if (ref.type === 'mirrorStatModifier' || ref.type === 'relativeModifier') return 'source'
   return null
 }
 
@@ -1045,8 +1047,8 @@ const GENERATOR_PARAM_EFFECTS: ReadonlySet<string> = new Set([
  * Human-readable references that block deleting generator `id`: the
  * {@link GENERATOR_PARAM_EFFECTS} naming it, `relativeModifier` /
  * `baseModifier` / `timeScaledModifier` fields targeting its output, and the
- * `generator:<id>` keys of a cost effect's `target` or a pact mirror's `source`
- * — across every effect location.
+ * `generator:<id>` keys of a cost effect's `target` or the `source` of a pact
+ * mirror or a `relativeModifier` — across every effect location.
  */
 export function generatorReferences(tree: TreeFile, id: string): string[] {
   const refs: string[] = []
@@ -1055,7 +1057,10 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
       refs.push(`a ${ref.type} effect`)
     } else if (ref.type === 'relativeModifier') {
       if (ref.field === id) refs.push('a relativeModifier field')
-      if (typeof ref.source === 'string' && salesSourceEntity(ref.source) === id)
+      if (
+        (typeof ref.source === 'string' && salesSourceEntity(ref.source) === id) ||
+        entityKeyNaming(ref, 'generator', id)
+      )
         refs.push('a relativeModifier source')
     } else if (targetsProductionField(ref, id)) {
       refs.push(`a ${ref.type} field`)
@@ -1074,7 +1079,8 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
  * Rename generator `oldId → newId`, rewriting every reference (the `generator`
  * param of every {@link GENERATOR_PARAM_EFFECTS} effect,
  * `relativeModifier`/`baseModifier`/`timeScaledModifier` field targets, a
- * `relativeModifier`'s sales source (`sales:sold:<id>`), across every effect
+ * `relativeModifier`'s sales or owned-copies source (`sales:sold:<id>`,
+ * `generator:<id>`), across every effect
  * location, and every flavor's generator entry). Fails (no mutation) when the
  * new id is blank, in use, an id boot would reject, or the old id is
  * absent.
@@ -1103,6 +1109,7 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
       if (ref.field === oldId) ref.field = newId
       if (typeof ref.source === 'string' && salesSourceEntity(ref.source) === oldId)
         ref.source = renameSalesSourceEntity(ref.source, newId)
+      else renameEntityKey(ref, 'generator', oldId, newId)
     } else if (targetsProductionField(ref, oldId)) {
       ref.field = newId
     } else {

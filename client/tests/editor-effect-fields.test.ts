@@ -87,6 +87,17 @@ describe('effectFieldOptions', () => {
     expect(values).toContain('upgrade:be-af-mr')
   })
 
+  it('offers owned copies and upgrade levels for a relativeModifier source', () => {
+    const tree = testTree()
+    const sources = effectFieldOptions(tree, 'relativeModifier', 'source')!.map((o) =>
+      typeof o === 'string' ? o : o.value,
+    )
+    expect(sources).toEqual(
+      expect.arrayContaining(['generators', 'generator:g0', 'upgrade:be-af-mr', 'sales:sold']),
+    )
+    expect(sources).not.toContain('upgrades')
+  })
+
   it('offers the enemy-stat catalog for a mirrorStatModifier source and the debuff targets for its field', () => {
     const tree = testTree()
     const sources = effectFieldOptions(tree, 'mirrorStatModifier', 'source')!.map((o) =>
