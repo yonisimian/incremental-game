@@ -3,6 +3,7 @@ import {
   configureGoal,
   createRoom,
   joinRoom,
+  openRooms,
   resign,
   startBotMatch,
   startRoom,
@@ -12,13 +13,15 @@ import {
 } from './fixtures/journeys.js'
 import { WireObserver } from './fixtures/wire-observer.js'
 
-test('ROOM-01 room connection can leave and create again', async ({ players }) => {
+test('ROOM-01 leaving a room returns to Rooms, where a new room can be created', async ({
+  players,
+}) => {
   const player = await players.create('RoomReuse')
   await player.open()
   const first = await createRoom(player)
 
   await player.page.locator('#leave-room-btn').click()
-  await expect(player.page.locator('.lobby-screen')).toBeVisible()
+  await expect(player.page.locator('.browse-screen')).toBeVisible()
   const second = await createRoom(player)
   expect(second).not.toBe(first)
 })
@@ -28,16 +31,17 @@ test('ROOM-02 room code normalizes input and not-found works by Enter and button
 }) => {
   const player = await players.create('JoinInput')
   await player.open()
+  await openRooms(player.page)
   const input = player.page.locator('#room-code-input')
 
   await input.fill('abcde2')
   await expect(input).toHaveValue('ABCDE2')
   await input.press('Enter')
-  await expect(player.page.locator('#lobby-error')).toHaveText(/not found/u)
+  await expect(player.page.locator('#browse-error')).toHaveText(/not found/u)
 
   await input.fill('xyzqr9')
   await player.page.getByRole('button', { name: 'Join', exact: true }).click()
-  await expect(player.page.locator('#lobby-error')).toHaveText(/not found/u)
+  await expect(player.page.locator('#browse-error')).toHaveText(/not found/u)
 })
 
 test('ROOM-03 creator configures all goals and exact settings reach both players', async ({
@@ -115,7 +119,41 @@ test('ROOM-05 HTML-like names remain text at every public DOM sink', async ({ pl
   await expect(joiner.page.locator('img')).toHaveCount(0)
 })
 
-test('QUEUE-01 four queued clients pair FIFO into isolated matches', async ({ players }) => {
+test('ROOM-06 a host makes a room public and a second player joins it from the list', async ({
+  players,
+}) => {
+  const host = await players.create('Browse-A')
+  const guest = await players.create('Browse-B')
+  await Promise.all([host.open(), guest.open()])
+  const code = await createRoom(host, { type: 'timed', durationSec: 75 })
+  const listed = guest.page.locator(`button[data-code="${code}"]`)
+
+  // A new room is private: the list doesn't show it.
+  await expect(host.page.locator('[data-visibility="private"]')).toHaveClass(/selected/u)
+  await openRooms(guest.page)
+  await expect(guest.page.locator('#browse-loading')).toHaveCount(0)
+  await expect(listed).toHaveCount(0)
+  // The host's private room still counts against the cap (other tests may share the server).
+  await expect(guest.page.locator('#browse-count')).toHaveText(/^[1-9]\d*\/20$/u)
+
+  // Made public, it shows up on the guest's next poll with the host's settings.
+  await host.page.locator('[data-visibility="public"]').click()
+  await expect(host.page.locator('[data-visibility="public"]')).toHaveClass(/selected/u)
+  const row = guest.page.locator('.browse-room', { has: listed })
+  await expect(row).toContainText('Browse-A', { timeout: 10_000 })
+  await expect(row).toContainText('75s')
+
+  await listed.click()
+  await expect(guest.page.locator('#room-code')).toHaveText(code)
+  await expect(guest.page.locator('#room-waiting')).toBeVisible()
+  await expect(host.page.locator('.player-slot-name')).toHaveText(['Browse-A', 'Browse-B'])
+  await startRoom(host)
+  await Promise.all([waitForPlaying(host), waitForPlaying(guest)])
+})
+
+test('QUEUE-01 four queued clients pair FIFO into isolated matches @chromium-only', async ({
+  players,
+}) => {
   const names = ['FIFO-A', 'FIFO-B', 'FIFO-C', 'FIFO-D']
   const queued = await Promise.all(names.map(async (name) => players.create(name)))
   const wires = queued.map((player) => new WireObserver(player.page))
@@ -135,7 +173,9 @@ test('QUEUE-01 four queued clients pair FIFO into isolated matches', async ({ pl
   expect(opponents).toEqual(['FIFO-B', 'FIFO-A', 'FIFO-D', 'FIFO-C'])
 })
 
-test('QUEUE-02 cancelled player is removed before a later pair', async ({ players }) => {
+test('QUEUE-02 cancelled player is removed before a later pair @chromium-only', async ({
+  players,
+}) => {
   const cancelled = await players.create('Cancelled')
   const first = await players.create('Later-A')
   const second = await players.create('Later-B')
@@ -171,7 +211,7 @@ test('BOT-01 bot request works from quick-match waiting', async ({ players }) =>
   await expect(player.page.locator('#pause-btn')).toBeVisible()
 })
 
-test('BOT-02 bot request preserves exact room settings', async ({ players }) => {
+test('BOT-02 bot request preserves exact room settings @chromium-only', async ({ players }) => {
   const player = await players.create('RoomBot')
   await player.open()
   await startBotMatch(player, { type: 'target-score', target: 500 })

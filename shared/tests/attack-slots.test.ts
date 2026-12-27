@@ -13,6 +13,7 @@ import {
 import { isValidPurchase, purchaseBlockReason } from '../src/purchase-validation.js'
 import {
   createInitialState,
+  DEFAULT_MODE,
   getModeDefinition,
   unlockedAttacks,
   validateModeDefinition,
@@ -138,7 +139,7 @@ describe('attackLimit', () => {
   })
 
   it('is Infinity for both kinds in a mode that authors no slots at all', () => {
-    // Every slot grant stripped — the idler as it was before slots were authored.
+    // Every slot grant stripped.
     const mode = makeMode(
       [],
       UPGRADES.filter((u) => !u.effects.some((e) => e.type === 'attackSlots')),
@@ -536,7 +537,7 @@ describe('attackSlots params', () => {
 
 describe('idler attack slots', () => {
   it('opens the round with 3 active and 4 passive slots, none held', () => {
-    const idler = getModeDefinition('idler')
+    const idler = getModeDefinition(DEFAULT_MODE)
     const state = createInitialState(idler)
     expect(attackLimit(state, idler, 'active')).toBe(3)
     expect(attackLimit(state, idler, 'passive')).toBe(4)

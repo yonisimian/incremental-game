@@ -3,11 +3,13 @@ import type { GameState, Screen } from '../game.js'
 import { getState } from '../game.js'
 import { app } from './helpers.js'
 import { renderLobbyScreen } from './lobby.js'
+import { renderBrowseScreen, updateBrowseScreen } from './browse.js'
 import {
   renderWakingScreen,
   renderLoadingScreen,
   renderLoadErrorScreen,
   renderWaitingScreen,
+  renderResumingScreen,
   renderCountdownScreen,
   updateCountdown,
   renderRoomScreen,
@@ -61,11 +63,17 @@ export function render(state: Readonly<GameState>): void {
       case 'lobby':
         renderLobbyScreen()
         break
+      case 'browse':
+        renderBrowseScreen(state)
+        break
       case 'room':
         renderRoomScreen(state)
         break
       case 'waiting':
         renderWaitingScreen()
+        break
+      case 'resuming':
+        renderResumingScreen()
         break
       case 'perks':
         renderPerksScreen(state)
@@ -87,6 +95,9 @@ export function render(state: Readonly<GameState>): void {
         // Lobby errors arrive without a screen transition, so refresh the
         // screen to surface the new message and restore its event listeners.
         renderLobbyScreen()
+        break
+      case 'browse':
+        updateBrowseScreen(state)
         break
       case 'room':
         updateRoomScreen(state)
@@ -133,6 +144,7 @@ export function handleConnectionChange(state: ConnectionState): void {
     const gs = getState()
     if (
       gs.screen === 'playing' ||
+      gs.screen === 'resuming' ||
       gs.screen === 'perks' ||
       gs.screen === 'countdown' ||
       gs.screen === 'waiting' ||

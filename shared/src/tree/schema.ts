@@ -109,8 +109,9 @@ const AttackSchema = z.strictObject({
  * A pact — a stable id, its kind, whether it is `mutual` (the partner benefits
  * too), and the buff effects it carries. Active pacts also carry an
  * `activationCost` and a `durationSec` (the window), plus an optional
- * `cooldownSec`. Effects are validated per-effect by the registry once
- * assembled into a `ModeDefinition` (see `validateModeDefinition`), which also
+ * `prepareTimeSec` (the delay before the window opens) and `cooldownSec`.
+ * Effects are validated per-effect by the registry once assembled into a
+ * `ModeDefinition` (see `validateModeDefinition`), which also
  * enforces the active/passive field rules. Display data is its flavor.
  */
 const PactSchema = z.strictObject({
@@ -118,6 +119,7 @@ const PactSchema = z.strictObject({
   kind: z.enum(['active', 'passive']),
   mutual: z.boolean().optional(),
   activationCost: CostSchema.optional(),
+  prepareTimeSec: z.number().min(0).optional(),
   durationSec: z.number().positive().optional(),
   cooldownSec: z.number().positive().optional(),
   slotCost: z.number().int().positive().optional(),
@@ -282,6 +284,14 @@ export const TreeFileSchema = z.strictObject({
   scoreResource: z.string(),
   clicksEnabled: z.boolean(),
   highlightEnabled: z.boolean(),
+  /**
+   * Generator sell refund: the base `rate` and the `max` that `generatorRefund`
+   * upgrades may raise it to (see `SellRefundSettings`). Optional in the file
+   * (absent = `GENERATOR_SELL_REFUND_RATE`, not raisable).
+   */
+  sellRefund: z
+    .strictObject({ rate: z.number().gt(0).lt(1), max: z.number().gt(0).lt(1) })
+    .optional(),
   initialResources: z.record(z.string(), z.number()),
   initialMeta: z.record(z.string(), z.unknown()),
   /**

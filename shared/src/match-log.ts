@@ -76,6 +76,7 @@ export const InboundChangeSchema = z.strictObject({
       z.strictObject({ scope: CostScopeSchema, id: z.string().optional(), untilSec: z.number() }),
     )
     .optional(),
+  incomingRefundFactor: z.number().gt(0).max(1).optional(),
   pactCostFactors: z
     .array(EnemyCostFactorSchema.extend({ id: z.string(), pact: z.string() }))
     .optional(),

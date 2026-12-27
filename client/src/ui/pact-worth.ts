@@ -9,13 +9,16 @@ import { modifierTargetLabel } from './modifier-label.js'
 /**
  * One resolved bonus as a "worth now" line — `+12% 🪵 production`, `+0.4 per
  * click`. A multiplicative bonus reads as the percentage over 1 (its `cap` is
- * authored in the same terms), an additive one as the flat amount.
+ * authored in the same terms), an increased one as its fraction in percent, an
+ * additive one as the flat amount.
  */
 export function pactWorthText(m: Modifier, modeDef: ModeDefinition, flavor: ModeFlavor): string {
   const amount =
     m.stage === 'multiplicative'
       ? `+${formatDecimal((m.value - 1) * 100, 1)}%`
-      : `+${formatMultiplier(m.value)}`
+      : m.stage === 'increased'
+        ? `+${formatDecimal(m.value * 100, 1)}%`
+        : `+${formatMultiplier(m.value)}`
   return `${amount} ${modifierTargetLabel(m.field, modeDef, flavor)}`
 }
 

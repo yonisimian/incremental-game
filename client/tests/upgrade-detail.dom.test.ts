@@ -28,7 +28,7 @@ vi.mock('../src/game.js', async (importOriginal) => ({
 const { openUpgradeDetail, closeUpgradeDetail, updateUpgradeDetail } =
   await import('../src/ui/upgrade-detail.js')
 
-const base = getModeDefinition('idler')
+const base = getModeDefinition('test')
 /** A finite multi-level upgrade, and a test node that adds two levels to it. */
 const LEVELLED = base.upgrades.find(
   (u) => u.purchaseLimit > 1 && u.purchaseLimit !== Infinity && !u.comingSoon,
@@ -39,7 +39,7 @@ const RAISER: UpgradeDefinition = {
   purchaseLimit: 1,
   effects: [{ type: 'upgradeLimit', upgrade: LEVELLED.id, value: 2 }],
 }
-registerMode('idler', {
+registerMode('test', {
   ...base,
   upgrades: [...base.upgrades, RAISER],
   effects: [
@@ -47,7 +47,7 @@ registerMode('idler', {
     { type: 'attackSlots', attackKind: 'active', value: 1 },
   ],
 })
-const mode = getModeDefinition('idler')
+const mode = getModeDefinition('test')
 
 function unlockOf(attack: string): string {
   return mode.upgrades.find((u) =>
@@ -65,10 +65,12 @@ function makeState(owned: Record<string, number>): GameState {
   player.resources.r0 = 1e6
   player.resources.r1 = 1e6
   player.upgrades[panelUpgrade] = 1
+  // Late enough in the round that the attack unlocks' time gates are open.
+  player.meta.gameSec = 3600
   Object.assign(player.upgrades, owned)
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player,
     opponent: { score: 0, resources: {}, rates: {} },
@@ -96,6 +98,7 @@ function makeState(owned: Record<string, number>): GameState {
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 
@@ -162,6 +165,54 @@ describe('upgrade detail — coming soon', () => {
     expect(document.getElementById('upgrade-detail-cost')?.textContent).toContain('Coming soon')
     expect(lockText()).toBe('Not available yet — planned for a later update')
     expect(buyDisabled()).toBe(true)
+  })
+})
+
+describe('upgrade detail — time prerequisite', () => {
+  const timed = (
+    id: string,
+    prerequisites: UpgradeDefinition['prerequisites'],
+  ): UpgradeDefinition => ({
+    id,
+    cost: {},
+    purchaseLimit: 1,
+    prerequisites,
+  })
+  const FIVE_MIN = { type: 'meta', key: 'gameSec', min: 300 } as const
+  const atSec = (gameSec: number, owned: Record<string, number> = {}): GameState => {
+    const state = makeState(owned)
+    state.player.meta.gameSec = gameSec
+    return state
+  }
+  const lockEl = (): HTMLElement => document.getElementById('upgrade-detail-lock')!
+
+  it('counts down the time left while only the clock holds it', () => {
+    current = { ...atSec(48), upgrades: [...mode.upgrades, timed('t', FIVE_MIN)] }
+    openUpgradeDetail('t')
+    expect(lockText()).toBe('Requires 5m of game time — unlocks in 4m 12s')
+    expect(lockEl().dataset.until).toBe('300')
+    expect(lockEl().dataset.countdown).toBe('Requires 5m of game time — unlocks in {duration}')
+    expect(buyDisabled()).toBe(true)
+  })
+
+  it('states the requirement without a countdown while an upgrade is missing too', () => {
+    const gate = { type: 'all', items: [{ type: 'upgrade', id: RAISER.id }, FIVE_MIN] } as const
+    current = { ...atSec(48), upgrades: [...mode.upgrades, timed('t', gate)] }
+    openUpgradeDetail('t')
+    expect(lockText()).toMatch(/^Requires .+ and 5m of game time$/)
+    expect(lockEl().dataset.countdown).toBeUndefined()
+
+    // Owning the upgrade leaves only the clock, so the countdown starts.
+    current = { ...atSec(48, { [RAISER.id]: 1 }), upgrades: current.upgrades }
+    updateUpgradeDetail(current)
+    expect(lockEl().dataset.until).toBe('300')
+  })
+
+  it('drops the lock once the clock reaches the gate', () => {
+    current = { ...atSec(300), upgrades: [...mode.upgrades, timed('t', FIVE_MIN)] }
+    openUpgradeDetail('t')
+    expect(document.getElementById('upgrade-detail-lock')).toBeNull()
+    expect(buyDisabled()).toBe(false)
   })
 })
 

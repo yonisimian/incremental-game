@@ -221,11 +221,11 @@ describe('incoming highlight debuffs and pact boosts on clicks', () => {
   })
 })
 
-describe('idler tree: 👆 Guiding Hand', () => {
-  const def = getModeDefinition('idler')
+describe('tree: 👆 Guiding Hand', () => {
+  const def = getModeDefinition('test')
   const upgradeMap = new Map(def.upgrades.map((u) => [u.id, u]))
 
-  function idler(owned: Record<string, number>): PlayerState {
+  function owning(owned: Record<string, number>): PlayerState {
     const state = createInitialState(def)
     state.resources = { r0: 1e6, r1: 1e6 }
     state.upgrades = { ...state.upgrades, ...owned }
@@ -234,22 +234,34 @@ describe('idler tree: 👆 Guiding Hand', () => {
   }
 
   it('needs the highlight first', () => {
-    expect(isValidPurchase(idler({}), 'sh-clicks', upgradeMap, def)).toBe(false)
-    expect(isValidPurchase(idler({ 'sh-unlock': 1 }), 'sh-clicks', upgradeMap, def)).toBe(true)
+    expect(isValidPurchase(owning({}), 'sh-clicks', upgradeMap, def)).toBe(false)
+    expect(isValidPurchase(owning({ 'sh-unlock': 1 }), 'sh-clicks', upgradeMap, def)).toBe(true)
   })
 
   it('and the Lantern exclude each other', () => {
-    const withHand = idler({ 'sh-unlock': 1, 'sh-clicks': 1 })
+    const withHand = owning({ 'sh-unlock': 1, 'sh-clicks': 1 })
     expect(isValidPurchase(withHand, 'shb-unlock', upgradeMap, def)).toBe(false)
-    const withLantern = idler({ 'sh-unlock': 1, 'shb-unlock': 1 })
+    const withLantern = owning({ 'sh-unlock': 1, 'shb-unlock': 1 })
     expect(isValidPurchase(withLantern, 'sh-clicks', upgradeMap, def)).toBe(false)
   })
 
   it('turns the ×2 highlight from production into a ×2 on every click', () => {
-    const before = income(idler({ 'sh-unlock': 1 }), def)
-    const after = income(idler({ 'sh-unlock': 1, 'sh-clicks': 1 }), def)
+    const before = income(owning({ 'sh-unlock': 1 }), def)
+    const after = income(owning({ 'sh-unlock': 1, 'sh-clicks': 1 }), def)
     expect(after.rates.r0).toBeCloseTo(before.rates.r0 / 2)
     expect(after.rates.r1).toBeCloseTo(before.rates.r1)
     expect(after.click).toBeCloseTo(before.click * 2)
+  })
+
+  it('moves a 🎇 Flare surge onto every click too', () => {
+    const state = owning({ 'sh-unlock': 1, 'sh-clicks': 1, 'sh-flare': 1 })
+    state.meta.highlight = null
+    state.meta.gameSec = 25
+    state.meta.purchaseTimes = { 'sh-flare': [10] }
+    const plain = income(owning({ 'sh-unlock': 1, 'sh-clicks': 1 }), def)
+    const surged = income(state, def)
+    expect(surged.click).toBeCloseTo(plain.click * 10)
+    expect(surged.rates.r0).toBeCloseTo(plain.rates.r0)
+    expect(getHighlightMultiplier(state, def)).toBeCloseTo(20)
   })
 })

@@ -67,19 +67,24 @@ A real-time head-to-head incremental game playable on any device via the browser
    Client → Server:
      ACTION_BATCH   { actions, seq }                 ← batched player actions
      QUICK_MATCH    { name }                          ← enter quick-match queue
-     ROOM_CREATE    { name }                          ← create a private room
+     ROOM_CREATE    { name }                          ← create a room (private)
      ROOM_JOIN      { code, name }                    ← join room by 6-char code
-     ROOM_UPDATE    { mode?, goal? }                  ← creator changes settings
+     ROOM_BROWSE    {}                                ← list the public rooms (polled)
+     ROOM_UPDATE    { mode?, goal?, perkPick?, visibility? } ← creator changes settings
      ROOM_START     {}                                ← creator starts the full room
      QUIT           {}                                ← leave match / room / queue
      PAUSE          {}                                ← pause match (bot matches only)
      UNPAUSE        {}                                ← resume a paused match
      BOT_REQUEST    {}                                ← request a bot opponent
      REMATCH        { name, matchId, seatToken }      ← rematch the same opponent
+     RESUME         { matchId, seatToken }            ← take the seat back after a dropped connection
 
    Server → Client:
      STATE_UPDATE   { tick, ackSeq, player, opponent, timeLeft, paused }
      ROUND_START    { matchId, seatToken, config, opponentName, vsBot, serverTime }
+     MATCH_RESUMED  { …ROUND_START, ackSeq, countdownSec }  ← RESUME answered; a STATE_UPDATE (or the ROUND_END) follows
+     RESUME_FAILED  {}                                ← no seat to resume (forfeited, gone, unknown)
+     OPPONENT_CONNECTION { connected, graceSec? }     ← the opponent dropped (seat held) or came back
      ROUND_END      { matchId?, winner, reason, finalScores, durationSec?, stats }  ← matchId/durationSec optional on the wire (deploy skew)
 
    Server → Client (room lifecycle):
@@ -90,6 +95,7 @@ A real-time head-to-head incremental game playable on any device via the browser
      ROOM_PLAYER_LEFT   { name, promoted }            ← someone left
      ROOM_CLOSED        { reason }                    ← room expired / TTL
      ROOM_ERROR         { reason }                    ← full / not_found / etc.
+     ROOM_LIST          { rooms, activeRooms }        ← public rooms with a free seat, and how many rooms are open
      SERVER_STATUS      { activeRooms }               ← periodic diagnostics
 
    ackSeq: the highest client ACTION_BATCH seq the server has processed.
@@ -131,13 +137,20 @@ ModeDefinition (mechanics)          ModeFlavor (display)
 
 ```text
 1. LOBBY
-   Player enters a name and chooses one of three paths:
+   Player enters a name and chooses one of two paths:
    ├─► Quick Match  → joins a server queue, paired with the first available opponent
-   ├─► Create Room  → creates a private room, receives a 6-char invite code
-   └─► Join Room    → enters a code to join an existing room
+   └─► Rooms        → every way into a room, on one screen:
+       ├─► Create Room  → creates a room (private at first), receives a 6-char invite code
+       ├─► Join         → enters a code to join an existing room
+       └─► Room browser → lists the public rooms waiting for a player (host, goal, perks;
+                          polled every 3 s while open) and joins one with a click
+   Leaving a room (or its expiry) returns to the Rooms screen.
 
-2. ROOM (private rooms only)
+2. ROOM
    ├─► Creator can change mode & goal (or pick "random": rolled at match start); changes broadcast to the other player
+   ├─► Creator picks the visibility: private (code or link only, the default) or public (also listed
+   │   under the Rooms screen's public list while a seat is free; a rematch keeps it). A join from the list to a room
+   │   that filled or closed is refused with a ROOM_ERROR and the list refreshes
    ├─► Creator, while still alone, can request a bot opponent instead (starts the match at once)
    ├─► Room has a TTL (10 min); expires automatically if the match never starts
    └─► Match starts when the creator presses Start with both players present
@@ -150,6 +163,9 @@ ModeDefinition (mechanics)          ModeFlavor (display)
    ├─► Idler: players choose which resource to highlight for boosted passive income
    ├─► Both: players spend resources on upgrades that improve generation rate
    ├─► Timer counts down (server-authoritative)
+   ├─► A dropped connection (a reload, a phone suspending the tab) holds the seat for 30 s while the
+   │   round runs on; the opponent sees a countdown. The tab keeps its seat token in sessionStorage and
+   │   resumes the match on reconnecting; past the grace the player forfeits.
    ├─► Each player sees: their own full state + opponent's full state (full visibility)
    └─► Server validates all actions in real time
 
@@ -490,6 +506,7 @@ incremental-game/
 │   ├── package.json
 │   ├── tsconfig.json
 │   ├── trees/                   ← canonical tree data (idler.json — single source of truth)
+│   ├── test-trees/              ← test.json, the test-only tree unit tests run on (never served)
 │   └── src/
 │       ├── index.ts             ← barrel export
 │       ├── messages.ts          ← WebSocket message type definitions
@@ -526,15 +543,17 @@ incremental-game/
 │           ├── panels.ts        ← panel registry + tab-grid management
 │           ├── panels/          ← per-panel implementations
 │           │   ├── play-panel.ts       ← click cards, then the highlight switch + lantern meter
+│           │   ├── auto-click-vfx.ts   ← paces a partner pact's automatic clicks on the click cards
 │           │   ├── generators-panel.ts ← generator purchase cards
 │           │   └── upgrade-tree-panel.ts ← pan/zoom tree viewport
-│           ├── lobby.ts         ← lobby: Quick Match / Create Room / Join Room
+│           ├── lobby.ts         ← lobby: Quick Match / Rooms
+│           ├── browse.ts        ← Rooms: create, join by code, the public rooms list
 │           ├── perf-overlay.ts  ← performance + server-status overlay (F6)
 │           ├── playing.ts       ← playing screen render + in-place updates
 │           ├── screens.ts       ← waking, waiting, countdown, room screens
 │           ├── end.ts           ← end-of-round results screen
 │           └── vfx/
-│               ├── index.ts     ← barrel + click popup, ripple, pulse, flash
+│               ├── index.ts     ← barrel + click popup, ripple, pulse, automatic click + cursor, flash
 │               └── shared.ts    ← hasDom, getLayer, shakeScreen
 │
 └── server/                      ← Node.js WebSocket server
@@ -607,7 +626,7 @@ incremental-game/
 2. Implement heartbeat (ping every 30s, terminate on no pong)
 3. Implement matchmaking in `server/src/matchmaking.ts`:
    - Quick-match queue: when 2 players are queued, create a match
-   - Room CRUD: create room (6-char code), join by code, update settings
+   - Room CRUD: create room (6-char code), join by code, update settings, list public rooms
    - Room TTL: auto-expire after 10 minutes of inactivity
 4. Implement match lifecycle in `server/src/match.ts`:
    - Countdown (3-2-1)
@@ -665,7 +684,7 @@ incremental-game/
 - [x] **Visibility**: full visibility — both players see each other's complete state.
 - [ ] **Upgrade balance**: ongoing — see [BALANCE.md](BALANCE.md) for the balancing framework. <!-- same directory -->
 - [ ] **Mobile UX**: current design is responsive but untested on devices. Needs real-device testing.
-- [x] **Reconnection mid-round**: opponent keeps playing; disconnected player falls behind. Server cleans up stale connections via ping/pong heartbeat.
+- [x] **Reconnection mid-round**: the server holds a dropped player's seat for a grace period (`RECONNECT_GRACE_SEC`) while the round runs on, and the tab resumes the match with its seat token; past the grace they forfeit. See [the reconnect plan](plans/done/67-reconnect.md).
 
 ---
 
@@ -756,7 +775,15 @@ base income
   └─► final income
 ```
 
-Each system registers **modifiers** into the pipeline. The pipeline evaluates them in a fixed order (additive before multiplicative). This means:
+Each system registers **modifiers** into the pipeline at one of three **stages**, and the order the modifiers arrive in never matters:
+
+- **`additive`**: a flat amount (`+1` per g1). Summed.
+- **`increased`**: a percent bonus written as a fraction (`0.1` = +10%). Every `increased` modifier on the same target is summed into one bucket, which applies as `(1 + Σ)`.
+- **`multiplicative`**: a true factor (`×1.1`). Multiplied into every other factor, buckets included.
+
+Each target (a generator, a resource's base or global layer, the click track) combines as `add × (1 + Σincreased) × Πmultiplicative`. A generator is `(rate + add) × owned × (1 + inc) × mult`. Its output feeds its resource's global layer, which applies its own bucket and multipliers on top. So percent bonuses on one target add up, and bonuses on different targets multiply. An upgrade at level _n_ contributes `value × n` for `additive` and `increased`, and `value ^ n` for `multiplicative`. Enemy debuffs use only `additive` and `multiplicative`.
+
+This means:
 
 - Adding a new system = adding a new modifier stage. No existing code changes.
 - Balancing = adjusting coefficients at each stage independently.

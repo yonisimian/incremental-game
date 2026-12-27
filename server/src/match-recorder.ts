@@ -21,6 +21,7 @@ const INBOUND_FIELDS = [
   'pactBonuses',
   'incomingCostFactors',
   'incomingPurchaseLocks',
+  'incomingRefundFactor',
   'pactCostFactors',
   'autoClicksPerSec',
 ] as const satisfies readonly (keyof InboundState)[]
@@ -31,6 +32,7 @@ const NOTHING_INBOUND: InboundState = {
   pactBonuses: [],
   incomingCostFactors: [],
   incomingPurchaseLocks: [],
+  incomingRefundFactor: 1,
   pactCostFactors: [],
   autoClicksPerSec: 0,
 }

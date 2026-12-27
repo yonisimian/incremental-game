@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { parseTreeFile, toModeDefinition, type TreeFile } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 import {
   addCategory,
   addGenerator,
@@ -29,13 +29,13 @@ import {
   setPerkGrantKey,
 } from '../src/dev/editor/model.js'
 
-function idler(): TreeFile {
-  return cloneTree(parseTreeFile(idlerTreeFile))
+function testTree(): TreeFile {
+  return cloneTree(parseTreeFile(testTreeFile))
 }
 
-/** An idler tree holding one perk, `p`, that grants r0 ×100 and the `sh-unlock` upgrade. */
+/** A test tree holding one perk, `p`, that grants r0 ×100 and the `sh-unlock` upgrade. */
 function withPerk(): TreeFile {
-  const tree = idler()
+  const tree = testTree()
   tree.perks = [{ id: 'p', start: { resources: { r0: 100 }, upgrades: { 'sh-unlock': 1 } } }]
   for (const f of tree.flavors) f.perks = [{ id: 'p', name: 'P', icon: '✨', description: '' }]
   return tree
@@ -43,7 +43,7 @@ function withPerk(): TreeFile {
 
 describe('editor perks', () => {
   it('adds a perk with a flavor entry everywhere, loadable once it grants something', () => {
-    const tree = idler()
+    const tree = testTree()
     const id = addPerk(tree)
     for (const f of tree.flavors) expect(f.perks.some((p) => p.id === id)).toBe(true)
     expect(() => toModeDefinition(tree)).toThrow(/grants nothing/)

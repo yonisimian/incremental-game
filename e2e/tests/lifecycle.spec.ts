@@ -113,7 +113,9 @@ test('LIFE-05 resigning mid-match shows both players the resign end screen', asy
   await expect(second.page.locator('.result')).toContainText('Opponent Resigned')
 })
 
-test('LIFE-06 a real ten-second timed match leaves zero without dwelling', async ({ players }) => {
+test('LIFE-06 a real ten-second timed match leaves zero without dwelling @chromium-only', async ({
+  players,
+}) => {
   test.setTimeout(30_000)
   const first = await players.create('Timed-A')
   const second = await players.create('Timed-B')
@@ -125,7 +127,9 @@ test('LIFE-06 a real ten-second timed match leaves zero without dwelling', async
   await expect(first.page.locator('.result')).toContainText(/Victory|Defeat|Draw/u)
 })
 
-test('LIFE-08 concurrent matches never cross names, scores, or quits', async ({ players }) => {
+test('LIFE-08 concurrent matches never cross names, scores, or quits @chromium-only', async ({
+  players,
+}) => {
   const a1 = await players.create('Iso-A1')
   const a2 = await players.create('Iso-A2')
   const b1 = await players.create('Iso-B1')

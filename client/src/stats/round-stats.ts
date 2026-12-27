@@ -4,7 +4,6 @@ import {
   type PlayerState,
   isHighlightActive,
   isHighlightOnClicks,
-  pactWindowOpenedAtSec,
   readGameSec,
   readHighlight,
 } from '@game/shared'
@@ -48,12 +47,17 @@ interface TimeWindow {
 
 /**
  * What one side's strikes moved this round: stockpile per resource, generator
- * copies per generator, and the debuff windows opened — kept as spans, so the
- * time debuffed is read against the clock (see {@link coveredSec}).
+ * copies per generator, stockpile rewound away and rewound back per resource,
+ * and the debuff windows opened — kept as spans, so the time debuffed is read against the
+ * clock (see {@link coveredSec}).
  */
 interface StrikeHaul {
   resources: Record<string, number>
   generators: Record<string, number>
+  /** Stockpile a rewind took (gone, not moved), per resource. */
+  rewound: Record<string, number>
+  /** Stockpile a rewind gave back (spent since, refunded), per resource. */
+  restored: Record<string, number>
   debuffWindows: TimeWindow[]
 }
 
@@ -191,6 +195,13 @@ class RoundStats {
         haul.resources[ev.resource] = (haul.resources[ev.resource] ?? 0) + ev.amount
       } else if (ev.kind === 'generator') {
         haul.generators[ev.generator] = (haul.generators[ev.generator] ?? 0) + ev.count
+      } else if (ev.kind === 'revert') {
+        for (const [r, amount] of Object.entries(ev.lost)) {
+          haul.rewound[r] = (haul.rewound[r] ?? 0) + amount
+        }
+        for (const [r, amount] of Object.entries(ev.gained)) {
+          haul.restored[r] = (haul.restored[r] ?? 0) + amount
+        }
       } else if (ev.kind === 'debuff') {
         haul.debuffWindows.push({ startSec: ev.t, endSec: ev.t + ev.durationSec })
       }
@@ -198,18 +209,19 @@ class RoundStats {
   }
 
   /**
-   * Note the active-pact windows open in an **authoritative** snapshot (never
-   * the reconciled state: a replayed optimistic activation carries a window the
-   * client timed, not the server). A window is identified by its pact and
-   * closing time, so a repeated snapshot never counts it twice. Its opening
-   * comes from `pactWindowOpenedAtSec`, so time active is exact without
-   * sampling every tick.
+   * Note the active-pact windows — preparing or open — in an **authoritative**
+   * snapshot (never the reconciled state: a replayed optimistic activation
+   * carries a window the client timed, not the server). A window is
+   * identified by its pact and closing time, so a repeated snapshot never
+   * counts it twice. It carries its own opening (`opensAtSec`), so time active
+   * is exact without sampling every tick, and a preparing window counts as an
+   * activation with no time active yet.
    */
-  recordPactWindows(player: Readonly<PlayerState>, modeDef: ModeDefinition): void {
+  recordPactWindows(player: Readonly<PlayerState>): void {
     for (const w of player.activePacts ?? []) {
       const seen = this.pactWindows.get(w.pact) ?? []
       if (seen.some((s) => s.endSec === w.expiresAtSec)) continue
-      seen.push({ startSec: pactWindowOpenedAtSec(w, modeDef), endSec: w.expiresAtSec })
+      seen.push({ startSec: w.opensAtSec, endSec: w.expiresAtSec })
       this.pactWindows.set(w.pact, seen)
     }
   }
@@ -348,7 +360,7 @@ function emptyHighlightStats(): HighlightStats {
 
 /** A fresh, empty strike haul. */
 function emptyHaul(): StrikeHaul {
-  return { resources: {}, generators: {}, debuffWindows: [] }
+  return { resources: {}, generators: {}, rewound: {}, restored: {}, debuffWindows: [] }
 }
 
 /**

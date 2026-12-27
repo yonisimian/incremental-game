@@ -9,12 +9,16 @@
 
 import type { CostScope, TreeFile, TreeUpgradeNode } from '@game/shared'
 import {
+  ALL_GENERATORS_FIELD,
+  ALL_RESOURCES_FIELD,
   ENEMY_DATA_RATE_SUFFIX,
   enemyDataResourceKey,
   entityCostTargetKey,
   isEffectAllowedOn,
   isTimeEffectType,
   parsePurchaseTarget,
+  renameSalesSourceEntity,
+  salesSourceEntity,
 } from '@game/shared'
 
 /** A node's display-flavor entry, as stored in the mode flavor table. */
@@ -729,7 +733,12 @@ function entityKeyReference(ref: EffectRefMut, scope: CostScope, id: string): st
  * each call site.
  */
 function targetsProductionField(ref: EffectRefMut, field: string): boolean {
-  return (ref.type === 'baseModifier' || ref.type === 'timeScaledModifier') && ref.field === field
+  return (
+    (ref.type === 'baseModifier' ||
+      ref.type === 'timeScaledModifier' ||
+      ref.type === 'sellSurge') &&
+    ref.field === field
+  )
 }
 
 /** The `highlight` meta value (a resource key) if set, else `undefined`. */
@@ -810,7 +819,11 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
   }
   for (const ref of allEffectRefs(tree)) {
     if (ref.type === 'relativeModifier') {
-      if (ref.source === `${RESOURCE_SOURCE_PREFIX}${key}`) refs.push('a relativeModifier source')
+      if (
+        ref.source === `${RESOURCE_SOURCE_PREFIX}${key}` ||
+        (typeof ref.source === 'string' && salesSourceEntity(ref.source) === key)
+      )
+        refs.push('a relativeModifier source')
       if (ref.field === key) refs.push('a relativeModifier field')
     } else if (targetsProductionField(ref, key)) {
       refs.push(`a ${ref.type} field`)
@@ -893,6 +906,8 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
     if (ref.type === 'relativeModifier') {
       if (ref.source === `${RESOURCE_SOURCE_PREFIX}${oldKey}`)
         ref.source = `${RESOURCE_SOURCE_PREFIX}${newKey}`
+      else if (typeof ref.source === 'string' && salesSourceEntity(ref.source) === oldKey)
+        ref.source = renameSalesSourceEntity(ref.source, newKey)
       if (ref.field === oldKey) ref.field = newKey
     } else if (targetsProductionField(ref, oldKey)) {
       ref.field = newKey
@@ -1021,6 +1036,8 @@ const GENERATOR_PARAM_EFFECTS: ReadonlySet<string> = new Set([
   'generatorCost',
   'generatorUnlock',
   'generatorLimit',
+  'generatorRefund',
+  'sellSurge',
   'stealGenerator',
 ])
 
@@ -1036,8 +1053,10 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
   for (const ref of allEffectRefs(tree)) {
     if (GENERATOR_PARAM_EFFECTS.has(ref.type) && ref.generator === id) {
       refs.push(`a ${ref.type} effect`)
-    } else if (ref.type === 'relativeModifier' && ref.field === id) {
-      refs.push('a relativeModifier field')
+    } else if (ref.type === 'relativeModifier') {
+      if (ref.field === id) refs.push('a relativeModifier field')
+      if (typeof ref.source === 'string' && salesSourceEntity(ref.source) === id)
+        refs.push('a relativeModifier source')
     } else if (targetsProductionField(ref, id)) {
       refs.push(`a ${ref.type} field`)
     } else {
@@ -1054,14 +1073,22 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
 /**
  * Rename generator `oldId → newId`, rewriting every reference (the `generator`
  * param of every {@link GENERATOR_PARAM_EFFECTS} effect,
- * `relativeModifier`/`baseModifier`/`timeScaledModifier`
- * field targets, across every effect location, and every flavor's generator
- * entry). Fails (no mutation) when the new id is blank, in use, or the old id is
+ * `relativeModifier`/`baseModifier`/`timeScaledModifier` field targets, a
+ * `relativeModifier`'s sales source (`sales:sold:<id>`), across every effect
+ * location, and every flavor's generator entry). Fails (no mutation) when the
+ * new id is blank, in use, an id boot would reject, or the old id is
  * absent.
  */
 export function renameGenerator(tree: TreeFile, oldId: string, newId: string): boolean {
   if (oldId === newId) return true
-  if (newId === '' || tree.generators.some((g) => g.id === newId)) return false
+  if (
+    newId === '' ||
+    tree.generators.some((g) => g.id === newId) ||
+    tree.resources.includes(newId) || // boot rejects a generator id equal to a resource key
+    newId === ALL_RESOURCES_FIELD || // ...or to an aggregate-target sentinel
+    newId === ALL_GENERATORS_FIELD
+  )
+    return false
   const gen = tree.generators.find((g) => g.id === oldId)
   if (!gen) return false
 
@@ -1072,8 +1099,10 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
   for (const ref of allEffectRefs(tree)) {
     if (GENERATOR_PARAM_EFFECTS.has(ref.type) && ref.generator === oldId) {
       ref.generator = newId
-    } else if (ref.type === 'relativeModifier' && ref.field === oldId) {
-      ref.field = newId
+    } else if (ref.type === 'relativeModifier') {
+      if (ref.field === oldId) ref.field = newId
+      if (typeof ref.source === 'string' && salesSourceEntity(ref.source) === oldId)
+        ref.source = renameSalesSourceEntity(ref.source, newId)
     } else if (targetsProductionField(ref, oldId)) {
       ref.field = newId
     } else {
@@ -1494,6 +1523,8 @@ export interface PactRow {
   readonly description: string
   /** Activation cost, one entry per currency in authoring order (empty when unset). */
   readonly activationCost: readonly AttackCostRow[]
+  /** Seconds between activation and the window opening (0 when unset). */
+  readonly prepareTimeSec: number
   /** Seconds the window stays open, or `null` when unset. */
   readonly durationSec: number | null
   /** Seconds the pact rests after its window closes, or `null` when unset. */
@@ -1526,6 +1557,7 @@ export function listPacts(tree: TreeFile): PactRow[] {
         currency,
         baseCost: entry.baseCost,
       })),
+      prepareTimeSec: p.prepareTimeSec ?? 0,
       durationSec: p.durationSec ?? null,
       cooldownSec: p.cooldownSec ?? null,
       slotCost: p.slotCost ?? 1,
@@ -1594,7 +1626,7 @@ export function removePact(tree: TreeFile, id: string): MutationResult {
 
 /**
  * Set pact `id`'s kind. Switching to `passive` strips the activation cost,
- * duration and cooldown — the boot-time validator rejects them on a passive
+ * preparation, duration and cooldown — the boot-time validator rejects them on a passive
  * pact, as `setAttackKind` does for attacks. Refuses while the pact carries an
  * effect the new kind cannot host (`partnerAutoClick` lives on active pacts
  * only): the validator would reject the saved tree, and silently dropping the
@@ -1619,6 +1651,7 @@ export function setPactKind(
   pact.kind = kind
   if (kind === 'passive') {
     delete pact.activationCost
+    delete pact.prepareTimeSec
     delete pact.durationSec
     delete pact.cooldownSec
   }
@@ -1626,7 +1659,20 @@ export function setPactKind(
 }
 
 /**
- * Set how long pact `id`'s window stays open after activation, in seconds, or
+ * Set how long pact `id` prepares between activation and its window opening,
+ * in seconds. `0` — or a negative value, which the validator rejects — is
+ * written as *cleared* (the window opens on activation), keeping the tree
+ * loadable mid-edit. Unknown id is a no-op.
+ */
+export function setPactPrepareTime(tree: TreeFile, id: string, prepareTimeSec: number): void {
+  const pact = tree.pacts.find((p) => p.id === id)
+  if (!pact) return
+  if (!(prepareTimeSec > 0)) delete pact.prepareTimeSec
+  else pact.prepareTimeSec = prepareTimeSec
+}
+
+/**
+ * Set how long pact `id`'s window stays open once it opens, in seconds, or
  * clear it with `null`. A non-positive value is written as *cleared* (the
  * validator rejects it), keeping the tree loadable mid-edit. Unknown id is a
  * no-op.

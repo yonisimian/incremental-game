@@ -73,11 +73,13 @@ export function updatePerksScreen(state: Readonly<GameState>): void {
   const confirm = document.getElementById('perk-confirm-btn') as HTMLButtonElement | null
   if (confirm) {
     confirm.disabled = pick.confirmed || pick.selected.length !== pick.pick
-    confirm.textContent = pick.confirmed
+    const label = pick.confirmed
       ? 'Confirmed'
       : pick.pick === 1
         ? 'Confirm'
         : `Confirm (${pick.selected.length}/${pick.pick})`
+    // WebKit drops a click whose button text node is replaced mid-press.
+    if (confirm.textContent !== label) confirm.textContent = label
   }
 
   const status = document.getElementById('perk-status')

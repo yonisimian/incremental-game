@@ -24,7 +24,7 @@ function makeUpgrade(overrides: Partial<UpgradeDefinition> = {}): UpgradeDefinit
 function makeState(overrides: Partial<GameState['player']> = {}): GameState {
   return {
     screen: 'playing',
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
     player: {
       score: 0,
@@ -64,6 +64,7 @@ function makeState(overrides: Partial<GameState['player']> = {}): GameState {
     isRoomCreator: false,
     serverActiveRooms: 0,
     roomError: null,
+    publicRooms: null,
   }
 }
 

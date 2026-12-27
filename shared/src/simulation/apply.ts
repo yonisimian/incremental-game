@@ -12,7 +12,8 @@
 // The result tells the engine what to do next:
 //   - applied:   the action fired; advance.
 //   - transient: valid target but unaffordable right now — keep waiting (income
-//                may make it affordable later).
+//                may make it affordable later), or behind a prerequisite that
+//                only waits on the game clock.
 //   - permanent: structurally impossible (maxed / choice-group closed /
 //                prerequisite unmet / locked / unknown) — give up and report;
 //                more time won't help.
@@ -27,6 +28,7 @@ import {
   purchaseBlockReason,
 } from '../purchase-validation.js'
 import { applyPactActivation, pactBlockReason } from '../pacts.js'
+import { prerequisiteUnlockSec } from '../prerequisites.js'
 import type { PlayerState, UpgradeDefinition } from '../types.js'
 import type {
   ActivateAttackAction,
@@ -54,9 +56,12 @@ export type SimApplyResult =
 /**
  * The block reasons more game time can lift: `unaffordable` (income),
  * `locked-by-attack` (the enemy's embargo window closes, replayed from a match
- * log), and an attack or pact still preparing, open or cooling down.
+ * log), an attack or pact still preparing, open or cooling down, and
+ * `time-gated`: an upgrade whose prerequisites only wait on the game clock (an
+ * unmet upgrade prerequisite stays a permanent `prerequisite`).
  */
 type TransientBlockReason =
+  | 'time-gated'
   | 'unaffordable'
   | 'locked-by-attack'
   | 'already-preparing'
@@ -103,6 +108,11 @@ export function applySimAction(
       if (reason === null) {
         applyPurchase(state, action.upgradeId, mode)
         return { status: 'applied' }
+      }
+      // A time gate opens by waiting, like income; any other unmet prerequisite won't.
+      const prerequisites = upgradeMap.get(action.upgradeId)?.prerequisites
+      if (reason === 'prerequisite' && prerequisiteUnlockSec(prerequisites, state) !== null) {
+        return { status: 'transient', reason: 'time-gated' }
       }
       return classify(reason)
     }

@@ -65,6 +65,7 @@ export function toModeDefinition(tree: TreeFile, name = 'tree'): ModeDefinition 
     initialResources: tree.initialResources,
     initialMeta: tree.initialMeta,
     generators: tree.generators,
+    ...(tree.sellRefund ? { sellRefund: tree.sellRefund } : {}),
     attacks: tree.attacks,
     pacts: tree.pacts,
     goals: tree.goals,
