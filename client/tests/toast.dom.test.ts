@@ -275,6 +275,54 @@ describe('spawnToast (DOM)', () => {
     })
   })
 
+  describe('event log', () => {
+    function mountLog(layer: HTMLElement): HTMLElement {
+      const log = document.createElement('div')
+      log.className = 'toast-log'
+      layer.appendChild(log)
+      return log
+    }
+
+    function shownLines(log: HTMLElement): (string | null)[] {
+      return [...log.querySelectorAll('.toast-log-entry:not([hidden])')].map((e) => e.textContent)
+    }
+
+    it('keeps toasts above the log and logs each one only once it leaves, newest first', () => {
+      const layer = mountToastLayer()
+      const log = mountLog(layer)
+
+      spawnToast('lost', 'danger', { icon: '🗡️' })
+      spawnToast('fyi', 'info')
+      spawnToast('alert', 'warning', { sticky: true })
+      expect(layer.lastElementChild).toBe(log)
+      expect(shownLines(log)).toEqual([])
+
+      // The info toast leaves first, but the log keeps arrival order.
+      vi.advanceTimersByTime(5_000 + EXIT_MS)
+      expect(shownLines(log)).toEqual(['fyi', '🗡️ lost'])
+      expect(log.querySelector('.toast-log-entry')?.classList.contains('toast--info')).toBe(true)
+    })
+
+    it('never logs a sticky toast', () => {
+      const layer = mountToastLayer()
+      const log = mountLog(layer)
+
+      spawnToast('Raid lands in 4.0s', 'warning', { sticky: true }).dismiss()
+      vi.advanceTimersByTime(EXIT_MS)
+      expect(log.children).toHaveLength(0)
+    })
+
+    it('drops the oldest lines past its cap', () => {
+      const layer = mountToastLayer()
+      const log = mountLog(layer)
+
+      for (let i = 0; i < 35; i++) spawnToast(`e${i}`, 'info')
+      vi.advanceTimersByTime(3_000 + EXIT_MS)
+      expect(log.children).toHaveLength(30)
+      expect(log.firstElementChild?.textContent).toBe('e34')
+    })
+  })
+
   it('under reduced motion, still removes the toast after its fade', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('reduce') }))
     const layer = mountToastLayer()

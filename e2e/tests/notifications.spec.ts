@@ -31,8 +31,11 @@ test('NOTIF-01 wide-screen toasts sit beside the panels, pause on hover, and clo
   const screenBox = await viewer.page.locator('.playing-screen').boundingBox()
   expect(toastBox!.x).toBeGreaterThanOrEqual(panelBox!.x + panelBox!.width)
   expect(toastBox!.x + toastBox!.width).toBeLessThanOrEqual(1080)
-  // Level with the header row, not floating beside the panel.
-  expect(Math.abs(toastBox!.y - screenBox!.y)).toBeLessThanOrEqual(1)
+  // The Events rail starts level with the header row; the toast heads it, under its title.
+  const railBox = await viewer.page.locator('#toast-layer').boundingBox()
+  expect(railBox!.y).toBeLessThanOrEqual(screenBox!.y)
+  const titleBox = await viewer.page.locator('.toast-log-title').boundingBox()
+  expect(toastBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height)
   expect(
     await viewer.page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
@@ -43,4 +46,6 @@ test('NOTIF-01 wide-screen toasts sit beside the panels, pause on hover, and clo
 
   await toast.click()
   await expect(toast).toHaveCount(0)
+  // A dismissed toast leaves a line in the rail's log.
+  await expect(viewer.page.locator('.toast-log-entry')).toBeVisible()
 })
