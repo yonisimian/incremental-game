@@ -2,8 +2,8 @@ import type { LayerAccumulator, Modifier } from '../modifiers/types.js'
 import { accumulate, computePassiveRates, freshLayer, layerFactor } from '../modifiers/pipeline.js'
 import {
   ALL_GENERATORS_FIELD,
-  HIGHLIGHTED_FIELD,
   ALL_RESOURCES_FIELD,
+  HIGHLIGHTED_FIELD,
   INCOMING_CLICK_INCOME_FIELD,
 } from '../modifiers/types.js'
 import type {
@@ -1648,16 +1648,25 @@ interface CollectedModifiers {
 }
 
 /**
- * Expand an aggregate sentinel `field` into the concrete targets it stands for
+ * Expand a sentinel `field` into the concrete targets it stands for
  * ({@link ALL_RESOURCES_FIELD} → every resource, {@link ALL_GENERATORS_FIELD} →
- * every generator id), or `null` if `field` isn't a sentinel. The single source
- * of truth for what "all resources"/"all generators" means, shared by the
- * pipeline routing (which *applies* each target) and the dynamic-bonus report
- * (which *lists* them), so the two can never disagree.
+ * every generator id, {@link HIGHLIGHTED_FIELD} → wherever the highlight lands
+ * per {@link getHighlightTarget}, possibly nowhere), or `null` if `field` isn't
+ * a sentinel. The single source of truth for what each sentinel means, shared by
+ * the pipeline routing (which *applies* each target) and the dynamic-bonus
+ * report (which *lists* them), so the two can never disagree.
  */
-function expandAggregateField(field: string, mode: ModeDefinition): readonly string[] | null {
+function expandSentinelField(
+  field: string,
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): readonly string[] | null {
   if (field === ALL_RESOURCES_FIELD) return mode.resources
   if (field === ALL_GENERATORS_FIELD) return mode.generators.map((g) => g.id)
+  if (field === HIGHLIGHTED_FIELD) {
+    const target = getHighlightTarget(state, mode)
+    return target === null ? [] : [target]
+  }
   return null
 }
 
@@ -1681,15 +1690,8 @@ function collectRawModifiers(
   // one call per concrete target; generator-targeted ones accumulate into the
   // per-generator totals; everything else is pushed directly. Sentinels are
   // expanded here, so the pure pipeline never sees one.
-  // Where a highlight bonus (emitted on the `HIGHLIGHTED_FIELD` sentinel)
-  // lands: the highlighted resource, every click, or nowhere.
-  const highlightTarget = getHighlightTarget(state, mode)
   const routeModifier = (mod: Modifier): void => {
-    if (mod.field === HIGHLIGHTED_FIELD) {
-      if (highlightTarget !== null) routeModifier({ ...mod, field: highlightTarget })
-      return
-    }
-    const expanded = expandAggregateField(mod.field, mode)
+    const expanded = expandSentinelField(mod.field, state, mode)
     if (expanded) {
       for (const field of expanded) routeModifier({ ...mod, field })
       return
@@ -1709,11 +1711,7 @@ function collectRawModifiers(
   // owned, applied again per generator below); everything else is pushed to the
   // pipeline.
   const routeBaseModifier = (o: BaseModifierOutput, owned: number): void => {
-    if (o.field === HIGHLIGHTED_FIELD) {
-      if (highlightTarget !== null) routeBaseModifier({ ...o, field: highlightTarget }, owned)
-      return
-    }
-    const expanded = expandAggregateField(o.field, mode)
+    const expanded = expandSentinelField(o.field, state, mode)
     if (expanded) {
       for (const field of expanded) routeBaseModifier({ ...o, field }, owned)
       return
@@ -1761,11 +1759,9 @@ function collectRawModifiers(
   // `routeBaseModifier` would compound the owned count a second time; and an
   // effect that reads the battery would close an import cycle
   // (`effects/index` → seed → `highlight-battery` → `effects/index`).
-  if (highlightTarget !== null) {
-    const factor = batteryFactor(state, mode)
-    if (factor !== 1)
-      routeModifier({ stage: 'multiplicative', field: highlightTarget, value: factor })
-  }
+  const factor = batteryFactor(state, mode)
+  if (factor !== 1)
+    routeModifier({ stage: 'multiplicative', field: HIGHLIGHTED_FIELD, value: factor })
 
   return { modifiers, generatorModifiers }
 }
@@ -1997,14 +1993,9 @@ export function collectDynamicBonuses(
         // has no owned-count-compounded value to show for it. Keep dynamic
         // effects emitting raw `Modifier`s if their live worth should surface.
         if ('kind' in out || !('stage' in out)) continue
-        if (out.field === HIGHLIGHTED_FIELD) {
-          const target = getHighlightTarget(state, mode)
-          if (target !== null) modifiers.push({ ...out, field: target })
-          continue
-        }
-        // Fan out an aggregate sentinel to its concrete targets so the report
-        // matches the pipeline (and the panel can collapse "all resources").
-        const expanded = expandAggregateField(out.field, mode)
+        // Fan out a sentinel to its concrete targets so the report matches the
+        // pipeline (and the panel can collapse "all resources").
+        const expanded = expandSentinelField(out.field, state, mode)
         if (expanded) for (const field of expanded) modifiers.push({ ...out, field })
         else modifiers.push(out)
       }

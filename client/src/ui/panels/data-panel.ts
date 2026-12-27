@@ -955,10 +955,6 @@ function renderSkeleton(
             <span class="data-stat-label">Multiplier</span>
             <span class="data-stat-value" id="data-hl-mult">—</span>
           </div>
-          <div class="data-stat">
-            <span class="data-stat-label">Boosts</span>
-            <span class="data-stat-value" id="data-hl-target">—</span>
-          </div>
         </div>
         <div id="data-surge" hidden>
           <p class="data-subhead">🎇 Surging</p>
@@ -1109,7 +1105,6 @@ function updateNumbers(state: Readonly<GameState>): void {
         multEl.textContent = `×${formatMultiplier(mult)}`
       }
     }
-    setText('data-hl-target', target === null ? '—' : modifierTargetLabel(target, modeDef, flavor))
     updateSurges(state, modeDef)
     updateBattery(state, modeDef)
     for (const r of modeDef.resources) {

@@ -136,14 +136,13 @@ describe('data panel — highlight on clicks', () => {
 
   it('reports the highlight on production', () => {
     const el = render(withUpgrades(HIGHLIGHT))
-    expect(el.querySelector('#data-hl-target')!.textContent).toBe('🪵 production')
+    expect(el.querySelector('#data-hl-current')!.textContent).toBe('🪵 Wood')
     expect(el.querySelector('#data-click-income')!.textContent).toBe('1')
   })
 
   it('reports the highlight on every click, even while released', () => {
     const el = render(withUpgrades(HAND, 0, { meta: { highlight: null } }))
     expect(el.querySelector('#data-hl-current')!.textContent).toBe('👆 Every click')
-    expect(el.querySelector('#data-hl-target')!.textContent).toBe('per click')
     expect(el.querySelector('#data-hl-mult')!.textContent).toBe('×2')
     expect(el.querySelector('#data-click-income')!.textContent).toBe('2')
   })
