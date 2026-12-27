@@ -1,6 +1,6 @@
 # Alternative costs: an upgrade payable more than one way
 
-## Status: In progress · `feat/alternative-costs` · PR not opened yet
+## Status: In progress · `feat/alternative-costs` · [PR #245](https://github.com/yonisimian/incremental-game/pull/245)
 
 Grows from the board card _Or resource purchase_ (deleted in this branch).
 
