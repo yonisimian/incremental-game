@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
-import { readHighlight } from '../../highlight.js'
-import type { PlayerState } from '../../types.js'
+import { HIGHLIGHTED_FIELD } from '../../modifiers/types.js'
 import type { BaseModifierOutput, EffectDef } from '../types.js'
 
 /**
@@ -24,20 +23,15 @@ export type HighlightMultiplierParams = z.infer<typeof schema>
  * The effect does not gate itself: as a per-upgrade effect it runs only when its
  * host upgrade is owned; as a mode-level effect it always runs.
  *
- * Inactive (returns `null`) while nothing is highlighted — the bonus has no
- * resource to land on, and defaulting to one would hand out a multiplier the
- * player never selected.
+ * Targets {@link HIGHLIGHTED_FIELD} rather than a resource: whether the bonus
+ * lands on the highlighted resource's production, on every click
+ * (`highlightOnClicks`), or nowhere (released) is resolved by `collectModifiers`.
  */
-function apply(
-  p: HighlightMultiplierParams,
-  state: Readonly<PlayerState>,
-): BaseModifierOutput | null {
-  const highlight = readHighlight(state)
-  if (highlight === null) return null
+function apply(p: HighlightMultiplierParams): BaseModifierOutput {
   return {
     kind: 'baseModifier',
     stage: 'multiplicative',
-    field: highlight,
+    field: HIGHLIGHTED_FIELD,
     value: p.multiplier,
   }
 }

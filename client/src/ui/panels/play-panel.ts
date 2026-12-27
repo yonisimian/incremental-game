@@ -17,6 +17,7 @@ import {
   isClickUnlocked,
   isHighlightActive,
   isHighlightBatteryActive,
+  isHighlightOnClicks,
   readGameSec,
   readHighlight,
 } from '@game/shared'
@@ -34,6 +35,7 @@ import { syncAutoClickVfx } from './auto-click-vfx.js'
 const CLICK_SLOT_ID = 'play-click-slot'
 const HIGHLIGHT_SLOT_ID = 'play-highlight-slot'
 const HIGHLIGHT_ROW_ID = 'highlight-row'
+const HIGHLIGHT_NOTE_ID = 'highlight-on-clicks'
 const OFF_SEGMENT_ID = 'highlight-seg-off'
 const SURGE_ID = 'highlight-surge'
 const SELL_SURGE_SLOT_ID = 'play-sell-surge-slot'
@@ -68,11 +70,15 @@ function renderClickButtons(state: Readonly<GameState>): string {
 /**
  * The highlight row's static markup, or '' while the highlight is locked: one
  * segment per resource, then the release segment. {@link syncHighlightRow}
- * paints which one is held, the multiplier and the lantern.
+ * paints which one is held, the multiplier and the lantern. While the highlight
+ * boosts every click there is nothing to pick, so a note takes the switch's place.
  */
 function renderHighlightRow(state: Readonly<GameState>): string {
   const modeDef = getModeDefinition(state.mode!)
   if (!isHighlightActive(state.player, modeDef)) return ''
+  if (isHighlightOnClicks(state.player, modeDef)) {
+    return `<h3 class="play-slot-title">Highlight</h3><p class="highlight-note" id="${HIGHLIGHT_NOTE_ID}">👆 Boosts every click <span class="highlight-mult"></span></p><p class="highlight-surge" id="${SURGE_ID}" hidden></p>`
+  }
   const flavor = getModeFlavor(modeDef)
   const segments = modeDef.resources
     .map(
@@ -101,21 +107,34 @@ function renderHighlightRow(state: Readonly<GameState>): string {
 }
 
 /**
- * Paint the row in place. The held segment shows the multiplier the data panel
- * shows: the highlight's factor with the lantern's share, scaled by incoming
- * highlight debuffs. Once the lantern is unlocked, releasing is what charges
- * it, so the release segment becomes 🪔 Charge and the meter appears.
+ * Paint the row in place. The held segment (or the note, while the highlight
+ * boosts every click) shows the multiplier the data panel shows: the highlight's
+ * factor with the lantern's share, scaled by incoming highlight debuffs. Once the
+ * lantern is unlocked, releasing is what charges it, so the release segment
+ * becomes 🪔 Charge and the meter appears.
  */
 function syncHighlightRow(
   root: ParentNode,
   state: Readonly<GameState>,
   modeDef: ModeDefinition,
 ): void {
+  const factor = getHighlightMultiplier(state.player, modeDef)
+  const multiplier = debuffedHighlightFactor(factor, state.debuffs)
+  const paint = (el: HTMLElement): void => {
+    el.textContent = `×${formatMultiplier(multiplier)}`
+    el.classList.toggle('debuffed', multiplier < factor)
+  }
+
+  const note = root.querySelector<HTMLElement>(`#${HIGHLIGHT_NOTE_ID} .highlight-mult`)
+  if (note) {
+    paint(note)
+    syncSurge(root, state, modeDef, false)
+    return
+  }
+
   const row = root.querySelector<HTMLElement>(`#${HIGHLIGHT_ROW_ID}`)
   if (!row) return
   const current = readHighlight(state.player)
-  const factor = getHighlightMultiplier(state.player, modeDef)
-  const multiplier = debuffedHighlightFactor(factor, state.debuffs)
 
   for (const key of modeDef.resources) {
     const segment = row.querySelector(`#${segmentId(key)}`)
@@ -124,10 +143,7 @@ function syncHighlightRow(
     const held = key === current
     segment.setAttribute('aria-pressed', String(held))
     mult.hidden = !held
-    if (held) {
-      mult.textContent = `×${formatMultiplier(multiplier)}`
-      mult.classList.toggle('debuffed', multiplier < factor)
-    }
+    if (held) paint(mult)
   }
 
   const lantern = isHighlightBatteryActive(state.player, modeDef)
@@ -158,12 +174,12 @@ function syncHighlightRow(
  * only when the set of windows changes, so the painter's text is not reset.
  */
 function syncSurge(
-  row: HTMLElement,
+  root: ParentNode,
   state: Readonly<GameState>,
   modeDef: ModeDefinition,
   released: boolean,
 ): void {
-  const line = row.querySelector<HTMLElement>(`#${SURGE_ID}`)
+  const line = root.querySelector<HTMLElement>(`#${SURGE_ID}`)
   if (!line) return
   const surges = activeHighlightSurges(state.player, modeDef)
   line.hidden = surges.length === 0
@@ -307,7 +323,11 @@ export const playPanel: Panel = {
     }
 
     // Highlight row: present only while highlighting is unlocked; the meter
-    // inside it follows the battery's own gate.
+    // inside it follows the battery's own gate. Guiding Hand swaps the switch
+    // for the note, and back if the server refuses the predicted purchase.
+    const hasNote = highlightSlot.querySelector(`#${HIGHLIGHT_NOTE_ID}`) !== null
+    if (highlightSlot.firstElementChild && hasNote !== isHighlightOnClicks(state.player, modeDef))
+      highlightSlot.innerHTML = ''
     if (
       syncSlot(highlightSlot, isHighlightActive(state.player, modeDef), () =>
         renderHighlightRow(state),

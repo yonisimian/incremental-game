@@ -3,7 +3,12 @@ import { z } from 'zod'
 import type { EffectDef, SystemUnlockOutput } from '../types.js'
 
 /** The systems an upgrade can unlock via a `systemUnlock` effect. */
-export const UNLOCKABLE_SYSTEMS = ['click', 'highlight', 'highlightBattery'] as const
+export const UNLOCKABLE_SYSTEMS = [
+  'click',
+  'highlight',
+  'highlightBattery',
+  'highlightOnClicks',
+] as const
 export type UnlockableSystem = (typeof UNLOCKABLE_SYSTEMS)[number]
 
 /**
@@ -15,9 +20,9 @@ export type UnlockableSystem = (typeof UNLOCKABLE_SYSTEMS)[number]
  *
  * The two *input* systems (`click` / `highlight`) default to available when no
  * upgrade gates them — a mode that never mentions them still lets you play. The
- * `highlightBattery` is the opposite: an added mechanic, hidden unless an upgrade
- * grants it. See `isClickUnlocked` / `isHighlightActive` /
- * `isHighlightBatteryActive`, which own that distinction.
+ * `highlightBattery` and `highlightOnClicks` are the opposite: added mechanics,
+ * off unless an upgrade grants them. See `isClickUnlocked` / `isHighlightActive` /
+ * `isHighlightBatteryActive` / `isHighlightOnClicks`, which own that distinction.
  */
 const schema = z.strictObject({
   system: z.enum(UNLOCKABLE_SYSTEMS),

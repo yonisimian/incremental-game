@@ -3,6 +3,7 @@ import { accumulate, computePassiveRates, freshLayer, layerFactor } from '../mod
 import {
   ALL_GENERATORS_FIELD,
   ALL_RESOURCES_FIELD,
+  HIGHLIGHTED_FIELD,
   INCOMING_CLICK_INCOME_FIELD,
 } from '../modifiers/types.js'
 import type {
@@ -73,6 +74,7 @@ import {
   enemyDataGate,
   isGranted,
   isHighlightActive,
+  isHighlightOnClicks,
   pactGate,
   panelGate,
 } from '../unlock-gates.js'
@@ -1494,8 +1496,9 @@ export function isUnlimited(upgrade: UpgradeDefinition): boolean {
 /**
  * Apply a highlight selection to `state`, returning whether it was accepted.
  *
- * The one validator for the mechanic: the highlight must be unlocked, and the
- * selection must be either a resource this mode declares or `null` (release).
+ * The one validator for the mechanic: the highlight must be unlocked and not on
+ * clicks (there is nothing to pick then), and the selection must be either a
+ * resource this mode declares or `null` (release).
  * Every writer goes through here — the server's player and bot paths, the
  * client's prediction and its reconciliation replay, and the simulator — so a
  * selection can't be legal on one and silently dropped on another.
@@ -1505,7 +1508,7 @@ export function applyHighlightSelection(
   mode: ModeDefinition,
   highlight: string | null,
 ): boolean {
-  if (!isHighlightActive(state, mode)) return false
+  if (!isHighlightActive(state, mode) || isHighlightOnClicks(state, mode)) return false
   if (highlight !== null && !mode.resources.includes(highlight)) return false
   state.meta.highlight = highlight
   return true
@@ -1518,15 +1521,14 @@ export function applyHighlightSelection(
  * highlight battery's current factor, times every open `highlightSurge` window
  * (a raw modifier, so applied verbatim).
  *
- * Returns `1` when nothing boosts the highlight, and also while nothing is
- * highlighted, since the effects go inactive with no resource to land on.
- * Otherwise independent of *which* resource is highlighted (the factor only
- * moves between resources).
+ * Returns `1` when nothing boosts the highlight, and also while the bonus has
+ * nowhere to land (nothing highlighted and not on clicks). Otherwise independent
+ * of *which* resource is highlighted (the factor only moves between resources).
  */
 export function getHighlightMultiplier(state: Readonly<PlayerState>, mode: ModeDefinition): number {
-  // Released → no bonus lands anywhere, so report neutral rather than the
-  // battery factor alone (which has no resource to multiply).
-  if (readHighlight(state) === null) return 1
+  // No target → no bonus lands anywhere, so report neutral rather than the
+  // battery factor alone.
+  if (getHighlightTarget(state, mode) === null) return 1
   let mult = batteryFactor(state, mode)
   forEachHeldEffectOutput(state, mode, 'highlightMultiplier', (out, owned) => {
     if ('kind' in out && out.kind === 'baseModifier' && out.stage === 'multiplicative') {
@@ -1537,6 +1539,23 @@ export function getHighlightMultiplier(state: Readonly<PlayerState>, mode: ModeD
     if (!('kind' in out) && out.stage === 'multiplicative') mult *= out.value
   })
   return mult
+}
+
+/**
+ * The pipeline field the highlight bonus lands on for this player right now:
+ * every click (`clickIncome`) while a `highlightOnClicks` grant is in force,
+ * else the highlighted resource's production (its resource id), or `null` while
+ * nothing is highlighted.
+ *
+ * The one place that decides it, so every highlight bonus follows it: the
+ * `highlightMultiplier` effects and the lantern (`collectModifiers`), and the
+ * incoming highlight debuffs and pact boosts (`resolveEnemyDebuffs`).
+ */
+export function getHighlightTarget(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): string | null {
+  return isHighlightOnClicks(state, mode) ? 'clickIncome' : readHighlight(state)
 }
 
 /**
@@ -1629,16 +1648,25 @@ interface CollectedModifiers {
 }
 
 /**
- * Expand an aggregate sentinel `field` into the concrete targets it stands for
+ * Expand a sentinel `field` into the concrete targets it stands for
  * ({@link ALL_RESOURCES_FIELD} → every resource, {@link ALL_GENERATORS_FIELD} →
- * every generator id), or `null` if `field` isn't a sentinel. The single source
- * of truth for what "all resources"/"all generators" means, shared by the
- * pipeline routing (which *applies* each target) and the dynamic-bonus report
- * (which *lists* them), so the two can never disagree.
+ * every generator id, {@link HIGHLIGHTED_FIELD} → wherever the highlight lands
+ * per {@link getHighlightTarget}, possibly nowhere), or `null` if `field` isn't
+ * a sentinel. The single source of truth for what each sentinel means, shared by
+ * the pipeline routing (which *applies* each target) and the dynamic-bonus
+ * report (which *lists* them), so the two can never disagree.
  */
-function expandAggregateField(field: string, mode: ModeDefinition): readonly string[] | null {
+function expandSentinelField(
+  field: string,
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): readonly string[] | null {
   if (field === ALL_RESOURCES_FIELD) return mode.resources
   if (field === ALL_GENERATORS_FIELD) return mode.generators.map((g) => g.id)
+  if (field === HIGHLIGHTED_FIELD) {
+    const target = getHighlightTarget(state, mode)
+    return target === null ? [] : [target]
+  }
   return null
 }
 
@@ -1663,7 +1691,7 @@ function collectRawModifiers(
   // per-generator totals; everything else is pushed directly. Sentinels are
   // expanded here, so the pure pipeline never sees one.
   const routeModifier = (mod: Modifier): void => {
-    const expanded = expandAggregateField(mod.field, mode)
+    const expanded = expandSentinelField(mod.field, state, mode)
     if (expanded) {
       for (const field of expanded) routeModifier({ ...mod, field })
       return
@@ -1683,7 +1711,7 @@ function collectRawModifiers(
   // owned, applied again per generator below); everything else is pushed to the
   // pipeline.
   const routeBaseModifier = (o: BaseModifierOutput, owned: number): void => {
-    const expanded = expandAggregateField(o.field, mode)
+    const expanded = expandSentinelField(o.field, state, mode)
     if (expanded) {
       for (const field of expanded) routeBaseModifier({ ...o, field }, owned)
       return
@@ -1724,18 +1752,16 @@ function collectRawModifiers(
     for (const ref of refs) routeEffect(applyEffect(ref, state, mode), owned)
   })
 
-  // The highlight battery multiplies the highlighted resource on top of whatever
-  // `highlightMultiplier` effects already gave it. Applied here rather than as a
-  // registered effect for two reasons: its parameters are *already* folded across
-  // every owning upgrade by `collectBatteryParams`, so routing it through
+  // The highlight battery multiplies whatever the highlight boosts on top of
+  // what `highlightMultiplier` effects already gave it. Applied here rather than
+  // as a registered effect for two reasons: its parameters are *already* folded
+  // across every owning upgrade by `collectBatteryParams`, so routing it through
   // `routeBaseModifier` would compound the owned count a second time; and an
   // effect that reads the battery would close an import cycle
   // (`effects/index` → seed → `highlight-battery` → `effects/index`).
-  const highlight = readHighlight(state)
-  if (highlight !== null) {
-    const factor = batteryFactor(state, mode)
-    if (factor !== 1) routeModifier({ stage: 'multiplicative', field: highlight, value: factor })
-  }
+  const factor = batteryFactor(state, mode)
+  if (factor !== 1)
+    routeModifier({ stage: 'multiplicative', field: HIGHLIGHTED_FIELD, value: factor })
 
   return { modifiers, generatorModifiers }
 }
@@ -1967,9 +1993,9 @@ export function collectDynamicBonuses(
         // has no owned-count-compounded value to show for it. Keep dynamic
         // effects emitting raw `Modifier`s if their live worth should surface.
         if ('kind' in out || !('stage' in out)) continue
-        // Fan out an aggregate sentinel to its concrete targets so the report
-        // matches the pipeline (and the panel can collapse "all resources").
-        const expanded = expandAggregateField(out.field, mode)
+        // Fan out a sentinel to its concrete targets so the report matches the
+        // pipeline (and the panel can collapse "all resources").
+        const expanded = expandSentinelField(out.field, state, mode)
         if (expanded) for (const field of expanded) modifiers.push({ ...out, field })
         else modifiers.push(out)
       }
@@ -2229,8 +2255,10 @@ export function collectEnemyRefundFactor(
  * *highlight bonus* (see {@link debuffedHighlightFactor}), which the pipeline
  * can't express directly — so they are folded into a single multiplicative
  * modifier on whichever resource `victim` is holding: the ratio F' / F between
- * the debuffed and live composite factor. One modifier, not one per entry, so
- * the bonus is scaled once rather than re-dividing the ratio against F.
+ * the debuffed and live composite factor — or on every click, when the
+ * highlight boosts clicks ({@link getHighlightTarget}), so a debuff always bites
+ * where the bonus is. One modifier, not one per entry, so the bonus is scaled
+ * once rather than re-dividing the ratio against F.
  *
  * Unlike a plain rate debuff this reads the victim's live composite F, so it
  * must run against the state each side actually holds — which is why the wire
@@ -2245,7 +2273,7 @@ export function resolveEnemyDebuffs(
   victim: Readonly<PlayerState>,
   mode: ModeDefinition,
 ): Modifier[] {
-  const highlight = readHighlight(victim)
+  const target = getHighlightTarget(victim, mode)
   const resolved: Modifier[] = []
   let hasHighlightDebuff = false
   for (const debuff of debuffs) {
@@ -2254,11 +2282,11 @@ export function resolveEnemyDebuffs(
       resolved.push({ ...debuff, field: INCOMING_CLICK_INCOME_FIELD })
     else resolved.push(debuff)
   }
-  if (hasHighlightDebuff && highlight !== null) {
+  if (hasHighlightDebuff && target !== null) {
     const factor = getHighlightMultiplier(victim, mode)
     const debuffed = debuffedHighlightFactor(factor, debuffs)
     if (debuffed !== factor)
-      resolved.push({ stage: 'multiplicative', field: highlight, value: debuffed / factor })
+      resolved.push({ stage: 'multiplicative', field: target, value: debuffed / factor })
   }
   return resolved
 }

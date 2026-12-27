@@ -130,6 +130,32 @@ describe('data panel — per-click income display', () => {
   })
 })
 
+describe('data panel — highlight on clicks', () => {
+  const HIGHLIGHT = { 'sh-unlock': 1 }
+  const HAND = { 'sh-unlock': 1, 'sh-clicks': 1 }
+
+  it('reports the highlight on production', () => {
+    const el = render(withUpgrades(HIGHLIGHT))
+    expect(el.querySelector('#data-hl-current')!.textContent).toBe('🪵 Wood')
+    expect(el.querySelector('#data-click-income')!.textContent).toBe('1')
+  })
+
+  it('reports the highlight on every click, even while released', () => {
+    const el = render(withUpgrades(HAND, 0, { meta: { highlight: null } }))
+    expect(el.querySelector('#data-hl-current')!.textContent).toBe('👆 Every click')
+    expect(el.querySelector('#data-hl-mult')!.textContent).toBe('×2')
+    expect(el.querySelector('#data-click-income')!.textContent).toBe('2')
+  })
+
+  it('shows an incoming highlight debuff on the per-click figure', () => {
+    const state = withUpgrades(HAND)
+    state.debuffs = [{ stage: 'multiplicative', field: 'highlightFactor', value: 0.5 }]
+    const el = render(state).querySelector('#data-click-income')!
+    expect(el.querySelector('.data-value-debuffed')?.textContent).toBe('1.5')
+    expect(el.querySelector('.data-value-base')?.textContent).toBe('(2)')
+  })
+})
+
 describe('data panel — highlight surge', () => {
   /** The highlight unlocked and a Flare bought at game second 10. */
   const flare = (gameSec: number): GameState =>

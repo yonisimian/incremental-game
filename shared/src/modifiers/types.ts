@@ -48,6 +48,16 @@ export const ALL_GENERATORS_FIELD = 'allGenerators'
  */
 export const INCOMING_CLICK_INCOME_FIELD = 'clickIncome:incoming'
 
+/**
+ * Sentinel `field` for **whatever the highlight boosts right now**: the
+ * highlighted resource's production, or — once the player holds a
+ * `highlightOnClicks` grant — every click. Never authored: the
+ * `highlightMultiplier` effect emits it, and `collectModifiers` resolves it
+ * against the player's state (`getHighlightTarget`), so the pure pipeline never
+ * sees it.
+ */
+export const HIGHLIGHTED_FIELD = 'highlighted'
+
 /** A single declarative modifier — pure data, serializable. */
 export interface Modifier {
   readonly stage: ModifierStage
@@ -67,6 +77,8 @@ export interface Modifier {
    *    at once; expanded to one per-resource modifier by `collectModifiers`.
    *  - {@link ALL_GENERATORS_FIELD} — every declared generator's output at once;
    *    expanded across the per-generator accumulators by `collectModifiers`.
+   *  - {@link HIGHLIGHTED_FIELD} — whatever the highlight boosts; resolved by
+   *    `collectModifiers`.
    */
   readonly field: string
   /**

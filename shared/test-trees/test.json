@@ -735,6 +735,12 @@
           "description": "×1.1 highlight bonus per level."
         },
         {
+          "id": "sh-clicks",
+          "name": "👆 Guiding Hand",
+          "icon": "👆",
+          "description": "The highlight stops boosting production: its whole bonus goes to every click instead, whatever you click. Exclusive with Lantern."
+        },
+        {
           "id": "sh-flare",
           "name": "🎇 Flare",
           "icon": "🎇",
@@ -744,7 +750,7 @@
           "id": "shb-unlock",
           "name": "🪔 Lantern",
           "icon": "🪔",
-          "description": "Unlock the lantern: it refills while nothing is highlighted and burns while a resource is. Highlight income is ×1.5 while it holds oil."
+          "description": "Unlock the lantern: it refills while nothing is highlighted and burns while a resource is. Highlight income is ×1.5 while it holds oil. Exclusive with Guiding Hand."
         },
         {
           "id": "shb-bp",
@@ -2023,7 +2029,7 @@
                 }
               ],
               "offset": {
-                "x": -96,
+                "x": -192,
                 "y": 96
               }
             },
@@ -2035,6 +2041,7 @@
                 }
               },
               "purchaseLimit": 1,
+              "choiceGroup": "highlight-choice",
               "prerequisites": {
                 "type": "upgrade",
                 "id": "sh-unlock"
@@ -2217,6 +2224,30 @@
                   ]
                 }
               ]
+            },
+            {
+              "id": "sh-clicks",
+              "cost": {
+                "r0": {
+                  "baseCost": 100
+                }
+              },
+              "purchaseLimit": 1,
+              "choiceGroup": "highlight-choice",
+              "prerequisites": {
+                "type": "upgrade",
+                "id": "sh-unlock"
+              },
+              "effects": [
+                {
+                  "type": "systemUnlock",
+                  "system": "highlightOnClicks"
+                }
+              ],
+              "offset": {
+                "x": -96,
+                "y": 96
+              }
             }
           ]
         }

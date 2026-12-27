@@ -140,7 +140,7 @@ describe('idler tree conversion (golden)', () => {
     expect(positionById.get('sc-unlock')).toEqual({ x: 888, y: 912 })
     // sc-af-cp is a layout child of sc-unlock (offset 0,96) → absolute (888, 1008).
     expect(positionById.get('sc-af-cp')).toEqual({ x: 888, y: 1008 })
-    expect(positionById.get('sh-unlock')).toEqual({ x: 1440, y: 912 })
+    expect(positionById.get('sh-unlock')).toEqual({ x: 1488, y: 912 })
   })
 
   it('keeps every category on its own island, a gutter apart', () => {

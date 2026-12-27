@@ -56,8 +56,10 @@ import {
   computeRateBreakdown,
   debuffedHighlightFactor,
   getHighlightMultiplier,
+  getHighlightTarget,
   incomingRefundFactor,
   isHighlightBatteryActive,
+  isHighlightOnClicks,
   readBatteryCharge,
   readHighlight,
   ATTACKS_SUFFERED_META_KEY,
@@ -1076,20 +1078,24 @@ function updateNumbers(state: Readonly<GameState>): void {
   if (modeDef.highlightEnabled) {
     const flavor = getModeFlavor(modeDef)
     const current = readHighlight(state.player)
+    // Where the bonus lands: the held resource's production, every click, or nowhere.
+    const target = getHighlightTarget(state.player, modeDef)
     setText(
       'data-hl-current',
-      current === null
-        ? 'Released'
-        : `${getResourceIcon(flavor, current)} ${getResourceName(flavor, current)}`,
+      isHighlightOnClicks(state.player, modeDef)
+        ? '👆 Every click'
+        : current === null
+          ? 'Released'
+          : `${getResourceIcon(flavor, current)} ${getResourceName(flavor, current)}`,
     )
-    // The multiplier reads *debuffed* while a resource is held: incoming
-    // highlight debuffs scale its bonus (see `debuffedHighlightFactor`), so it
-    // matches the production it buys. When a debuff drags it below its
-    // un-debuffed worth, show the debuffed value in red with the base alongside
-    // in parentheses — the same before/after the clicking section uses. Released,
-    // the factor lands nowhere and `getHighlightMultiplier` reports a neutral ×1.
+    // The multiplier reads *debuffed* while the bonus lands somewhere: incoming
+    // highlight debuffs scale it (see `debuffedHighlightFactor`), so it matches
+    // what it buys. When a debuff drags it below its un-debuffed worth, show the
+    // debuffed value in red with the base alongside in parentheses — the same
+    // before/after the clicking section uses. With no target, the factor lands
+    // nowhere and `getHighlightMultiplier` reports a neutral ×1.
     const factor = getHighlightMultiplier(state.player, modeDef)
-    const held = current !== null
+    const held = target !== null
     const mult = held ? debuffedHighlightFactor(factor, state.debuffs) : factor
     const multEl = document.getElementById('data-hl-mult')
     if (multEl) {

@@ -212,6 +212,41 @@ describe('highlight row', () => {
   })
 })
 
+describe('highlight on clicks (👆 Guiding Hand)', () => {
+  const HAND = 'sh-clicks'
+  const note = (): HTMLElement | null => container.querySelector('#highlight-on-clicks')
+
+  it('replaces the switch with a note naming the click boost', () => {
+    render(makeState([CLICK, HIGHLIGHT, HAND], null))
+    expect(container.querySelector('#highlight-row')).toBeNull()
+    expect(note()!.textContent).toBe('👆 Boosts every click ×2')
+  })
+
+  it('swaps the switch for the note when bought mid-round', () => {
+    render(makeState([CLICK, HIGHLIGHT], 'r0'))
+    expect(note()).toBeNull()
+    update(makeState([CLICK, HIGHLIGHT, HAND], 'r0'))
+    expect(container.querySelector('#highlight-row')).toBeNull()
+    expect(note()).not.toBeNull()
+  })
+
+  it('brings the switch back when the server refuses the predicted purchase', () => {
+    render(makeState([CLICK, HIGHLIGHT], 'r0'))
+    update(makeState([CLICK, HIGHLIGHT, HAND], 'r0'))
+    update(makeState([CLICK, HIGHLIGHT], 'r0'))
+    expect(note()).toBeNull()
+    expect(pressed()).toEqual(['r0'])
+  })
+
+  it('marks a multiplier an incoming highlight debuff holds down', () => {
+    const debuff: Modifier = { stage: 'multiplicative', field: 'highlightFactor', value: 0.5 }
+    render(makeState([CLICK, HIGHLIGHT, HAND], 'r0', [debuff]))
+    const mult = note()!.querySelector('.highlight-mult')!
+    expect(mult.textContent).toBe('×1.5')
+    expect(mult.classList.contains('debuffed')).toBe(true)
+  })
+})
+
 describe('highlight surge', () => {
   afterEach(() => {
     vi.restoreAllMocks()
@@ -272,6 +307,15 @@ describe('highlight surge', () => {
     expect(line().hidden).toBe(false)
     expect(line().classList.contains('idle')).toBe(true)
     expect(line().title).toMatch(/timer keeps running/u)
+  })
+
+  it('shows under the 👆 Guiding Hand note, never dimmed', () => {
+    const state = flareState(25, null)
+    state.player.upgrades['sh-clicks'] = 1
+    render(state)
+    expect(line().hidden).toBe(false)
+    expect(line().classList.contains('idle')).toBe(false)
+    expect(container.querySelector('#highlight-on-clicks .highlight-mult')!.textContent).toBe('×20')
   })
 
   it('goes back once the window closes', () => {
