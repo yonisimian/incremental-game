@@ -1,8 +1,8 @@
 # Click button
 
-## Status: WIP · `feat/click-button` · [#219](https://github.com/yonisimian/incremental-game/pull/219)
+## Status: Done · 2026-12-28 · `feat/click-button` · [#219](https://github.com/yonisimian/incremental-game/pull/219)
 
-Split out of [Highlight UI](../done/65-highlight-ui.md), which keeps the two click cards. This plan adds a second click layout, one click button, as a player setting. The cards stay the default.
+Split out of [Highlight UI](65-highlight-ui.md), which keeps the two click cards. This plan adds a second click layout, one click button, as a player setting. The cards stay the default.
 
 ## The idea
 
