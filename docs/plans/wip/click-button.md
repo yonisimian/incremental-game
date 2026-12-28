@@ -2,24 +2,23 @@
 
 ## Status: WIP · `feat/click-button` · [#219](https://github.com/yonisimian/incremental-game/pull/219)
 
-Split out of [Highlight UI](../done/65-highlight-ui.md), which keeps the two click cards. This plan adds a second click layout, one click button built like the highlight row under it, as a player setting. The cards stay the default.
+Split out of [Highlight UI](../done/65-highlight-ui.md), which keeps the two click cards. This plan adds a second click layout, one click button, as a player setting. The cards stay the default.
 
 ## The idea
 
-The two click cards become one row, built like the highlight row under it:
+The two click cards become one row, as wide as the highlight row under it:
 
 ```text
- ╭────╮ ┌──────────────────────────┐
- │ 🪵 │ │            🪵            │  ← resource buttons (chosen one lit), click button
- │ 🍺 │ │           Wood           │
- ╰────╯ └──────────────────────────┘
- ╭────╮
- │ 🪵 │  ×2  ▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱  🪔     ← highlight row
- ╰────╯
+╭────╮┌──────────────────────────────────┐
+│ 🪵 ││                🪵                │  ← resource buttons (chosen one lit), click button
+│ 🍺 ││               Wood               │
+╰────╯└──────────────────────────────────┘
+(  🪵 Wood ×2  |  🍺 Ale  |  Off  )         ← highlight switch
+ ▰▰▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  🪔         ← lantern meter
 ```
 
 - **The click button** fills the row and clicks the chosen resource, showing its icon and name. It keeps the click cards' raised look, the `Space` hint and the click effects.
-- **The resource buttons** are a small stack on its left, one per resource, as wide as the highlight button so the two rows line up. The chosen one is lit and the others dimmed. Choosing is the same client-only click target that Z already cycles, so the mouse and the key agree; the stack carries the `Z` hint.
+- **The resource buttons** are a narrow stack on its left, one per resource. The chosen one is lit and the others dimmed. Choosing is the same client-only click target that Z already cycles, so the mouse and the key agree; the stack carries the `Z` hint.
 - With a single resource there is nothing to choose, so the stack is left out.
 
 ## The setting
@@ -38,4 +37,4 @@ A **Click Buttons** section in Settings (the lobby modal and the in-match Settin
 
 - Unit: `setClickTarget` chooses directly and ignores an unknown resource or a locked click.
 - DOM: cards by default; in the button layout the resource buttons sit left of the click button, the button shows the chosen resource and follows a new one in place, the button clicks and the resource buttons choose; a mid-match change swaps the layout. The settings modal selects Cards by default and stores the chosen layout.
-- e2e: ACT-10 plays the button layout (seeded through `localStorage`): click, Z, Space, then choose Wood with its resource button and click again. The other suites keep the default cards.
+- e2e (Chromium only): ACT-10 plays the button layout (seeded through `localStorage`): click, Z, Space, then choose Wood with its resource button and click again. The other suites keep the default cards.

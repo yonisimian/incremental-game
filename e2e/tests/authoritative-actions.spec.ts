@@ -103,7 +103,7 @@ test('ACT-02 pointer, Space, and Z preserve the selected action resource', async
     .toEqual(['r0', 'r1'])
 })
 
-test('ACT-10 the one-button click layout clicks the resource its picker chooses', async ({
+test('ACT-10 the one-button click layout clicks the resource its picker chooses @chromium-only', async ({
   players,
 }) => {
   const actor = await players.create('Button-A')

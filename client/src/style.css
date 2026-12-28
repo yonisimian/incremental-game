@@ -1205,12 +1205,9 @@ kbd {
   align-items: stretch;
   gap: 0.75rem;
   width: 100%;
-  /* Same breathing room as the cards, so the resource buttons line up over
-     the highlight button. */
-  padding-inline: 1.5rem;
 }
 
-/* As wide as the highlight button below it; the buttons share its height. */
+/* The resource buttons share the click button's height. */
 .click-picker {
   position: relative;
   flex: none;

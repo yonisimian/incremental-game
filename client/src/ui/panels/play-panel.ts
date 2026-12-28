@@ -92,7 +92,7 @@ function renderClickRow(modeDef: ModeDefinition): string {
     .map((key) => {
       const name = getResourceName(flavor, key)
       const selected = key === target
-      return `<button type="button" class="click-pick${selected ? ' selected' : ''}" id="click-pick-${key}" aria-pressed="${selected}" aria-label="${escapeAttr(name)}" title="${escapeAttr(`Click for ${name}`)}">${getResourceIcon(flavor, key)}</button>`
+      return `<button type="button" class="click-pick${selected ? ' selected' : ''}" id="click-pick-${key}" aria-pressed="${selected}" aria-label="${escapeAttr(name)}" title="${escapeAttr(`Choose ${name}`)}">${getResourceIcon(flavor, key)}</button>`
     })
     .join('')
   const picker =
