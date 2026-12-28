@@ -1374,8 +1374,6 @@ kbd {
   grid-template-rows: repeat(2, 1fr);
   gap: 0.35rem;
   width: 100%;
-  max-width: min(320px, 100%);
-  justify-self: center;
   align-self: end;
   grid-row: 3;
   padding-bottom: env(safe-area-inset-bottom, 0.25rem);
