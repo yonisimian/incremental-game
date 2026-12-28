@@ -31,9 +31,9 @@ test('NOTIF-01 wide-screen toasts sit beside the panels, pause on hover, and clo
   const screenBox = await viewer.page.locator('.playing-screen').boundingBox()
   expect(toastBox!.x).toBeGreaterThanOrEqual(panelBox!.x + panelBox!.width)
   expect(toastBox!.x + toastBox!.width).toBeLessThanOrEqual(1120)
-  // The Events rail starts level with the header row; the toast heads it, under its title.
+  // The Events rail is level with the play column's frame (0.75rem above the header); the toast heads it, under its title.
   const railBox = await viewer.page.locator('#toast-layer').boundingBox()
-  expect(railBox!.y).toBeLessThanOrEqual(screenBox!.y)
+  expect(Math.abs(screenBox!.y - 12 - railBox!.y)).toBeLessThanOrEqual(1)
   const titleBox = await viewer.page.locator('.toast-log-title').boundingBox()
   expect(toastBox!.y).toBeGreaterThanOrEqual(titleBox!.y + titleBox!.height)
   expect(

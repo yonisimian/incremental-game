@@ -1457,7 +1457,7 @@ kbd {
 .panel-container {
   flex: 1;
   min-height: 0;
-  /* Reaches past the column, so the clip spares the edge click cards' pulse. */
+  /* Reaches past the column, so the clip spares most of the edge click cards' pulse. */
   margin-inline: -0.75rem;
   padding: 0.75rem;
   overflow-y: auto;
