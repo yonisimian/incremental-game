@@ -21,6 +21,19 @@ import {
   isClickUnlocked,
 } from '@game/shared'
 
+/** The play screen's shortcut list (its wide-screen Keys rail). Keep in step with the handler below. */
+export const HOTKEY_HELP: readonly { keys: readonly string[]; does: string; botOnly?: true }[] = [
+  { keys: ['Space'], does: 'Click' },
+  { keys: ['Z'], does: 'Change what Space clicks' },
+  { keys: ['Tab'], does: 'Move the highlight' },
+  { keys: ['C'], does: 'Buy every upgrade you can afford' },
+  { keys: ['Ctrl', '1…0'], does: 'Open a tab' },
+  { keys: ['Ctrl', '← →'], does: 'Previous / next tab' },
+  { keys: ['Backspace'], does: 'Zoom out to the whole map' },
+  { keys: ['P'], does: 'Pause', botOnly: true },
+  { keys: ['Esc'], does: 'Settings, then Resign' },
+]
+
 /** Register global keyboard shortcuts. Call once at startup. */
 export function initHotkeys(): void {
   // Block Tab from cycling focus on all screens — this is a game, not a form.
