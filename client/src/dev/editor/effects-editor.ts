@@ -9,6 +9,7 @@
 
 import {
   addressableSourcesFor,
+  ALL_GENERATORS_FIELD,
   addressableTargetsFor,
   ATTACK_STATS,
   attackStatOpsFor,
@@ -160,7 +161,11 @@ export function effectFieldOptions(
     return [...attackStatsFor(attack?.kind ?? 'active')]
   }
   if (effectType === 'relativeModifier' && fieldKey === 'source') {
-    return addressableSourcesFor(tree.resources).map((f) => ({ value: f.key, label: f.label }))
+    return addressableSourcesFor(
+      tree.resources,
+      collectIds(tree),
+      tree.generators.map((g) => g.id),
+    ).map((f) => ({ value: f.key, label: f.label }))
   }
   if (effectType === 'relativeModifier' && fieldKey === 'field') {
     return addressableTargetsFor(
@@ -204,6 +209,16 @@ export function effectFieldOptions(
     fieldKey === 'generator'
   ) {
     return tree.generators.map((g) => g.id)
+  }
+  // These two may also name every generator at once, as `'allGenerators'`.
+  if (
+    (effectType === 'generatorRefund' || effectType === 'sellSurge') &&
+    fieldKey === 'generator'
+  ) {
+    return [
+      { value: ALL_GENERATORS_FIELD, label: 'All generators' },
+      ...tree.generators.map((g) => ({ value: g.id, label: g.id })),
+    ]
   }
   if (effectType === 'generatorLimit' && fieldKey === 'generator') {
     // Only a generator with a limit can have it raised (boot rejects the rest).
@@ -251,7 +266,9 @@ export function effectFieldOptions(
   // the boot-time validator enforces: each resource's global rate (`rK`) and
   // isolated base producer (`bK`), each generator, plus the `clickIncome` special.
   if (
-    (effectType === 'baseModifier' || effectType === 'timeScaledModifier') &&
+    (effectType === 'baseModifier' ||
+      effectType === 'timeScaledModifier' ||
+      effectType === 'sellSurge') &&
     fieldKey === 'field'
   ) {
     return addressableTargetsFor(
@@ -434,7 +451,8 @@ function buildEffectField(
   // bare keys or value/label pairs (e.g. `relativeModifier`'s catalog-driven
   // source/field, which show a description but store the key). An unrecognized
   // current value (a since-removed id) is preserved as its own option rather
-  // than silently lost.
+  // than silently lost. An optional field leads with a blank option, which
+  // reads back as unset, so a choice can be cleared again.
   const rawOptions = options ?? spec.options
   if (spec.kind === 'string' && rawOptions) {
     const selectOptions = rawOptions.map((o) =>
@@ -442,6 +460,11 @@ function buildEffectField(
     )
     const select = el('select', 'ed-input')
     const value = typeof current === 'string' ? current : ''
+    if (spec.optional) {
+      const blank = el('option', undefined, EMPTY_OPTION_LABEL)
+      blank.value = ''
+      select.append(blank)
+    }
     if (value !== '' && !selectOptions.some((o) => o.value === value)) {
       const opt = el('option', undefined, `${value} (unknown)`)
       opt.value = value
@@ -455,8 +478,8 @@ function buildEffectField(
     // Select by assigning the *select's* value once every option is in place,
     // rather than flagging an option as `selected` before insertion — browsers
     // honor a pre-insertion flag, happy-dom does not, and this says what it means
-    // either way. An absent value leaves the browser's own default (the first
-    // option), exactly as before.
+    // either way. An absent value leaves the browser's own default: the first
+    // option, which is the blank one on an optional field.
     if (value !== '') select.value = value
     select.addEventListener('change', onChange)
     return {
@@ -658,6 +681,9 @@ const FIELD_HINTS: Readonly<Record<string, string>> = {
     'Generators without a limit are not listed: give one a limit in Generators first.',
 }
 
+/** What an optional picker's blank option says: leaving the param unset. */
+const EMPTY_OPTION_LABEL = '(none)'
+
 /** The note under `effectType`'s `fieldKey` param, if it has one. Exported for testing. */
 export function effectFieldHint(effectType: string, fieldKey: string): string | undefined {
   return FIELD_HINTS[`${effectType}.${fieldKey}`]
@@ -679,13 +705,18 @@ export interface EffectGroup {
 export const EFFECT_GROUPS: readonly EffectGroup[] = [
   { label: 'Production', types: ['baseModifier', 'relativeModifier', 'enemyProductionModifier'] },
   { label: 'Upgrades', types: ['upgradeCost'] },
-  { label: 'Highlight', types: ['highlightMultiplier', 'batteryStat', 'batteryBand'] },
+  {
+    label: 'Highlight',
+    types: ['highlightMultiplier', 'highlightSurge', 'batteryStat', 'batteryBand'],
+  },
   {
     label: 'Generators',
     types: [
       'generatorCost',
       'generatorUnlock',
       'generatorLimit',
+      'generatorRefund',
+      'sellSurge',
       'lowerTierBoost',
       'dominantGenerator',
       'balancedGenerators',
@@ -707,8 +738,11 @@ export const EFFECT_GROUPS: readonly EffectGroup[] = [
     types: [
       'stealResource',
       'stealGenerator',
+      'revertResources',
+      'shiftEnemyHighlight',
       'enemyCostModifier',
       'enemyPurchaseLock',
+      'enemyRefundModifier',
       'attackStat',
       'attackSlots',
     ],

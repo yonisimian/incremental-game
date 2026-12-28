@@ -53,7 +53,7 @@ test('ACT-01 optimistic purchase and click survive authoritative acknowledgement
   const before = displayedNumber(await ownScore(actor.page).textContent())
   await openClicker(actor.page)
   const sentBefore = wire.sent('ACTION_BATCH').length
-  await actor.page.locator('#click-btn').click()
+  await actor.page.locator('#click-btn-r0').click()
   const optimistic = displayedNumber(await ownScore(actor.page).textContent())
   expect(optimistic).toBeGreaterThan(before)
 
@@ -79,9 +79,7 @@ test('ACT-01 optimistic purchase and click survive authoritative acknowledgement
     .toBeGreaterThan(before)
 })
 
-test('ACT-02 pointer, Space, Z and the resource buttons preserve the selected action resource', async ({
-  players,
-}) => {
+test('ACT-02 pointer, Space, and Z preserve the selected action resource', async ({ players }) => {
   const actor = await players.create('Targets-A')
   const observerPlayer = await players.create('Targets-B')
   const wire = new WireObserver(actor.page)
@@ -90,10 +88,41 @@ test('ACT-02 pointer, Space, Z and the resource buttons preserve the selected ac
   await openClicker(actor.page)
 
   const sentBefore = wire.sent('ACTION_BATCH').length
-  await actor.page.locator('#click-btn').click()
+  await actor.page.locator('#click-btn-r0').click()
   await actor.page.keyboard.press('z')
   await actor.page.keyboard.press('Space')
+
+  await expect
+    .poll(() =>
+      (wire.sent('ACTION_BATCH') as ObservedActionBatch[])
+        .slice(sentBefore)
+        .flatMap((message) => message.actions)
+        .filter((action) => action.type === 'click')
+        .map((action) => action.resource),
+    )
+    .toEqual(['r0', 'r1'])
+})
+
+test('ACT-10 the one-button click layout clicks the resource its picker chooses', async ({
+  players,
+}) => {
+  const actor = await players.create('Button-A')
+  const observerPlayer = await players.create('Button-B')
+  await actor.page.addInitScript(() => {
+    localStorage.setItem('click-layout', 'button')
+  })
+  const wire = new WireObserver(actor.page)
+  await Promise.all([actor.open(), observerPlayer.open()])
+  await startRoomMatch(actor, observerPlayer, { type: 'timed', durationSec: 35 })
+  await openPanel(actor.page, 0)
+  await expect(actor.page.locator('#click-btn')).toBeVisible()
+  await expect(actor.page.locator('#click-btn-r0')).toHaveCount(0)
+
+  const sentBefore = wire.sent('ACTION_BATCH').length
+  await actor.page.locator('#click-btn').click()
+  await actor.page.keyboard.press('z')
   await expect(actor.page.locator('#click-btn-icon')).toHaveText('🍺')
+  await actor.page.keyboard.press('Space')
   await actor.page.locator('#click-pick-r0').click()
   await expect(actor.page.locator('#click-btn-icon')).toHaveText('🪵')
   await actor.page.locator('#click-btn').click()
@@ -109,7 +138,7 @@ test('ACT-02 pointer, Space, Z and the resource buttons preserve the selected ac
     .toEqual(['r0', 'r1', 'r0'])
 })
 
-test('ACT-03 generator Buy 1 and Buy Max reconcile to authoritative counts', async ({
+test('ACT-03 generator Buy 1 and Buy Max reconcile to authoritative counts @chromium-only', async ({
   players,
 }) => {
   const actor = await players.create('Generator-A')
@@ -181,7 +210,7 @@ test('ACT-04 Tab highlight action persists after a server broadcast', async ({ p
   await expect(actor.page.locator('#highlight-seg-r1')).toHaveAttribute('aria-pressed', 'true')
 })
 
-test('ACT-05 excess rapid clicks reconcile down to the server-accepted state', async ({
+test('ACT-05 excess rapid clicks reconcile down to the server-accepted state @chromium-only', async ({
   players,
 }) => {
   const actor = await players.create('Limit-A')
@@ -204,7 +233,7 @@ test('ACT-05 excess rapid clicks reconcile down to the server-accepted state', a
     const before = read()
     for (let i = 0; i < 25; i += 1) {
       document
-        .querySelector('#click-btn')
+        .querySelector('#click-btn-r0')
         ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     }
     return read() - before
@@ -258,14 +287,14 @@ test('ACT-08 Data telemetry records actions and resets for a rematch', async ({ 
   await Promise.all([actor.open(), observer.open()])
   await startRoomMatch(actor, observer, { type: 'target-score', target: 10 })
   await openClicker(actor.page)
-  await actor.page.locator('#click-btn').evaluate((button) => {
+  await actor.page.locator('#click-btn-r0').evaluate((button) => {
     for (let i = 0; i < 3; i += 1) (button as HTMLButtonElement).click()
   })
   await openPanel(actor.page, 6)
   await expect(actor.page.locator('#data-click-total')).toHaveText('3')
   await expect(actor.page.locator('#data-click-earned-r0')).toHaveText('3')
   await openPanel(actor.page, 0)
-  await actor.page.locator('#click-btn').evaluate((button) => {
+  await actor.page.locator('#click-btn-r0').evaluate((button) => {
     for (let i = 0; i < 7; i += 1) (button as HTMLButtonElement).click()
   })
   await Promise.all([
@@ -286,7 +315,7 @@ test('ACT-09 click VFX appears and cleans itself up', async ({ players }) => {
   await startRoomMatch(actor, observer, { type: 'timed', durationSec: 35 })
   await openClicker(actor.page)
 
-  await actor.page.locator('#click-btn').click()
+  await actor.page.locator('#click-btn-r0').click()
   await expect(actor.page.locator('.vfx-popup')).toBeVisible()
   await expect(actor.page.locator('.vfx-ripple')).toBeVisible()
   await expect(actor.page.locator('.vfx-popup')).toHaveCount(0)

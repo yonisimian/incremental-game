@@ -118,16 +118,16 @@ describe('actionSummary', () => {
 
 describe('strategy helpers', () => {
   it('makeEmptyStrategy creates a versioned, empty strategy', () => {
-    expect(makeEmptyStrategy('S', 'idler')).toEqual({
+    expect(makeEmptyStrategy('S', 'test')).toEqual({
       version: 1,
       name: 'S',
-      mode: 'idler',
+      mode: 'test',
       actions: [],
     })
   })
 
   it('cloneStrategy deep-copies and renames', () => {
-    const src = makeEmptyStrategy('S', 'idler')
+    const src = makeEmptyStrategy('S', 'test')
     src.actions.push({ kind: 'buy', upgradeId: 'u0', count: 1 })
     const copy = cloneStrategy(src, 'S (copy)')
     expect(copy.name).toBe('S (copy)')
@@ -136,7 +136,7 @@ describe('strategy helpers', () => {
   })
 
   it('moveAction swaps in place and no-ops out of range', () => {
-    const s = makeEmptyStrategy('S', 'idler')
+    const s = makeEmptyStrategy('S', 'test')
     s.actions.push({ kind: 'buy', upgradeId: 'u0' }, { kind: 'buy', upgradeId: 'u1' })
     moveAction(s, 0, 1)
     expect(s.actions.map((a) => (a.kind === 'buy' ? a.upgradeId : ''))).toEqual(['u1', 'u0'])
@@ -156,10 +156,10 @@ describe('enumerationToQueue', () => {
         { type: 'buy', upgradeId: 'u1' },
       ],
     }
-    expect(enumerationToQueue(legacy, 'idler')).toEqual({
+    expect(enumerationToQueue(legacy, 'test')).toEqual({
       version: 1,
       name: 'HL→u0',
-      mode: 'idler',
+      mode: 'test',
       actions: [
         { kind: 'set_highlight', highlight: 'r0' },
         { kind: 'buy', upgradeId: 'u0' },
@@ -178,7 +178,7 @@ describe('enumerationToQueue', () => {
         { type: 'buy', upgradeId: 'u0' },
       ],
     }
-    expect(enumerationToQueue(legacy, 'idler').actions).toEqual([{ kind: 'buy', upgradeId: 'u0' }])
+    expect(enumerationToQueue(legacy, 'test').actions).toEqual([{ kind: 'buy', upgradeId: 'u0' }])
   })
 })
 
@@ -192,22 +192,22 @@ describe('strategy perks', () => {
     flavors: mode.flavors.map((f) => ({
       ...f,
       perks: [
-        { id: 'rich', name: 'Rich', icon: '💰', description: '' },
-        { id: 'fast', name: 'Fast', icon: '⚡', description: '' },
+        { id: 'rich', name: 'Rich', icon: '💰', description: 'Start with gold' },
+        { id: 'fast', name: 'Fast', icon: '⚡', description: 'Start with gems' },
       ],
     })),
   }
 
-  it('offers one option per perk, in tree order, and none without perks', () => {
+  it('offers one option per perk, in tree order, hinted with its description, and none without perks', () => {
     expect(perkOptions(perked)).toEqual([
-      { value: 'rich', label: '💰 Rich' },
-      { value: 'fast', label: '⚡ Fast' },
+      { value: 'rich', label: '💰 Rich', hint: 'Start with gold' },
+      { value: 'fast', label: '⚡ Fast', hint: 'Start with gems' },
     ])
     expect(perkOptions(mode)).toEqual([])
   })
 
   it('keeps the selection in tree order, and drops the field when emptied', () => {
-    const strategy = makeEmptyStrategy('s', 'idler')
+    const strategy = makeEmptyStrategy('s', 'test')
     setStrategyPerk(strategy, perked, 'fast', true)
     setStrategyPerk(strategy, perked, 'rich', true)
     expect(strategy.perks).toEqual(['rich', 'fast'])

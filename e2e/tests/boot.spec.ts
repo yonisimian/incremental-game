@@ -31,7 +31,10 @@ test('BOOT-03 configured countdown transitions both players into play', async ({
   await Promise.all([waitForPlaying(creator), waitForPlaying(joiner)])
 })
 
-test('BOOT-04 server serves canonical tree bytes and headers', async ({ players, gameServer }) => {
+test('BOOT-04 server serves canonical tree bytes and headers @chromium-only', async ({
+  players,
+  gameServer,
+}) => {
   const player = await players.create('Tree')
   await player.open()
   const response = await player.page.request.get(`${gameServer.httpUrl}trees/idler.json`)

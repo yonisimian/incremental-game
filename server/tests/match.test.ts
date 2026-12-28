@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Mock } from 'vitest'
 import type WebSocket from 'ws'
 import type { AttackDefinition, Goal, ModeDefinition, UpgradeDefinition } from '@game/shared'
 import {
@@ -11,10 +12,13 @@ import {
   createInitialState,
   computePassiveRates,
   getAttackPrepareCost,
+  getGeneratorSellRefund,
   NEUTRAL_ATTACK_PARAMS,
   getModeDefinition,
   getUpgradeNextCost,
   NEUTRAL_COST_FACTORS,
+  RECONNECT_GRACE_SEC,
+  SEAT_REPLACED_CLOSE_CODE,
   registerMode,
   resourceStealAmount,
   validateModeDefinition,
@@ -53,7 +57,7 @@ function wireHazards(node: unknown, path = '$', out: string[] = []): string[] {
   return out
 }
 
-/** Enough of both currencies to walk the idler's unlock chains (attack, pact, espionage). */
+/** Enough of both currencies to walk the test tree's unlock chains (attack, pact, espionage). */
 const UNLOCK_FUNDS = { r0: 20_000, r1: 5_000 }
 
 /** Exactly the authored level-0 price of `upgrades`, summed per currency. */
@@ -64,16 +68,16 @@ function priceOf(...upgrades: UpgradeDefinition[]): Record<string, number> {
   return total
 }
 
-/** The idler's buy-upgrade trophy (the Royal Throne). */
-const TROPHY = getModeDefinition('idler').upgrades.find((u) => u.id === 'goal')!
+/** The test tree's buy-upgrade trophy (the Royal Throne). */
+const TROPHY = getModeDefinition('test').upgrades.find((u) => u.id === 'goal')!
 
 /** A test-only attack, unlocked by the free `FIXTURE_UNLOCK` under `a-unlock`. */
 const FIXTURE_ATTACK = 'fx-attack'
 const FIXTURE_UNLOCK = 'fx-unlock'
 
-/** The idler tree plus the fixture attack authored as `attack`. */
+/** The test tree plus the fixture attack authored as `attack`. */
 function withFixtureAttack(attack: Omit<AttackDefinition, 'id'>): ModeDefinition {
-  const base = getModeDefinition('idler')
+  const base = getModeDefinition('test')
   return {
     ...base,
     attacks: [...base.attacks, { ...attack, id: FIXTURE_ATTACK }],
@@ -117,7 +121,15 @@ describe('Match', () => {
   // ── Factory helpers ──────────────────────────────────────────────
 
   function createMatch() {
-    return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', TIMED_GOAL)
+    return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', TIMED_GOAL)
+  }
+
+  /**
+   * Move the round clock past every test-tree time prerequisite (the attack
+   * unlocks wait up to 2m), so a test can buy them at once.
+   */
+  function openTimeGates(m: Match): void {
+    m.advanceGameClockForTest(3600)
   }
 
   function startMatch() {
@@ -135,7 +147,7 @@ describe('Match', () => {
 
   /** Create a bot match (pause is bot-only) and advance into the playing phase. */
   function enterPlayingVsBot() {
-    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'idler', TIMED_GOAL, {
+    const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'test', TIMED_GOAL, {
       bot: { decide: () => [] },
     })
     m.start()
@@ -164,6 +176,14 @@ describe('Match', () => {
       type: 'ACTION_BATCH',
       seq,
       actions: [{ type: 'buy_generator', timestamp: Date.now(), generatorId }],
+    })
+  }
+
+  function sellGenMsg(generatorId: string, seq: number) {
+    return JSON.stringify({
+      type: 'ACTION_BATCH',
+      seq,
+      actions: [{ type: 'sell_generator', timestamp: Date.now(), generatorId }],
     })
   }
 
@@ -253,6 +273,19 @@ describe('Match', () => {
       expect(latestUpdate(ws1).paused).toBe(false)
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 2)
       expect(latestUpdate(ws1).timeLeft).toBeLessThan(pausedTimeLeft)
+    })
+
+    it('holds the game clock (and so time prerequisites) still while paused', () => {
+      const m = enterPlayingVsBot()
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 2)
+      m.handleMessage('p1', pauseMsg())
+      const atPause = latestUpdate(ws1).player.meta.gameSec
+      expect(atPause).toBeGreaterThan(0)
+
+      vi.advanceTimersByTime(10_000)
+      m.handleMessage('p1', unpauseMsg())
+      // Both messages broadcast at once, so ten paused seconds added nothing.
+      expect(latestUpdate(ws1).player.meta.gameSec).toBe(atPause)
     })
 
     it('does not jump when the system wall clock steps forward', () => {
@@ -383,6 +416,7 @@ describe('Match', () => {
     it('sends a viewer the debuffs its own passive attacks inflict on the opponent', () => {
       const m = enterPlaying()
       // p1 unlocks the attack panel then the passive attack a2 (−10% enemy r0).
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg('a-unlock', 1))
       m.handleMessage('p1', buyMsg('node-3', 2))
@@ -399,7 +433,7 @@ describe('Match', () => {
     })
 
     it('sends a highlight-factor debuff unresolved, and lands it on the held resource', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // A ×0.9 debuff on the *highlight factor* (the virtual target, not a resource).
       const patched = withFixtureAttack({
         kind: 'passive',
@@ -412,8 +446,8 @@ describe('Match', () => {
           },
         ],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         // Both buy sh-unlock (×2 on the highlighted resource) out of their 50
@@ -447,12 +481,12 @@ describe('Match', () => {
         expect(gain1).toBeGreaterThan(0)
         expect(gain2 / gain1).toBeCloseTo(0.95, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it("applies an enemy clickIncome debuff to the victim's click credit", () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // A ×0.5 *click* debuff (and nothing else) leaves both players' passive
       // production identical, so the only asymmetry left is click income.
       const patched = withFixtureAttack({
@@ -466,8 +500,8 @@ describe('Match', () => {
           },
         ],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         // Only p1 unlocks the fixture, and an attacker never debuffs itself.
@@ -490,12 +524,12 @@ describe('Match', () => {
         // the click: the attacker earns 1, the victim the debuffed 0.5.
         expect(gain1 - gain2).toBeCloseTo(0.5, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it("applies a flat (additive) enemy clickIncome debuff to the victim's click credit", () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // Same isolation as above, but a −2 *additive* click debuff: it
       // subtracts a flat 2 from the victim's per-click income, flooring a base-1
       // click to 0 (`computeClickIncome` clamps at 0, so nothing is drained).
@@ -510,8 +544,8 @@ describe('Match', () => {
           },
         ],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         m.grantResourcesForTest('p1', UNLOCK_FUNDS)
@@ -531,20 +565,20 @@ describe('Match', () => {
         // floored to 0 — so the whole click gap is the attacker's 1.
         expect(gain1 - gain2).toBeCloseTo(1, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('inflates the victim’s upgrade prices and rejects a buy at the authored price', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // A ×100 inflation on every upgrade, big enough that the victim's whole
       // balance can't cover a price it could otherwise afford outright.
       const patched = withFixtureAttack({
         kind: 'passive',
         effects: [{ type: 'enemyCostModifier', target: 'upgrades', costFactor: 100 }],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         // Only p1 unlocks the fixture — an attacker never inflates its own prices.
@@ -575,7 +609,54 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws2).player.upgrades['sh-unlock']).toBe(1)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
+      }
+    })
+
+    it('cuts the victim’s generator sell refund, and only the victim’s', () => {
+      const base = getModeDefinition('test')
+      const patched = withFixtureAttack({
+        kind: 'passive',
+        effects: [{ type: 'enemyRefundModifier', refundFactor: 0.5 }],
+      })
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
+      try {
+        const m = enterPlaying()
+        // Only p1 unlocks the fixture; both players then hold two g0 each.
+        m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+        m.handleMessage('p1', buyMsg('a-unlock', 1))
+        m.handleMessage('p1', buyMsg(FIXTURE_UNLOCK, 2))
+        for (const id of ['p1', 'p2']) {
+          m.grantResourcesForTest(id, { r0: 5000, r1: 100 })
+          m.handleMessage(id, buyMsg('g1-g2', 3))
+          m.handleMessage(id, buyGenMsg('g0', 4))
+          m.handleMessage(id, buyGenMsg('g0', 5))
+        }
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        expect(latestUpdate(ws2).player.incomingRefundFactor).toBe(0.5)
+        expect(latestUpdate(ws1).player.incomingRefundFactor).toBeUndefined()
+        expect(latestUpdate(ws1).player.generators.g0).toBe(2)
+        expect(latestUpdate(ws2).player.generators.g0).toBe(2)
+
+        // Both sell their second copy in the same tick: their own income is
+        // identical, so the gap between what each gained is the cut alone.
+        const g0 = patched.generators.find((g) => g.id === 'g0')!
+        const full = getGeneratorSellRefund(g0, 2, 0.5, 1)
+        const cut = getGeneratorSellRefund(g0, 2, 0.5, 0.5)
+        expect(cut).toBeLessThan(full)
+        const before1 = latestUpdate(ws1).player.resources.r1
+        const before2 = latestUpdate(ws2).player.resources.r1
+        m.handleMessage('p1', sellGenMsg('g0', 6))
+        m.handleMessage('p2', sellGenMsg('g0', 6))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        expect(latestUpdate(ws1).player.generators.g0).toBe(1)
+        expect(latestUpdate(ws2).player.generators.g0).toBe(1)
+        const gain1 = latestUpdate(ws1).player.resources.r1 - before1
+        const gain2 = latestUpdate(ws2).player.resources.r1 - before2
+        expect(gain1 - gain2).toBeCloseTo(full - cut, 6)
+      } finally {
+        registerMode('test', base)
       }
     })
 
@@ -753,7 +834,7 @@ describe('Match', () => {
 
   describe('race-to-buy score hiding', () => {
     function enterPlayingWithGoal(goal: Goal) {
-      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', goal)
+      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', goal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       return m
@@ -898,41 +979,198 @@ describe('Match', () => {
     })
   })
 
-  // ── Forfeit ──────────────────────────────────────────────────────
+  // ── Disconnect, reconnect grace and resume ──────────────────────
 
-  describe('forfeit', () => {
-    it('awards victory to the remaining player on disconnect', () => {
-      const m = enterPlaying()
-      m.handleDisconnect('p1')
+  describe('disconnect and resume', () => {
+    const GRACE_MS = RECONNECT_GRACE_SEC * 1000
+    const LONG_GOAL = { type: 'timed', label: 'Timed', durationSec: 120 } satisfies Goal
 
-      const p2End = sentOfType(ws2, 'ROUND_END')[0]
-      expect(p2End.winner).toBe('player')
-      expect(p2End.reason).toBe('forfeit')
-    })
+    /** A round that outlasts a grace, so the clock can't end it first. */
+    function enterLongRound() {
+      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', LONG_GOAL)
+      m.start()
+      vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
+      return m
+    }
 
-    it('reports the elapsed time to the remaining player', () => {
-      const m = enterPlaying()
-      vi.advanceTimersByTime(10_000)
-      m.handleDisconnect('p1')
-      expect(sentOfType(ws2, 'ROUND_END')[0].durationSec).toBeCloseTo(10, 0)
-    })
-
-    it('fires the onEnd callback on forfeit', () => {
+    it('holds the seat and tells the opponent, without ending the round', () => {
       const m = enterPlaying()
       const cb = vi.fn()
       m.onEnd(cb)
-      m.handleDisconnect('p1')
+      m.handleDisconnect('p1', ws1)
 
+      expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(0)
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION')).toEqual([
+        { type: 'OPPONENT_CONNECTION', connected: false, graceSec: RECONNECT_GRACE_SEC },
+      ])
+      expect(cb).not.toHaveBeenCalled()
+    })
+
+    it('keeps the away player producing while the round runs on', () => {
+      const m = enterPlaying()
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      const before = latestUpdate(ws2).opponent.score!
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(5000)
+      expect(latestUpdate(ws2).opponent.score!).toBeGreaterThan(before)
+      expect(latestUpdate(ws2).timeLeft).toBeLessThan(ROUND_DURATION_SEC - 4)
+    })
+
+    it('forfeits to the remaining player when the grace runs out', () => {
+      const m = enterPlaying()
+      const cb = vi.fn()
+      m.onEnd(cb)
+      m.handleDisconnect('p1', ws1)
+
+      vi.advanceTimersByTime(GRACE_MS - 1)
+      expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(0)
+      vi.advanceTimersByTime(1)
+      const p2End = sentOfType(ws2, 'ROUND_END')[0]
+      expect(p2End.winner).toBe('player')
+      expect(p2End.reason).toBe('forfeit')
       expect(cb).toHaveBeenCalledOnce()
     })
 
-    it('does nothing if already ended', () => {
+    it('reports the elapsed time, grace included, on a forfeit', () => {
+      const m = enterLongRound()
+      vi.advanceTimersByTime(10_000)
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(GRACE_MS)
+      expect(sentOfType(ws2, 'ROUND_END')[0].durationSec).toBeCloseTo(10 + RECONNECT_GRACE_SEC, 0)
+    })
+
+    it('ends the round normally when time runs out during the grace', () => {
+      const m = enterPlaying()
+      vi.advanceTimersByTime((ROUND_DURATION_SEC - 5) * 1000)
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(GRACE_MS)
+      const ends = sentOfType(ws2, 'ROUND_END')
+      expect(ends).toHaveLength(1)
+      expect(ends[0].reason).toBe('complete')
+      expect(m.resume(m.getSeatTokens()[0], createMockWs()).kind).toBe('ended')
+    })
+
+    it('hands the seat back within the grace, with the round and a fresh snapshot', () => {
+      const m = enterLongRound()
+      m.handleMessage('p1', clickMsg(3))
+      vi.advanceTimersByTime(2000)
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(3000)
+
+      const ws3 = createMockWs()
+      const [t1] = m.getSeatTokens()
+      expect(m.resume(t1, ws3)).toEqual({ kind: 'resumed', playerId: 'p1', replaced: null })
+
+      const resumed = sentOfType(ws3, 'MATCH_RESUMED')[0]
+      expect(resumed).toMatchObject({
+        matchId: m.id,
+        seatToken: t1,
+        config: { mode: 'test', goal: LONG_GOAL },
+        ackSeq: 3,
+        countdownSec: 0,
+      })
+      const snapshot = latestUpdate(ws3)
+      expect(snapshot.ackSeq).toBe(3)
+      expect(snapshot.player.score).toBeGreaterThan(0)
+      expect(snapshot.timeLeft).toBeLessThan(LONG_GOAL.durationSec - 4)
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION').at(-1)).toEqual({
+        type: 'OPPONENT_CONNECTION',
+        connected: true,
+      })
+
+      // Back for good: the grace no longer forfeits, and play goes on over the new socket.
+      vi.advanceTimersByTime(GRACE_MS)
+      expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(0)
+      m.handleMessage('p1', clickMsg(4))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      expect(latestUpdate(ws3).ackSeq).toBe(4)
+    })
+
+    it('keeps the feed events of an away player for their resume', () => {
+      const m = enterLongRound()
+      m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+      m.handleMessage('p1', buyMsg('e-se-mr', 1))
+      m.handleMessage('p1', buyMsg('e-se-mr-ps', 2))
+      m.handleMessage('p1', buyMsg('e-se-p', 3))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      m.handleDisconnect('p1', ws1)
+
+      m.grantResourcesForTest('p2', UNLOCK_FUNDS)
+      m.handleMessage('p2', buyMsg('e-se-mr', 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 3)
+
+      const ws3 = createMockWs()
+      m.resume(m.getSeatTokens()[0], ws3)
+      expect(latestUpdate(ws3).opponent.purchases).toHaveLength(1)
+    })
+
+    it('takes the seat from a live socket, whose later close is ignored', () => {
+      const m = enterLongRound()
+      const ws3 = createMockWs()
+      expect(m.resume(m.getSeatTokens()[0], ws3)).toEqual({
+        kind: 'resumed',
+        playerId: 'p1',
+        replaced: ws1,
+      })
+      expect((ws1 as unknown as { close: Mock }).close).toHaveBeenCalledWith(
+        SEAT_REPLACED_CLOSE_CODE,
+        expect.any(String),
+      )
+      // The opponent never saw a drop, so they hear nothing of it either.
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION')).toHaveLength(0)
+
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(GRACE_MS)
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION')).toHaveLength(0)
+      expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(0)
+    })
+
+    it('tells a resuming player that their opponent is still away', () => {
+      const m = enterPlaying()
+      m.handleDisconnect('p2', ws2)
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(10_000)
+      const ws3 = createMockWs()
+      m.resume(m.getSeatTokens()[0], ws3)
+      const away = sentOfType(ws3, 'OPPONENT_CONNECTION')[0]
+      expect(away.connected).toBe(false)
+      expect(away.graceSec).toBeCloseTo(RECONNECT_GRACE_SEC - 10, 1)
+    })
+
+    it('refuses an unknown token, and a seat that forfeited', () => {
+      const m = enterPlaying()
+      expect(m.resume('not-a-seat', createMockWs()).kind).toBe('invalid')
+      m.handleDisconnect('p1', ws1)
+      vi.advanceTimersByTime(GRACE_MS)
+      expect(m.resume(m.getSeatTokens()[0], createMockWs()).kind).toBe('invalid')
+      // The winner can still come back for their result.
+      const ws3 = createMockWs()
+      expect(m.resume(m.getSeatTokens()[1], ws3).kind).toBe('ended')
+      expect(sentOfType(ws3, 'ROUND_END')[0].reason).toBe('forfeit')
+    })
+
+    it('hands back the round and its result when it ended while away', () => {
+      const m = enterPlaying()
+      m.handleDisconnect('p1', ws1)
+      m.handleMessage('p2', JSON.stringify({ type: 'QUIT' }))
+      const ws3 = createMockWs()
+      expect(m.resume(m.getSeatTokens()[0], ws3).kind).toBe('ended')
+      expect(sentOfType(ws3, 'MATCH_RESUMED')[0].matchId).toBe(m.id)
+      expect(sentOfType(ws3, 'ROUND_END')[0]).toMatchObject({ winner: 'player', reason: 'quit' })
+    })
+
+    it('refuses the bot seat', () => {
+      const m = enterPlayingVsBot()
+      expect(m.resume(m.getSeatTokens()[1], createMockWs()).kind).toBe('invalid')
+    })
+
+    it('does nothing once the round has ended', () => {
       const m = enterPlaying()
       vi.advanceTimersByTime(ROUND_DURATION_SEC * 1000) // round ends
-      m.handleDisconnect('p1') // should not throw or send extra messages
+      m.handleDisconnect('p1', ws1)
 
-      // Only one ROUND_END per player
       expect(sentOfType(ws2, 'ROUND_END')).toHaveLength(1)
+      expect(sentOfType(ws2, 'OPPONENT_CONNECTION')).toHaveLength(0)
     })
   })
 
@@ -1019,22 +1257,22 @@ describe('Match', () => {
     })
   })
 
-  // ── Idler mode ─────────────────────────────────────────────────
-  describe('idler mode', () => {
-    function createIdlerMatch() {
-      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler')
+  // ── Test mode ─────────────────────────────────────────────────
+  describe('test mode', () => {
+    function createTestMatch() {
+      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test')
     }
 
-    function enterIdlerPlaying() {
-      const m = createIdlerMatch()
+    function enterTestPlaying() {
+      const m = createTestMatch()
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       return m
     }
 
-    /** Enter idler and buy the highlight-unlock upgrade (sh-unlock) so highlight tests work. */
-    function enterIdlerWithHighlight() {
-      const m = enterIdlerPlaying()
+    /** Enter test mode and buy the highlight-unlock upgrade (sh-unlock) so highlight tests work. */
+    function enterTestWithHighlight() {
+      const m = enterTestPlaying()
       // Accumulate 5 r0 at base 1/sec (no highlight yet), then buy 'sh-unlock'
       vi.advanceTimersByTime(5000)
       m.handleMessage('p1', buyMsg('sh-unlock', 1))
@@ -1044,12 +1282,12 @@ describe('Match', () => {
     }
 
     /**
-     * Enter idler with the highlight *and* the lantern (shb-unlock) owned, and
+     * Enter test mode with the highlight *and* the lantern (shb-unlock) owned, and
      * `highlight` selected. Resources are granted rather than accumulated so the
      * battery's opening charge isn't spent waiting to afford the unlock.
      */
-    function enterIdlerWithBattery(highlight: string | null = 'r0') {
-      const m = enterIdlerWithHighlight()
+    function enterTestWithBattery(highlight: string | null = 'r0') {
+      const m = enterTestWithHighlight()
       m.grantResourcesForTest('p1', { r0: 1000 })
       m.handleMessage('p1', buyMsg('shb-unlock', 2))
       m.handleMessage('p1', highlightMsg(highlight, 3))
@@ -1074,14 +1312,14 @@ describe('Match', () => {
     }
 
     it('sends mode in ROUND_START config', () => {
-      const m = createIdlerMatch()
+      const m = createTestMatch()
       m.start()
       const msg = sentOfType(ws1, 'ROUND_START')[0]
-      expect(msg.config.mode).toBe('idler')
+      expect(msg.config.mode).toBe('test')
     })
 
     it('produces r0 and r1 at 1/sec base rate (no highlight)', () => {
-      enterIdlerPlaying()
+      enterTestPlaying()
       // Players start with seed funds, so assert on the per-second delta rather
       // than absolute balances. Without highlight unlock: both at base 1/sec.
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
@@ -1094,7 +1332,7 @@ describe('Match', () => {
     })
 
     it('highlight doubles production after unlock', () => {
-      enterIdlerWithHighlight()
+      enterTestWithHighlight()
       // Get a baseline by advancing one broadcast interval
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const before = latestUpdate(ws1)
@@ -1109,7 +1347,7 @@ describe('Match', () => {
     })
 
     it('score = total r0 produced (highlight = r0 gives 2x)', () => {
-      enterIdlerWithHighlight()
+      enterTestWithHighlight()
       vi.advanceTimersByTime(1000)
       const u = latestUpdate(ws1)
       // Highlighted r0 → 2/sec → score = r0 produced
@@ -1117,7 +1355,7 @@ describe('Match', () => {
     })
 
     it('highlight toggle changes production rates', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       // Switch to r1 highlight
       m.handleMessage('p1', highlightMsg('r1', 2))
       // Snapshot state after switch
@@ -1134,7 +1372,7 @@ describe('Match', () => {
     })
 
     it('releasing the highlight drops production back to the base rate', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       m.handleMessage('p1', highlightMsg(null, 2))
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const before = latestUpdate(ws1)
@@ -1148,14 +1386,14 @@ describe('Match', () => {
     })
 
     it('ignores a highlight naming an unknown resource', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       m.handleMessage('p1', highlightMsg('nope', 2))
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       expect(latestUpdate(ws1).player.meta.highlight).toBe('r0')
     })
 
     it('seeds the lantern at half capacity and drains it while held', () => {
-      enterIdlerWithBattery('r0')
+      enterTestWithBattery('r0')
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const seeded = latestUpdate(ws1).player.meta.hlCharge as number
       // Default capacity is 20, so it opens at 10 minus whatever already drained.
@@ -1168,7 +1406,7 @@ describe('Match', () => {
     })
 
     it('refills the lantern while the highlight is released', () => {
-      enterIdlerWithBattery(null)
+      enterTestWithBattery(null)
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const seeded = latestUpdate(ws1).player.meta.hlCharge as number
       ;(ws1.send as ReturnType<typeof vi.fn>).mockClear()
@@ -1177,7 +1415,7 @@ describe('Match', () => {
     })
 
     it('boosts the held resource while charged, then snaps back at empty', () => {
-      enterIdlerWithBattery('r0')
+      enterTestWithBattery('r0')
       // Charged: base 1 × 2 (highlight) × 1.5 (lantern) = 3/sec.
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
       const before = latestUpdate(ws1)
@@ -1199,13 +1437,13 @@ describe('Match', () => {
     })
 
     it('never grows a charge key for a player without the lantern', () => {
-      enterIdlerWithHighlight()
+      enterTestWithHighlight()
       vi.advanceTimersByTime(2000)
       expect(latestUpdate(ws1).player.meta.hlCharge).toBeUndefined()
     })
 
     it('Heavy Logging adds +5 base r0/sec', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       // Wait for enough r0 (u1 costs 25 r0) at 2/sec (highlighted)
       vi.advanceTimersByTime(13_000) // ~26 r0
       m.handleMessage('p1', buyMsg('u1', 2))
@@ -1217,7 +1455,7 @@ describe('Match', () => {
     })
 
     it('cannot buy r0 upgrade with r1', () => {
-      const m = enterIdlerWithHighlight()
+      const m = enterTestWithHighlight()
       // sh-unlock spent the seed r0; build up only r1 by highlighting it. The
       // player ends with ample r1 but little r0.
       m.handleMessage('p1', highlightMsg('r1', 3))
@@ -1230,7 +1468,7 @@ describe('Match', () => {
     })
 
     it('credits a clicked non-score resource without adding to score', () => {
-      const m = enterIdlerPlaying()
+      const m = enterTestPlaying()
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
 
       // Baseline: r0 and r1 share the same passive rate (1/sec, no highlight),
@@ -1248,7 +1486,7 @@ describe('Match', () => {
     })
 
     it('credits the score resource on click (adds to score)', () => {
-      const m = enterIdlerPlaying()
+      const m = enterTestPlaying()
       vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
 
       const before = latestUpdate(ws1)
@@ -1263,8 +1501,8 @@ describe('Match', () => {
       expect(scoreDelta - r1Delta).toBeCloseTo(1)
     })
 
-    it('r0 resource is present, no extraneous keys in idler mode', () => {
-      enterIdlerPlaying()
+    it('r0 resource is present, no extraneous keys in the test mode', () => {
+      enterTestPlaying()
       vi.advanceTimersByTime(5000)
       const u = latestUpdate(ws1)
       expect(u.player.resources.r0).toBeDefined()
@@ -1282,7 +1520,7 @@ describe('Match', () => {
     }
 
     function createTargetMatch() {
-      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', targetGoal)
+      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', targetGoal)
     }
 
     function startTargetMatch() {
@@ -1307,7 +1545,7 @@ describe('Match', () => {
     }
 
     function enterHighTargetPlaying() {
-      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', highTargetGoal)
+      const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', highTargetGoal)
       m.start()
       vi.advanceTimersByTime(COUNTDOWN_SEC * 1000)
       return m
@@ -1389,7 +1627,7 @@ describe('Match', () => {
     }
 
     function createBuyMatch() {
-      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'idler', buyGoal)
+      return new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', buyGoal)
     }
 
     function enterBuyPlaying() {
@@ -1497,7 +1735,7 @@ describe('Match', () => {
   // ── Active attacks ─────────────────────────────────────────────────
 
   describe('active attacks', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     // Resolve the (flattened) upgrade ids that gate the attack panel and a0,
     // rather than hard-coding authoring ids, so the test tracks the tree.
     const panelUpgrade = mode.upgrades.find((u) =>
@@ -1516,10 +1754,10 @@ describe('Match', () => {
       ),
     )!
 
-    /** The authored preparation delay of an idler attack, in ms, so the tests track the data. */
+    /** The authored preparation delay of a test-tree attack, in ms, so the tests track the data. */
     const prepareMs = (attackId: string): number =>
       mode.attacks.find((a) => a.id === attackId)!.prepareTimeSec! * 1000
-    /** The authored rest after an idler attack finishes, in ms (`0` when it has none). */
+    /** The authored rest after a test-tree attack finishes, in ms (`0` when it has none). */
     const cooldownMs = (attackId: string): number =>
       (mode.attacks.find((a) => a.id === attackId)!.cooldownSec ?? 0) * 1000
 
@@ -1533,6 +1771,7 @@ describe('Match', () => {
 
     /** Unlock the attack panel + a0 for p1 and grant Wood to raid. */
     function armAttacker(m: Match) {
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
       m.handleMessage('p1', buyMsg(a0Upgrade.id, 2))
@@ -1587,6 +1826,7 @@ describe('Match', () => {
     it('tells both sides when a strike steals nothing', () => {
       const m = enterPlaying()
       // Unlock the panel + Poach Sawmill (a5); its prepare cost is 10 r1.
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
       m.handleMessage('p1', buyMsg(a5Upgrade.id, 2))
@@ -1608,6 +1848,180 @@ describe('Match', () => {
       )
       // Being attacked is what the defensive gate asks about, so a miss counts too.
       expect(latestUpdate(ws2).player.meta.attacksSuffered).toBe(1)
+    })
+
+    // ── Rewind ─────────────────────────────────────────────────────
+
+    describe('rewind', () => {
+      const rewindUpgrade = mode.upgrades.find((u) =>
+        u.effects?.some(
+          (e) => e.type === 'unlockAttack' && (e as { attack?: string }).attack === 'rewind',
+        ),
+      )!
+      const rewindEvents = (ws: WebSocket) =>
+        sentOfType(ws, 'STATE_UPDATE')
+          .flatMap((u) => u.attackEvents ?? [])
+          .filter((e) => e.attack === 'rewind')
+
+      /** Unlock Rewind for p1 with plenty to fire it. */
+      function armRewinder(m: Match) {
+        m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+        m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
+        m.handleMessage('p1', buyMsg(rewindUpgrade.id, 2))
+        m.grantResourcesForTest('p1', { r0: 5000, r1: 500 })
+      }
+
+      it('takes back what the victim gained in the look-back, and refunds what they spent', () => {
+        const m = enterPlaying()
+        armRewinder(m)
+        // Ale p2 holds early in the round, and spends just before the strike.
+        m.grantResourcesForTest('p2', { r1: 1000 })
+        vi.advanceTimersByTime(11_000)
+        const scoreBefore = latestUpdate(ws2).player.score
+        // A windfall well inside the look-back, and the Ale spent.
+        m.grantResourcesForTest('p2', { r0: 5000, r1: -1000 })
+        m.handleMessage('p1', activateMsg('rewind', 3))
+        vi.advanceTimersByTime(prepareMs('rewind') + BROADCAST_INTERVAL_MS)
+
+        const events = rewindEvents(ws2)
+        expect(events).toHaveLength(1)
+        const incoming = events[0]
+        expect(incoming).toMatchObject({ direction: 'incoming', kind: 'revert', lookbackSec: 10 })
+        if (incoming.kind !== 'revert') throw new Error('no rewind reached the victim')
+        // The whole windfall is gone, and the Ale they spent comes back — less
+        // the little they brewed since, which the rewind takes as well.
+        expect(incoming.lost.r0).toBeGreaterThanOrEqual(5000)
+        expect(incoming.gained.r1).toBeGreaterThan(900)
+        const victim = latestUpdate(ws2).player
+        expect(victim.resources.r0).toBeLessThan(5000)
+        expect(victim.resources.r1).toBeGreaterThanOrEqual(1000)
+        // Score counts what was ever earned, so the rewind never lowers it.
+        expect(victim.score).toBeGreaterThanOrEqual(scoreBefore)
+
+        // The attacker hears the same loss, and gains nothing from it.
+        expect(rewindEvents(ws1)).toEqual([{ ...incoming, direction: 'outgoing' }])
+        expect(latestUpdate(ws2).player.meta.attacksSuffered).toBe(1)
+      })
+
+      it('reads the starting amounts while the round is younger than the look-back', () => {
+        const m = enterPlaying()
+        armRewinder(m)
+        m.grantResourcesForTest('p2', { r0: 3000 })
+        m.handleMessage('p1', activateMsg('rewind', 3))
+        vi.advanceTimersByTime(prepareMs('rewind') + BROADCAST_INTERVAL_MS)
+
+        // The strike lands at ~6s, before ten seconds have passed: back to the
+        // start (plus the income of the tick or so before the next broadcast).
+        const start = createInitialState(mode).resources
+        const r0 = latestUpdate(ws2).player.resources.r0
+        expect(r0).toBeGreaterThanOrEqual(start.r0)
+        expect(r0).toBeLessThan(start.r0 + 5)
+      })
+
+      it('hands a victim who spent everything back what they held then', () => {
+        const m = enterPlaying()
+        armRewinder(m)
+        // p2 spends its whole starting stockpile; the strike lands before ten
+        // seconds have passed, so it goes back to the start.
+        const start = createInitialState(mode).resources
+        m.grantResourcesForTest('p2', { r0: -start.r0, r1: -start.r1 })
+        m.handleMessage('p1', activateMsg('rewind', 3))
+        vi.advanceTimersByTime(prepareMs('rewind') + BROADCAST_INTERVAL_MS)
+
+        const [incoming] = rewindEvents(ws2)
+        if (incoming.kind !== 'revert') throw new Error('no rewind reached the victim')
+        expect(incoming.lost).toEqual({})
+        expect(incoming.gained.r0).toBeGreaterThan(0)
+        expect(incoming.gained.r1).toBeGreaterThan(0)
+        const victim = latestUpdate(ws2).player
+        expect(victim.resources.r0).toBeGreaterThanOrEqual(start.r0)
+        expect(victim.resources.r1).toBeGreaterThanOrEqual(start.r1)
+        expect(rewindEvents(ws1)).toEqual([{ ...incoming, direction: 'outgoing' }])
+      })
+    })
+
+    // ── Highlight shift ────────────────────────────────────────────
+
+    describe('misdirection (highlight shift)', () => {
+      const shiftUpgrade = mode.upgrades.find((u) =>
+        u.effects?.some(
+          (e) => e.type === 'unlockAttack' && (e as { attack?: string }).attack === 'misdirection',
+        ),
+      )!
+
+      function highlightMsg(highlight: string | null, seq: number) {
+        return JSON.stringify({
+          type: 'ACTION_BATCH',
+          seq,
+          actions: [{ type: 'set_highlight', timestamp: Date.now(), highlight }],
+        })
+      }
+
+      /** p1 holds Misdirection with Wood to fire it; p2 owns the highlight, on `highlight`. */
+      function arm(m: Match, highlight: string | null) {
+        m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+        m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
+        m.handleMessage('p1', buyMsg(shiftUpgrade.id, 2))
+        m.grantResourcesForTest('p1', { r0: 2000 })
+        m.grantResourcesForTest('p2', { r0: 5 })
+        m.handleMessage('p2', buyMsg('sh-unlock', 1))
+        m.handleMessage('p2', highlightMsg(highlight, 2))
+      }
+
+      const highlightEvents = (ws: WebSocket) =>
+        sentOfType(ws, 'STATE_UPDATE')
+          .flatMap((u) => u.attackEvents ?? [])
+          .filter((e) => e.attack === 'misdirection')
+
+      it("moves the victim's highlight on the strike and tells both sides", () => {
+        const m = enterPlaying()
+        arm(m, 'r0')
+        m.handleMessage('p1', activateMsg('misdirection', 3))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS + prepareMs('misdirection'))
+
+        expect(latestUpdate(ws2).player.meta.highlight).toBe('r1')
+        // The attacker learns the strike landed, not where the highlight went.
+        const outgoing = highlightEvents(ws1)
+        expect(outgoing).toEqual([
+          expect.objectContaining({ direction: 'outgoing', kind: 'highlight' }),
+        ])
+        expect(outgoing[0]).not.toHaveProperty('to')
+        expect(highlightEvents(ws2)).toEqual([
+          expect.objectContaining({ direction: 'incoming', kind: 'highlight', to: 'r1' }),
+        ])
+        expect(latestUpdate(ws2).player.meta.attacksSuffered).toBe(1)
+
+        // No lock: the victim can switch straight back.
+        m.handleMessage('p2', highlightMsg('r0', 3))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        expect(latestUpdate(ws2).player.meta.highlight).toBe('r0')
+      })
+
+      it('lights a resource on a victim highlighting nothing', () => {
+        const m = enterPlaying()
+        arm(m, null)
+        m.handleMessage('p1', activateMsg('misdirection', 3))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS + prepareMs('misdirection'))
+
+        expect(latestUpdate(ws2).player.meta.highlight).toBe(mode.resources[0])
+        expect(highlightEvents(ws2)).toEqual([
+          expect.objectContaining({ kind: 'highlight', to: mode.resources[0] }),
+        ])
+      })
+
+      it('is a miss against a victim with no highlight yet', () => {
+        const m = enterPlaying()
+        m.grantResourcesForTest('p1', UNLOCK_FUNDS)
+        m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
+        m.handleMessage('p1', buyMsg(shiftUpgrade.id, 2))
+        m.grantResourcesForTest('p1', { r0: 2000 })
+        m.handleMessage('p1', activateMsg('misdirection', 3))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS + prepareMs('misdirection'))
+
+        expect(highlightEvents(ws1)).toEqual([
+          expect.objectContaining({ direction: 'outgoing', kind: 'none' }),
+        ])
+      })
     })
 
     // ── Duration attacks ───────────────────────────────────────────
@@ -1637,6 +2051,7 @@ describe('Match', () => {
 
     /** Unlock the fixture attack for p1 with enough Wood to fire it. */
     function armWindowAttacker(m: Match) {
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg('a-unlock', 1))
       m.handleMessage('p1', buyMsg(FIXTURE_UNLOCK, 2))
@@ -1649,10 +2064,10 @@ describe('Match', () => {
         .filter((e) => e.kind === 'debuff')
 
     it('opens a debuff window on the strike: the victim slows and pays more, then recovers', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withDurationAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         armWindowAttacker(m)
@@ -1699,15 +2114,15 @@ describe('Match', () => {
         const after = latestUpdate(ws2).player.resources.r0 - a0
         expect(after / baseline).toBeCloseTo(1, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('reports the window once to each side, and refuses re-activation while it is open', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withDurationAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         armWindowAttacker(m)
@@ -1748,15 +2163,15 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws1).player.pendingAttacks).toHaveLength(1)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('freezes an open window while the round is paused', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withDurationAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlayingVsBot()
         armWindowAttacker(m)
@@ -1778,7 +2193,7 @@ describe('Match', () => {
         vi.advanceTimersByTime(WINDOW_SEC * 1000)
         expect(latestUpdate(ws1).player.activeDebuffs).toBeUndefined()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -1827,16 +2242,16 @@ describe('Match', () => {
       }
     }
 
-    /** Run `body` with the cooldown fixture registered as the idler. */
+    /** Run `body` with the cooldown fixture registered as the test mode. */
     function withCooldownMode(body: () => void) {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withCooldownAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         body()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     }
 
@@ -1931,7 +2346,7 @@ describe('Match', () => {
     })
 
     it('starts a steal-only attack’s rest at the strike', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withFixtureAttack({
         kind: 'active',
         prepareCost: { r0: { baseCost: 10 } },
@@ -1939,8 +2354,8 @@ describe('Match', () => {
         cooldownSec: REST_SEC,
         effects: [{ type: 'stealResource', resource: 'r0', fraction: 0.1 }],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         armWindowAttacker(m)
@@ -1957,7 +2372,7 @@ describe('Match', () => {
         expect(until - REST_SEC).toBeGreaterThanOrEqual(readyAt)
         expect(until - REST_SEC).toBeLessThan(readyAt + TICK_INTERVAL_MS / 1000 + 1e-9)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -1974,19 +2389,11 @@ describe('Match', () => {
       })
     }
 
-    function sellGenMsg(generatorId: string, seq: number) {
-      return JSON.stringify({
-        type: 'ACTION_BATCH',
-        seq,
-        actions: [{ type: 'sell_generator', timestamp: Date.now(), generatorId }],
-      })
-    }
-
     it('embargoes the victim’s buys for the window, leaving selling and attacking open', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withLockAttack()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         armWindowAttacker(m)
@@ -2029,6 +2436,7 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws2).player.upgrades['sh-unlock']).toBe(0)
         expect(latestUpdate(ws2).player.generators.g0).toBe(0)
+        expect(latestUpdate(ws2).player.generatorSales?.g0.sold).toBe(1)
         expect(latestUpdate(ws2).player.pendingAttacks).toHaveLength(1)
 
         // Past the window: the stamp is gone and the same buys land.
@@ -2040,7 +2448,7 @@ describe('Match', () => {
         expect(latestUpdate(ws2).player.upgrades['sh-unlock']).toBe(1)
         expect(latestUpdate(ws2).player.generators.g0).toBe(1)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -2048,12 +2456,12 @@ describe('Match', () => {
 
     describe('attack alert', () => {
       /**
-       * The idler plus three free alert nodes for the *victim* (p2): a 4s lead,
+       * The test mode plus three free alert nodes for the *victim* (p2): a 4s lead,
        * a +1s level, and a reveal. Nothing in the tree carries `attackAlert`
        * yet, so the mode is patched here; the tree gets its own authoring pass.
        */
       function withAlertNodes(): ModeDefinition {
-        const base = getModeDefinition('idler')
+        const base = getModeDefinition('test')
         const node = (id: string, effects: ModeDefinition['upgrades'][number]['effects']) => ({
           id,
           category: base.upgrades[0].category,
@@ -2083,7 +2491,7 @@ describe('Match', () => {
             },
           ],
         }
-        validateModeDefinition('idler', patched)
+        validateModeDefinition('test', patched)
         return patched
       }
 
@@ -2108,8 +2516,8 @@ describe('Match', () => {
       })
 
       it('warns the victim once the strike is within the lead, and drops it when it lands', () => {
-        const base = getModeDefinition('idler')
-        registerMode('idler', withAlertNodes())
+        const base = getModeDefinition('test')
+        registerMode('test', withAlertNodes())
         try {
           const m = enterPlaying()
           armAttacker(m)
@@ -2132,13 +2540,13 @@ describe('Match', () => {
           expect(latestUpdate(ws1).player.pendingAttacks).toHaveLength(0)
           expect(latestUpdate(ws2).opponent.incomingAttacks).toBeUndefined()
         } finally {
-          registerMode('idler', base)
+          registerMode('test', base)
         }
       })
 
       it('names the attack only with a reveal grant, and levels extend the lead', () => {
-        const base = getModeDefinition('idler')
-        registerMode('idler', withAlertNodes())
+        const base = getModeDefinition('test')
+        registerMode('test', withAlertNodes())
         try {
           const m = enterPlaying()
           armAttacker(m)
@@ -2154,7 +2562,7 @@ describe('Match', () => {
           vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 2)
           expect(latestUpdate(ws2).opponent.incomingAttacks).toEqual([{ readyAtSec, attack: 'a0' }])
         } finally {
-          registerMode('idler', base)
+          registerMode('test', base)
         }
       })
     })
@@ -2183,11 +2591,11 @@ describe('Match', () => {
   // ── Attack slots ───────────────────────────────────────────────────
 
   describe('attack slots', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const panelUpgrade = mode.upgrades.find((u) =>
       u.effects?.some((e) => e.type === 'panelUnlock' && e.panel === 'attack'),
     )!
-    /** The unlock nodes for the idler's first two active attacks. */
+    /** The unlock nodes for the test tree's first two active attacks. */
     const unlockOf = (attack: string) =>
       mode.upgrades.find((u) =>
         u.effects?.some((e) => e.type === 'unlockAttack' && e.attack === attack),
@@ -2195,7 +2603,7 @@ describe('Match', () => {
     const a0Upgrade = unlockOf('a0')
     const a1Upgrade = unlockOf('a1')
 
-    /** The idler with its active budget squeezed to one slot. */
+    /** The test mode with its active budget squeezed to one slot. */
     function oneActiveSlot(): ModeDefinition {
       return {
         ...mode,
@@ -2209,10 +2617,11 @@ describe('Match', () => {
 
     it('rejects a buy that would unlock an attack past the player’s slots', () => {
       const patched = oneActiveSlot()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
+        openTimeGates(m)
         m.grantResourcesForTest('p1', UNLOCK_FUNDS)
         m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
         m.handleMessage('p1', buyMsg(a0Upgrade.id, 2))
@@ -2228,12 +2637,13 @@ describe('Match', () => {
         // left pending for the client to replay forever.
         expect(latestUpdate(ws1).ackSeq).toBe(3)
       } finally {
-        registerMode('idler', mode)
+        registerMode('test', mode)
       }
     })
 
-    it('accepts both unlocks under the authored idler budget', () => {
+    it('accepts both unlocks under the authored test-tree budget', () => {
       const m = enterPlaying()
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(panelUpgrade.id, 1))
       m.handleMessage('p1', buyMsg(a0Upgrade.id, 2))
@@ -2249,7 +2659,7 @@ describe('Match', () => {
   // ── Passive pacts ──────────────────────────────────────────────────
 
   describe('passive pacts', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     /** The (flattened) upgrades that open the relations panel and sign `p2`. */
     const relationsUpgrade = mode.upgrades.find((u) =>
       u.effects?.some(
@@ -2263,12 +2673,12 @@ describe('Match', () => {
     )!
 
     /**
-     * The idler with `p2` — its effect-less passive pact — re-authored as a
+     * The test mode with `p2` — its effect-less passive pact — re-authored as a
      * shared-research treaty: every upgrade the enemy is ahead on at half
      * price. Patched here so the seam is testable before the tree authors it.
      */
     function withResearchPact(): ModeDefinition {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       return {
         ...base,
         pacts: base.pacts.map((p) =>
@@ -2290,7 +2700,7 @@ describe('Match', () => {
     }
 
     it('refuses a sign past the passive pact budget', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const signP3 = mode.upgrades.find((u) =>
         u.effects?.some((e) => e.type === 'unlockPact' && (e as { pact?: string }).pact === 'p3'),
       )!
@@ -2301,8 +2711,8 @@ describe('Match', () => {
           { type: 'pactSlots', pactKind: 'passive', value: 1 },
         ],
       }
-      validateModeDefinition('idler', capped)
-      registerMode('idler', capped)
+      validateModeDefinition('test', capped)
+      registerMode('test', capped)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2311,15 +2721,15 @@ describe('Match', () => {
         expect(latestUpdate(ws1).player.upgrades[signP2.id]).toBe(1)
         expect(latestUpdate(ws1).player.upgrades[signP3.id] ?? 0).toBe(0)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('stamps the discount on the signatory while the partner is ahead, and only then', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withResearchPact()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2342,15 +2752,15 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(latestUpdate(ws1).player.pactCostFactors).toBeUndefined()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('refreshes the stamp before an action batch, so a buy pays the discounted price', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withResearchPact()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2366,7 +2776,7 @@ describe('Match', () => {
         // Same seed funds, same income since: p1 paid 5 for what cost p2 10.
         expect(p1.resources.r0 - p2.resources.r0).toBeCloseTo(5, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -2374,7 +2784,7 @@ describe('Match', () => {
 
     /** `p3` re-authored with the given mirrored rule (and `mutual` flag). */
     function withStatPact(rule: Record<string, unknown>, mutual: boolean): ModeDefinition {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       return {
         ...base,
         pacts: base.pacts.map((p) =>
@@ -2404,7 +2814,7 @@ describe('Match', () => {
     }
 
     it('raises the signatory’s rate with the partner’s woodcutters, capped, and back both ways when mutual', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // +10% 🪵 per enemy woodcutter, up to +50%.
       const patched = withStatPact(
         {
@@ -2416,8 +2826,8 @@ describe('Match', () => {
         },
         true,
       )
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signTrade(m, 'p1', 1)
@@ -2444,19 +2854,19 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(incomeOver(ws2) / p2Baseline).toBeCloseTo(1.3, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('does not feed two rate mirrors into each other: each reads the other’s pact-free rate', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // +50% 🪵 per 1 🪵/s the enemy makes (before *their* pacts).
       const patched = withStatPact(
         { source: 'r0:rate', field: 'r0', stage: 'multiplicative', perUnit: 0.5 },
         false,
       )
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signTrade(m, 'p1', 1)
@@ -2475,19 +2885,19 @@ describe('Match', () => {
         expect(incomeOver(ws1)).toBeCloseTo(expected, 6)
         expect(incomeOver(ws2)).toBeCloseTo(expected, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('credits a click between ticks with the bonuses cached by the last tick', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // Each click pays +2 🪵 per enemy peak CPS.
       const patched = withStatPact(
         { source: 'peakCps', field: 'clickIncome', stage: 'additive', perUnit: 2 },
         false,
       )
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         // p1 signs the pact.
@@ -2515,20 +2925,20 @@ describe('Match', () => {
         const gap = latestUpdate(ws1).player.resources.r0 - latestUpdate(ws2).player.resources.r0
         expect(gap).toBeCloseTo(9, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     // ── The wire ────────────────────────────────────────────────────
 
     it('ships each side’s resolved bonuses and names only the mutual pacts the other holds', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withStatPact(
         { source: 'generator:g0', field: 'r0', stage: 'multiplicative', perUnit: 0.1, cap: 0.5 },
         true,
       )
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signTrade(m, 'p1', 1)
@@ -2555,15 +2965,15 @@ describe('Match', () => {
         expect(wireHazards(latestUpdate(ws1))).toEqual([])
         expect(wireHazards(latestUpdate(ws2))).toEqual([])
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('never reveals a one-sided pact in the partner’s snapshot', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withResearchPact()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2576,15 +2986,15 @@ describe('Match', () => {
         expect('pactBonuses' in toPartner).toBe(false)
         expect(toPartner.player.pactCostFactors).toBeUndefined()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('serializes cleanly with a discount stamped', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withResearchPact()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         signResearch(m, 'p1', 1)
@@ -2592,13 +3002,13 @@ describe('Match', () => {
         vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
         expect(wireHazards(latestUpdate(ws1))).toEqual([])
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
   })
 
   describe('active pacts', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const relationsUpgrade = mode.upgrades.find((u) =>
       u.effects?.some(
         (e) =>
@@ -2613,11 +3023,11 @@ describe('Match', () => {
     const REST_SEC = 5
 
     /**
-     * The idler with `p3` (Trade route: +2% 🪵 per enemy woodcutter, mutual)
+     * The test mode with `p3` (Trade route: +2% 🪵 per enemy woodcutter, mutual)
      * re-authored as an active pact: 10 🪵, open `WINDOW_SEC`, resting `REST_SEC`.
      */
     function withActiveTradeRoute(): ModeDefinition {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       return {
         ...base,
         pacts: base.pacts.map((p) =>
@@ -2635,14 +3045,14 @@ describe('Match', () => {
     }
 
     function withActivePactMode(body: () => void) {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withActiveTradeRoute()
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         body()
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     }
 
@@ -2739,7 +3149,7 @@ describe('Match', () => {
     })
 
     it('doubles the signer’s clicks while a pactProductionModifier window is open', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withActiveTradeRoute()
       const frenzy: ModeDefinition = {
         ...patched,
@@ -2760,8 +3170,8 @@ describe('Match', () => {
             : p,
         ),
       }
-      validateModeDefinition('idler', frenzy)
-      registerMode('idler', frenzy)
+      validateModeDefinition('test', frenzy)
+      registerMode('test', frenzy)
       try {
         const m = enterPlaying()
         armSigner(m)
@@ -2802,7 +3212,7 @@ describe('Match', () => {
         vi.advanceTimersByTime(WINDOW_SEC * 1000)
         expect(clickWorth(7)).toBeCloseTo(plain, 6)
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
@@ -2812,10 +3222,11 @@ describe('Match', () => {
 
       /**
        * p3 as Drum Accord: one-sided, open 10s, giving the partner 3 clicks/s.
-       * `gateClicks` starts players without the click unlock.
+       * `gateClicks` starts players without the click unlock; `prepareSec`
+       * delays the window's opening after activation.
        */
-      function withDrums(body: () => void, gateClicks = false) {
-        const base = getModeDefinition('idler')
+      function withDrums(body: () => void, gateClicks = false, prepareSec = 0) {
+        const base = getModeDefinition('test')
         const patched = withActiveTradeRoute()
         const drums: ModeDefinition = {
           ...patched,
@@ -2827,18 +3238,19 @@ describe('Match', () => {
               ? {
                   ...p,
                   mutual: false,
+                  ...(prepareSec > 0 ? { prepareTimeSec: prepareSec } : {}),
                   durationSec: GIFT_WINDOW_SEC,
                   effects: [{ type: 'partnerAutoClick', clicksPerSec: CLICKS_PER_SEC }],
                 }
               : p,
           ),
         }
-        validateModeDefinition('idler', drums)
-        registerMode('idler', drums)
+        validateModeDefinition('test', drums)
+        registerMode('test', drums)
         try {
           body()
         } finally {
-          registerMode('idler', base)
+          registerMode('test', base)
         }
       }
 
@@ -2890,6 +3302,45 @@ describe('Match', () => {
           expect(latestUpdate(ws2).incomingAutoClicksPerSec).toBeUndefined()
           expect(latestUpdate(ws2).opponent.pactWindows).toBeUndefined()
         })
+      })
+
+      it('prepares before the window opens: nothing granted or revealed until it does', () => {
+        const PREPARE_SEC = 2
+        withDrums(
+          () => {
+            const m = enterPlaying()
+            armSigner(m)
+            vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+            const click = p2ClickWorth(m, 2)
+            const passive = p2GainOver('r0')
+
+            m.handleMessage('p1', activatePactMsg('p3', 3))
+            vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+            const signer = latestUpdate(ws1).player
+            const window = signer.activePacts![0]
+            const gameSec = signer.meta.gameSec as number
+            // Stamped at activation: opening after the preparation, the rest after the window.
+            expect(window.opensAtSec).toBeGreaterThan(gameSec)
+            expect(window.expiresAtSec - window.opensAtSec).toBe(GIFT_WINDOW_SEC)
+            expect(signer.cooldowns).toEqual([
+              { kind: 'pact', id: 'p3', untilSec: window.expiresAtSec + REST_SEC },
+            ])
+            // Preparing: no gift, and nothing reaches the partner yet.
+            expect(p2GainOver('r0')).toBeCloseTo(passive, 6)
+            expect(latestUpdate(ws2).incomingAutoClicksPerSec).toBeUndefined()
+            expect(latestUpdate(ws2).opponent.pacts).toBeUndefined()
+            expect(latestUpdate(ws2).opponent.pactWindows).toBeUndefined()
+
+            vi.advanceTimersByTime(PREPARE_SEC * 1000)
+            // Open: the gift flows and the partner sees the treaty.
+            const gift = p2GainOver('r0') - passive
+            expect(gift).toBeCloseTo(click * CLICKS_PER_SEC * (BROADCAST_INTERVAL_MS / 1000), 6)
+            expect(latestUpdate(ws2).opponent.pacts).toEqual(['p3'])
+            expect(latestUpdate(ws2).opponent.pactWindows).toEqual([window])
+          },
+          false,
+          PREPARE_SEC,
+        )
       })
 
       it('judges both gifts on the same instant, so simultaneous windows pay the same', () => {
@@ -2964,12 +3415,59 @@ describe('Match', () => {
         expect(latestUpdate(ws1).player.activePacts).toEqual(window)
       })
     })
+
+    it('Harvest Festival pays both players 100 seconds of production in one second', () => {
+      // The test tree as authored: a mutual ×100 on both resources for 1s.
+      const signFestival = mode.upgrades.find((u) =>
+        u.effects?.some(
+          (e) => e.type === 'unlockPact' && (e as { pact?: string }).pact === 'harvest-festival',
+        ),
+      )!
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', priceOf(relationsUpgrade, signFestival))
+      m.handleMessage('p1', buyMsg(relationsUpgrade.id, 1))
+      m.handleMessage('p1', buyMsg(signFestival.id, 2))
+      m.grantResourcesForTest('p1', { r0: 1500 })
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+
+      /** Score and Ale per second, over one broadcast interval. */
+      const perSec = () =>
+        [ws1, ws2].map((ws) => {
+          const before = latestUpdate(ws).player
+          const [score, ale] = [before.score, before.resources.r1]
+          vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+          const after = latestUpdate(ws).player
+          const sec = BROADCAST_INTERVAL_MS / 1000
+          return { score: (after.score - score) / sec, ale: (after.resources.r1 - ale) / sec }
+        })
+      const rates = perSec()
+      for (const r of rates) {
+        expect(r.score).toBeGreaterThan(0)
+        expect(r.ale).toBeGreaterThan(0)
+      }
+
+      const before = [ws1, ws2].map((ws) => latestUpdate(ws).player)
+      m.handleMessage('p1', activatePactMsg('harvest-festival', 3))
+      // The 1s window, then one more plain second.
+      vi.advanceTimersByTime(2000)
+      for (let i = 0; i < 2; i++) {
+        const after = latestUpdate([ws1, ws2][i]).player
+        // 1s at ×100 plus 1s at ×1: 101 seconds' worth — never 0 or 2 window ticks off.
+        expect((after.score - before[i].score) / rates[i].score).toBeCloseTo(101, 6)
+        expect((after.resources.r1 - before[i].resources.r1) / rates[i].ale).toBeCloseTo(101, 6)
+      }
+      // The window has closed and the pact rests.
+      expect(latestUpdate(ws1).player.activePacts).toBeUndefined()
+      expect(latestUpdate(ws1).player.cooldowns).toEqual([
+        expect.objectContaining({ kind: 'pact', id: 'harvest-festival' }),
+      ])
+    })
   })
 
   // ── Match log ────────────────────────────────────────────────────
 
   describe('match log', () => {
-    const mode = getModeDefinition('idler')
+    const mode = getModeDefinition('test')
     const attackPanel = mode.upgrades.find((u) =>
       u.effects?.some(
         (e) => e.type === 'panelUnlock' && (e as { panel?: string }).panel === 'attack',
@@ -3014,7 +3512,7 @@ describe('Match', () => {
       expect(logOf(ws2)).toEqual(log)
       expect(log).toMatchObject({
         version: 1,
-        mode: 'idler',
+        mode: 'test',
         result: { reason: 'quit', winner: 0 },
       })
 
@@ -3034,6 +3532,7 @@ describe('Match', () => {
 
     it('logs a strike with the power and holdings a replay needs to re-size it', () => {
       const m = enterPlaying()
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(attackPanel.id, 1))
       m.handleMessage('p1', buyMsg(a0Unlock.id, 2))
@@ -3074,7 +3573,7 @@ describe('Match', () => {
     })
 
     it("logs the attacker's room under a limited generator, and tells them it blocked the steal", () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       // g0 capped at one copy; the fixture steals one.
       const patched = withFixtureAttack({
         kind: 'active',
@@ -3088,8 +3587,8 @@ describe('Match', () => {
         // Perk grants count against the cap, so drop the copies they hand out.
         perks: patched.perks?.map((p) => ({ ...p, start: { ...p.start, generators: {} } })),
       }
-      validateModeDefinition('idler', limited)
-      registerMode('idler', limited)
+      validateModeDefinition('test', limited)
+      registerMode('test', limited)
       try {
         const m = enterPlaying()
         // Both at the cap: p2 has one to take, p1 no room to take it.
@@ -3119,12 +3618,13 @@ describe('Match', () => {
         const [strike] = logOf(ws1).players[0].strikes
         expect(strike).toMatchObject({ attack: FIXTURE_ATTACK, room: { g0: 0 } })
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
 
     it('logs no room for an unlimited generator', () => {
       const m = enterPlaying()
+      openTimeGates(m)
       m.grantResourcesForTest('p1', UNLOCK_FUNDS)
       m.handleMessage('p1', buyMsg(attackPanel.id, 1))
       m.handleMessage('p1', buyMsg(a0Unlock.id, 2))
@@ -3139,7 +3639,7 @@ describe('Match', () => {
     })
 
     it('logs a debuff reaching a player when it starts, and nothing while it holds', () => {
-      const base = getModeDefinition('idler')
+      const base = getModeDefinition('test')
       const patched = withFixtureAttack({
         kind: 'passive',
         effects: [
@@ -3151,8 +3651,8 @@ describe('Match', () => {
           },
         ],
       })
-      validateModeDefinition('idler', patched)
-      registerMode('idler', patched)
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
       try {
         const m = enterPlaying()
         vi.advanceTimersByTime(TICK_INTERVAL_MS * 2)
@@ -3170,7 +3670,7 @@ describe('Match', () => {
         // The attacker is never debuffed by its own attack.
         expect(logOf(ws1).players[0].inbound).toEqual([])
       } finally {
-        registerMode('idler', base)
+        registerMode('test', base)
       }
     })
   })

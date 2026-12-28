@@ -43,6 +43,20 @@ export interface GeneratorCostOutput {
 }
 
 /**
+ * Raises the share of a generator's price a sale refunds. Emitted by the
+ * `generatorRefund` effect and consumed by `getGeneratorRefundRate`, which adds
+ * `add × owned` to the mode's base rate for `generator` (every generator when
+ * it is `'allGenerators'`) and caps the total at the mode's `sellRefund.max`.
+ */
+export interface GeneratorRefundOutput {
+  readonly kind: 'generatorRefund'
+  /** The generator whose refund rises, or `'allGenerators'` for every generator. */
+  readonly generator: string
+  /** Percentage points added to the refund rate per level (`0.1` = +10%). */
+  readonly add: number
+}
+
+/**
  * Marks a UI panel as unlocked while the owning upgrade is held. Consumed by
  * `isPanelUnlocked` (a panel with no such output for it is always available);
  * carries no production weight, so the modifier pipeline ignores it.
@@ -343,6 +357,24 @@ export interface PartnerAutoClickOutput {
 }
 
 /**
+ * An *offensive refund cut*: the opponent gets back less for every generator
+ * they sell while the owning passive attack is unlocked. Emitted by the
+ * `enemyRefundModifier` effect and consumed by `collectEnemyRefundFactor`,
+ * which gathers it from the attacker's passive attacks in force; the server
+ * stamps the product onto the victim's {@link PlayerState.incomingRefundFactor},
+ * which every refund — the sell itself and the price the card quotes — reads.
+ *
+ * Its own kind rather than an {@link EnemyCostOutput}: a refund is priced off
+ * the victim's *own* economy precisely so enemy price factors never reach it
+ * (see `getGeneratorSellRefund`), so it needs a channel of its own.
+ */
+export interface EnemyRefundOutput {
+  readonly kind: 'enemyRefund'
+  /** Multiplies the victim's generator sell refund, in `(0, 1)`. */
+  readonly refundFactor: number
+}
+
+/**
  * An *offensive embargo*: the opponent cannot buy the named scopes while the
  * owning active attack's debuff window is open. Emitted by the
  * `enemyPurchaseLock` effect and consumed by `collectEnemyPurchaseLocks`, the
@@ -525,21 +557,49 @@ interface GeneratorStealFlat extends GeneratorStealBase {
 }
 
 /**
+ * A rewind of the *victim's* stockpile, emitted by the `revertResources` effect
+ * on an active attack: when the strike lands, every resource goes back to
+ * exactly what the victim held `seconds` ago — down or up, so a rewind takes
+ * away what was gained since and refunds what was spent. Resolved once, at the strike,
+ * by `resolveAttackStrike`, which alone holds the victim's recent history (the
+ * server keeps it); every other consumer ignores it. Nothing is credited to the
+ * attacker, and score (total ever earned) is untouched.
+ */
+export interface ResourceRevertOutput {
+  readonly kind: 'resourceRevert'
+  /** How far back to rewind, in game seconds, before the attacker's `power`. */
+  readonly seconds: number
+}
+
+/**
+ * An instantaneous move of the victim's *highlight*, emitted by the
+ * `shiftEnemyHighlight` effect on an active attack. Carries no parameters: the
+ * rule (the next resource in mode order, from nothing to the first) lives in
+ * `shiftHighlight`, and `resolveAttackStrike` applies it when the strike lands.
+ * A one-shot change, not a window — the victim may switch straight back.
+ */
+export interface HighlightShiftOutput {
+  readonly kind: 'highlightShift'
+}
+
+/**
  * What an effect's `apply` can emit: a production {@link Modifier}, a
  * {@link BaseModifierOutput}, a {@link GeneratorCostOutput}, one of the unlock
  * outputs ({@link PanelUnlockOutput}, {@link GeneratorUnlockOutput}, {@link
  * SystemUnlockOutput}, {@link AttackUnlockOutput}, {@link PactUnlockOutput}), an
  * {@link EnemyDataAccessOutput}, an {@link EnemyModifierOutput}, an
- * {@link EnemyCostOutput}, an {@link EnemyPurchaseLockOutput}, a pact's
+ * {@link EnemyCostOutput}, an {@link EnemyPurchaseLockOutput}, an
+ * {@link EnemyRefundOutput}, a {@link GeneratorRefundOutput}, a pact's
  * {@link MirrorCostOutput} or {@link MirrorModifierOutput}, one of the
- * steal outputs ({@link ResourceStealOutput}, {@link GeneratorStealOutput}), an
+ * steal outputs ({@link ResourceStealOutput}, {@link GeneratorStealOutput}), a
+ * {@link ResourceRevertOutput}, a {@link HighlightShiftOutput}, an
  * {@link AttackStatOutput}, an {@link AttackSlotsOutput}, an
  * {@link AttackAlertOutput}, or one of the time-clock outputs
  * ({@link TimeFactorBoostOutput}, {@link TimeRetroactiveOutput}).
  * Each is routed to a different subsystem
  * (`collectModifiers` / `collectGeneratorCostFactors` / the unlock gates /
  * `hasEnemyDataAccess` / `collectEnemyDebuffs` / `collectEnemyCostFactors` /
- * `collectEnemyPurchaseLocks` / `collectPactCostFactors` / `collectPactBonuses`
+ * `collectEnemyPurchaseLocks` / `collectEnemyRefundFactor` / `collectPactCostFactors` / `collectPactBonuses`
  * / `resolveAttackStrike`
  * / `collectAttackParams` / `attackLimit` / `collectAttackAlert` /
  * `timeBonusFraction`); every consumer ignores the outputs it doesn't own.
@@ -563,6 +623,8 @@ export type EffectOutput =
   | EnemyModifierOutput
   | EnemyCostOutput
   | EnemyPurchaseLockOutput
+  | EnemyRefundOutput
+  | GeneratorRefundOutput
   | MirrorCostOutput
   | MirrorModifierOutput
   | PactModifierOutput
@@ -572,6 +634,8 @@ export type EffectOutput =
   | BatteryStatOutput
   | BatteryBandOutput
   | GeneratorStealOutput
+  | ResourceRevertOutput
+  | HighlightShiftOutput
   | TimeFactorBoostOutput
   | TimeRetroactiveOutput
 
@@ -585,13 +649,15 @@ export type EffectOutput =
  * - `upgrade` — an upgrade's `effects`: while owned, scaled by owned count
  *   (`collectModifiers`).
  * - `passiveAttack` — a passive attack's `effects`: continuous, against the
- *   opponent, and only the debuff outputs (`enemyModifier`, `enemyCost`)
- *   survive (`collectEnemyDebuffs` / `collectEnemyCostFactors`). The third
+ *   opponent, and only the debuff outputs (`enemyModifier`, `enemyCost`,
+ *   `enemyRefund`) survive (`collectEnemyDebuffs` / `collectEnemyCostFactors` /
+ *   `collectEnemyRefundFactor`; the refund cut is passive-only). The third
  *   debuff output, `enemyPurchaseLock`, declares itself active-only: a
  *   permanent embargo is a loss condition, not a debuff.
  * - `activeAttack` — an active attack's `effects`: resolved when the strike
- *   lands. The steal outputs (`resourceSteal`, `generatorSteal`) move something
- *   once (`resolveAttackStrike`); the debuff outputs (`enemyModifier`,
+ *   lands. The steal outputs (`resourceSteal`, `generatorSteal`), the
+ *   `resourceRevert` rewind and `highlightShift` act once
+ *   (`resolveAttackStrike`); the debuff outputs (`enemyModifier`,
  *   `enemyCost`, `enemyPurchaseLock`) open a window of the attack's
  *   `durationSec`, during which their collectors gather them.
  * - `passivePact` — a passive pact's `effects`: continuous while unlocked, a

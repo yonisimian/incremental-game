@@ -1,6 +1,7 @@
 /**
  * The toasts `game.ts` raises for attack events arriving on a STATE_UPDATE —
- * here the `debuff` kind a duration attack's strike produces.
+ * here the `debuff` kind a duration attack's strike produces, and the `revert`
+ * kind a rewind's.
  *
  * Node tier: the VFX module is mocked, so the assertion is on *what* the game
  * layer asked to show, not on DOM output (the toast's own rendering is covered
@@ -13,14 +14,17 @@ import {
   COUNTDOWN_SEC,
   ROUND_DURATION_SEC,
   getAttackIcon,
+  getAttackName,
   getGeneratorIcon,
   getGeneratorName,
   getModeDefinition,
   getModeFlavor,
   getPactIcon,
   getPactName,
+  getResourceIcon,
+  getResourceName,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 
 vi.mock('../src/network.js', () => ({
   getSeq: vi.fn(() => 0),
@@ -50,7 +54,7 @@ type GameModule = typeof import('../src/game.js')
 async function loadGame(): Promise<GameModule> {
   vi.resetModules()
   const shared = await import('@game/shared')
-  shared.loadTree('idler', idlerTreeFile)
+  shared.loadTree('test', testTreeFile)
   return await import('../src/game.js')
 }
 
@@ -59,7 +63,7 @@ const roundStart: RoundStartMessage = {
   matchId: 'test-match',
   seatToken: 'test-seat',
   config: {
-    mode: 'idler',
+    mode: 'test',
     goal: { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC },
   },
   opponentName: '',
@@ -113,7 +117,7 @@ describe('debuff attack events → toasts', () => {
     expect(text).toContain('enemy debuffed for 12s')
     expect(tone).toBe('success')
     // The attack's icon sits in the toast's icon column, not in the text.
-    const icon = getAttackIcon(getModeFlavor(getModeDefinition('idler')), 'a0')
+    const icon = getAttackIcon(getModeFlavor(getModeDefinition('test')), 'a0')
     expect(opts).toEqual({ icon })
     expect(text).not.toContain(icon)
     expect(shakeScreen).not.toHaveBeenCalled()
@@ -155,7 +159,7 @@ describe('debuff attack events → toasts', () => {
   })
 
   it('tells the attacker their limit blocked a steal, naming the generator', () => {
-    const flavor = getModeFlavor(getModeDefinition('idler'))
+    const flavor = getModeFlavor(getModeDefinition('test'))
     game.handleServerMessage(
       stateUpdate([{ attack: 'a0', direction: 'outgoing', kind: 'none', noRoom: ['g0'], t: 5 }]),
     )
@@ -166,6 +170,136 @@ describe('debuff attack events → toasts', () => {
     )
     expect(text).not.toContain('nothing to steal')
     expect(tone).toBe('info')
+  })
+
+  it('tells the attacker the enemy highlight moved', () => {
+    game.handleServerMessage(
+      stateUpdate([
+        {
+          attack: 'misdirection',
+          direction: 'outgoing',
+          kind: 'highlight',
+          t: 5,
+        },
+      ]),
+    )
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    const [text, tone] = spawnToast.mock.calls[0]
+    expect(text).toContain('enemy highlight moved')
+    expect(tone).toBe('success')
+    expect(shakeScreen).not.toHaveBeenCalled()
+  })
+
+  it('tells the victim their highlight moved, with a light shake', () => {
+    const flavor = getModeFlavor(getModeDefinition('test'))
+    game.handleServerMessage(
+      stateUpdate([
+        {
+          attack: 'misdirection',
+          direction: 'incoming',
+          kind: 'highlight',
+          to: 'r0',
+          t: 5,
+        },
+      ]),
+    )
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    const [text, tone] = spawnToast.mock.calls[0]
+    expect(text).toContain(
+      `your highlight moved to ${getResourceIcon(flavor, 'r0')} ${getResourceName(flavor, 'r0')}`,
+    )
+    expect(tone).toBe('danger')
+    expect(shakeScreen).toHaveBeenCalledWith('light')
+  })
+
+  it('tells the attacker a highlight shift had no effect, not that nothing was stolen', () => {
+    game.handleServerMessage(
+      stateUpdate([{ attack: 'misdirection', direction: 'outgoing', kind: 'none', t: 5 }]),
+    )
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    expect(spawnToast.mock.calls[0][0]).toContain('no effect')
+  })
+})
+
+describe('rewind attack events → toasts', () => {
+  let game: GameModule
+  const flavor = () => getModeFlavor(getModeDefinition('test'))
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    spawnToast.mockClear()
+    shakeScreen.mockClear()
+    game = await loadGame()
+    game.handleServerMessage(roundStart)
+    vi.advanceTimersByTime(Math.max(COUNTDOWN_SEC, 1) * 1000)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  const rewind = (
+    direction: 'outgoing' | 'incoming',
+    lost: Record<string, number> = { r1: 20, r0: 150 },
+    gained: Record<string, number> = {},
+  ): AttackEvent => ({
+    attack: 'rewind',
+    direction,
+    kind: 'revert',
+    lookbackSec: 10,
+    lost,
+    gained,
+    t: 12,
+  })
+
+  it('tells the victim how far they were rewound and what it cost, and shakes', () => {
+    game.handleServerMessage(stateUpdate([rewind('incoming')]))
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    const [text, tone, opts] = spawnToast.mock.calls[0]
+    const f = flavor()
+    // Resources in the mode's order, whatever order the event lists them in.
+    expect(text).toBe(
+      `${getAttackName(f, 'rewind')}: rewound 10s, lost 150 ${getResourceIcon(f, 'r0')}, 20 ${getResourceIcon(f, 'r1')}`,
+    )
+    expect(tone).toBe('danger')
+    expect(opts).toEqual({ icon: getAttackIcon(f, 'rewind') })
+    expect(shakeScreen).toHaveBeenCalledTimes(1)
+  })
+
+  it('tells the attacker what the enemy lost', () => {
+    game.handleServerMessage(stateUpdate([rewind('outgoing')]))
+    const [text, tone] = spawnToast.mock.calls[0]
+    expect(text).toContain('enemy rewound 10s, lost 150')
+    expect(tone).toBe('success')
+    expect(shakeScreen).not.toHaveBeenCalled()
+  })
+
+  it('names what a rewind took and what it handed back', () => {
+    game.handleServerMessage(stateUpdate([rewind('incoming', { r1: 20 }, { r0: 300 })]))
+    const f = flavor()
+    expect(spawnToast.mock.calls[0][0]).toBe(
+      `${getAttackName(f, 'rewind')}: rewound 10s, lost 20 ${getResourceIcon(f, 'r1')}, regained 300 ${getResourceIcon(f, 'r0')}`,
+    )
+    expect(spawnToast.mock.calls[0][1]).toBe('danger')
+  })
+
+  it('does not treat a rewind that only handed back as a blow', () => {
+    game.handleServerMessage(stateUpdate([rewind('incoming', {}, { r0: 300 })]))
+    const [text, tone] = spawnToast.mock.calls[0]
+    expect(text).toBe(
+      `${getAttackName(flavor(), 'rewind')}: rewound 10s, regained 300 ${getResourceIcon(flavor(), 'r0')}`,
+    )
+    expect(tone).toBe('info')
+    expect(shakeScreen).not.toHaveBeenCalled()
+  })
+
+  it('says a rewind that found nothing had nothing to rewind', () => {
+    game.handleServerMessage(
+      stateUpdate([{ attack: 'rewind', direction: 'outgoing', kind: 'none', t: 5 }]),
+    )
+    expect(spawnToast.mock.calls[0][0]).toBe(
+      `${getAttackName(flavor(), 'rewind')}: nothing to rewind`,
+    )
   })
 })
 
@@ -191,13 +325,13 @@ describe('shared pact → toast', () => {
   }
 
   it('announces a treaty the enemy signed once, by its flavor name', () => {
-    const name = getPactName(getModeFlavor(getModeDefinition('idler')), 'p3')
+    const name = getPactName(getModeFlavor(getModeDefinition('test')), 'p3')
     game.handleServerMessage(withSharedPacts(['p3']))
     expect(spawnToast).toHaveBeenCalledTimes(1)
     const [text, tone, opts] = spawnToast.mock.calls[0]
     expect(text).toBe(`${name} signed by the enemy`)
     expect(tone).toBe('info')
-    expect(opts).toEqual({ icon: getPactIcon(getModeFlavor(getModeDefinition('idler')), 'p3') })
+    expect(opts).toEqual({ icon: getPactIcon(getModeFlavor(getModeDefinition('test')), 'p3') })
 
     // Rebroadcast every snapshot: announced only on first appearance.
     game.handleServerMessage(withSharedPacts(['p3']))

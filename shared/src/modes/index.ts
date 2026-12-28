@@ -1,8 +1,9 @@
-import type { Modifier, ModifierStage } from '../modifiers/types.js'
-import { computePassiveRates } from '../modifiers/pipeline.js'
+import type { LayerAccumulator, Modifier } from '../modifiers/types.js'
+import { accumulate, computePassiveRates, freshLayer, layerFactor } from '../modifiers/pipeline.js'
 import {
   ALL_GENERATORS_FIELD,
   ALL_RESOURCES_FIELD,
+  HIGHLIGHTED_FIELD,
   INCOMING_CLICK_INCOME_FIELD,
 } from '../modifiers/types.js'
 import type {
@@ -73,6 +74,7 @@ import {
   enemyDataGate,
   isGranted,
   isHighlightActive,
+  isHighlightOnClicks,
   pactGate,
   panelGate,
 } from '../unlock-gates.js'
@@ -100,6 +102,16 @@ const DEBUFF_EFFECT_TYPES: ReadonlySet<string> = new Set([
   'enemyProductionModifier',
   'enemyCostModifier',
   'enemyPurchaseLock',
+])
+
+/**
+ * The active-attack effect types with no magnitude for the attacker's `power`
+ * to scale: a purchase lock (its lever is `duration`) and a highlight shift (a
+ * move has no size).
+ */
+const SIZELESS_EFFECT_TYPES: ReadonlySet<string> = new Set([
+  'enemyPurchaseLock',
+  'shiftEnemyHighlight',
 ])
 
 /** The debuff effect types as they read in an authoring error message. */
@@ -395,8 +407,18 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   if (def.highlightEnabled && !('highlight' in def.initialMeta))
     throw new Error(`[${id}] highlightEnabled is true but initialMeta has no 'highlight' key`)
 
+  // The sell refund must stay below a rebuy's price (see `SellRefundSettings`).
+  // The schema bounds a tree file; this covers a mode built in code too.
+  if (def.sellRefund) {
+    const { rate, max } = def.sellRefund
+    if (!(rate > 0 && rate <= max && max < 1))
+      throw new Error(
+        `[${id}] sellRefund needs 0 < rate ≤ max < 1 (has rate ${rate}, max ${max}): a refund at or above the price lets a sell and rebuy make money`,
+      )
+  }
+
   // Referential integrity for generator-targeting effects: `generatorCost`,
-  // `generatorUnlock` and `generatorLimit` all name a generator by id (the
+  // `generatorUnlock`, `generatorLimit`, `generatorRefund` and `sellSurge` all name a generator by id (the
   // generic effect schema only checks it's a string), so a typo would otherwise
   // be silently ignored at runtime. These are the effects that point at another
   // mechanic, so the check is targeted by type.
@@ -411,11 +433,27 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       if (
         ref.type !== 'generatorCost' &&
         ref.type !== 'generatorUnlock' &&
-        ref.type !== 'generatorLimit'
+        ref.type !== 'generatorLimit' &&
+        ref.type !== 'generatorRefund' &&
+        ref.type !== 'sellSurge'
       )
         continue
+      // A refund raise with no room under the cap would be bought and do
+      // nothing, the `generatorLimit` reasoning below.
+      if (
+        ref.type === 'generatorRefund' &&
+        (def.sellRefund?.max ?? 0) <= (def.sellRefund?.rate ?? 1)
+      )
+        throw new Error(
+          `[${id}] ${where} generatorRefund has no room to raise the refund: set the mode's sellRefund.max above its rate`,
+        )
       const target = ref.generator
       if (typeof target !== 'string') continue
+      if (
+        target === ALL_GENERATORS_FIELD &&
+        (ref.type === 'generatorRefund' || ref.type === 'sellSurge')
+      )
+        continue
       const gen = generatorsById.get(target)
       if (!gen)
         throw new Error(
@@ -452,6 +490,14 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] generator '${g.id}' has limit ${g.limit} — it must be a positive whole number of copies`,
       )
+  }
+
+  // A generator id equal to a resource key would make `sales:refunded:<x>`
+  // ambiguous (one resource's refunds, or one generator's), and the target
+  // catalog lists both as plain keys too.
+  for (const g of def.generators) {
+    if (def.resources.includes(g.id))
+      throw new Error(`[${id}] generator id '${g.id}' collides with a resource key; rename it`)
   }
 
   // A resource or generator id equal to an aggregate sentinel would be shadowed
@@ -551,15 +597,16 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] ${where} attackStat moves 'cooldown' on attack '${target}', which has no cooldown to move`,
       )
-    // A purchase lock has no magnitude, so `power` has nothing to scale on an
-    // attack whose effects are all locks — `duration` is that attack's lever.
-    // An attack with *any* other effect keeps `power` legal, since a raid that
-    // steals and locks still has a steal to scale.
+    // A purchase lock or a highlight shift has no magnitude, so `power` has
+    // nothing to scale on an attack whose effects are all of those —
+    // `duration` is a lock's lever. An attack with *any* other effect keeps
+    // `power` legal, since a raid that steals and locks still has a steal to
+    // scale.
     const effects = attack.effects ?? []
-    const lockOnly = effects.length > 0 && effects.every((e) => e.type === 'enemyPurchaseLock')
-    if (ref.stat === 'power' && lockOnly)
+    const sizeless = effects.length > 0 && effects.every((e) => SIZELESS_EFFECT_TYPES.has(e.type))
+    if (ref.stat === 'power' && sizeless)
       throw new Error(
-        `[${id}] ${where} attackStat moves 'power' on attack '${target}', whose only effects are purchase locks — a lock has no magnitude to scale (use 'duration')`,
+        `[${id}] ${where} attackStat moves 'power' on attack '${target}', whose only effects are purchase locks or highlight shifts — neither has a magnitude to scale`,
       )
     // An offset at least as deep as the authored delay floors it to zero at a
     // single copy, so every later copy is bought and does nothing — the absolute
@@ -712,7 +759,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       )
   }
   const checkBaseModifier = (where: string, ref: EffectRef): void => {
-    if (ref.type === 'baseModifier') checkProductionField(`${where} baseModifier`, ref.field)
+    if (ref.type === 'baseModifier' || ref.type === 'sellSurge')
+      checkProductionField(`${where} ${ref.type}`, ref.field)
   }
   for (const ref of def.effects ?? []) checkBaseModifier('mode-level', ref)
   for (const u of def.upgrades) {
@@ -726,11 +774,13 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   // Time-clock effects (`timeScaledModifier` / `timeFactorBoost` /
-  // `timeRetroactive`) all name a `clock` — the upgrade whose purchase starts the
-  // timer. It's an upgrade id the generic schema only checks is a string, and a
-  // typo would leave the clock permanently unstarted (a payout that never
-  // activates, a boost nobody reads), so validate it against the tree. The
-  // payout's `field` goes through the same production catalog as `baseModifier`.
+  // `timeRetroactive` / `highlightSurge`) all name a `clock` — the upgrade
+  // whose purchase starts the timer. It's an upgrade id the generic schema
+  // only checks is a string, and a typo would leave the clock permanently
+  // unstarted (a payout that never activates, a boost nobody reads), so
+  // validate it against the tree. The payout's `field` goes through the same
+  // production catalog as `baseModifier`. A surge must be its own clock, or a
+  // copied node would fire when the original is bought.
   const upgradeIds = new Set(def.upgrades.map((u) => u.id))
   const checkTimeEffect = (where: string, ref: EffectRef): void => {
     if (!isTimeEffectType(ref.type)) return
@@ -743,7 +793,13 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
   for (const ref of def.effects ?? []) checkTimeEffect('mode-level', ref)
   for (const u of def.upgrades) {
-    for (const ref of u.effects ?? []) checkTimeEffect(`upgrade '${u.id}'`, ref)
+    for (const ref of u.effects ?? []) {
+      checkTimeEffect(`upgrade '${u.id}'`, ref)
+      if (ref.type === 'highlightSurge' && ref.clock !== u.id)
+        throw new Error(
+          `[${id}] upgrade '${u.id}' highlightSurge effect's clock must be '${u.id}', not '${String(ref.clock)}'`,
+        )
+    }
   }
 
   // Effect placement. Each host is read by different code and keeps different
@@ -922,19 +978,21 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   // Active-pact cost/timing — the attack rules below with the strike removed. An
-  // active pact that carries effects is *activated* (pay `activationCost`, stay
-  // in force `durationSec`), so both must be present; a passive pact is
-  // always-on and never activated, so declaring any timing field is a mistake.
-  // Effect-less active pacts stay legal — they're placeholders.
+  // active pact that carries effects is *activated* (pay `activationCost`, wait
+  // the optional `prepareTimeSec`, stay in force `durationSec`), so cost and
+  // duration must be present; a passive pact is always-on and never activated,
+  // so declaring any timing field is a mistake. Effect-less active pacts stay
+  // legal — they're placeholders.
   for (const pact of def.pacts) {
     const timing =
       pact.activationCost !== undefined ||
+      pact.prepareTimeSec !== undefined ||
       pact.durationSec !== undefined ||
       pact.cooldownSec !== undefined
     if (pact.kind === 'passive') {
       if (timing)
         throw new Error(
-          `[${id}] passive pact '${pact.id}' declares activationCost/durationSec/cooldownSec, but a passive pact is always-on and never activated`,
+          `[${id}] passive pact '${pact.id}' declares activationCost/prepareTimeSec/durationSec/cooldownSec, but a passive pact is always-on and never activated`,
         )
       continue
     }
@@ -946,8 +1004,10 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       if (pact.durationSec === undefined)
         throw new Error(`[${id}] active pact '${pact.id}' carries effects but has no durationSec`)
     }
-    // The schema's `.positive()` covers the file path; these cover a
-    // programmatically built mode.
+    // The schema's bounds cover the file path; these cover a programmatically
+    // built mode.
+    if (pact.prepareTimeSec !== undefined && !(pact.prepareTimeSec >= 0))
+      throw new Error(`[${id}] active pact '${pact.id}' has a negative prepareTimeSec`)
     if (pact.durationSec !== undefined && !(pact.durationSec > 0))
       throw new Error(`[${id}] active pact '${pact.id}' has a non-positive durationSec`)
     if (pact.cooldownSec !== undefined && !(pact.cooldownSec > 0))
@@ -1436,8 +1496,9 @@ export function isUnlimited(upgrade: UpgradeDefinition): boolean {
 /**
  * Apply a highlight selection to `state`, returning whether it was accepted.
  *
- * The one validator for the mechanic: the highlight must be unlocked, and the
- * selection must be either a resource this mode declares or `null` (release).
+ * The one validator for the mechanic: the highlight must be unlocked and not on
+ * clicks (there is nothing to pick then), and the selection must be either a
+ * resource this mode declares or `null` (release).
  * Every writer goes through here — the server's player and bot paths, the
  * client's prediction and its reconciliation replay, and the simulator — so a
  * selection can't be legal on one and silently dropped on another.
@@ -1447,7 +1508,7 @@ export function applyHighlightSelection(
   mode: ModeDefinition,
   highlight: string | null,
 ): boolean {
-  if (!isHighlightActive(state, mode)) return false
+  if (!isHighlightActive(state, mode) || isHighlightOnClicks(state, mode)) return false
   if (highlight !== null && !mode.resources.includes(highlight)) return false
   state.meta.highlight = highlight
   return true
@@ -1457,24 +1518,44 @@ export function applyHighlightSelection(
  * The multiplicative bonus currently applied to the highlighted resource:
  * `highlightMultiplier` effects — mode-level (always on) and owned upgrades
  * (compounding `multiplier ^ owned`, matching `collectModifiers`) — times the
- * highlight battery's current factor.
+ * highlight battery's current factor, times every open `highlightSurge` window
+ * (a raw modifier, so applied verbatim).
  *
- * Returns `1` when nothing boosts the highlight, and also while nothing is
- * highlighted, since the effects go inactive with no resource to land on.
- * Otherwise independent of *which* resource is highlighted (the factor only
- * moves between resources).
+ * Returns `1` when nothing boosts the highlight, and also while the bonus has
+ * nowhere to land (nothing highlighted and not on clicks). Otherwise independent
+ * of *which* resource is highlighted (the factor only moves between resources).
  */
 export function getHighlightMultiplier(state: Readonly<PlayerState>, mode: ModeDefinition): number {
-  // Released → no bonus lands anywhere, so report neutral rather than the
-  // battery factor alone (which has no resource to multiply).
-  if (readHighlight(state) === null) return 1
+  // No target → no bonus lands anywhere, so report neutral rather than the
+  // battery factor alone.
+  if (getHighlightTarget(state, mode) === null) return 1
   let mult = batteryFactor(state, mode)
   forEachHeldEffectOutput(state, mode, 'highlightMultiplier', (out, owned) => {
     if ('kind' in out && out.kind === 'baseModifier' && out.stage === 'multiplicative') {
       mult *= out.value ** owned
     }
   })
+  forEachHeldEffectOutput(state, mode, 'highlightSurge', (out) => {
+    if (!('kind' in out) && out.stage === 'multiplicative') mult *= out.value
+  })
   return mult
+}
+
+/**
+ * The pipeline field the highlight bonus lands on for this player right now:
+ * every click (`clickIncome`) while a `highlightOnClicks` grant is in force,
+ * else the highlighted resource's production (its resource id), or `null` while
+ * nothing is highlighted.
+ *
+ * The one place that decides it, so every highlight bonus follows it: the
+ * `highlightMultiplier` effects and the lantern (`collectModifiers`), and the
+ * incoming highlight debuffs and pact boosts (`resolveEnemyDebuffs`).
+ */
+export function getHighlightTarget(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): string | null {
+  return isHighlightOnClicks(state, mode) ? 'clickIncome' : readHighlight(state)
 }
 
 /**
@@ -1555,31 +1636,37 @@ export function hasEnemyDataAccess(
 
 // ─── Modifier Collection ─────────────────────────────────────────────
 
-/** Generator-targeted bonuses accumulated for one generator, before its owned count. */
-interface GeneratorAccumulator {
-  additive: number
-  multiplicative: number
-}
-
 /** The modifier pass's raw result, before generator output is folded into resources. */
 interface CollectedModifiers {
   /** Everything the pipeline consumes directly (resource + click tracks). */
   readonly modifiers: Modifier[]
-  /** Per-generator bonuses, keyed by generator id (an entry per declared generator). */
-  readonly generatorModifiers: Map<string, GeneratorAccumulator>
+  /**
+   * Per-generator bonuses, keyed by generator id (an entry per declared
+   * generator): `add` is per unit, before the owned count.
+   */
+  readonly generatorModifiers: Map<string, LayerAccumulator>
 }
 
 /**
- * Expand an aggregate sentinel `field` into the concrete targets it stands for
+ * Expand a sentinel `field` into the concrete targets it stands for
  * ({@link ALL_RESOURCES_FIELD} → every resource, {@link ALL_GENERATORS_FIELD} →
- * every generator id), or `null` if `field` isn't a sentinel. The single source
- * of truth for what "all resources"/"all generators" means, shared by the
- * pipeline routing (which *applies* each target) and the dynamic-bonus report
- * (which *lists* them), so the two can never disagree.
+ * every generator id, {@link HIGHLIGHTED_FIELD} → wherever the highlight lands
+ * per {@link getHighlightTarget}, possibly nowhere), or `null` if `field` isn't
+ * a sentinel. The single source of truth for what each sentinel means, shared by
+ * the pipeline routing (which *applies* each target) and the dynamic-bonus
+ * report (which *lists* them), so the two can never disagree.
  */
-function expandAggregateField(field: string, mode: ModeDefinition): readonly string[] | null {
+function expandSentinelField(
+  field: string,
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): readonly string[] | null {
   if (field === ALL_RESOURCES_FIELD) return mode.resources
   if (field === ALL_GENERATORS_FIELD) return mode.generators.map((g) => g.id)
+  if (field === HIGHLIGHTED_FIELD) {
+    const target = getHighlightTarget(state, mode)
+    return target === null ? [] : [target]
+  }
   return null
 }
 
@@ -1596,51 +1683,42 @@ function collectRawModifiers(
   const modifiers: Modifier[] = []
 
   const generatorIds = new Set(mode.generators.map((g) => g.id))
-  const generatorModifiers = new Map<string, { additive: number; multiplicative: number }>()
-  for (const gen of mode.generators) {
-    generatorModifiers.set(gen.id, { additive: 0, multiplicative: 1 })
-  }
+  const generatorModifiers = new Map<string, LayerAccumulator>()
+  for (const gen of mode.generators) generatorModifiers.set(gen.id, freshLayer())
 
   // Route a single state-derived modifier: an aggregate sentinel fans out into
   // one call per concrete target; generator-targeted ones accumulate into the
   // per-generator totals; everything else is pushed directly. Sentinels are
   // expanded here, so the pure pipeline never sees one.
-  const applyToGenerator = (
-    acc: GeneratorAccumulator,
-    stage: ModifierStage,
-    value: number,
-  ): void => {
-    if (stage === 'additive') acc.additive += value
-    else acc.multiplicative *= value
-  }
   const routeModifier = (mod: Modifier): void => {
-    const expanded = expandAggregateField(mod.field, mode)
+    const expanded = expandSentinelField(mod.field, state, mode)
     if (expanded) {
       for (const field of expanded) routeModifier({ ...mod, field })
       return
     }
     if (generatorIds.has(mod.field)) {
-      applyToGenerator(generatorModifiers.get(mod.field)!, mod.stage, mod.value)
+      accumulate(generatorModifiers.get(mod.field)!, mod.stage, mod.value)
     } else {
       modifiers.push(mod)
     }
   }
 
   // Route a `baseModifier` output with the owning upgrade's owned-count
-  // compounding: additive scales linearly (× owned), multiplicative compounds
+  // compounding: additive and increased scale linearly (× owned) — the point of
+  // `increased` is that levels add up — while multiplicative compounds
   // (^ owned). An aggregate sentinel fans out after compounding; generator-
   // targeted bonuses feed the per-generator accumulator (additive per-unit ×
   // owned, applied again per generator below); everything else is pushed to the
   // pipeline.
   const routeBaseModifier = (o: BaseModifierOutput, owned: number): void => {
-    const expanded = expandAggregateField(o.field, mode)
+    const expanded = expandSentinelField(o.field, state, mode)
     if (expanded) {
       for (const field of expanded) routeBaseModifier({ ...o, field }, owned)
       return
     }
-    const value = o.stage === 'additive' ? o.value * owned : o.value ** owned
+    const value = o.stage === 'multiplicative' ? o.value ** owned : o.value * owned
     if (generatorIds.has(o.field)) {
-      applyToGenerator(generatorModifiers.get(o.field)!, o.stage, value)
+      accumulate(generatorModifiers.get(o.field)!, o.stage, value)
     } else {
       modifiers.push({ stage: o.stage, field: o.field, value })
     }
@@ -1674,25 +1752,23 @@ function collectRawModifiers(
     for (const ref of refs) routeEffect(applyEffect(ref, state, mode), owned)
   })
 
-  // The highlight battery multiplies the highlighted resource on top of whatever
-  // `highlightMultiplier` effects already gave it. Applied here rather than as a
-  // registered effect for two reasons: its parameters are *already* folded across
-  // every owning upgrade by `collectBatteryParams`, so routing it through
+  // The highlight battery multiplies whatever the highlight boosts on top of
+  // what `highlightMultiplier` effects already gave it. Applied here rather than
+  // as a registered effect for two reasons: its parameters are *already* folded
+  // across every owning upgrade by `collectBatteryParams`, so routing it through
   // `routeBaseModifier` would compound the owned count a second time; and an
   // effect that reads the battery would close an import cycle
   // (`effects/index` → seed → `highlight-battery` → `effects/index`).
-  const highlight = readHighlight(state)
-  if (highlight !== null) {
-    const factor = batteryFactor(state, mode)
-    if (factor !== 1) routeModifier({ stage: 'multiplicative', field: highlight, value: factor })
-  }
+  const factor = batteryFactor(state, mode)
+  if (factor !== 1)
+    routeModifier({ stage: 'multiplicative', field: HIGHLIGHTED_FIELD, value: factor })
 
   return { modifiers, generatorModifiers }
 }
 
 /**
  * How much one generator produces, broken into the parts that compose it:
- * `effective = (ratePerUnit + additivePerUnit) × owned × multiplier`.
+ * `effective = (ratePerUnit + additivePerUnit) × owned × (1 + increased) × multiplier`.
  *
  * These are the generator's *own* numbers — resource-wide stages (highlight,
  * global multipliers, enemy debuffs) apply afterwards to the resource as a
@@ -1705,6 +1781,8 @@ export interface GeneratorOutput {
   readonly ratePerUnit: number
   /** Additive bonuses granted to this generator, per unit. */
   readonly additivePerUnit: number
+  /** Summed `increased` fractions on this generator's output (0 = none; 0.3 = +30%). */
+  readonly increased: number
   /** Multiplicative bonuses on this generator's total output (1 = none). */
   readonly multiplier: number
   /** What this generator feeds the pipeline, before resource-wide stages. */
@@ -1715,15 +1793,16 @@ export interface GeneratorOutput {
 function generatorOutput(
   gen: GeneratorDefinition,
   owned: number,
-  acc: GeneratorAccumulator,
+  acc: Readonly<LayerAccumulator>,
 ): GeneratorOutput {
   const ratePerUnit = gen.production.rate
   return {
     owned,
     ratePerUnit,
-    additivePerUnit: acc.additive,
-    multiplier: acc.multiplicative,
-    effective: (ratePerUnit + acc.additive) * owned * acc.multiplicative,
+    additivePerUnit: acc.add,
+    increased: acc.inc,
+    multiplier: acc.mult,
+    effective: (ratePerUnit + acc.add) * owned * layerFactor(acc),
   }
 }
 
@@ -1914,9 +1993,9 @@ export function collectDynamicBonuses(
         // has no owned-count-compounded value to show for it. Keep dynamic
         // effects emitting raw `Modifier`s if their live worth should surface.
         if ('kind' in out || !('stage' in out)) continue
-        // Fan out an aggregate sentinel to its concrete targets so the report
-        // matches the pipeline (and the panel can collapse "all resources").
-        const expanded = expandAggregateField(out.field, mode)
+        // Fan out a sentinel to its concrete targets so the report matches the
+        // pipeline (and the panel can collapse "all resources").
+        const expanded = expandSentinelField(out.field, state, mode)
         if (expanded) for (const field of expanded) modifiers.push({ ...out, field })
         else modifiers.push(out)
       }
@@ -1980,7 +2059,8 @@ export const HIGHLIGHT_DEBUFF_FLOOR = 1
  * its **bonus**, not the whole factor.
  *
  * `factor` is the composite F (`getHighlightMultiplier`: battery × every
- * `highlightMultiplier`). The highlight-factor debuffs fold as
+ * `highlightMultiplier` × any open `highlightSurge`). The highlight-factor
+ * debuffs fold as
  *
  *   F' = max(1, 1 + (F − 1)·∏vₘ + Σvₐ)
  *
@@ -2001,8 +2081,8 @@ export function debuffedHighlightFactor(factor: number, debuffs: readonly Modifi
   let add = 0
   for (const debuff of debuffs) {
     if (debuff.field !== HIGHLIGHT_FACTOR_TARGET) continue
-    if (debuff.stage === 'additive') add += debuff.value
-    else mult *= debuff.value
+    if (debuff.stage === 'multiplicative') mult *= debuff.value
+    else add += debuff.value
   }
   return Math.max(HIGHLIGHT_DEBUFF_FLOOR, 1 + (factor - 1) * mult + add)
 }
@@ -2134,6 +2214,36 @@ export function collectEnemyCostFactors(
 }
 
 /**
+ * Collect the *refund cut* a player's attacks currently inflict on the
+ * **opponent**: the factor the other player's generator sell refund is
+ * multiplied by, `1` when nothing is in force.
+ *
+ * The same {@link attacksInForce} walk as its siblings (`enemyRefundModifier`
+ * is passive-only, so in practice only the unlocked passive attacks
+ * contribute). Each cut is scaled by the attacker's `power` the way a
+ * multiplicative production debuff is ({@link scaleDebuffValue}: the distance
+ * from neutral, floored at `MIN_DEBUFF_FACTOR`), with no owned-count
+ * compounding, and several cuts multiply. The result is stamped onto the
+ * victim's {@link PlayerState.incomingRefundFactor} by the server.
+ */
+export function collectEnemyRefundFactor(
+  attacker: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): number {
+  let factor = 1
+  for (const attack of attacksInForce(attacker, mode)) {
+    const { power } = collectAttackParams(attacker, mode, attack.id)
+    for (const ref of attack.effects ?? []) {
+      for (const out of normalizeEffectOutputs(applyEffect(ref, attacker, mode))) {
+        if (!('kind' in out) || out.kind !== 'enemyRefund') continue
+        factor *= scaleDebuffValue('multiplicative', out.refundFactor, power)
+      }
+    }
+  }
+  return factor
+}
+
+/**
  * Resolve authored enemy debuffs against the player they land on, turning them
  * into modifiers the production pipeline can consume.
  *
@@ -2145,8 +2255,10 @@ export function collectEnemyCostFactors(
  * *highlight bonus* (see {@link debuffedHighlightFactor}), which the pipeline
  * can't express directly — so they are folded into a single multiplicative
  * modifier on whichever resource `victim` is holding: the ratio F' / F between
- * the debuffed and live composite factor. One modifier, not one per entry, so
- * the bonus is scaled once rather than re-dividing the ratio against F.
+ * the debuffed and live composite factor — or on every click, when the
+ * highlight boosts clicks ({@link getHighlightTarget}), so a debuff always bites
+ * where the bonus is. One modifier, not one per entry, so the bonus is scaled
+ * once rather than re-dividing the ratio against F.
  *
  * Unlike a plain rate debuff this reads the victim's live composite F, so it
  * must run against the state each side actually holds — which is why the wire
@@ -2161,7 +2273,7 @@ export function resolveEnemyDebuffs(
   victim: Readonly<PlayerState>,
   mode: ModeDefinition,
 ): Modifier[] {
-  const highlight = readHighlight(victim)
+  const target = getHighlightTarget(victim, mode)
   const resolved: Modifier[] = []
   let hasHighlightDebuff = false
   for (const debuff of debuffs) {
@@ -2170,11 +2282,11 @@ export function resolveEnemyDebuffs(
       resolved.push({ ...debuff, field: INCOMING_CLICK_INCOME_FIELD })
     else resolved.push(debuff)
   }
-  if (hasHighlightDebuff && highlight !== null) {
+  if (hasHighlightDebuff && target !== null) {
     const factor = getHighlightMultiplier(victim, mode)
     const debuffed = debuffedHighlightFactor(factor, debuffs)
     if (debuffed !== factor)
-      resolved.push({ stage: 'multiplicative', field: highlight, value: debuffed / factor })
+      resolved.push({ stage: 'multiplicative', field: target, value: debuffed / factor })
   }
   return resolved
 }
@@ -2247,7 +2359,7 @@ export function grantUpgradeLevel(
 ): void {
   const def = mode.upgrades.find((u) => u.id === upgradeId)
   const touchesCost = def?.effects?.some((e) => e.type === 'generatorCost') ?? false
-  const before = touchesCost ? collectGeneratorCostFactors(state, mode, 'sell') : undefined
+  const before = touchesCost ? collectGeneratorCostFactors(state, mode, 'own') : undefined
   state.upgrades[upgradeId] = (state.upgrades[upgradeId] ?? 0) + 1
   if (before) anchorGeneratorCurves(state, mode, before)
 }

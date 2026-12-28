@@ -28,14 +28,18 @@ import type { ModeDefinition } from './modes/types.js'
 import type { EffectRef, PlayerState } from './types.js'
 
 /**
- * The effect types that make up a time clock. `timedUpgradeIds` reads this to
- * decide whose purchase timeline must be kept in full, and
- * `validateModeDefinition` to know which refs carry a `clock` id worth checking.
+ * The effect types that read a clock: the three clock effects above, plus
+ * `highlightSurge`, whose window opens at its clock's latest purchase (see
+ * `highlight-surge`).
+ * `timedUpgradeIds` reads this to decide whose purchase timeline must be kept in
+ * full, `validateModeDefinition` to know which refs carry a `clock` id worth
+ * checking, and the editor to offer an upgrade picker for `clock`.
  */
 export const TIME_EFFECT_TYPES = [
   'timeScaledModifier',
   'timeFactorBoost',
   'timeRetroactive',
+  'highlightSurge',
 ] as const
 
 /** Whether `type` names one of the clock effects (see {@link TIME_EFFECT_TYPES}). */

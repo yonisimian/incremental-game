@@ -1,17 +1,18 @@
 import js from '@eslint/js'
+import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 import prettierConfig from 'eslint-config-prettier'
 
-export default tseslint.config(
+export default defineConfig(
   // ── Global ignores ────────────────────────────────────────────────
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/*.js', '**/*.cjs'] },
+  { ignores: ['**/dist/**', '**/*.js', '**/*.cjs'] },
 
   // ── Base JS recommended rules ─────────────────────────────────────
   js.configs.recommended,
 
   // ── TypeScript type-aware rules ───────────────────────────────────
-  ...tseslint.configs.strictTypeChecked,
-  ...tseslint.configs.stylisticTypeChecked,
+  tseslint.configs.strictTypeChecked,
+  tseslint.configs.stylisticTypeChecked,
 
   // ── Per-project tsconfig mapping ──────────────────────────────────
   {
@@ -66,6 +67,22 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       'no-console': 'off',
+    },
+  },
+
+  // ── Unit tests: mechanics run on the test-only tree ────────────────
+  {
+    files: ['{shared,server,client}/tests/**/*.ts'],
+    ignores: ['*/tests/setup.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "Literal[value='idler']",
+          message:
+            "Test mechanics on the 'test' tree (shared/test-trees/test.json). A test about the shipped tree reads it as DEFAULT_MODE.",
+        },
+      ],
     },
   },
 

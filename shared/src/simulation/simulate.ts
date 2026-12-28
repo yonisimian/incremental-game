@@ -17,15 +17,23 @@
 
 import { MAX_CPS, TICK_INTERVAL_MS, MAX_RESOURCE } from '../game-config.js'
 import {
+  applyResourceRevert,
+  attackReverts,
+  attackShiftsHighlight,
   attackSteals,
   dueAttacks,
   generatorStealCount,
   resolveAttackStrike,
+  resourceRevertChanges,
   resourceStealAmount,
+  revertLookbackSec,
+  shiftHighlight,
   sweepDebuffWindows,
 } from '../attacks.js'
 import { sweepCooldowns } from '../cooldowns.js'
 import { readGameSec } from '../game-clock.js'
+import { recordResourceSample } from '../resource-history.js'
+import type { ResourceSample } from '../resource-history.js'
 import type { LoggedStrike } from '../match-log.js'
 import {
   collectModifiers,
@@ -87,7 +95,7 @@ export interface NotReached {
   /**
    * Why it never (fully) fired: a permanent block ('maxed' | 'prerequisite' |
    * 'choice-group' | 'locked' | 'unknown'), the last transient block
-   * ('unaffordable', 'cooling-down', …), 'waiting' or 'scheduled' (its `at`
+   * ('unaffordable', 'cooling-down', 'time-gated', …), 'waiting' or 'scheduled' (its `at`
    * never came) when the round ended mid-block, or 'round-ended' for actions the
    * cursor never reached.
    */
@@ -228,6 +236,25 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     outcomes.set(strike.attack, list)
   }
   const landed = new Map<string, number>()
+
+  /**
+   * This player's recent stockpile, for the opponent's recorded rewinds to read
+   * — sampled as the server samples it, and kept as far back as the furthest
+   * of those rewinds reaches at its logged power. Nothing is kept when none of
+   * the incoming strikes rewinds.
+   */
+  const history: ResourceSample[] = []
+  let historyKeepSec = 0
+  for (const strike of incomingStrikes) {
+    const def = modeDef.attacks.find((a) => a.id === strike.attack)
+    for (const out of def ? attackReverts(def, state, modeDef) : []) {
+      historyKeepSec = Math.max(historyKeepSec, revertLookbackSec(out, strike.power))
+    }
+  }
+  const sampleHistory = (): void => {
+    if (historyKeepSec <= 0) return
+    recordResourceSample(history, readGameSec(state), state.resources, historyKeepSec)
+  }
 
   /**
    * Everything that prices this player's income: their own modifiers, then the
@@ -381,7 +408,9 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
    * so each strike lands on a stand-in holding what the real victim held at the
    * real strike (its logged outcome) — sized by *this* run's attack power, and
    * resolved by the server's own `resolveAttackStrike`, which also opens the
-   * debuff window and starts the cooldown on this player.
+   * debuff window and starts the cooldown on this player. A rewind finds no
+   * history on the stand-in and takes nothing: what it takes only matters to
+   * the opponent, who isn't simulated.
    */
   const landOwnStrikes = (timeSec: number): void => {
     const due = dueAttacks(state, readGameSec(state))
@@ -395,7 +424,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       const victim = createInitialState(modeDef)
       victim.resources = { ...logged?.held.resources }
       victim.generators = { ...logged?.held.generators }
-      resolveAttackStrike(state, victim, def, modeDef)
+      resolveAttackStrike(state, victim, def, modeDef, [])
       events.push({ timeSec, index: -1, kind: 'strike', label: `strike:${def.id}` })
     }
     state.pendingAttacks = state.pendingAttacks.filter((p) => !due.includes(p))
@@ -406,7 +435,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
    * attack as authored in *this* mode definition, the attacker's logged power
    * and room under each generator's limit, and what this player holds now — so
    * a balance change to a steal, or to how much this player holds when hit,
-   * reaches the result.
+   * reaches the result. A highlight shift moves this player's highlight as it
+   * stands, by the server's own rule.
    */
   const landIncomingStrikes = (timeSec: number): void => {
     while (
@@ -417,6 +447,17 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       state.meta[ATTACKS_SUFFERED_META_KEY] =
         ((state.meta[ATTACKS_SUFFERED_META_KEY] as number | undefined) ?? 0) + 1
       const def = modeDef.attacks.find((a) => a.id === strike.attack)
+      // A rewind reads this player's own history, which the replay keeps.
+      for (const revert of def ? attackReverts(def, state, modeDef) : []) {
+        const changes = resourceRevertChanges(
+          revert,
+          state.resources,
+          history,
+          timeSec,
+          strike.power,
+        )
+        applyResourceRevert(state.resources, changes)
+      }
       // A steal effect doesn't read its holder's state, so evaluating the
       // attack's effects against this player yields the attacker's steals.
       for (const steal of def ? attackSteals(def, state, modeDef) : []) {
@@ -430,6 +471,9 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
             owned - generatorStealCount(steal, owned, strike.power, room)
         }
       }
+      // A highlight shift is a rule on this player's own highlight, so it
+      // replays from the state as it stands, like the server applied it.
+      if (def && attackShiftsHighlight(def, state, modeDef)) shiftHighlight(state, modeDef)
       events.push({ timeSec, index: -1, kind: 'hit', label: `hit:${strike.attack}` })
     }
   }
@@ -443,7 +487,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       if (change.autoClicksPerSec !== undefined) autoClicksPerSec = change.autoClicksPerSec
       // Stamped on the state, where every price check reads them — as the
       // server's `syncCostFactors` does. Absent rather than empty, likewise.
-      const { incomingCostFactors, incomingPurchaseLocks, pactCostFactors } = change
+      const { incomingCostFactors, incomingPurchaseLocks, incomingRefundFactor, pactCostFactors } =
+        change
       if (incomingCostFactors) {
         if (incomingCostFactors.length > 0) state.incomingCostFactors = incomingCostFactors
         else delete state.incomingCostFactors
@@ -451,6 +496,10 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       if (incomingPurchaseLocks) {
         if (incomingPurchaseLocks.length > 0) state.incomingPurchaseLocks = incomingPurchaseLocks
         else delete state.incomingPurchaseLocks
+      }
+      if (incomingRefundFactor !== undefined) {
+        if (incomingRefundFactor < 1) state.incomingRefundFactor = incomingRefundFactor
+        else delete state.incomingRefundFactor
       }
       if (pactCostFactors) {
         if (pactCostFactors.length > 0) state.pactCostFactors = pactCostFactors
@@ -502,12 +551,19 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     processCursor(timeSec)
   }
 
+  // The starting amounts, as the server seeds them before any action.
+  sampleHistory()
+
   // Apply everything doable at t=0 (leading highlight/click-rate, waits already
   // satisfied, buys affordable from the starting resources) before any income.
   atTime(0)
 
   for (let tick = 0; tick < totalTicks; tick++) {
     const timeSec = (tick + 1) * tickSec
+
+    // 0) this player's stockpile as the last instant left it, as the server
+    // samples it at the start of its tick.
+    sampleHistory()
 
     // 1) passive + generator income. The battery advances first: its charge
     // feeds the modifiers collected next (see `advanceHighlightBattery`).

@@ -14,7 +14,8 @@
  */
 
 import { recordPurchaseTime } from './game-clock.js'
-import { generatorCostCurrency, getGeneratorBulkCost, resolveGeneratorDef } from './generators.js'
+import { getGeneratorBulkCost, resolveGeneratorDef } from './generators.js'
+import { generatorCostCurrency } from './generator-sales.js'
 import { computeClickIncome, computeIncome, computePassiveRates } from './modifiers/pipeline.js'
 import type { Modifier } from './modifiers/types.js'
 import {

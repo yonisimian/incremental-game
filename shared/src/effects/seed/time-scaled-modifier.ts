@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { bonusModifier } from '../../modifiers/pipeline.js'
 import { MODIFIER_STAGES, type Modifier } from '../../modifiers/types.js'
 import { timeBonusFraction } from '../../time-bonus.js'
 import type { PlayerState } from '../../types.js'
@@ -43,10 +44,11 @@ export type TimeScaledModifierParams = z.infer<typeof schema>
 
 /**
  * Reads the clock's accrued bonus and emits a modifier on `field`. For `additive`
- * the value is the bonus itself; for `multiplicative` it's `1 + bonus` (so a
- * clock that has just started is a no-op rather than zeroing income). Inactive
- * (returns `null`) until the clock upgrade is bought — mirroring
- * `relativeModifier`, whose zero source is likewise inactive rather than neutral.
+ * and `increased` the value is the bonus itself; for `multiplicative` it's
+ * `1 + bonus` (so a clock that has just started is a no-op rather than zeroing
+ * income). Inactive (returns `null`) until the clock upgrade is bought —
+ * mirroring `relativeModifier`, whose zero source is likewise inactive rather
+ * than neutral.
  */
 function apply(
   p: TimeScaledModifierParams,
@@ -56,7 +58,7 @@ function apply(
   const fraction = timeBonusFraction(state, mode, p.clock, p.perMinute)
   if (fraction === null || fraction <= 0) return null
   const bonus = p.maxFactor === undefined ? fraction : Math.min(fraction, p.maxFactor - 1)
-  return { stage: p.stage, field: p.field, value: p.stage === 'additive' ? bonus : 1 + bonus }
+  return bonusModifier(p.stage, p.field, bonus)
 }
 
 export const timeScaledModifier: EffectDef<TimeScaledModifierParams> = {

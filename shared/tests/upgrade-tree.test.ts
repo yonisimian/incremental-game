@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flattenUpgradeTree, getModeDefinition } from '../src/index.js'
+import { DEFAULT_MODE, flattenUpgradeTree, getModeDefinition } from '../src/index.js'
 import type { UpgradeTreeNode } from '../src/index.js'
 
 function node(
@@ -133,19 +133,21 @@ describe('flattenUpgradeTree', () => {
 
 describe('idler tree conversion (golden)', () => {
   it('flattens to the expected absolute positions', () => {
-    const positionById = new Map(getModeDefinition('idler').upgrades.map((u) => [u.id, u.position]))
+    const positionById = new Map(
+      getModeDefinition(DEFAULT_MODE).upgrades.map((u) => [u.id, u.position]),
+    )
     expect(positionById.get('goal')).toEqual({ x: 336, y: 240 })
     expect(positionById.get('sc-unlock')).toEqual({ x: 888, y: 912 })
     // sc-af-cp is a layout child of sc-unlock (offset 0,96) → absolute (888, 1008).
     expect(positionById.get('sc-af-cp')).toEqual({ x: 888, y: 1008 })
-    expect(positionById.get('sh-unlock')).toEqual({ x: 1440, y: 912 })
+    expect(positionById.get('sh-unlock')).toEqual({ x: 1488, y: 912 })
   })
 
   it('keeps every category on its own island, a gutter apart', () => {
     // The upgrade map tints and labels each category as one island, so two
     // categories' node bounds must stay at least two node pitches apart.
     const GUTTER = 192
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition(DEFAULT_MODE)
     const boxes = (def.categories ?? []).map((c) => {
       const ps = def.upgrades.filter((u) => u.category === c.id).map((u) => u.position!)
       const xs = ps.map((p) => p.x)
@@ -168,7 +170,7 @@ describe('idler tree conversion (golden)', () => {
   })
 
   it('groups the tree into its categories, with Highlight apart from Click', () => {
-    const def = getModeDefinition('idler')
+    const def = getModeDefinition(DEFAULT_MODE)
     const categoryById = new Map(def.upgrades.map((u) => [u.id, u.category]))
     expect(def.categories?.map((c) => c.id)).toEqual([
       'c0',

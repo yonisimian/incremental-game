@@ -18,12 +18,22 @@ export async function createRoom(
   goal?: GoalSetup,
   perks = false,
 ): Promise<string> {
+  await openRooms(player.page)
   await player.page.getByRole('button', { name: /Create Room/u }).click()
   const code = player.page.locator('#room-code')
   await expect(code).toHaveText(/^[A-HJ-NP-Z2-9]{6}$/u)
   if (goal) await configureGoal(player.page, goal)
   await setPerks(player.page, perks)
   return (await code.textContent())!
+}
+
+/** From the lobby, open the Rooms screen; a no-op when already there (e.g. after leaving a room). */
+export async function openRooms(page: Page): Promise<void> {
+  const rooms = page.locator('#rooms-btn')
+  const browse = page.locator('.browse-screen')
+  await expect(rooms.or(browse)).toBeVisible()
+  if (await rooms.isVisible()) await rooms.click()
+  await expect(browse).toBeVisible()
 }
 
 /** Turn the room's perk pick on or off with the creator's toggle. */
@@ -58,6 +68,7 @@ export async function configureGoal(page: Page, goal: GoalSetup): Promise<void> 
 }
 
 export async function joinRoom(player: GamePlayer, code: string): Promise<void> {
+  await openRooms(player.page)
   await player.page.locator('#room-code-input').fill(code)
   await player.page.getByRole('button', { name: 'Join', exact: true }).click()
 }
@@ -185,7 +196,7 @@ export function opponentScore(page: Page) {
 
 export async function openClicker(page: Page): Promise<void> {
   await openPanel(page, 0)
-  await expect(page.locator('#click-btn')).toBeVisible()
+  await expect(page.locator('#click-btn-r0')).toBeVisible()
 }
 
 /**
@@ -199,7 +210,7 @@ export async function earn(page: Page, amount: number): Promise<void> {
   await page.waitForFunction(
     (target) => {
       if (Number(document.getElementById('header-r0')?.textContent) > target) return true
-      const button = document.getElementById('click-btn') as HTMLButtonElement
+      const button = document.getElementById('click-btn-r0') as HTMLButtonElement
       for (let i = 0; i < 3; i += 1) button.click()
       return false
     },
@@ -210,7 +221,7 @@ export async function earn(page: Page, amount: number): Promise<void> {
 
 export async function finishTargetMatch(player: GamePlayer): Promise<void> {
   await openClicker(player.page)
-  const click = player.page.locator('#click-btn')
+  const click = player.page.locator('#click-btn-r0')
   await click.evaluate((button) => {
     for (let i = 0; i < 10; i += 1) (button as HTMLButtonElement).click()
   })

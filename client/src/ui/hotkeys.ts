@@ -6,6 +6,7 @@ import {
   getState,
   togglePause,
   cancelQueue,
+  leaveBrowse,
   resignMatch,
 } from '../game.js'
 import { canBuy } from './helpers.js'
@@ -63,6 +64,8 @@ export function initHotkeys(): void {
         resignMatch()
       } else if (state.screen === 'waiting' || state.screen === 'room') {
         cancelQueue()
+      } else if (state.screen === 'browse') {
+        leaveBrowse()
       }
       return
     }

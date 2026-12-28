@@ -10,7 +10,7 @@ import {
   isUnlimited,
   ROUND_DURATION_SEC,
 } from '@game/shared'
-import idlerTreeFile from '@game/shared/trees/idler.json'
+import testTreeFile from '@game/shared/test-trees/test.json'
 
 // ─── Module-level mocks ──────────────────────────────────────────────
 
@@ -26,6 +26,7 @@ vi.mock('../src/network.js', () => {
     sendQuickMatch: vi.fn(() => true),
     sendRoomCreate: vi.fn(() => true),
     sendRoomJoin: vi.fn(() => true),
+    sendRoomBrowse: vi.fn(() => true),
     sendRoomStart: vi.fn(),
     sendRoomUpdate: vi.fn(),
     sendQuit: vi.fn(() => true),
@@ -46,20 +47,20 @@ async function loadGame(): Promise<GameModule> {
   // resetModules wipes the runtime mode registry — re-register the tree on the
   // fresh module instance before importing code that reads it.
   const shared = await import('@game/shared')
-  shared.loadTree('idler', idlerTreeFile)
+  shared.loadTree('test', testTreeFile)
   return await import('../src/game.js')
 }
 
 const defaultTimedGoal: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_DURATION_SEC }
 
-const idlerDef = getModeDefinition('idler')
+const testDef = getModeDefinition('test')
 
 function makeRoundStart(overrides: Partial<RoundStartMessage> = {}): RoundStartMessage {
   return {
     type: 'ROUND_START',
     matchId: 'test-match',
     seatToken: 'test-seat',
-    config: { mode: 'idler', goal: defaultTimedGoal },
+    config: { mode: 'test', goal: defaultTimedGoal },
     opponentName: '',
     vsBot: false,
     serverTime: Date.now(),
@@ -116,11 +117,11 @@ function enterPlaying(game: GameModule): void {
   advancePastCountdown()
 }
 
-/** Enter idler-mode playing state. */
-function enterIdlerPlaying(game: GameModule): void {
+/** Enter test-mode playing state. */
+function enterTestPlaying(game: GameModule): void {
   game.handleServerMessage(
     makeRoundStart({
-      config: { mode: 'idler', goal: defaultTimedGoal },
+      config: { mode: 'test', goal: defaultTimedGoal },
     }),
   )
   advancePastCountdown()
@@ -208,7 +209,7 @@ describe('game.ts', () => {
       expect(s.matchId).toBe('m-123')
       // Upgrades are derived from the registered tree for this goal (the timed
       // goal excludes the buy-upgrade trophy), not copied off the wire.
-      expect(s.upgrades.length).toBe(getAvailableUpgrades(idlerDef, defaultTimedGoal).length)
+      expect(s.upgrades.length).toBe(getAvailableUpgrades(testDef, defaultTimedGoal).length)
     })
 
     it('counts down from COUNTDOWN_SEC to playing', () => {
@@ -229,19 +230,15 @@ describe('game.ts', () => {
       // The client derives upgrades from its own registered tree rather than the
       // wire, so `Infinity` purchase limits survive (they would otherwise be
       // mangled to `null` by JSON transport) and are never treated as maxed.
-      const unlimitedId = idlerDef.upgrades.find(isUnlimited)!.id
+      const unlimitedId = testDef.upgrades.find(isUnlimited)!.id
       game.handleServerMessage(makeRoundStart())
       const stored = game.getState().upgrades.find((u) => u.id === unlimitedId)!
       expect(stored.purchaseLimit).toBe(Infinity)
       expect(isUnlimited(stored)).toBe(true)
       const player = game.getState().player
-      expect(isMaxed(player, idlerDef, stored)).toBe(false)
+      expect(isMaxed(player, testDef, stored)).toBe(false)
       expect(
-        isMaxed(
-          { ...player, upgrades: { ...player.upgrades, [unlimitedId]: 5 } },
-          idlerDef,
-          stored,
-        ),
+        isMaxed({ ...player, upgrades: { ...player.upgrades, [unlimitedId]: 5 } }, testDef, stored),
       ).toBe(false)
     })
   })
@@ -256,7 +253,7 @@ describe('game.ts', () => {
     })
 
     it('is a no-op while clicking is locked', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       expect(game.getState().screen).toBe('playing')
       game.handleServerMessage(makeStateUpdate()) // sc-unlock: 0
 
@@ -276,7 +273,7 @@ describe('game.ts', () => {
 
   describe('doBuyGeneratorMax', () => {
     it('buys the maximum affordable generators and queues actions', async () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(
         makeStateUpdate({
           ackSeq: 0,
@@ -313,7 +310,7 @@ describe('game.ts', () => {
 
   describe('doSellGenerator', () => {
     it('sells a generator optimistically and queues a sell action', async () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(
         makeStateUpdate({
           ackSeq: 0,
@@ -349,7 +346,7 @@ describe('game.ts', () => {
     })
 
     it('replays an unacked sell action on top of server state', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(
         makeStateUpdate({
           ackSeq: 0,
@@ -405,12 +402,12 @@ describe('game.ts', () => {
   describe('doActivateAttack', () => {
     // Resolve the (flattened) upgrade ids that gate the attack panel and a0, so
     // the test tracks the tree rather than hard-coding authoring ids.
-    const panelUpgrade = idlerDef.upgrades.find((u) =>
+    const panelUpgrade = testDef.upgrades.find((u) =>
       u.effects?.some(
         (e) => e.type === 'panelUnlock' && (e as { panel?: string }).panel === 'attack',
       ),
     )!
-    const a0Upgrade = idlerDef.upgrades.find((u) =>
+    const a0Upgrade = testDef.upgrades.find((u) =>
       u.effects?.some(
         (e) => e.type === 'unlockAttack' && (e as { attack?: string }).attack === 'a0',
       ),
@@ -418,7 +415,7 @@ describe('game.ts', () => {
 
     /** a0's authored Wood prepare cost, read from the tree rather than pinned here. */
     const woodCost = getAttackPrepareCost(
-      idlerDef.attacks.find((a) => a.id === 'a0')!,
+      testDef.attacks.find((a) => a.id === 'a0')!,
       NEUTRAL_ATTACK_PARAMS,
     ).r0
     /** Wood held by an armed player: the cost over again, so a strike leaves a remainder. */
@@ -437,7 +434,7 @@ describe('game.ts', () => {
     }
 
     it('activates optimistically, deducts the prepare cost, and queues an action', async () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: armedPlayer() }))
 
       const { queueAction } = await import('../src/network.js')
@@ -456,7 +453,7 @@ describe('game.ts', () => {
     })
 
     it('is a no-op when the prepare cost is unaffordable', async () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(
         makeStateUpdate({
           ackSeq: 0,
@@ -474,7 +471,7 @@ describe('game.ts', () => {
     })
 
     it('replays an unacked activation on top of server state', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: armedPlayer() }))
 
       game.doActivateAttack('a0')
@@ -494,7 +491,7 @@ describe('game.ts', () => {
     }
 
     it('refuses to predict an activation while the attack is cooling down', async () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: restingPlayer(9) }))
       const { queueAction } = await import('../src/network.js')
       vi.mocked(queueAction).mockClear()
@@ -507,7 +504,7 @@ describe('game.ts', () => {
     })
 
     it('predicts the activation once the rest has lifted', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       // gameSec 5, rest lifted at 5.
       game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: restingPlayer(5) }))
       game.doActivateAttack('a0')
@@ -515,7 +512,7 @@ describe('game.ts', () => {
     })
 
     it('drops a replayed activation the snapshot’s cooldown refuses, and keeps the cooldown', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: armedPlayer() }))
       game.doActivateAttack('a0')
       expect(game.getState().player.pendingAttacks).toHaveLength(1)
@@ -535,13 +532,14 @@ describe('game.ts', () => {
     const SIGN = 'sign-p-accord'
 
     /**
-     * Re-register the idler with one active pact (300 r0, 15s, 45s rest) and the
+     * Re-register the test mode with one active pact (300 r0, 2s to prepare, 15s,
+     * 45s rest) and the
      * upgrade that signs it, on the module instance `game.ts` reads from.
      */
     async function withActivePact(): Promise<void> {
       const shared = await import('@game/shared')
-      const base = shared.getModeDefinition('idler')
-      shared.registerMode('idler', {
+      const base = shared.getModeDefinition('test')
+      shared.registerMode('test', {
         ...base,
         pacts: [
           ...base.pacts,
@@ -549,6 +547,7 @@ describe('game.ts', () => {
             id: PACT,
             kind: 'active',
             activationCost: { r0: { baseCost: 300 } },
+            prepareTimeSec: 2,
             durationSec: 15,
             cooldownSec: 45,
             effects: [
@@ -594,9 +593,9 @@ describe('game.ts', () => {
       })
     }
 
-    it('predicts the activation: pays, opens the window, stamps the rest, queues the action', async () => {
+    it('predicts the activation: pays, schedules the window, stamps the rest, queues the action', async () => {
       await withActivePact()
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(signerSnapshot())
       const { queueAction } = await import('../src/network.js')
       vi.mocked(queueAction).mockClear()
@@ -605,8 +604,9 @@ describe('game.ts', () => {
 
       const p = game.getState().player
       expect(p.resources.r0).toBe(700)
-      expect(p.activePacts).toEqual([{ pact: PACT, expiresAtSec: 20 }])
-      expect(p.cooldowns).toEqual([{ kind: 'pact', id: PACT, untilSec: 65 }])
+      // Signed at 5: preparing until 7, open until 22, resting until 67.
+      expect(p.activePacts).toEqual([{ pact: PACT, opensAtSec: 7, expiresAtSec: 22 }])
+      expect(p.cooldowns).toEqual([{ kind: 'pact', id: PACT, untilSec: 67 }])
       expect(vi.mocked(queueAction)).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'activate_pact', pactId: PACT }),
       )
@@ -614,7 +614,7 @@ describe('game.ts', () => {
 
     it('refuses while the pact is cooling down, however rich the signer is', async () => {
       await withActivePact()
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(
         signerSnapshot({
           resources: { r0: 1e9 },
@@ -631,8 +631,8 @@ describe('game.ts', () => {
     })
 
     it('keeps the enemy’s gift windows and the incoming click rate from each snapshot', () => {
-      enterIdlerPlaying(game)
-      const window = { pact: 'p-accord', expiresAtSec: 20 }
+      enterTestPlaying(game)
+      const window = { pact: 'p-accord', opensAtSec: 0, expiresAtSec: 20 }
       game.handleServerMessage(
         makeStateUpdate({
           opponent: {
@@ -655,13 +655,15 @@ describe('game.ts', () => {
 
     it('replays an unacked activation on the next snapshot, and drops one it refuses', async () => {
       await withActivePact()
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(signerSnapshot())
       game.doActivatePact(PACT)
 
       // Not yet acked: the window must survive reconciliation, paid once.
       game.handleServerMessage(signerSnapshot())
-      expect(game.getState().player.activePacts).toEqual([{ pact: PACT, expiresAtSec: 20 }])
+      expect(game.getState().player.activePacts).toEqual([
+        { pact: PACT, opensAtSec: 7, expiresAtSec: 22 },
+      ])
       expect(game.getState().player.resources.r0).toBe(700)
 
       // A snapshot that can no longer afford it: the replay is refused.
@@ -730,7 +732,7 @@ describe('game.ts', () => {
     })
 
     it('drops acknowledged batches', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       // Give currency and make an optimistic purchase
       game.handleServerMessage(
         makeStateUpdate({
@@ -811,7 +813,7 @@ describe('game.ts', () => {
     })
 
     it('replays unacked highlight on top of server state', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
 
       // Give player the highlight-unlock upgrade so setHighlight works
       game.handleServerMessage(
@@ -852,7 +854,7 @@ describe('game.ts', () => {
     })
 
     it('replays an unacked highlight release on top of server state', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
 
       const serverPlayer = {
         score: 5,
@@ -871,6 +873,70 @@ describe('game.ts', () => {
       // selection — the replay has to re-apply the release, not just switches.
       game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: serverPlayer }))
       expect(game.getState().player.meta.highlight).toBeNull()
+    })
+  })
+
+  // ── A strike that moves the highlight ────────────────────────────
+
+  describe('highlight moved by an enemy strike', () => {
+    const highlightPlayer = (highlight: string | null) => ({
+      score: 5,
+      resources: { r0: 5, r1: 5 },
+      upgrades: { 'sh-unlock': 1 },
+      generators: {},
+      pendingAttacks: [],
+      meta: { highlight },
+    })
+    const moved = (to: string) =>
+      [{ attack: 'misdirection', direction: 'incoming', kind: 'highlight', to, t: 5 }] as const
+
+    it("adopts the server's moved highlight once the player's own switch is acked", () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(makeStateUpdate({ player: highlightPlayer('r0') }))
+
+      // The player's switch (batch 1) reached the server before the strike,
+      // which then moved the highlight on: the acked switch must not be
+      // replayed over the server's answer.
+      game.setHighlight('r1')
+      game.handleServerMessage(
+        makeStateUpdate({
+          ackSeq: 1,
+          player: highlightPlayer('r0'),
+          attackEvents: [...moved('r0')],
+        }),
+      )
+      expect(game.getState().player.meta.highlight).toBe('r0')
+      expect(game.getConfirmedHighlight()).toBe('r0')
+    })
+
+    it('keeps a switch the player made after the strike, until the server acks it', () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(makeStateUpdate({ player: highlightPlayer('r1') }))
+
+      // The strike moves the highlight r1 → r0.
+      game.handleServerMessage(
+        makeStateUpdate({
+          ackSeq: 0,
+          player: highlightPlayer('r0'),
+          attackEvents: [...moved('r0')],
+        }),
+      )
+      expect(game.getState().player.meta.highlight).toBe('r0')
+
+      // The player switches straight back (batch 1, not yet acked)…
+      game.setHighlight('r1')
+      expect(game.getState().player.meta.highlight).toBe('r1')
+
+      // …so a snapshot from before the server saw it must not flicker the
+      // highlight back to where the strike left it.
+      game.handleServerMessage(makeStateUpdate({ ackSeq: 0, player: highlightPlayer('r0') }))
+      expect(game.getState().player.meta.highlight).toBe('r1')
+      expect(game.getConfirmedHighlight()).toBe('r0')
+
+      // Once acked, the server's state carries it and nothing is replayed.
+      game.handleServerMessage(makeStateUpdate({ ackSeq: 1, player: highlightPlayer('r1') }))
+      expect(game.getState().player.meta.highlight).toBe('r1')
+      expect(game.getConfirmedHighlight()).toBe('r1')
     })
   })
 
@@ -1093,13 +1159,150 @@ describe('game.ts', () => {
     })
   })
 
+  // ── Browse rooms ─────────────────────────────────────────────────
+
+  describe('browse rooms', () => {
+    const room = {
+      code: 'ABCDEF',
+      host: 'Host',
+      settings: {
+        mode: 'test' as const,
+        goal: defaultTimedGoal,
+        perkPick: { on: false, pick: 1, offered: 1 },
+        visibility: 'public' as const,
+      },
+    }
+
+    async function browseMock() {
+      const { sendRoomBrowse } = await import('../src/network.js')
+      vi.mocked(sendRoomBrowse).mockClear() // the mock instance outlives loadGame()
+      return vi.mocked(sendRoomBrowse)
+    }
+
+    it('opens from the lobby, asks for the list and shows it when it arrives', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      expect(sendRoomBrowse).toHaveBeenCalledOnce()
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().publicRooms).toBeNull()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 3 })
+      expect(game.getState().publicRooms).toEqual([room])
+      expect(game.getState().serverActiveRooms).toBe(3)
+    })
+
+    it('asks again every poll while open, and stops once left', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+      game.leaveBrowse()
+      expect(game.getState().screen).toBe('lobby')
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+    })
+
+    it('stops polling once a join lands in the room', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 1 })
+      game.handleServerMessage({
+        type: 'ROOM_JOINED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: ['Host', 'Me'],
+      })
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS * 2)
+      expect(sendRoomBrowse).toHaveBeenCalledOnce()
+      expect(game.getState().screen).toBe('room')
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('ignores a list that arrives after leaving', () => {
+      game.browseRooms()
+      game.leaveBrowse()
+      game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 1 })
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('sends a host’s visibility change and applies it at once', async () => {
+      const { sendRoomUpdate } = await import('../src/network.js')
+      vi.mocked(sendRoomUpdate).mockClear()
+      const settings = { ...room.settings, visibility: 'private' as const }
+      game.handleServerMessage({ type: 'ROOM_CREATED', code: 'ABCDEF', settings, players: ['Me'] })
+      game.updateRoomSettings({ visibility: 'public' })
+      expect(sendRoomUpdate).toHaveBeenCalledWith({ visibility: 'public' })
+      expect(game.getState().roomSettings!.visibility).toBe('public')
+    })
+
+    it('creates a room and joins by code from the Rooms screen only', async () => {
+      const { sendRoomCreate, sendRoomJoin } = await import('../src/network.js')
+      vi.mocked(sendRoomCreate).mockClear()
+      vi.mocked(sendRoomJoin).mockClear()
+      expect(game.createRoom()).toBe(false)
+      expect(game.joinRoom('ABCDEF')).toBe(false)
+      expect(sendRoomCreate).not.toHaveBeenCalled()
+      expect(sendRoomJoin).not.toHaveBeenCalled()
+      game.browseRooms()
+      expect(game.joinRoom('ABCDEF')).toBe(true)
+      expect(sendRoomJoin).toHaveBeenCalledExactlyOnceWith('ABCDEF', '')
+      expect(game.createRoom()).toBe(true)
+      expect(sendRoomCreate).toHaveBeenCalledExactlyOnceWith('')
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      expect(game.getState().screen).toBe('room')
+      expect(game.getState().publicRooms).toBeNull()
+    })
+
+    it('returns to the Rooms screen, polling again, on leaving or losing the room', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      game.cancelQueue()
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().roomCode).toBeNull()
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(2)
+      vi.advanceTimersByTime(game.BROWSE_POLL_MS)
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(3)
+
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings: room.settings,
+        players: [''],
+      })
+      game.handleServerMessage({ type: 'ROOM_CLOSED', reason: 'expired' })
+      expect(game.getState().screen).toBe('browse')
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(4)
+    })
+
+    it('stays on the list when that room filled, and refreshes it', async () => {
+      const sendRoomBrowse = await browseMock()
+      game.browseRooms()
+      game.joinRoom('ABCDEF')
+      game.handleServerMessage({ type: 'ROOM_ERROR', reason: 'full' })
+      expect(game.getState().screen).toBe('browse')
+      expect(game.getState().roomError).toBe('full')
+      expect(sendRoomBrowse).toHaveBeenCalledTimes(2)
+    })
+  })
+
   // ── startRoomMatch ───────────────────────────────────────────────
 
   describe('startRoomMatch', () => {
     const settings = {
-      mode: 'idler' as const,
+      mode: 'test' as const,
       goal: defaultTimedGoal,
       perkPick: { on: false, pick: 1, offered: 1 },
+      visibility: 'private' as const,
     }
 
     it('asks the server to start once the room is full', async () => {
@@ -1165,7 +1368,7 @@ describe('game.ts', () => {
     })
   })
 
-  // ── Idler: setHighlight ────────────────────────────────────────────
+  // ── Test tree: setHighlight ────────────────────────────────────────────
 
   describe('setHighlight', () => {
     function unlockHighlight(g: GameModule): void {
@@ -1184,13 +1387,13 @@ describe('game.ts', () => {
     }
 
     it('is a no-op before purchasing the unlock upgrade', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.setHighlight('r1')
       expect(game.getState().player.meta.highlight).toBe('r0') // unchanged
     })
 
     it('optimistically updates highlight after unlock', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockHighlight(game)
       expect(game.getState().player.meta.highlight).toBe('r0') // from createInitialState
       game.setHighlight('r1')
@@ -1203,7 +1406,7 @@ describe('game.ts', () => {
     })
 
     it('is a no-op when already set to same value', async () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockHighlight(game)
       game.setHighlight('r1')
       const { queueAction } = await import('../src/network.js')
@@ -1213,21 +1416,21 @@ describe('game.ts', () => {
     })
 
     it('rejects an invalid target resource', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockHighlight(game)
       game.setHighlight('bogus')
       expect(game.getState().player.meta.highlight).toBe('r0') // unchanged
     })
 
     it('releases the highlight on null', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockHighlight(game)
       game.setHighlight(null)
       expect(game.getState().player.meta.highlight).toBeNull()
     })
 
     it('cycles each resource, then released, then round again', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockHighlight(game)
       expect(game.getState().player.meta.highlight).toBe('r0')
       game.cycleHighlight()
@@ -1239,16 +1442,16 @@ describe('game.ts', () => {
     })
 
     it('does not cycle while the highlight is locked', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       const before = game.getState().player.meta.highlight
       game.cycleHighlight()
       expect(game.getState().player.meta.highlight).toBe(before)
     })
   })
 
-  // ── Idler: doBuy ───────────────────────────────────────────────────
+  // ── Test tree: doBuy ───────────────────────────────────────────────────
 
-  describe('idler doBuy', () => {
+  describe('test tree doBuy', () => {
     function giveR0(g: GameModule, amount: number): void {
       g.handleServerMessage(
         makeStateUpdate({
@@ -1265,7 +1468,7 @@ describe('game.ts', () => {
     }
 
     it('deducts r0 for r0-cost upgrades', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       giveR0(game, 50)
       game.doBuy('sc-unlock') // costs 50 r0
       expect(game.getState().player.upgrades['sc-unlock']).toBe(1)
@@ -1273,26 +1476,26 @@ describe('game.ts', () => {
     })
   })
 
-  // ── Idler: attack slots ────────────────────────────────────────────
+  // ── Test tree: attack slots ────────────────────────────────────────────
 
-  describe('idler attack slots', () => {
-    /** The idler's unlock node for `attack`. */
+  describe('test tree attack slots', () => {
+    /** The test tree's unlock node for `attack`. */
     const unlockOf = (attack: string): string =>
-      idlerDef.upgrades.find((u) =>
+      testDef.upgrades.find((u) =>
         u.effects?.some((e) => e.type === 'unlockAttack' && e.attack === attack),
       )!.id
     const A0 = unlockOf('a0')
     const A1 = unlockOf('a1')
 
     /**
-     * Re-register the idler with a single active slot on the *same* module
+     * Re-register the test mode with a single active slot on the *same* module
      * instance `game.ts` reads from (the registry is process-global per module
      * graph, and `loadGame` has just rebuilt that graph).
      */
     async function squeezeActiveSlots(): Promise<void> {
       const shared = await import('@game/shared')
-      const base = shared.getModeDefinition('idler')
-      shared.registerMode('idler', {
+      const base = shared.getModeDefinition('test')
+      shared.registerMode('test', {
         ...base,
         effects: [
           ...(base.effects ?? []).filter((e) => e.type !== 'attackSlots'),
@@ -1311,14 +1514,15 @@ describe('game.ts', () => {
           upgrades: { ...defaultUpgrades, 'a-unlock': 1, [A0]: 0, [A1]: 0, ...owned },
           generators: {},
           pendingAttacks: [],
-          meta: { highlight: 'r0' },
+          // Late enough in the round that the attack unlocks' time gates are open.
+          meta: { highlight: 'r0', gameSec: 3600 },
         },
       })
     }
 
     it('refuses to predict an unlock past the player’s slots', async () => {
       await squeezeActiveSlots()
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(snapshot({ [A0]: 1 }))
       const { queueAction } = await import('../src/network.js')
       vi.mocked(queueAction).mockClear()
@@ -1330,7 +1534,7 @@ describe('game.ts', () => {
 
     it('predicts the unlock while a slot is free', async () => {
       await squeezeActiveSlots()
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(snapshot({}))
 
       game.doBuy(A0)
@@ -1339,7 +1543,7 @@ describe('game.ts', () => {
 
     it('drops a replayed unlock the server’s snapshot has left no slot for', async () => {
       await squeezeActiveSlots()
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(snapshot({}))
 
       // Optimistic: the one slot is free, so a0's unlock is predicted.
@@ -1355,9 +1559,9 @@ describe('game.ts', () => {
     })
   })
 
-  // ── Idler: enemy purchase lock ─────────────────────────────────────
+  // ── Test tree: enemy purchase lock ─────────────────────────────────────
 
-  describe('idler purchase lock', () => {
+  describe('test tree purchase lock', () => {
     /** A server snapshot: funded, `sh-unlock` (free) unbought, optionally locked. */
     function snapshot(locked: boolean, ackSeq = 0): StateUpdateMessage {
       return makeStateUpdate({
@@ -1375,7 +1579,7 @@ describe('game.ts', () => {
     }
 
     it('refuses to predict a buy while the server-stamped lock is in force', async () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(snapshot(true))
       const { queueAction } = await import('../src/network.js')
       vi.mocked(queueAction).mockClear()
@@ -1386,7 +1590,7 @@ describe('game.ts', () => {
     })
 
     it('predicts the buy again once the stamp is gone', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(snapshot(true))
       game.handleServerMessage(snapshot(false))
       game.doBuy('sh-unlock')
@@ -1394,7 +1598,7 @@ describe('game.ts', () => {
     })
 
     it('drops a replayed buy the server’s snapshot has since locked', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(snapshot(false))
 
       // Optimistic: unlocked, so the free upgrade is predicted.
@@ -1409,9 +1613,9 @@ describe('game.ts', () => {
     })
   })
 
-  // ── Idler: forward-only cost scaling ──────────────────────────
+  // ── Test tree: forward-only cost scaling ──────────────────────────
 
-  describe('idler forward-only cost scaling', () => {
+  describe('test tree forward-only cost scaling', () => {
     /** 10 g0 owned and `g1-dpf` (g0 growth ×0.9) affordable but unbought. */
     function snapshot(): StateUpdateMessage {
       return makeStateUpdate({
@@ -1428,7 +1632,7 @@ describe('game.ts', () => {
     }
 
     it('replays [scaling upgrade, generator] at the anchored price', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       const server = snapshot()
       game.handleServerMessage(server)
 
@@ -1447,9 +1651,41 @@ describe('game.ts', () => {
     })
   })
 
-  // ── Idler: pact discount ───────────────────────────────────────────
+  // ── Test tree: sell data ───────────────────────────────────────────────
 
-  describe('idler pact discount', () => {
+  describe('test tree sell data', () => {
+    it('replays an unacked sell onto the server tally without counting it twice', () => {
+      enterTestPlaying(game)
+      const server = makeStateUpdate({
+        ackSeq: 0,
+        player: {
+          score: 0,
+          resources: { r0: 0, r1: 0 },
+          upgrades: { ...defaultUpgrades },
+          generators: { g0: 3 },
+          generatorSales: { g0: { sold: 1, refunded: 5 } },
+          pendingAttacks: [],
+          meta: { highlight: 'r0', gameSec: 20 },
+        },
+      })
+      game.handleServerMessage(server)
+
+      game.doSellGenerator('g0')
+      const predicted = structuredClone(game.getState().player)
+      expect(predicted.generatorSales?.g0.sold).toBe(2)
+      expect(predicted.generatorSales?.g0.refunded).toBe(5 + predicted.resources.r1)
+
+      // Unacked: the replay re-applies the sell on top of the server's tally,
+      // and must not have mutated the snapshot it was replayed from.
+      game.handleServerMessage(server)
+      expect(game.getState().player.generatorSales).toEqual(predicted.generatorSales)
+      expect(server.player.generatorSales).toEqual({ g0: { sold: 1, refunded: 5 } })
+    })
+  })
+
+  // ── Test tree: pact discount ───────────────────────────────────────────
+
+  describe('test tree pact discount', () => {
     /**
      * A server snapshot with 7 🪵 — enough for Axe Handling (10 🪵) only at the
      * stamped half price — and `be-af-mr` unbought.
@@ -1470,7 +1706,7 @@ describe('game.ts', () => {
     }
 
     it('predicts the buy at the stamped discount', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(snapshot())
       game.doBuy('be-af-mr')
       expect(game.getState().player.upgrades['be-af-mr']).toBe(1)
@@ -1478,7 +1714,7 @@ describe('game.ts', () => {
     })
 
     it('replays an unacknowledged buy at the same discount the server charged', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(snapshot())
       game.doBuy('be-af-mr')
 
@@ -1491,16 +1727,78 @@ describe('game.ts', () => {
     })
   })
 
-  // ── Idler: pact bonuses on the wire ────────────────────────────────
+  // ── Test tree: enemy refund cut ────────────────────────────────────────
 
-  describe('idler pact bonuses', () => {
+  describe('test tree refund cut', () => {
+    /** Three g0 owned, no Ale, and the opponent's refund cut stamped at half. */
+    function snapshot(ackSeq = 0): StateUpdateMessage {
+      return makeStateUpdate({
+        ackSeq,
+        player: {
+          score: 0,
+          resources: { r0: 0, r1: 0 },
+          upgrades: { ...defaultUpgrades, 'g1-g2': 1 },
+          generators: { g0: 3 },
+          pendingAttacks: [],
+          incomingRefundFactor: 0.5,
+          meta: { highlight: 'r0', gameSec: 20 },
+        },
+      })
+    }
+
+    const g0 = testDef.generators.find((g) => g.id === 'g0')!
+
+    it('predicts the sell at the stamped cut — the figure the card quotes', async () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(snapshot())
+      const shared = await import('@game/shared')
+      const full = shared.getGeneratorSellRefund(g0, 3, 0.5, 1)
+      const cut = shared.getGeneratorSellRefund(g0, 3, 0.5, 0.5)
+      expect(cut).toBeLessThan(full)
+
+      // The card quotes the cut refund, marked down.
+      const { generatorsPanel } = await import('../src/ui/panels/generators-panel.js')
+      const { formatNumber } = await import('../src/ui/format-number.js')
+      const { DISCOUNTED_COST_MARKER } = await import('../src/ui/helpers.js')
+      const container = { innerHTML: '' } as HTMLElement
+      generatorsPanel.render(container, game.getState())
+      const icon = shared.getResourceIcon(shared.getModeFlavor(testDef), 'r1')
+      expect(container.innerHTML).toContain(
+        `+${icon}${formatNumber(cut)} ${DISCOUNTED_COST_MARKER}`,
+      )
+
+      // And the optimistic sell credits exactly that.
+      game.doSellGenerator('g0')
+      expect(game.getState().player.generators.g0).toBe(2)
+      expect(game.getState().player.resources.r1).toBe(cut)
+    })
+
+    it('replays an unacknowledged sell at the cut the server applied', async () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(snapshot())
+      game.doSellGenerator('g0')
+
+      // The server has not seen the sell (ackSeq 0): the replay must refund it
+      // off the snapshot's stamp, or the balance would jump until the ack.
+      game.handleServerMessage(snapshot(0))
+      const shared = await import('@game/shared')
+      expect(game.getState().player.generators.g0).toBe(2)
+      expect(game.getState().player.resources.r1).toBe(
+        shared.getGeneratorSellRefund(g0, 3, 0.5, 0.5),
+      )
+    })
+  })
+
+  // ── Test tree: pact bonuses on the wire ────────────────────────────────
+
+  describe('test tree pact bonuses', () => {
     const ROUTE = {
       pact: 'p3',
       modifiers: [{ stage: 'multiplicative' as const, field: 'r0', value: 1.2 }],
     }
 
     it('replaces the bonuses and shared pacts from each snapshot, and clears them on round start', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(
         makeStateUpdate({
           pactBonuses: [ROUTE],
@@ -1527,7 +1825,7 @@ describe('game.ts', () => {
     })
 
     it('credits a predicted click with the pact bonus the server will apply', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(
         makeStateUpdate({
           player: {
@@ -1552,7 +1850,7 @@ describe('game.ts', () => {
     it('stops predicting a window’s bonus just before the window closes', () => {
       const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
       try {
-        enterIdlerPlaying(game)
+        enterTestPlaying(game)
         const snapshot = (opponentWindowSec?: number) =>
           makeStateUpdate({
             ackSeq: 999,
@@ -1562,7 +1860,7 @@ describe('game.ts', () => {
               upgrades: { 'sc-unlock': 1 },
               generators: {},
               pendingAttacks: [],
-              activePacts: [{ pact: 'p3', expiresAtSec: 12 }],
+              activePacts: [{ pact: 'p3', opensAtSec: 0, expiresAtSec: 12 }],
               meta: { highlight: 'r0', gameSec: 10 },
             },
             pactBonuses: [
@@ -1575,7 +1873,7 @@ describe('game.ts', () => {
                 ? {}
                 : {
                     pacts: ['p3'],
-                    pactWindows: [{ pact: 'p3', expiresAtSec: opponentWindowSec }],
+                    pactWindows: [{ pact: 'p3', opensAtSec: 0, expiresAtSec: opponentWindowSec }],
                   }),
             },
           })
@@ -1597,11 +1895,50 @@ describe('game.ts', () => {
         now.mockRestore()
       }
     })
+
+    it('does not count an own window still preparing as keeping the bonus', () => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+      try {
+        enterTestPlaying(game)
+        game.handleServerMessage(
+          makeStateUpdate({
+            ackSeq: 999,
+            player: {
+              score: 0,
+              resources: { r0: 0, r1: 0 },
+              upgrades: { 'sc-unlock': 1 },
+              generators: {},
+              pendingAttacks: [],
+              activePacts: [{ pact: 'p3', opensAtSec: 20, expiresAtSec: 35 }],
+              meta: { highlight: 'r0', gameSec: 10 },
+            },
+            pactBonuses: [
+              { pact: 'p3', modifiers: [{ stage: 'additive', field: 'clickIncome', value: 4 }] },
+            ],
+            opponent: {
+              resources: {},
+              rates: {},
+              pacts: ['p3'],
+              pactWindows: [{ pact: 'p3', opensAtSec: 0, expiresAtSec: 12 }],
+            },
+          }),
+        )
+        game.doClick()
+        expect(game.getState().player.resources.r0).toBe(5)
+
+        // The opponent's window closes at 12; the player's own opens only at 20.
+        now.mockReturnValue(2600)
+        game.doClick()
+        expect(game.getState().player.resources.r0).toBe(6)
+      } finally {
+        now.mockRestore()
+      }
+    })
   })
 
-  // ── Idler: doClick ─────────────────────────────────────────────────
+  // ── Test tree: doClick ─────────────────────────────────────────────────
 
-  describe('idler doClick', () => {
+  describe('test tree doClick', () => {
     /** Unlock clicking (sc-unlock grants +1 clickIncome) with both buckets empty. */
     function unlockClicking(g: GameModule): void {
       g.handleServerMessage(
@@ -1619,7 +1956,7 @@ describe('game.ts', () => {
     }
 
     it('predicts a debuffed click at the value the server will credit', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       // Same state, plus the ×0.5 clickIncome debuff the server reports from the
       // opponent's passive attack — prediction must fold it in or the click
       // flickers back on the next reconciliation.
@@ -1643,7 +1980,7 @@ describe('game.ts', () => {
     })
 
     it('credits a clicked non-score resource without adding to score', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.doClick('r1')
       const s = game.getState()
@@ -1653,7 +1990,7 @@ describe('game.ts', () => {
     })
 
     it('credits the score resource and adds to score', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.doClick('r0') // r0 is the score resource
       const s = game.getState()
@@ -1662,7 +1999,7 @@ describe('game.ts', () => {
     })
 
     it('defaults to the score resource when no target is given', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.doClick()
       const s = game.getState()
@@ -1671,7 +2008,7 @@ describe('game.ts', () => {
     })
 
     it('falls back to the score resource for an unknown target', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.doClick('bogus')
       const s = game.getState()
@@ -1701,47 +2038,47 @@ describe('game.ts', () => {
     }
 
     it('defaults to the score resource', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
-      expect(game.getClickTarget(idlerDef)).toBe('r0') // r0 is the score resource
+      expect(game.getClickTarget(testDef)).toBe('r0') // r0 is the score resource
     })
 
     it('cycleClickTarget advances to the next resource', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.cycleClickTarget()
-      expect(game.getClickTarget(idlerDef)).toBe('r1')
+      expect(game.getClickTarget(testDef)).toBe('r1')
     })
 
     it('cycleClickTarget wraps back to the first resource', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.cycleClickTarget() // r0 -> r1
       game.cycleClickTarget() // r1 -> r0 (wrap)
-      expect(game.getClickTarget(idlerDef)).toBe('r0')
+      expect(game.getClickTarget(testDef)).toBe('r0')
     })
 
     it('setClickTarget chooses a resource directly', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.setClickTarget('r1')
-      expect(game.getClickTarget(idlerDef)).toBe('r1')
+      expect(game.getClickTarget(testDef)).toBe('r1')
       game.setClickTarget('r0')
-      expect(game.getClickTarget(idlerDef)).toBe('r0')
+      expect(game.getClickTarget(testDef)).toBe('r0')
     })
 
     it('setClickTarget ignores an unknown resource and a locked click', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(makeStateUpdate()) // sc-unlock: 0 → clicking locked
       game.setClickTarget('r1')
-      expect(game.getClickTarget(idlerDef)).toBe('r0')
+      expect(game.getClickTarget(testDef)).toBe('r0')
       unlockClicking(game)
       game.setClickTarget('bogus')
-      expect(game.getClickTarget(idlerDef)).toBe('r0')
+      expect(game.getClickTarget(testDef)).toBe('r0')
     })
 
     it('doClick() with no target uses the cycled target', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.cycleClickTarget() // now targeting r1
       game.doClick()
@@ -1752,7 +2089,7 @@ describe('game.ts', () => {
     })
 
     it('an explicit doClick target still wins over the cycled target', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.cycleClickTarget() // targeting r1
       game.doClick('r0') // explicit target overrides
@@ -1762,26 +2099,68 @@ describe('game.ts', () => {
     })
 
     it('cycleClickTarget is a no-op when clicking is locked', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       game.handleServerMessage(makeStateUpdate()) // sc-unlock: 0 → clicking locked
       game.cycleClickTarget()
-      expect(game.getClickTarget(idlerDef)).toBe('r0') // unchanged
+      expect(game.getClickTarget(testDef)).toBe('r0') // unchanged
     })
 
     it('cycleClickTarget is a no-op outside the playing screen', () => {
       // Still on 'lobby'
       game.cycleClickTarget()
-      expect(game.getClickTarget(idlerDef)).toBe('r0') // unchanged
+      expect(game.getClickTarget(testDef)).toBe('r0') // unchanged
     })
 
     it('resets to the score resource when a new round starts', () => {
-      enterIdlerPlaying(game)
+      enterTestPlaying(game)
       unlockClicking(game)
       game.cycleClickTarget() // now targeting r1
-      expect(game.getClickTarget(idlerDef)).toBe('r1')
+      expect(game.getClickTarget(testDef)).toBe('r1')
 
       game.handleServerMessage(makeRoundStart()) // fresh match
-      expect(game.getClickTarget(idlerDef)).toBe('r0') // back to the default
+      expect(game.getClickTarget(testDef)).toBe('r0') // back to the default
+    })
+  })
+
+  // ── Auto-click target (where a partner's pact clicks land) ─────────
+
+  describe('auto-click target', () => {
+    beforeEach(() => {
+      enterTestPlaying(game)
+      game.handleServerMessage(
+        makeStateUpdate({
+          player: {
+            score: 0,
+            resources: { r0: 0, r1: 0 },
+            upgrades: { 'sc-unlock': 1 },
+            generators: {},
+            pendingAttacks: [],
+            meta: {},
+          },
+        }),
+      )
+    })
+
+    it('is the score resource before the first click', () => {
+      expect(game.getAutoClickTarget(testDef)).toBe('r0')
+    })
+
+    it('follows the resource last clicked, not the Space target', () => {
+      game.doClick('r1')
+      expect(game.getAutoClickTarget(testDef)).toBe('r1')
+      game.cycleClickTarget() // Space now targets r1; nothing clicked
+      game.doClick('r0')
+      expect(game.getAutoClickTarget(testDef)).toBe('r0')
+    })
+
+    it('resets to the score resource when a new round starts', () => {
+      game.doClick('r1')
+      game.handleServerMessage(makeRoundStart())
+      expect(game.getAutoClickTarget(testDef)).toBe('r0')
+    })
+
+    it('predicts one click at the income a real click would pay', () => {
+      expect(game.predictClickIncome()).toBe(1)
     })
   })
 })
