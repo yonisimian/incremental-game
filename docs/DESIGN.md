@@ -542,7 +542,7 @@ incremental-game/
 │           ├── mode-ui.ts       ← derives panel configuration from ModeDefinition
 │           ├── panels.ts        ← panel registry + tab-grid management
 │           ├── panels/          ← per-panel implementations
-│           │   ├── play-panel.ts       ← click cards, then the highlight switch + lantern meter
+│           │   ├── play-panel.ts       ← click cards (or one button + picker, per the click layout setting), then the highlight switch + lantern meter
 │           │   ├── auto-click-vfx.ts   ← paces a partner pact's automatic clicks on the click cards
 │           │   ├── generators-panel.ts ← generator purchase cards
 │           │   └── upgrade-tree-panel.ts ← pan/zoom tree viewport

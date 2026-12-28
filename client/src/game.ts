@@ -105,6 +105,7 @@ import type { ToastHandle } from './ui/vfx/index.js'
 import { recorderRoundStart, recorderTick, recorderRoundEnd } from './dev-recorder.js'
 import { roundStats } from './stats/round-stats.js'
 import { formatCountdown, formatDecimal, formatNumber } from './ui/format-number.js'
+import { clickAnchorId } from './ui/click-layout.js'
 
 // ─── Types ───────────────────────────────────────────────────────────
 
@@ -332,8 +333,10 @@ export const BROWSE_POLL_MS = 3000
 let browseTimer: ReturnType<typeof setInterval> | null = null
 
 /**
- * Client-only: which resource the Space hotkey clicks. `null` falls back to the
- * mode's score resource. Cycled with the `z` hotkey; not synced to the server
+ * Client-only: which resource the Space hotkey (and, in the single-button click
+ * layout, the click button) clicks. `null` falls back to the mode's score
+ * resource. Cycled with the `z` hotkey, or chosen with the single-button
+ * layout's resource buttons; not synced to the server
  * (each click action already carries its own resource).
  */
 let clickTarget: string | null = null
@@ -657,8 +660,9 @@ export function doClick(target?: string): void {
   const modeDef = getModeDefinition(state.mode)
   if (!isClickUnlocked(state.player, modeDef)) return
 
-  // Resolve which resource the click credits. An explicit target (a click card)
-  // wins; otherwise (the Space hotkey) use the cycled click target.
+  // Resolve which resource the click credits: an explicit target (a click card)
+  // wins; otherwise (the single click button, the Space hotkey) use the chosen
+  // click target.
   const resource = target && modeDef.resources.includes(target) ? target : getClickTarget(modeDef)
 
   // Optimistic local update
@@ -670,8 +674,8 @@ export function doClick(target?: string): void {
   // reconciliation, so optimistic re-application can't double-count.
   roundStats.recordClick(resource, income)
 
-  // Visual effects (anchored to the clicked button)
-  const anchorId = `click-btn-${resource}`
+  // Visual effects (anchored to the button that clicks this resource)
+  const anchorId = clickAnchorId(resource)
   spawnClickPopup(income, anchorId, `header-${resource}`)
   spawnClickRipple(anchorId)
   pulseClickButton(anchorId)
@@ -709,18 +713,23 @@ export function predictClickIncome(): number {
   return computeClickIncome(state.player)
 }
 
-/** Cycle the Space hotkey's click target to the next clickable resource. */
-export function cycleClickTarget(): void {
+/** Choose which resource the click button (and Space) clicks. */
+export function setClickTarget(target: string): void {
   if (!canAct() || !state.mode) return
   const modeDef = getModeDefinition(state.mode)
   if (!isClickUnlocked(state.player, modeDef)) return
-  const { resources } = modeDef
-  if (resources.length < 2) return
-
-  const current = getClickTarget(modeDef)
-  const idx = resources.indexOf(current)
-  clickTarget = resources[(idx + 1) % resources.length]
+  if (!modeDef.resources.includes(target) || getClickTarget(modeDef) === target) return
+  clickTarget = target
   notify()
+}
+
+/** Cycle the click target to the next clickable resource (the Z hotkey). */
+export function cycleClickTarget(): void {
+  if (!state.mode) return
+  const modeDef = getModeDefinition(state.mode)
+  const { resources } = modeDef
+  const idx = resources.indexOf(getClickTarget(modeDef))
+  setClickTarget(resources[(idx + 1) % resources.length])
 }
 
 /**
