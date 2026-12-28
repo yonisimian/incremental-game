@@ -4,7 +4,7 @@ import prettierConfig from 'eslint-config-prettier'
 
 export default tseslint.config(
   // ── Global ignores ────────────────────────────────────────────────
-  { ignores: ['**/dist/**', '**/node_modules/**', '**/*.js', '**/*.cjs'] },
+  { ignores: ['**/dist/**', '**/*.js', '**/*.cjs'] },
 
   // ── Base JS recommended rules ─────────────────────────────────────
   js.configs.recommended,
