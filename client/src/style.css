@@ -50,7 +50,7 @@ body {
 
 #app {
   width: 100%;
-  max-width: 420px;
+  max-width: 480px;
   padding: 1rem;
   user-select: none;
   -webkit-user-select: none;
@@ -919,6 +919,38 @@ body {
   height: calc(100dvh - 4rem);
 }
 
+/* Screens wider than a phone: a backdrop behind the play column, and a frame
+   around the column, so the space either side reads as deliberate. The
+   threshold is the frame's width (the 480px column, less #app's padding, plus
+   the frame's overhang) and 3rem of backdrop each side. */
+@media (min-width: calc(472px + 2 * 3rem)) {
+  :root {
+    background-image:
+      radial-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+      radial-gradient(
+        ellipse at 50% 0%,
+        color-mix(in srgb, var(--accent) 7%, transparent),
+        transparent 70%
+      );
+    background-size:
+      24px 24px,
+      100% 100%;
+    background-attachment: fixed;
+  }
+
+  /* Behind the column's content; painted over the root backdrop only. */
+  .playing-screen::before {
+    content: '';
+    position: absolute;
+    inset: -0.75rem;
+    z-index: -1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  }
+}
+
 .playing-top {
   display: flex;
   flex-direction: column;
@@ -1001,8 +1033,6 @@ body {
   flex-direction: column;
   gap: 0.45rem;
   width: 100%;
-  /* Lines up with the click cards, which keep this inset for their pulse. */
-  padding-inline: 1.5rem;
 }
 
 .highlight-switch {
@@ -1078,7 +1108,6 @@ body {
 /* Stands in for the switch while the highlight boosts every click. */
 .highlight-note {
   margin: 0;
-  padding-inline: 1.5rem;
   text-align: left;
 }
 
@@ -1166,9 +1195,6 @@ kbd {
   gap: 1rem;
   width: 100%;
   position: relative;
-  /* Horizontal breathing room so the edge cards' click pulse (scale 1.08 +
-     glow) isn't clipped by the panel container's `overflow-x: clip`. */
-  padding-inline: 1.5rem;
 }
 
 /* Raised like a physical key: a lit top edge, a solid darker lip under the card
@@ -1342,8 +1368,6 @@ kbd {
   grid-template-rows: repeat(2, 1fr);
   gap: 0.35rem;
   width: 100%;
-  max-width: min(320px, 100%);
-  justify-self: center;
   align-self: end;
   grid-row: 3;
   padding-bottom: env(safe-area-inset-bottom, 0.25rem);
@@ -1431,10 +1455,11 @@ kbd {
 }
 
 .panel-container {
-  width: 100%;
   flex: 1;
   min-height: 0;
-  padding: 0.75rem 0;
+  /* Reaches past the column, so the clip spares most of the edge click cards' pulse. */
+  margin-inline: -0.75rem;
+  padding: 0.75rem;
   overflow-y: auto;
   overflow-x: clip;
   display: flex;
@@ -1470,8 +1495,6 @@ kbd {
   letter-spacing: 0.08em;
   color: var(--text-dim);
   text-align: left;
-  /* The rows' inset, so the title starts where its row's first button does. */
-  padding-inline: 1.5rem;
 }
 
 /* A slot whose gate is still closed takes no room (and no gap). */
@@ -1563,6 +1586,13 @@ kbd {
   border: 1px solid var(--border);
   border-radius: 8px;
   cursor: grab;
+}
+
+/* In the Upgrades panel the map takes the whole panel area. */
+.panel-container > .tree-viewport {
+  flex: 1;
+  height: auto;
+  min-height: 0;
 }
 
 .tree-viewport.panning {
@@ -2410,26 +2440,77 @@ kbd {
   min-width: 0;
 }
 
-/* Wide screens: move the stack into the empty gutter right of the 420px column,
-   level with the header (the timer and score players keep glancing at). Nothing
-   clickable sits under it there, so it takes the pointer (hover pauses, click
-   dismisses). Anchored to .playing-screen rather than `position: fixed`,
-   because the screen shake transforms .playing-screen, which would re-anchor a
-   fixed layer mid-shake. */
-@media (min-width: 1080px) {
+/* The rails' parts, shown only by the wide-screen layout below. */
+.keys-rail,
+.toast-log,
+.toast-log-title {
+  display: none;
+}
+
+/* Wide screens: rails beside the play column, level with the header: the toast
+   stack and its log (Events) on the right, the shortcut list (Keys) on the left.
+   Nothing clickable sits under the toasts there, so they take the pointer (hover
+   pauses, click dismisses). Anchored to .playing-screen rather than
+   `position: fixed`, because the screen shake transforms .playing-screen, which
+   would re-anchor a fixed rail mid-shake. The breakpoint fits the 448px column
+   plus 2rem + 18rem per rail, with a little to spare. */
+@media (min-width: 1120px) {
   /* Hand the containing block up to .playing-screen (a positioned .screen). */
   .panel-region {
     position: static;
   }
 
-  .toast-layer {
-    inset: 0 auto auto calc(100% + 1.5rem);
+  .toast-layer,
+  .keys-rail {
+    position: absolute;
+    /* Level with the play column's frame (see .playing-screen::before). */
+    top: -0.75rem;
     width: 18rem;
-    padding: 0;
-    overflow: visible;
-    pointer-events: auto;
-    /* One even column, so the hover/click area is exactly what's drawn. */
+    max-height: calc(100% + 1.5rem);
+    flex-direction: column;
     align-items: stretch;
+    padding: 0.75rem;
+    text-align: left;
+    background: color-mix(in srgb, var(--surface) 55%, transparent);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .toast-layer {
+    inset: -0.75rem auto auto calc(100% + 2rem);
+    pointer-events: auto;
+  }
+
+  /* Only the log scrolls when the rail runs out of height. */
+  .toast-layer > :not(.toast-log) {
+    flex-shrink: 0;
+  }
+
+  .rail-title {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .toast-log {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    min-height: 0;
+    overflow-y: auto;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+  }
+
+  /* Entries stay hidden while their toast is still up. */
+  .toast-log:not(:has(> :not([hidden])))::before {
+    content: 'Nothing yet';
+    font-size: 0.75rem;
+    color: var(--text-dim);
   }
 
   .toast {
@@ -2440,6 +2521,43 @@ kbd {
   .toast:hover {
     background: color-mix(in srgb, var(--toast-hue, var(--accent)) 30%, rgba(15, 23, 42, 0.92));
   }
+}
+
+@media (min-width: 1120px) and (not (pointer: coarse)) {
+  .keys-rail {
+    display: flex;
+    right: calc(100% + 2rem);
+    width: max-content;
+    /* The room left of the column (100% is its width), less the gap and 1rem of edge. */
+    max-width: calc((100vw - 100%) / 2 - 3rem);
+  }
+}
+
+.toast-log-entry {
+  padding-left: 0.5rem;
+  border-left: 2px solid var(--toast-hue);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--text-dim);
+  overflow-wrap: anywhere;
+}
+
+.keys-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.45rem 0.75rem;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.keys-list dt {
+  display: flex;
+  gap: 0.2rem;
+}
+
+.keys-list kbd {
+  font-size: 0.7rem;
+  padding: 0.15rem 0.4rem;
 }
 
 .toast--info {
@@ -3550,6 +3668,7 @@ kbd {
 /* ─── Data Panel ─────────────────────────────────────────────────────── */
 
 .data-panel {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;

@@ -36,6 +36,7 @@ import {
   refreshTabHints,
 } from './panels.js'
 import { getModeUI, type ModeUI } from './mode-ui.js'
+import { HOTKEY_HELP } from './hotkeys.js'
 
 // ─── Render ──────────────────────────────────────────────────────────
 
@@ -147,15 +148,34 @@ export function renderPlayingScreen(state: Readonly<GameState>): void {
       ${renderTabGrid(state)}
       <div class="panel-region">
         ${renderPanelContainer()}
-        <div class="toast-layer" id="toast-layer" aria-hidden="true"></div>
+        <div class="toast-layer" id="toast-layer" aria-hidden="true">
+          <div class="rail-title toast-log-title">Events</div>
+          <div class="toast-log"></div>
+        </div>
         <div class="sr-only" id="toast-announcer" aria-live="polite"></div>
       </div>
+      ${renderKeysRail(state.vsBot)}
     </div>
   `
 
   document.getElementById('pause-btn')?.addEventListener('click', togglePause)
   bindTabEvents()
   renderActivePanel(state)
+}
+
+/** The shortcut list beside the play column; CSS shows it only on wide keyboard-and-mouse screens. */
+function renderKeysRail(vsBot: boolean): string {
+  const rows = HOTKEY_HELP.filter((h) => vsBot || !h.botOnly)
+    .map(
+      ({ keys, does }) => `<dt>${keys.map((k) => `<kbd>${k}</kbd>`).join('')}</dt><dd>${does}</dd>`,
+    )
+    .join('')
+  return `
+    <aside class="keys-rail" aria-label="Keyboard shortcuts">
+      <div class="rail-title">Keys</div>
+      <dl class="keys-list">${rows}</dl>
+    </aside>
+  `
 }
 
 /**
