@@ -1,8 +1,9 @@
 import js from '@eslint/js'
+import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 import prettierConfig from 'eslint-config-prettier'
 
-export default tseslint.config(
+export default defineConfig(
   // ── Global ignores ────────────────────────────────────────────────
   { ignores: ['**/dist/**', '**/*.js', '**/*.cjs'] },
 
@@ -10,8 +11,8 @@ export default tseslint.config(
   js.configs.recommended,
 
   // ── TypeScript type-aware rules ───────────────────────────────────
-  ...tseslint.configs.strictTypeChecked,
-  ...tseslint.configs.stylisticTypeChecked,
+  tseslint.configs.strictTypeChecked,
+  tseslint.configs.stylisticTypeChecked,
 
   // ── Per-project tsconfig mapping ──────────────────────────────────
   {
