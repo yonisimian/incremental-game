@@ -1,6 +1,6 @@
 # `relativeModifier`: more sources, and steps
 
-## Status: In progress · `feat/relative-modifier-steps` · [#244](https://github.com/yonisimian/incremental-game/pull/244)
+## Status: Done · 2026-12-28 · `feat/relative-modifier-steps` · [#244](https://github.com/yonisimian/incremental-game/pull/244) · no idler node uses the new sources or steps yet
 
 Grows from the board card _Enhance Relative Modifier_ (deleted in this branch). The card's request for a friendlier editor form is dropped: it named nothing specific, and a new card will say what's wanted.
 
@@ -36,7 +36,7 @@ New source keys, added to `addressableSourcesFor` in [addressable.ts](../../../s
 
 ## Step 2: steps
 
-New optional param `step` (positive number, default `1`):
+New param `step` (positive number). Like `factor`, it is required in the editor, which seeds it at `1`, and a ref that leaves it out parses as `1`:
 
 ```text
 value = floor(source / step) × factor
@@ -50,7 +50,7 @@ The source is always rounded down to whole steps, the default `1` included. Inte
 - The two stockpile upgrades (`resource:r0` → `b0`, `resource:r1` → `b1`, `factor: 1e-5`) ignore the fraction of a unit held, which is too small to notice.
 - The `sales:refunded:r1` upgrade ignores the fraction of a refund, which is also too small to notice.
 
-The schema gets `step: z.number().positive().optional()`, so the editor form shows it as a number field without extra code. The doc comment in [relative-modifier.ts](../../../shared/src/effects/seed/relative-modifier.ts) says what a step is and that the source is rounded down.
+The schema gets `step: z.number().gt(0).default(1)`, and `factor` changes from `.optional()` to `.default(1)` the same way, so the editor form shows both as required number fields without extra code and `apply` drops its `?? 1` fallback. The doc comment in [relative-modifier.ts](../../../shared/src/effects/seed/relative-modifier.ts) says what a step is and that the source is rounded down.
 
 ## Tests
 
@@ -62,10 +62,11 @@ Shared ([effects.test.ts](../../../shared/tests/effects.test.ts), on the `test` 
 - Boot validation accepts each new key and rejects `upgrade:nope`.
 - `readEnemyStat` still passes its tests after it moves onto the shared helper.
 
-Client ([editor-model.test.ts](../../../client/tests/editor-model.test.ts)):
+Client:
 
-- The source dropdown lists the new keys.
-- Renaming an upgrade or generator rewrites `upgrade:` and `generator:` sources. Deleting a generator is blocked by one, and deleting an upgrade drops the effect.
+- [editor-effect-fields.test.ts](../../../client/tests/editor-effect-fields.test.ts): the source dropdown lists the new keys.
+- [editor-effect-schema.test.ts](../../../client/tests/editor-effect-schema.test.ts): `factor` and `step` are required number fields seeded at `1`.
+- [editor-model.test.ts](../../../client/tests/editor-model.test.ts): renaming an upgrade or generator rewrites `upgrade:` and `generator:` sources. Deleting a generator is blocked by one, and deleting an upgrade drops the effect.
 
 ## Out of scope
 

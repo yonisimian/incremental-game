@@ -175,4 +175,4 @@ The new upgrades go into [idler.json](../../../shared/trees/idler.json) through 
 2. **Refund cap:** set in the tree (`sellRefund.max`), not a global constant.
 3. **Generator steals:** don't count. Only sales feed these upgrades.
 4. **Bot:** teach it to sell only if that's easy.
-5. **Steps or smooth:** smooth for now. Steps stay on the [relativeModifier steps](../wip/relative-modifier-steps.md) plan.
+5. **Steps or smooth:** smooth for now. Steps landed in the [relativeModifier steps](73-relative-modifier-steps.md) plan.
