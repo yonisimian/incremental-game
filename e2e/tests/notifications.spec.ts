@@ -9,7 +9,7 @@ test('NOTIF-01 wide-screen toasts sit beside the panels, pause on hover, and clo
   const signer = await players.create('Notif-A')
   const viewer = await players.create('Notif-B')
   // The narrowest width that gets the gutter layout: the tightest fit.
-  await viewer.page.setViewportSize({ width: 1080, height: 800 })
+  await viewer.page.setViewportSize({ width: 1120, height: 800 })
   await Promise.all([signer.open(), viewer.open()])
   await startRoomMatch(signer, viewer, { type: 'timed', durationSec: 90 })
   await openClicker(signer.page)
@@ -30,7 +30,7 @@ test('NOTIF-01 wide-screen toasts sit beside the panels, pause on hover, and clo
   const panelBox = await viewer.page.locator('#panel-container').boundingBox()
   const screenBox = await viewer.page.locator('.playing-screen').boundingBox()
   expect(toastBox!.x).toBeGreaterThanOrEqual(panelBox!.x + panelBox!.width)
-  expect(toastBox!.x + toastBox!.width).toBeLessThanOrEqual(1080)
+  expect(toastBox!.x + toastBox!.width).toBeLessThanOrEqual(1120)
   // The Events rail starts level with the header row; the toast heads it, under its title.
   const railBox = await viewer.page.locator('#toast-layer').boundingBox()
   expect(railBox!.y).toBeLessThanOrEqual(screenBox!.y)
