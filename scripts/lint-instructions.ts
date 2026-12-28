@@ -11,10 +11,9 @@
  */
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, join, posix, relative, resolve } from 'node:path'
+import { join, posix, relative, resolve } from 'node:path'
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = resolve(import.meta.dirname, '..')
 const GH = join(ROOT, '.github')
 const MAP_FILE = join(GH, 'copilot-instructions.md')
 const PROMPTS_DIR = join(GH, 'prompts')

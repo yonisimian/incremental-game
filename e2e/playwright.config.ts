@@ -1,8 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
-import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = resolve(import.meta.dirname, '..')
 const CI = Boolean(process.env.CI)
 
 export default defineConfig({
@@ -17,7 +16,7 @@ export default defineConfig({
   // fed without oversubscribing the CPU into spurious timeouts. In CI each
   // browser runs as its own single-project job, so half the runner's cores is
   // the safe default there.
-  workers: process.env.CI ? '50%' : 4,
+  workers: CI ? '50%' : 4,
   retries: CI ? 1 : 0,
   failOnFlakyTests: CI,
   forbidOnly: CI,
