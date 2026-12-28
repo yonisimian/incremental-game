@@ -1033,8 +1033,6 @@ body {
   flex-direction: column;
   gap: 0.45rem;
   width: 100%;
-  /* Lines up with the click cards, which keep this inset for their pulse. */
-  padding-inline: 1.5rem;
 }
 
 .highlight-switch {
@@ -1110,7 +1108,6 @@ body {
 /* Stands in for the switch while the highlight boosts every click. */
 .highlight-note {
   margin: 0;
-  padding-inline: 1.5rem;
   text-align: left;
 }
 
@@ -1198,9 +1195,6 @@ kbd {
   gap: 1rem;
   width: 100%;
   position: relative;
-  /* Horizontal breathing room so the edge cards' click pulse (scale 1.08 +
-     glow) isn't clipped by the panel container's `overflow-x: clip`. */
-  padding-inline: 1.5rem;
 }
 
 /* Raised like a physical key: a lit top edge, a solid darker lip under the card
@@ -1461,10 +1455,11 @@ kbd {
 }
 
 .panel-container {
-  width: 100%;
   flex: 1;
   min-height: 0;
-  padding: 0.75rem 0;
+  /* Reaches past the column, so the clip spares the edge click cards' pulse. */
+  margin-inline: -0.75rem;
+  padding: 0.75rem;
   overflow-y: auto;
   overflow-x: clip;
   display: flex;
@@ -1500,8 +1495,6 @@ kbd {
   letter-spacing: 0.08em;
   color: var(--text-dim);
   text-align: left;
-  /* The rows' inset, so the title starts where its row's first button does. */
-  padding-inline: 1.5rem;
 }
 
 /* A slot whose gate is still closed takes no room (and no gap). */
@@ -3675,6 +3668,7 @@ kbd {
 /* ─── Data Panel ─────────────────────────────────────────────────────── */
 
 .data-panel {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
