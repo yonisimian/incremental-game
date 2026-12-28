@@ -12,10 +12,10 @@
  *  - (later) the `/dev.html` editor renders `source`/`field` as dropdowns whose
  *    labels are each entry's human description.
  *
- * Sources: resource *stockpiles*, the live peak-CPS meta value, and this
- * round's generator sales (`PlayerState.generatorSales`). Generator counts,
- * score, and resource rates are out of scope for now (they can be added here
- * without touching the effect).
+ * Sources: resource *stockpiles*, the live peak-CPS meta value, generators
+ * owned and upgrade levels, and this round's generator sales
+ * (`PlayerState.generatorSales`). Score and resource rates are out of scope for
+ * now (they can be added here without touching the effect).
  */
 
 import type { CostScope, PlayerState, PurchaseTarget } from '../types.js'
@@ -80,13 +80,18 @@ export interface AddressableFields {
 
 /**
  * Source keys a `relativeModifier` may read, built from raw resource keys
- * (stockpiles), peak CPS, and generator ids (sales). The `*For` form takes
- * primitives so the `/dev.html` editor — which holds a `TreeFile`, not a
- * `ModeDefinition` — can share one source of truth for the key format with the
- * runtime and validator.
+ * (stockpiles), peak CPS, upgrade ids (levels), and generator ids (copies owned,
+ * and sales). The `*For` form takes primitives so the `/dev.html` editor — which
+ * holds a `TreeFile`, not a `ModeDefinition` — can share one source of truth for
+ * the key format with the runtime and validator.
+ *
+ * Owned copies and upgrade levels use the entity keys of the enemy-cost targets
+ * (`generators`, `generator:<id>`, `upgrade:<id>`), as a pact's enemy stats do:
+ * one vocabulary per concept. {@link readEntityCount} reads them.
  */
 export function addressableSourcesFor(
   resourceKeys: readonly string[],
+  upgradeIds: readonly string[],
   generatorIds: readonly string[],
 ): AddressableField[] {
   return [
@@ -95,6 +100,17 @@ export function addressableSourcesFor(
       label: `${key} (stockpile)`,
     })),
     { key: PEAK_CPS_SOURCE, label: 'Peak CPS' },
+    ...(generatorIds.length > 0
+      ? [{ key: ALL_GENERATORS_TARGET, label: 'Generators owned (all)' }]
+      : []),
+    ...generatorIds.map((id) => ({
+      key: entityCostTargetKey('generator', id),
+      label: `${id} (owned)`,
+    })),
+    ...upgradeIds.map((id) => ({
+      key: entityCostTargetKey('upgrade', id),
+      label: `${id} (level)`,
+    })),
     ...(generatorIds.length > 0
       ? [{ key: SALES_SOLD_SOURCE, label: 'Generators sold (all)' }]
       : []),
@@ -131,10 +147,14 @@ export function renameSalesSourceEntity(source: string, newId: string): string {
   return id === null ? source : `${source.slice(0, -id.length)}${newId}`
 }
 
-/** Source keys a `relativeModifier` may read in this mode (stockpiles, peak CPS, sales). */
+/**
+ * Source keys a `relativeModifier` may read in this mode (stockpiles, peak CPS,
+ * generators owned, upgrade levels, sales).
+ */
 export function addressableSources(mode: ModeDefinition): AddressableField[] {
   return addressableSourcesFor(
     mode.resources,
+    mode.upgrades.map((u) => u.id),
     mode.generators.map((g) => g.id),
   )
 }
@@ -290,6 +310,26 @@ export function parsePurchaseTarget(target: string): PurchaseTarget[] | null {
   return null
 }
 
+/**
+ * The count an entity key names on `state`: copies of a generator owned or an
+ * upgrade's level (`generator:<id>`, `upgrade:<id>`), or a whole scope summed
+ * (`generators`, `upgrades`, `purchases` = both). An entity the player has none
+ * of reads `0`. `null` for a key that names no entity, so a caller can fall
+ * through to its other keys. Shared by `relativeModifier`'s sources and a
+ * pact's enemy stats.
+ */
+export function readEntityCount(state: Readonly<PlayerState>, key: string): number | null {
+  const targets = parsePurchaseTarget(key)
+  if (!targets) return null
+  let sum = 0
+  for (const target of targets) {
+    const counts = target.scope === 'upgrade' ? state.upgrades : state.generators
+    if (target.id !== undefined) sum += counts[target.id] ?? 0
+    else for (const n of Object.values(counts)) sum += n
+  }
+  return sum
+}
+
 /** The combined source/target catalog for a mode. */
 export function listAddressableFields(mode: ModeDefinition): AddressableFields {
   return { sources: addressableSources(mode), targets: addressableTargets(mode) }
@@ -299,7 +339,8 @@ export function listAddressableFields(mode: ModeDefinition): AddressableFields {
  * Read the scalar a `source` key names from player state. Returns `null` for an
  * unrecognized key (so `apply` stays inert on a bad ref even though
  * `validateModeDefinition` already rejects one at boot). A missing resource /
- * meta value, or a generator never sold, reads as `0`.
+ * meta value, a generator never sold or not owned, or an upgrade not bought,
+ * reads as `0`.
  */
 export function readSourceValue(
   source: string,
@@ -324,5 +365,5 @@ export function readSourceValue(
     const key = source.slice(RESOURCE_SOURCE_PREFIX.length)
     return state.resources[key] ?? 0
   }
-  return null
+  return readEntityCount(state, source)
 }

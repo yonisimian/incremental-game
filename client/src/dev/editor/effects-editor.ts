@@ -163,6 +163,7 @@ export function effectFieldOptions(
   if (effectType === 'relativeModifier' && fieldKey === 'source') {
     return addressableSourcesFor(
       tree.resources,
+      collectIds(tree),
       tree.generators.map((g) => g.id),
     ).map((f) => ({ value: f.key, label: f.label }))
   }

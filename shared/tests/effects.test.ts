@@ -1896,6 +1896,117 @@ describe('relativeModifier effect', () => {
     })
   })
 
+  describe('steps', () => {
+    const owned = (count: number, params: Partial<EffectRef> = {}): unknown =>
+      applyRel(
+        {
+          type: 'relativeModifier',
+          source: 'generators',
+          field: 'r1',
+          stage: 'increased',
+          factor: 0.1,
+          step: 10,
+          ...params,
+        },
+        (s) => {
+          s.generators.g0 = count
+        },
+      )
+
+    it('pays once per full step and holds in between', () => {
+      expect(owned(9)).toBeNull()
+      expect(owned(10)).toEqual({ stage: 'increased', field: 'r1', value: 0.1 })
+      expect(owned(19)).toEqual({ stage: 'increased', field: 'r1', value: 0.1 })
+      expect(owned(25)).toEqual({ stage: 'increased', field: 'r1', value: 0.2 })
+    })
+
+    it('counts steps before the multiplicative 1 + …', () => {
+      expect(owned(30, { stage: 'multiplicative' })).toEqual({
+        stage: 'multiplicative',
+        field: 'r1',
+        value: 1 + 3 * 0.1,
+      })
+    })
+
+    it('defaults to a step of 1, which drops a fractional source’s fraction', () => {
+      const peak = (cps: number): unknown =>
+        applyRel(
+          {
+            type: 'relativeModifier',
+            source: 'meta:peakCps',
+            field: 'clickIncome',
+            stage: 'additive',
+          },
+          (s) => {
+            s.meta.peakCps = cps
+          },
+        )
+      expect(peak(3.7)).toEqual({ stage: 'additive', field: 'clickIncome', value: 3 })
+      expect(peak(0.9)).toBeNull()
+    })
+
+    it('rejects a non-positive step', () => {
+      for (const step of [0, -10]) expect(() => owned(10, { step })).toThrow(/step/u)
+    })
+  })
+
+  describe('owned-copy and upgrade-level sources', () => {
+    const read = (source: string, mutate?: (s: PlayerState) => void): unknown =>
+      applyRel(
+        { type: 'relativeModifier', source, field: 'r1', stage: 'increased', factor: 0.01 },
+        mutate,
+      )
+    const owning = (s: PlayerState): void => {
+      s.generators = { ...s.generators, g0: 4, g2: 3 }
+      s.upgrades = { ...s.upgrades, uX: 5 }
+    }
+
+    it('generator:<gen> reads copies of that generator owned', () => {
+      expect(read('generator:g0', owning)).toEqual({ stage: 'increased', field: 'r1', value: 0.04 })
+      expect(read('generator:g1', owning)).toBeNull()
+    })
+
+    it('generators sums copies owned across every generator', () => {
+      expect(read('generators', owning)).toEqual({ stage: 'increased', field: 'r1', value: 0.07 })
+    })
+
+    it('upgrade:<id> reads the upgrade level', () => {
+      expect(read('upgrade:uX', owning)).toEqual({ stage: 'increased', field: 'r1', value: 0.05 })
+      expect(read('upgrade:uX')).toBeNull()
+    })
+
+    it('grows with the level of the upgrade that carries it', () => {
+      const base = getModeDefinition('test')
+      const def: ModeDefinition = {
+        ...base,
+        upgrades: [
+          ...base.upgrades,
+          {
+            id: 'uSelf',
+            cost: { r0: { baseCost: 10 } },
+            purchaseLimit: 5,
+            effects: [
+              {
+                type: 'relativeModifier',
+                source: 'upgrade:uSelf',
+                field: 'clickIncome',
+                stage: 'additive',
+                factor: 2,
+              },
+            ],
+          },
+        ],
+      }
+      const s = createInitialState(def)
+      s.upgrades.uSelf = 3
+      expect(collectModifiers(s, def)).toContainEqual({
+        stage: 'additive',
+        field: 'clickIncome',
+        value: 6,
+      })
+    })
+  })
+
   it('feeds a stockpile-relative bonus through collectModifiers when owned', () => {
     const base = getModeDefinition('test')
     const customUpgrade: UpgradeDefinition = {
@@ -1991,6 +2102,35 @@ describe('relativeModifier mode validation', () => {
     expect(() => {
       validateModeDefinition('test', withUpgrade(ref('sales:sold:g99')))
     }).toThrow(/unknown source 'sales:sold:g99'/u)
+  })
+
+  it('accepts owned-copy and upgrade-level sources and rejects unknown ids', () => {
+    const base = getModeDefinition('test')
+    const check = (source: string): void => {
+      validateModeDefinition(
+        'test',
+        withUpgrade({ type: 'relativeModifier', source, field: 'r0', stage: 'increased' }),
+      )
+    }
+    for (const source of [
+      'generators',
+      'generator:g0',
+      `upgrade:${base.upgrades[0].id}`,
+      'upgrade:uBad',
+    ])
+      expect(() => {
+        check(source)
+      }).not.toThrow()
+    expect(() => {
+      check('generator:g99')
+    }).toThrow(/unknown source 'generator:g99'/u)
+    expect(() => {
+      check('upgrade:nope')
+    }).toThrow(/unknown source 'upgrade:nope'/u)
+    // The whole-scope upgrade total isn't offered as a source.
+    expect(() => {
+      check('upgrades')
+    }).toThrow(/unknown source 'upgrades'/u)
   })
 
   it('accepts refund sources and rejects an unknown suffix', () => {
@@ -2231,11 +2371,15 @@ describe('accessEnemyData mode validation', () => {
 // ─── addressable-field catalog (shared by apply, validator, editor) ───
 
 describe('addressable-field catalog', () => {
-  it('builds source keys from resource stockpiles, peak CPS, and generator sales', () => {
-    expect(addressableSourcesFor(['r0', 'r1'], ['g0', 'g1'])).toEqual([
+  it('builds source keys from stockpiles, peak CPS, owned copies, upgrade levels, and sales', () => {
+    expect(addressableSourcesFor(['r0', 'r1'], ['u0'], ['g0', 'g1'])).toEqual([
       { key: 'resource:r0', label: 'r0 (stockpile)' },
       { key: 'resource:r1', label: 'r1 (stockpile)' },
       { key: 'meta:peakCps', label: 'Peak CPS' },
+      { key: 'generators', label: 'Generators owned (all)' },
+      { key: 'generator:g0', label: 'g0 (owned)' },
+      { key: 'generator:g1', label: 'g1 (owned)' },
+      { key: 'upgrade:u0', label: 'u0 (level)' },
       { key: 'sales:sold', label: 'Generators sold (all)' },
       { key: 'sales:sold:g0', label: 'g0 sold' },
       { key: 'sales:sold:g1', label: 'g1 sold' },
@@ -2246,9 +2390,9 @@ describe('addressable-field catalog', () => {
     ])
   })
 
-  it('omits the sales sources when a mode has no generators', () => {
-    const keys = addressableSourcesFor(['r0'], []).map((f) => f.key)
-    expect(keys.filter((k) => k.startsWith('sales:'))).toEqual([])
+  it('omits the generator sources when a mode has no generators', () => {
+    const keys = addressableSourcesFor(['r0'], [], []).map((f) => f.key)
+    expect(keys).toEqual(['resource:r0', 'meta:peakCps'])
   })
 
   it('builds target keys from special fields, resource rates, and generators', () => {
@@ -2296,6 +2440,7 @@ describe('addressable-field catalog', () => {
     expect(addressableSources(mode)).toEqual(
       addressableSourcesFor(
         mode.resources,
+        mode.upgrades.map((u) => u.id),
         mode.generators.map((g) => g.id),
       ),
     )
