@@ -4,7 +4,7 @@ trello: https://trello.com/c/gbZlRwzT
 
 # UI
 
-**Status (2026-12-27):** The desktop layout is on branch `feat/desktop-rails` (replaces PR #207): a framed phone-width play column with a Keys rail on the left and an Events rail on the right. The toast time bar is not done.
+**Status (2026-12-28):** The desktop layout is in PR #247 (replaces #207): a framed phone-width play column with a Keys rail on the left and an Events rail on the right. The toast time bar is not done.
 
 ## Checklist
 
