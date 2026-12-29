@@ -44,9 +44,9 @@ export function upgradeCostFactors(
 
 /**
  * Cost map for the next level, paid through cost option `option` (an index into
- * `def.cost`), with each currency's per-level scaling applied. An index the
- * upgrade doesn't have prices as an empty map: callers validate the index first
- * (`purchaseBlockReason`), so this only keeps a bad one inert.
+ * `def.cost`), with each currency's per-level scaling applied. Throws on an
+ * index the upgrade doesn't have: callers validate it first
+ * (`purchaseBlockReason`), and pricing a bad one as free would grant the level.
  *
  * `factors` reshapes every currency's curve before the price is rounded, so a
  * factor is folded in exactly once and both sides of the network agree on the
@@ -63,9 +63,10 @@ export function getUpgradeNextCost(
   factors: CostFactors,
   option: number,
 ): Record<string, number> {
+  if (!isUpgradeCostOption(def, option))
+    throw new Error(`upgrade '${def.id}' has no cost option ${option}`)
   const out: Record<string, number> = {}
-  const costs = def.cost[option] as UpgradeDefinition['cost'][number] | undefined
-  for (const [currency, entry] of Object.entries(costs ?? {})) {
+  for (const [currency, entry] of Object.entries(def.cost[option])) {
     out[currency] = Math.round(scaledCost(applyCostFactors(entry, factors), currentLevel))
   }
   return out

@@ -54,8 +54,8 @@ describe('cost options', () => {
     ])
   })
 
-  it('prices an option the upgrade does not have as free, never throwing', () => {
-    expect(getUpgradeNextCost(def, 0, NEUTRAL_COST_FACTORS, 3)).toEqual({})
+  it('throws on an option the upgrade does not have, rather than price it free', () => {
+    expect(() => getUpgradeNextCost(def, 0, NEUTRAL_COST_FACTORS, 3)).toThrow(/no cost option 3/u)
   })
 })
 

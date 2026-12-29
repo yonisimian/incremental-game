@@ -381,8 +381,9 @@ export function updateUpgradeDetail(state: Readonly<GameState>): void {
   if (metaEl && metaEl.hidden !== metaHidden) metaEl.hidden = metaHidden
 
   buyButtons().forEach((buyBtn, option) => {
-    const o = v.buyOptions[option] as BuyOption | undefined
-    if (o && buyBtn.disabled !== !o.buyable) buyBtn.disabled = !o.buyable
+    // Maxed while open, the per-option Buys outlive their prices: disable them.
+    const buyable = (v.buyOptions[option] as BuyOption | undefined)?.buyable ?? false
+    if (buyBtn.disabled !== !buyable) buyBtn.disabled = !buyable
   })
   optionCostLabels().forEach((costLabel, option) => {
     const o = v.buyOptions[option] as BuyOption | undefined

@@ -355,6 +355,21 @@ describe('upgrade detail — cost options', () => {
     )
   })
 
+  it('keeps one disabled Buy and reads Maxed once maxed', () => {
+    current = makeState({ [ID]: 5 })
+    openUpgradeDetail(ID)
+    expect(buyButtons().map((b) => [b.textContent, b.disabled])).toEqual([['Buy', true]])
+    expect(document.getElementById('upgrade-detail-cost')!.textContent).toBe('Maxed')
+  })
+
+  it('disables every Buy when maxed while open', () => {
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(ID)
+    current = makeState({ [ID]: 5 })
+    updateUpgradeDetail(current)
+    expect(buyButtons().map((b) => b.disabled)).toEqual([true, true, true])
+  })
+
   it('enables each Buy by its own price', () => {
     current = holding({ r0: 150, r1: 150 })
     openUpgradeDetail(ID)

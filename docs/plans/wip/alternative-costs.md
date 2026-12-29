@@ -27,7 +27,7 @@ One list rather than a `cost` plus an `altCosts` list: no option is stored apart
 - **Every option scales with the upgrade's level.** Each currency in each option keeps its own `scaleType`/`scaleFactor`, as `cost` does today.
 - **Cost factors apply to every option alike.** `upgradeCostFactors` (the player's discounts, the opponent's inflation, pact discounts) reshapes each option the same way.
 - **Which option is charged travels with the buy.** The `buy` action gains `costOption?: number`, the option's index in `cost`. Absent means 0. The server charges exactly what the client predicted, and refuses the buy if that option isn't affordable, as it refuses any unaffordable buy today. An index past the last option is refused too.
-- **The quick buy picks for the player.** A card click or hotkey pays the first affordable option, in list order, through one shared helper, `pickUpgradeCost(state, mode, def)`. The bot and the dev simulator use the same helper.
+- **The quick buy picks for the player.** The buy-all hotkey (`C`) pays the first affordable option, in list order, through one shared helper, `pickUpgradeCost(state, mode, def)`. The bot and the dev simulator use the same helper.
 - **The detail popup lets the player choose.** An upgrade with several options shows each with its own Buy button, so a player can keep their wood by paying another way.
 
 ### Scope
@@ -66,7 +66,7 @@ The tree file `version` goes from 6 to 7, and every upgrade's `cost` in [shared/
 
 - [game.ts](../../../client/src/game.ts): `doBuy(upgradeId, option?)`. Without an option it picks through `pickUpgradeCost`. The resolved option goes on the queued action (only when it isn't the first), on the predicted buy, and on the reconcile replay. The replay keeps its own deduction loop rather than calling `applyPurchase`, which also dates the purchase, a change this branch doesn't need.
 - [ui/helpers.ts](../../../client/src/ui/helpers.ts): `formatUpgradeCost` lists every option, `400 🪵 or 100 🪵  100 🍺 or 300 🍺`, each with its own inflation/discount marker.
-- [ui/upgrade-detail.ts](../../../client/src/ui/upgrade-detail.ts): with several options, one Buy button per option, labelled `Buy · <price>` and enabled when that option is affordable. A single option keeps the plain Buy. The focus trap cycles through every button, and the button row wraps.
+- [ui/upgrade-detail.ts](../../../client/src/ui/upgrade-detail.ts): with several options, one Buy button per option, its price above it, enabled when that option is affordable; the top line then drops the prices. A single option, a maxed or coming-soon upgrade and the read-only reader keep one price on the top line (and at most one plain Buy). The focus trap cycles through every button, and the button row wraps.
 - [ui/hotkeys.ts](../../../client/src/ui/hotkeys.ts) and the dev strategies ([strategies.ts](../../../client/src/dev/strategies.ts)): sorting by price uses the first option.
 
 **editor** ([inspector.ts](../../../client/src/dev/editor/inspector.ts), [model.ts](../../../client/src/dev/editor/model.ts))
