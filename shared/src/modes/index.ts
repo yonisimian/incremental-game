@@ -23,7 +23,12 @@ import type {
 } from '../types.js'
 import type { ModeDefinition, ModeFlavor } from './types.js'
 import { readHighlight } from '../highlight.js'
-import { batteryFactor } from '../highlight-battery.js'
+import {
+  BATTERY_DEFAULTS,
+  BATTERY_FLOORS,
+  BATTERY_STATS,
+  batteryFactor,
+} from '../highlight-battery.js'
 // `attacks.ts` imports `isAttackUnlocked` from here in turn; the cycle is safe
 // because neither module reads the other at load time, only inside functions.
 import { ATTACK_STATS, attackStatsFor, collectAttackParams } from '../attacks.js'
@@ -625,28 +630,75 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] ${where} attackStat moves 'power' on attack '${target}', whose only effects are purchase locks or highlight shifts — neither has a magnitude to scale`,
       )
-    // An offset at least as deep as the authored delay floors it to zero at a
-    // single copy, so every later copy is bought and does nothing — the absolute
-    // twin of the `add` check above, and the reason that one needs no attack.
-    const offsetsDelay = ref.stat === 'prepareTime' && ref.op === 'offset'
-    if (offsetsDelay && typeof value === 'number' && value <= -delaySec)
+    // An offset at least as deep as the authored seconds floors them to zero at
+    // a single copy, so every later copy is bought and does nothing — the
+    // absolute twin of the `add` check above, and the reason that one needs no
+    // attack. A negative offset is a bonus on the delay and the cooldown, and a
+    // `drawback` on the debuff window; the arithmetic is the same either way.
+    const offsetSeconds: Partial<Record<string, readonly [string, number]>> = {
+      prepareTime: ['delay', delaySec],
+      cooldown: ['cooldown', cooldownSec],
+      duration: ['debuff window', windowSec],
+    }
+    const offsetTarget = ref.op === 'offset' ? offsetSeconds[ref.stat] : undefined
+    if (offsetTarget && typeof value === 'number' && value <= -offsetTarget[1])
       throw new Error(
-        `[${id}] ${where} attackStat 'offset' of ${value}s already floors attack '${target}'s ${delaySec}s delay to 0 at one copy, leaving every later copy inert`,
+        `[${id}] ${where} attackStat 'offset' of ${value}s already floors attack '${target}'s ${offsetTarget[1]}s ${offsetTarget[0]} to 0 at one copy, leaving every later copy inert`,
       )
-    // The cooldown is improved by *shortening* it, so its offset is negative by
-    // schema and floors exactly like the delay's.
-    const offsetsCooldown = ref.stat === 'cooldown' && ref.op === 'offset'
-    if (offsetsCooldown && typeof value === 'number' && value <= -cooldownSec)
-      throw new Error(
-        `[${id}] ${where} attackStat 'offset' of ${value}s already floors attack '${target}'s ${cooldownSec}s cooldown to 0 at one copy, leaving every later copy inert`,
-      )
-    // (`duration` is improved by *increasing* it, so its offset is positive by
-    // schema and can never floor the window — no twin check is needed.)
   }
   for (const ref of def.effects ?? []) checkAttackStat('mode-level', ref, 1)
   for (const u of def.upgrades) {
     for (const ref of u.effects ?? [])
       checkAttackStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
+  }
+
+  // A `batteryStat` ref that, on its own, clamps its stat to the floor within
+  // the purchase limit leaves every copy from there on bought and inert — the
+  // battery twin of the `attackStat` `add` check, judged against the defaults.
+  const checkBatteryStat = (where: string, ref: EffectRef, purchaseLimit: number): void => {
+    if (ref.type !== 'batteryStat' || typeof ref.value !== 'number') return
+    const stat = BATTERY_STATS.find((s) => s === ref.stat)
+    if (stat === undefined) return
+    const { value } = ref
+    const base = BATTERY_DEFAULTS[stat]
+    const floor = BATTERY_FLOORS[stat]
+    let copies: number | undefined
+    if (ref.op === 'add' && value < 0) copies = Math.ceil((floor - base) / value)
+    // `maxCharge`'s epsilon floor is a divide-by-zero guard: a `mult` only decays toward it.
+    else if (ref.op === 'mult' && value < 1 && floor > Number.EPSILON)
+      copies = Math.ceil(Math.log(floor / base) / Math.log(value))
+    if (copies !== undefined && copies <= purchaseLimit)
+      throw new Error(
+        `[${id}] ${where} batteryStat '${String(ref.op)}' of ${value} clamps '${stat}' to its floor of ${floor} at ${copies} copies, within the purchase limit of ${purchaseLimit} — shrink the value or the limit`,
+      )
+  }
+  for (const ref of def.effects ?? []) checkBatteryStat('mode-level', ref, 1)
+  for (const u of def.upgrades) {
+    for (const ref of u.effects ?? [])
+      checkBatteryStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
+  }
+  for (const p of def.perks ?? []) {
+    for (const ref of p.effects ?? []) checkBatteryStat(`perk '${p.id}'`, ref, 1)
+  }
+
+  // A `drawback` `increased` `baseModifier` subtracts from its target's
+  // `(1 + Σ)` bucket at every owned level, so — like a negative `attackStat`
+  // `add` — it zeroes the bucket at `1/|value|` copies, and every copy from
+  // there on is bought and does nothing. (The schema keeps a single copy above
+  // `-1`; only the purchase limit can say whether the track goes too far.) A
+  // `multiplicative` penalty decays without reaching zero, and an `additive`
+  // one subtracts from a rate that depends on live generator counts, so boot
+  // cannot judge either.
+  for (const u of def.upgrades) {
+    const purchaseLimit = upgradeLimits.get(u.id) ?? u.purchaseLimit
+    for (const ref of u.effects ?? []) {
+      if (ref.type !== 'baseModifier' || ref.stage !== 'increased') continue
+      const value = ref.value
+      if (typeof value === 'number' && value < 0 && 1 + value * purchaseLimit <= 0)
+        throw new Error(
+          `[${id}] upgrade '${u.id}' baseModifier 'increased' of ${value} zeroes its target at ${Math.ceil(-1 / value)} copies, within the upgrade's purchase limit of ${purchaseLimit} — use 'multiplicative' for a penalty that keeps stacking`,
+        )
+    }
   }
 
   // `attackSlots` / `pactSlots`: a kind is capped once any grant names it,
@@ -1199,6 +1251,51 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   validatePerks(id, def)
+  validateTradeOffs(id, def)
+}
+
+/**
+ * The levers a ref pulls: its type and non-numeric params (target, stat, `op`
+ * or `stage`), once per numeric param it sets. A lever is one arithmetic
+ * bucket: refs in it sum (`add`) or compound (`mult`), so two on one upgrade
+ * are always expressible as one ref. Different ops or stages are different
+ * levers — `(1 + a·n) × m^n` is no single ref.
+ */
+function effectLevers(ref: EffectRef): string[] {
+  const params = Object.entries(ref)
+    .filter(([key]) => key !== 'type' && key !== 'drawback')
+    .sort(([a], [b]) => a.localeCompare(b))
+  const target = params
+    .filter(([, value]) => typeof value !== 'number')
+    .map(([key, value]) => `${key} '${String(value)}'`)
+    .join(', ')
+  return params
+    .filter(([, value]) => typeof value === 'number')
+    .map(([key]) => `${ref.type} ${key}${target ? ` on ${target}` : ''}`)
+}
+
+/**
+ * A bonus and a `drawback` on the same lever of one upgrade or perk net to a
+ * single change — a smaller bonus, a disguised nerf, or nothing at all — so the
+ * trade-off is empty. A real one pulls a different lever (a cheaper generator
+ * that produces less, a stronger attack that takes longer to prepare).
+ */
+function validateTradeOffs(id: string, def: ModeDefinition): void {
+  const hosts = [
+    ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects ?? [] })),
+    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+  ]
+  for (const { where, refs } of hosts) {
+    const bonusLevers = new Set(refs.filter((r) => r.drawback !== true).flatMap(effectLevers))
+    for (const ref of refs) {
+      if (ref.drawback !== true) continue
+      const lever = effectLevers(ref).find((l) => bonusLevers.has(l))
+      if (lever)
+        throw new Error(
+          `[${id}] ${where} has a bonus and a drawback on the same lever (${lever}): they net to a single change, so the trade-off is empty — author the net value as one ref, or move the drawback to a different lever`,
+        )
+    }
+  }
 }
 
 /**

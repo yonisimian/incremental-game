@@ -127,7 +127,7 @@ export const SLIDES: readonly Slide[] = [
       income, unlock new ways to play, and open new tabs.</p>
       <p>The tree is a map of islands. Tap one to fly there, and ⤢<span class="kbd-hint"> (or <kbd>Backspace</kbd>)</span> to
       see them all, each with a count of what you can buy on it.</p>
-      <p>Tap any upgrade to read what it does. <kbd>C</kbd> buys everything you can afford.</p>`,
+      <p>Tap any upgrade to read what it does and buy it.</p>`,
   },
   {
     id: 'highlight',

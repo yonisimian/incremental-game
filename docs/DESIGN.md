@@ -58,7 +58,7 @@ A real-time head-to-head incremental game playable on any device via the browser
 
 3. **Score vs Resources**:
    - **Resources**: spendable currencies (e.g. gold, wood, ale). Earned by clicking and passive income. Spent on upgrades. Go down when you buy something. Each mode defines its own resource keys (abstract IDs like `r0`, `r1`) and one `scoreResource` whose balance tracks the score.
-   - **Cost options**: an upgrade's `cost` is a list of ways to pay ("400 wood, or 100 wood and 100 ale"), and a buy pays exactly one in full. A quick buy pays the first the player can afford; the upgrade's detail popup has a Buy button per option. The `buy` action names the option paid (`costOption`), so the server charges what the client predicted. Generators stay single-currency, since a sale refunds in the cost currency.
+   - **Cost options**: an upgrade's `cost` is a list of ways to pay ("400 wood, or 100 wood and 100 ale"), and a buy pays exactly one in full. The upgrade's detail popup has a Buy button per option; the bot pays the first it can afford. The `buy` action names the option paid (`costOption`), so the server charges what the client predicted. Generators stay single-currency, since a sale refunds in the cost currency.
    - **Score**: total `scoreResource` ever earned (lifetime production). Never decreases. **The player with the highest score at round end wins.** This means buying upgrades never hurts your score — it only costs resources.
    - **Tiebreaker**: if both players end with the same score, the round is a **draw**. (Ties are extremely unlikely in practice — manual click timestamps and batch processing order create natural variance between players — but the UI and ROUND_END message must handle this case.)
 
@@ -552,7 +552,7 @@ incremental-game/
 │           │   └── upgrade-tree-panel.ts ← pan/zoom tree viewport
 │           ├── lobby.ts         ← lobby: Quick Match / Rooms
 │           ├── browse.ts        ← Rooms: create, join by code, the public rooms list
-│           ├── perf-overlay.ts  ← performance + server-status overlay (F6)
+│           ├── perf-overlay.ts  ← performance + server-status overlay (Settings → Diagnostics, or F6)
 │           ├── playing.ts       ← playing screen render + in-place updates
 │           ├── screens.ts       ← waking, waiting, countdown, room screens
 │           ├── end.ts           ← end-of-round results screen

@@ -1,5 +1,5 @@
 import type { GameMode } from '@game/shared'
-import { getModeDefinition, isPanelUnlocked } from '@game/shared'
+import { getModeDefinition, isHighlightActive, isPanelUnlocked } from '@game/shared'
 import type { PanelSlot } from './panels.js'
 import { canBuy } from './helpers.js'
 import { playPanel } from './panels/play-panel.js'
@@ -44,7 +44,17 @@ export const SETTINGS_PANEL_INDEX = 9
  */
 export function getModeUI(mode: GameMode): ModeUI {
   const modeDef = getModeDefinition(mode)
-  const panels: PanelSlot[] = [{ index: 0, panel: playPanel }]
+  const panels: PanelSlot[] = [
+    {
+      index: 0,
+      panel: playPanel,
+      // Buying the highlight adds its row to the Play panel, so point the player back there.
+      news: {
+        when: (state) => isHighlightActive(state.player, modeDef),
+        title: 'highlight unlocked',
+      },
+    },
+  ]
 
   if (modeDef.upgrades.length > 0) {
     panels.push({

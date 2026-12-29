@@ -40,6 +40,7 @@ interface RegisteredSlot {
   readonly panel: Panel
   readonly isUnlocked?: (state: Readonly<GameState>) => boolean
   readonly hint?: TabHint
+  readonly news?: TabHint
 }
 
 /** A tab's attention hint and the tooltip text it adds while showing. */
@@ -68,6 +69,13 @@ export interface PanelSlot {
    * player first opens it this match. After that it never shows again.
    */
   readonly hint?: TabHint
+  /**
+   * Optional news: on the frame `when` first turns true mid-match (say, the
+   * highlight is bought from the tree), the tab is marked until the player next
+   * opens it, even one they have opened before. It fires once a match, and not
+   * at all if `when` already holds at the start or the tab is open when it does.
+   */
+  readonly news?: TabHint
 }
 
 /**
@@ -88,8 +96,11 @@ const pendingSlots = new Set<number>()
 /** Slots with a hint the player hasn't opened yet this match, and the hint title showing now (null: none). */
 const hintSlots = new Map<number, string | null>()
 
-/** Slots the player saw unlock this match and hasn't opened since. */
-const freshSlots = new Set<number>()
+/** Slots with news the player hasn't opened yet, and the title it adds (a tab unlocking is news too). */
+const freshSlots = new Map<number, string>()
+
+/** Slots whose news hasn't fired yet this match. */
+const newsSlots = new Set<number>()
 
 const FRESH_TITLE = 'new'
 
@@ -111,10 +122,12 @@ export function configurePanels(panelSlots: readonly PanelSlot[]): void {
   pendingSlots.clear()
   hintSlots.clear()
   freshSlots.clear()
+  newsSlots.clear()
   activeIndex = 0
-  for (const { index, panel, isUnlocked, hint } of panelSlots) {
-    slots[index] = { panel, isUnlocked, hint }
+  for (const { index, panel, isUnlocked, hint, news } of panelSlots) {
+    slots[index] = { panel, isUnlocked, hint, news }
     if (hint && index !== activeIndex) hintSlots.set(index, null)
+    if (news) newsSlots.add(index)
   }
 }
 
@@ -123,7 +136,7 @@ function hintTitle(index: number, state: Readonly<GameState>): string | null {
   if (!hintSlots.has(index) || prevLocked[index]) return null
   const hint = slots[index]?.hint
   if (hint?.when(state)) return hint.title
-  return freshSlots.has(index) ? FRESH_TITLE : null
+  return freshSlots.get(index) ?? null
 }
 
 /** The tab's tooltip, which also names it for screen readers. */
@@ -145,6 +158,8 @@ export function renderTabGrid(state: Readonly<GameState>): string {
     prevLocked[i] = !slots[i] || isSlotLocked(i, state)
     if (slots[i] && prevLocked[i]) pendingSlots.add(i)
     if (hintSlots.has(i)) hintSlots.set(i, hintTitle(i, state))
+    // News already true at the start (a perk granted it) is nothing new.
+    if (newsSlots.has(i) && slots[i]?.news?.when(state)) newsSlots.delete(i)
   }
   return `
     <div class="tab-grid" id="tab-grid" role="tablist" aria-label="Game panels">
@@ -188,7 +203,7 @@ export function refreshTabLocks(state: Readonly<GameState>): void {
     prevLocked[i] = false
     pendingSlots.delete(i)
     // A locked tab can't have been opened, so it's unvisited; `refreshTabHints` marks it.
-    freshSlots.add(i)
+    freshSlots.set(i, FRESH_TITLE)
     if (!hintSlots.has(i)) hintSlots.set(i, null)
     const btn = document.getElementById(`tab-${i}`)
     if (!btn) continue
@@ -199,8 +214,16 @@ export function refreshTabLocks(state: Readonly<GameState>): void {
   }
 }
 
-/** Show or clear each unvisited tab's hint as its condition changes or it unlocks. */
+/** Show or clear each unvisited tab's hint as its condition changes, it unlocks or it has news. */
 export function refreshTabHints(state: Readonly<GameState>): void {
+  for (const i of newsSlots) {
+    const news = slots[i]?.news
+    if (!news?.when(state)) continue
+    newsSlots.delete(i)
+    if (i === activeIndex) continue // the player is already looking at it
+    freshSlots.set(i, news.title)
+    if (!hintSlots.has(i)) hintSlots.set(i, null)
+  }
   for (const [i, shown] of hintSlots) {
     const hint = hintTitle(i, state)
     if (hint !== shown) setHint(i, hint)

@@ -244,11 +244,12 @@ describe('collectBatteryParams', () => {
   it('clamps a mis-authored negative to the stat floor', () => {
     // A negative drain would charge while holding the highlight, and a factor
     // under 1 would turn the reward into a penalty — both stay inert instead.
+    // (The factor cut is a legal drawback, just one far too deep.)
     const mode = makeMode({
       upgrades: [
         makeUpgrade('bad', [
           { type: 'batteryStat', stat: 'drainRate', op: 'add', value: -100 },
-          { type: 'batteryStat', stat: 'factor', op: 'mult', value: -2 },
+          { type: 'batteryStat', stat: 'factor', op: 'add', value: -100, drawback: true },
         ]),
       ],
     })
@@ -260,7 +261,9 @@ describe('collectBatteryParams', () => {
   it('never resolves a zero capacity (the charge ratio divides by it)', () => {
     const mode = makeMode({
       upgrades: [
-        makeUpgrade('zero', [{ type: 'batteryStat', stat: 'maxCharge', op: 'mult', value: 0 }]),
+        makeUpgrade('zero', [
+          { type: 'batteryStat', stat: 'maxCharge', op: 'add', value: -1000, drawback: true },
+        ]),
       ],
     })
     expect(collectBatteryParams(makeState({ zero: 1 }), mode).maxCharge).toBeGreaterThan(0)
@@ -339,7 +342,9 @@ describe('advanceHighlightBattery', () => {
     // Only reachable via a mis-authored `mult` below 1, but the stored charge
     // must not sit above the cap forever.
     const mode = batteryMode([
-      makeUpgrade('shrink', [{ type: 'batteryStat', stat: 'maxCharge', op: 'mult', value: 0.25 }]),
+      makeUpgrade('shrink', [
+        { type: 'batteryStat', stat: 'maxCharge', op: 'mult', value: 0.25, drawback: true },
+      ]),
     ])
     const state = batteryState(null, { shrink: 1 }, BATTERY_DEFAULTS.maxCharge)
     advanceHighlightBattery(state, mode, 0)

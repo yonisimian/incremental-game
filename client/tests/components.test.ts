@@ -160,8 +160,7 @@ describe('renderUpgradeTree', () => {
   })
 
   it('does not emit any `.upgrade-hotkey` span on tree nodes', () => {
-    // Regression guard: tree-panel hotkey labels were removed in favour of
-    // the generic `C` hotkey (buy everything affordable, cheapest first).
+    // Regression guard: tree nodes carry no per-upgrade hotkey labels.
     const { nodes } = renderUpgradeTree(makeTestModeState())
     expect(nodes).not.toContain('upgrade-hotkey')
   })

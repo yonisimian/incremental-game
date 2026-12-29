@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { drawbackFlag, guardCostFactors } from '../../modifiers/value-guard.js'
 import type { EffectDef, UpgradeCostOutput } from '../types.js'
 
 /**
@@ -7,11 +8,17 @@ import type { EffectDef, UpgradeCostOutput } from '../types.js'
  * costs `costFactor` times its price (e.g. `0.75` = 25% cheaper), compounding
  * with the owning upgrade's owned count. Leaves the price growth per level
  * alone, so a discount is the same share at every level.
+ *
+ * `costFactor` must be a discount (`< 1`), or a markup (`> 1`) on a ref flagged
+ * `drawback` — the cost half of a trade-off upgrade.
  */
-const schema = z.strictObject({
-  category: z.string(),
-  costFactor: z.number().positive(),
-})
+const schema = z
+  .strictObject({
+    category: z.string(),
+    costFactor: z.number().positive(),
+    drawback: drawbackFlag,
+  })
+  .superRefine(guardCostFactors('upgradeCost', ['costFactor']))
 
 /** Params for the `upgradeCost` effect (inferred from its schema). */
 export type UpgradeCostParams = z.infer<typeof schema>

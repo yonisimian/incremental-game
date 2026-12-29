@@ -201,6 +201,23 @@ describe('default params for a newly added effect', () => {
     expect(rejected).toEqual([])
   })
 
+  it('never seeds a drawback — a new effect starts as a bonus', () => {
+    const flagged: string[] = []
+    for (const type of listEffectTypes()) {
+      const def = resolveEffect(type)
+      if (!def) continue
+      let spec
+      try {
+        spec = describeEffectSchema(def.schema)
+      } catch {
+        continue
+      }
+      const params = defaultParamsForEffect(spec, (p) => def.schema.safeParse(p).success)
+      if (params.drawback === true) flagged.push(type)
+    }
+    expect(flagged).toEqual([])
+  })
+
   it('leaves 0 in place where the schema is happy with it', () => {
     // The ladder tries `0` first, so an unguarded number still opens on the
     // value the form has always shown.
