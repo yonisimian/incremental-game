@@ -8,6 +8,7 @@ import type {
   Goal,
   GoalChoice,
   MatchWinner,
+  QuickGoal,
   PlayerAction,
   PlayerState,
 } from './types.js'
@@ -22,11 +23,16 @@ export interface ActionBatchMessage {
   actions: PlayerAction[]
 }
 
-/** Sent by client to enter the quick-match queue. */
+/**
+ * Sent by client to enter the quick-match queue. Sent again while queued, it
+ * changes the wanted goal (the name and the place in the queue stay).
+ */
 export interface QuickMatchMessage {
   type: 'QUICK_MATCH'
   /** Player's chosen display name (may be empty). */
   name: string
+  /** The goal to pair on; absent or unknown means `random` (any goal). */
+  goal?: QuickGoal
 }
 
 /** Sent by client to create a new room. */

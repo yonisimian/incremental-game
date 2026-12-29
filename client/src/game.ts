@@ -13,6 +13,7 @@ import {
   type PurchaseBlockReason,
   type AttackEvent,
   type PublicRoom,
+  type QuickGoal,
   type RoomSettings,
   type RoomErrorReason,
   type RoomVisibility,
@@ -202,6 +203,10 @@ export interface GameState {
   endData: RoundEndMessage | null
   /** Local player's display name. */
   playerName: string
+  /** The lobby's quick-match goal pick; `random` (any goal) until changed. */
+  quickGoal: QuickGoal
+  /** The goal this player waits on in the quick-match queue; `null` when not in it. */
+  queuedGoal: QuickGoal | null
   /** Opponent's display name. */
   opponentName: string
   /** Room code (when in a room). */
@@ -302,6 +307,8 @@ const state: GameState = {
   countdown: COUNTDOWN_SEC,
   endData: null,
   playerName: '',
+  quickGoal: 'random',
+  queuedGoal: null,
   opponentName: '',
   roomCode: null,
   roomSettings: null,
@@ -516,12 +523,30 @@ export function handleServerMessage(msg: ServerMessage): void {
   }
 }
 
-/** Enter the quick-match queue. */
+/** Set the lobby's quick-match goal pick. */
+export function setQuickGoal(goal: QuickGoal): void {
+  state.quickGoal = goal
+}
+
+/** Enter the quick-match queue, waiting on the lobby's goal pick. */
 export function quickMatch(): void {
   if (state.screen !== 'lobby') return
-  if (!sendQuickMatch(state.playerName)) return // not connected
+  if (!sendQuickMatch(state.playerName, state.quickGoal)) return // not connected
   state.roomError = null
+  state.queuedGoal = state.quickGoal
   state.screen = 'waiting'
+  notify()
+}
+
+/**
+ * While waiting in the quick-match queue on one goal, take any goal instead:
+ * pairs with whoever waits longest. The lobby's pick stays as it was.
+ */
+export function queueForAnyGoal(): void {
+  if (state.screen !== 'waiting' || state.queuedGoal === null) return
+  if (state.queuedGoal === 'random') return
+  if (!sendQuickMatch(state.playerName, 'random')) return // not connected
+  state.queuedGoal = 'random'
   notify()
 }
 
@@ -532,6 +557,7 @@ export function rematch(): void {
   if (!matchId || !seatToken) return
   if (!sendRematch(state.playerName, matchId, seatToken)) return // not connected
   resetForMatch()
+  state.queuedGoal = null
   state.screen = 'waiting'
   notify()
 }
@@ -1012,6 +1038,7 @@ function clearMatch(): void {
   clickTarget = null
   lastClickResource = null
   state.screen = 'lobby'
+  state.queuedGoal = null
   state.mode = null
   state.goal = null
   state.player = clonePlayerState(EMPTY_PLAYER_STATE)

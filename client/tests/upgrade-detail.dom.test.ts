@@ -91,6 +91,8 @@ function makeState(owned: Record<string, number>): GameState {
     countdown: COUNTDOWN_SEC,
     endData: null,
     playerName: '',
+    quickGoal: 'random',
+    queuedGoal: null,
     opponentName: '',
     roomCode: null,
     roomSettings: null,

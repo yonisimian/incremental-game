@@ -624,5 +624,11 @@ export interface RandomGoalChoice {
 /** What a room creator can select: a concrete goal, or a roll at match start. */
 export type GoalChoice = Goal | RandomGoalChoice
 
+/**
+ * What a quick-match player asks for: one goal type, played at its default
+ * tuning, or `random` — any goal, so they pair with whoever waits longest.
+ */
+export type QuickGoal = Goal['type'] | 'random'
+
 /** Match outcome. */
 export type MatchWinner = 'player' | 'opponent' | 'draw'

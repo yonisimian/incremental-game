@@ -213,6 +213,8 @@ describe('espionage panel — incoming strikes', () => {
       countdown: 0,
       endData: null,
       playerName: 'p1',
+      quickGoal: 'random',
+      queuedGoal: null,
       opponentName: 'p2',
       roomCode: null,
       roomSettings: null,

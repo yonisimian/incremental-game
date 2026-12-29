@@ -13,6 +13,7 @@ import {
   isAvailableMode,
   customizeGoal,
   findGoalChoice,
+  getQuickGoals,
   RANDOM_GOAL,
   MIN_TARGET_SCORE,
   MAX_TARGET_SCORE,
@@ -22,6 +23,7 @@ import {
 import type { GameState } from '../game.js'
 import {
   cancelQueue,
+  queueForAnyGoal,
   resignMatch,
   requestBot,
   startRoomMatch,
@@ -72,19 +74,38 @@ export function renderLoadErrorScreen(): void {
   })
 }
 
-export function renderWaitingScreen(): void {
+/**
+ * Waiting for an opponent: in the quick-match queue (`queuedGoal` set) or for
+ * a rematch. Queued on one goal, the player can switch to any goal.
+ */
+export function renderWaitingScreen({ queuedGoal }: Pick<GameState, 'queuedGoal'>): void {
+  const goal =
+    queuedGoal && queuedGoal !== 'random'
+      ? getQuickGoals().find((g) => g.type === queuedGoal)
+      : undefined
+  const goalHtml = goal
+    ? `<p class="status-text waiting-goal" id="waiting-goal">Goal: ${escapeAttr(goal.label)}</p>`
+    : ''
+  const anyGoalHtml = goal
+    ? `<button class="bot-btn" id="any-goal-btn">🎲 Switch to random goal</button>`
+    : ''
   app.innerHTML = `
     <div class="screen waiting-screen">
       <button class="quit-btn" id="cancel-queue-btn">← Cancel</button>
       <h1>incremen<span class="brand-t">T</span>al</h1>
       <p class="status-text">Looking for opponent…</p>
+      ${goalHtml}
       <div class="spinner"></div>
-      ${botButtonHtml('bot-btn')}
+      <div class="waiting-actions">
+        ${botButtonHtml('bot-btn')}
+        ${anyGoalHtml}
+      </div>
     </div>
   `
 
   document.getElementById('cancel-queue-btn')!.addEventListener('click', cancelQueue)
   document.getElementById('bot-btn')!.addEventListener('click', requestBot)
+  document.getElementById('any-goal-btn')?.addEventListener('click', queueForAnyGoal)
 }
 
 /** Reconnected mid-match: waiting for the server to hand the seat back. */

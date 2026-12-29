@@ -197,6 +197,33 @@ test('QUEUE-02 cancelled player is removed before a later pair @chromium-only', 
   ).toBe('Later-A')
 })
 
+test('QUEUE-03 quick match pairs on the picked goal; switching to random widens it @chromium-only', async ({
+  players,
+}) => {
+  const timed = await players.create('Goal-Timed')
+  const score = await players.create('Goal-Score')
+  const timedWire = new WireObserver(timed.page)
+  const scoreWire = new WireObserver(score.page)
+  await Promise.all([timed.open(), score.open()])
+
+  await timed.page.getByLabel('Goal').selectOption('timed')
+  await timed.page.getByRole('button', { name: /Quick Match/u }).click()
+  await score.page.getByLabel('Goal').selectOption('target-score')
+  await score.page.getByRole('button', { name: /Quick Match/u }).click()
+
+  // Different goals: both keep waiting, each told which goal it waits on.
+  await expect(timed.page.locator('#waiting-goal')).toContainText('Timed')
+  await expect(score.page.locator('#waiting-goal')).toContainText('Race to Score')
+  await expect(score.page.locator('.waiting-screen')).toBeVisible()
+
+  await score.page.locator('#any-goal-btn').click()
+  await Promise.all([waitForPlaying(timed), waitForPlaying(score)])
+  for (const wire of [timedWire, scoreWire]) {
+    const start = wire.received('ROUND_START').at(-1) as { config?: { goal?: { type?: string } } }
+    expect(start.config?.goal?.type).toBe('timed')
+  }
+})
+
 test('BOT-01 bot request works from quick-match waiting', async ({ players }) => {
   const player = await players.create('QueueBot')
   const wire = new WireObserver(player.page)

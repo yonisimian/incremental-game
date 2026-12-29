@@ -4,6 +4,7 @@ import type {
   GoalChoice,
   PerkPickSettings,
   PublicRoom,
+  QuickGoal,
   RoomSettings,
   RoomVisibility,
 } from '@game/shared'
@@ -51,17 +52,60 @@ export interface Room {
 
 // ─── Quick-Match Queue ───────────────────────────────────────────────
 
-const quickQueue: QueuedPlayer[] = []
+interface QuickQueueEntry extends QueuedPlayer {
+  goal: QuickGoal
+}
 
-/** Add a player to the quick-match queue. Returns a pair if two are present. */
-export function addToQuickQueue(player: QueuedPlayer): [QueuedPlayer, QueuedPlayer] | null {
-  quickQueue.push(player)
-  if (quickQueue.length >= 2) {
-    const p1 = quickQueue.shift()!
-    const p2 = quickQueue.shift()!
-    return [p1, p2]
+/** Waiting players, longest wait first. */
+const quickQueue: QuickQueueEntry[] = []
+
+/** Two quick-match players paired, longest wait first, and the goal they agreed on. */
+export interface QuickPair {
+  players: [QueuedPlayer, QueuedPlayer]
+  /** The shared goal type, or `random` when neither picked one. */
+  goal: QuickGoal
+}
+
+/** Whether two picks can share a match: equal, or either takes any goal. */
+function goalsMatch(a: QuickGoal, b: QuickGoal): boolean {
+  return a === 'random' || b === 'random' || a === b
+}
+
+/**
+ * Queue a player for quick match, wanting `goal`, and pair them with the
+ * longest-waiting player whose pick is compatible (see `goalsMatch`). A player
+ * already queued only changes their pick and keeps their place. Returns the
+ * pair, both out of the queue, or `null` while they wait.
+ *
+ * Nobody picking `random` ever waits beside anyone else, since they would
+ * have paired with them, so `random` simply takes the longest wait.
+ */
+export function addToQuickQueue(
+  player: QueuedPlayer,
+  goal: QuickGoal = 'random',
+): QuickPair | null {
+  let entry = quickQueue.find((p) => p.id === player.id)
+  if (entry) entry.goal = goal
+  else {
+    entry = { ...player, goal }
+    quickQueue.push(entry)
   }
-  return null
+  const self = entry
+  const partner = quickQueue.find((p) => p !== self && goalsMatch(p.goal, self.goal))
+  if (!partner) return null
+
+  const [first, second] =
+    quickQueue.indexOf(partner) < quickQueue.indexOf(self) ? [partner, self] : [self, partner]
+  removeFromQuickQueue(first.id)
+  removeFromQuickQueue(second.id)
+  return {
+    players: [toPlayer(first), toPlayer(second)],
+    goal: self.goal === 'random' ? partner.goal : self.goal,
+  }
+}
+
+function toPlayer({ id, ws, name }: QuickQueueEntry): QueuedPlayer {
+  return { id, ws, name }
 }
 
 /** Remove a player from the quick-match queue. */
@@ -70,8 +114,8 @@ export function removeFromQuickQueue(playerId: string): void {
   if (idx !== -1) quickQueue.splice(idx, 1)
 }
 
-/** Look up a queued player by ID (for bot-request). */
-export function getQueuedPlayer(playerId: string): QueuedPlayer | undefined {
+/** Look up a queued player, with their goal pick, by ID (for bot-request). */
+export function getQueuedPlayer(playerId: string): QuickQueueEntry | undefined {
   return quickQueue.find((p) => p.id === playerId)
 }
 

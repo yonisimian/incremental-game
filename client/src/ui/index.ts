@@ -70,7 +70,7 @@ export function render(state: Readonly<GameState>): void {
         renderRoomScreen(state)
         break
       case 'waiting':
-        renderWaitingScreen()
+        renderWaitingScreen(state)
         break
       case 'resuming':
         renderResumingScreen()
@@ -98,6 +98,10 @@ export function render(state: Readonly<GameState>): void {
         break
       case 'browse':
         updateBrowseScreen(state)
+        break
+      case 'waiting':
+        // Switching to a random goal drops the goal line and its button.
+        renderWaitingScreen(state)
         break
       case 'room':
         updateRoomScreen(state)

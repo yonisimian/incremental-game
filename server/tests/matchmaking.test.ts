@@ -34,8 +34,60 @@ describe('quick-match queue', () => {
     addToQuickQueue(player('p1'))
     const pair = addToQuickQueue(player('p2'))
     expect(pair).not.toBeNull()
-    expect(pair![0].id).toBe('p1')
-    expect(pair![1].id).toBe('p2')
+    expect(pair!.players.map((p) => p.id)).toEqual(['p1', 'p2'])
+    expect(pair!.goal).toBe('random')
+  })
+
+  describe('goal picks', () => {
+    const ids = (pair: ReturnType<typeof addToQuickQueue>) => pair?.players.map((p) => p.id)
+
+    it('pairs two players on the same goal', () => {
+      addToQuickQueue(player('p1'), 'timed')
+      const pair = addToQuickQueue(player('p2'), 'timed')
+      expect(ids(pair)).toEqual(['p1', 'p2'])
+      expect(pair!.goal).toBe('timed')
+    })
+
+    it('keeps players on different goals apart', () => {
+      expect(addToQuickQueue(player('p1'), 'timed')).toBeNull()
+      expect(addToQuickQueue(player('p2'), 'target-score')).toBeNull()
+      expect(getQueuedPlayer('p1')?.goal).toBe('timed')
+      expect(getQueuedPlayer('p2')?.goal).toBe('target-score')
+    })
+
+    it('pairs random with the longest wait, playing that goal', () => {
+      addToQuickQueue(player('p1'), 'timed')
+      addToQuickQueue(player('p2'), 'target-score')
+      const pair = addToQuickQueue(player('p3'))
+      expect(ids(pair)).toEqual(['p1', 'p3'])
+      expect(pair!.goal).toBe('timed')
+      expect(getQueuedPlayer('p2')).toBeDefined()
+    })
+
+    it('pairs a goal with a waiting random player, playing that goal', () => {
+      addToQuickQueue(player('p1'))
+      const pair = addToQuickQueue(player('p2'), 'buy-upgrade')
+      expect(ids(pair)).toEqual(['p1', 'p2'])
+      expect(pair!.goal).toBe('buy-upgrade')
+    })
+
+    it('re-queuing changes the pick and keeps the place in line', () => {
+      addToQuickQueue(player('p1'), 'timed')
+      addToQuickQueue(player('p2'), 'target-score')
+      expect(addToQuickQueue(player('p3'), 'buy-upgrade')).toBeNull()
+      // p3 switches to random: pairs with the longest wait, p1, and stays second.
+      const pair = addToQuickQueue(player('p3'), 'random')
+      expect(ids(pair)).toEqual(['p1', 'p3'])
+      expect(pair!.goal).toBe('timed')
+    })
+
+    it('a waiting player switching to random pairs with someone queued after them', () => {
+      addToQuickQueue(player('p1'), 'timed')
+      addToQuickQueue(player('p2'), 'target-score')
+      const pair = addToQuickQueue(player('p1'), 'random')
+      expect(ids(pair)).toEqual(['p1', 'p2'])
+      expect(pair!.goal).toBe('target-score')
+    })
   })
 
   it('empties the queue after a match', () => {

@@ -2,6 +2,7 @@ import type {
   ActionBatchMessage,
   GameMode,
   GoalChoice,
+  QuickGoal,
   QuickMatchMessage,
   PauseMessage,
   RematchMessage,
@@ -150,10 +151,13 @@ export function queueAction(action: PlayerAction): void {
   pendingActions.push(action)
 }
 
-/** Enter the quick-match queue. Returns false if not connected. */
-export function sendQuickMatch(name: string): boolean {
+/**
+ * Enter the quick-match queue wanting `goal`, or, while queued, change the
+ * wanted goal. Returns false if not connected.
+ */
+export function sendQuickMatch(name: string, goal: QuickGoal): boolean {
   if (ws?.readyState !== WebSocket.OPEN) return false
-  const msg: QuickMatchMessage = { type: 'QUICK_MATCH', name }
+  const msg: QuickMatchMessage = { type: 'QUICK_MATCH', name, goal }
   ws.send(JSON.stringify(msg))
   return true
 }
