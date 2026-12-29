@@ -10,6 +10,9 @@
  * Where the layer takes the pointer (the wide-screen gutter — see style.css),
  * hovering pauses every timer in the stack and clicking a toast dismisses it.
  * Where it doesn't, those listeners simply never fire.
+ *
+ * When the layer holds a `.toast-log` (the play screen's, shown on wide screens),
+ * each transient toast leaves a line there once it is dismissed.
  */
 
 import { hasDom, getLayer, prefersReducedMotion } from './shared.js'
@@ -52,6 +55,8 @@ const TOAST_DURATION_MS: Record<ToastVariant, number> = {
 const TOAST_RESUME_MIN_MS = 1000
 /** Soft cap on visible toasts — a flurry evicts the oldest instead of walling the screen. */
 const TOAST_MAX_VISIBLE = 4
+/** Lines kept in the log; older ones drop off the bottom. */
+const TOAST_LOG_MAX = 30
 /** Entrance slide/expand duration. */
 const TOAST_ENTER_MS = 180
 /** Exit fade/collapse duration. */
@@ -68,6 +73,8 @@ interface SlotState {
   timeoutId: ReturnType<typeof setTimeout> | undefined
   /** This toast's node in the screen-reader announcer, if one is mounted. */
   announcement: HTMLElement | null
+  /** Its log line, hidden until the toast leaves, so the log stays in arrival order. */
+  logEntry: HTMLElement | null
 }
 
 /** Keyed per layer element: the play screen re-creates `#toast-layer` every match. */
@@ -187,10 +194,13 @@ export function spawnToast(text: string, variant: ToastVariant, opts?: ToastOpti
   }
   el.appendChild(textEl)
   slot.appendChild(el)
+  const log = layer.querySelector<HTMLElement>('.toast-log')
   const firstTransient = opts?.sticky
     ? layer.querySelector<HTMLElement>('.toast-slot:not([data-sticky])')
     : null
-  layer.insertBefore(slot, firstTransient)
+  layer.insertBefore(slot, firstTransient ?? log)
+  // A sticky toast's text goes stale (a countdown); what it announced arrives as its own toast.
+  const logEntry = log && !opts?.sticky ? addLogEntry(log, text, variant, opts?.icon) : null
 
   const reduced = prefersReducedMotion()
   // Entrance: fade/slide the banner in. The slot takes its natural height
@@ -210,6 +220,7 @@ export function spawnToast(text: string, variant: ToastVariant, opts?: ToastOpti
     startedAt: 0,
     timeoutId: undefined,
     announcement: announce(opts?.icon ? `${opts.icon} ${text}` : text),
+    logEntry,
   }
   slots.set(slot, state)
   if (!opts?.sticky && !layerPaused) startTimer(slot, state)
@@ -219,6 +230,22 @@ export function spawnToast(text: string, variant: ToastVariant, opts?: ToastOpti
       removeToast(slot)
     },
   }
+}
+
+/** Prepend a hidden log line for a toast, newest first, trimming the oldest past the cap. */
+function addLogEntry(
+  log: HTMLElement,
+  text: string,
+  variant: ToastVariant,
+  icon: string | undefined,
+): HTMLElement {
+  const entry = document.createElement('div')
+  entry.className = `toast-log-entry toast--${variant}`
+  entry.textContent = icon ? `${icon} ${text}` : text
+  entry.hidden = true
+  log.prepend(entry)
+  while (log.childElementCount > TOAST_LOG_MAX) log.lastElementChild?.remove()
+  return entry
 }
 
 /**
@@ -236,6 +263,7 @@ function removeToast(slot: HTMLElement): void {
   if (state) {
     clearTimeout(state.timeoutId)
     state.announcement?.remove()
+    if (state.logEntry) state.logEntry.hidden = false
   }
 
   const finish = (): void => {

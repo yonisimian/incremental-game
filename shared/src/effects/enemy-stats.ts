@@ -22,7 +22,7 @@
 import type { PlayerState } from '../types.js'
 import type { ModeDefinition } from '../modes/types.js'
 import type { AddressableField } from './addressable.js'
-import { parsePurchaseTarget, purchaseTargetsFor } from './addressable.js'
+import { parsePurchaseTarget, purchaseTargetsFor, readEntityCount } from './addressable.js'
 import {
   ENEMY_DATA_CPS_KEY,
   ENEMY_DATA_RATE_SUFFIX,
@@ -103,13 +103,6 @@ export function enemyStatKeys(mode: ModeDefinition): AddressableField[] {
   )
 }
 
-/** Sum of a level / count map (the whole-scope entity stats). */
-function total(counts: Readonly<Record<string, number>>): number {
-  let sum = 0
-  for (const n of Object.values(counts)) sum += n
-  return sum
-}
-
 /**
  * Read the scalar a stat `key` names off the partner. An unknown key — or a
  * known one the partner has nothing under — reads as `0`, so a consumer never
@@ -125,14 +118,7 @@ export function readEnemyStat(snapshot: PartnerSnapshot, key: string): number {
     return typeof cps === 'number' ? cps : 0
   }
   if (key.endsWith(ENEMY_DATA_RATE_SUFFIX)) return snapshot.rates[enemyDataResourceKey(key)] ?? 0
-  const targets = parsePurchaseTarget(key)
-  if (targets) {
-    let sum = 0
-    for (const target of targets) {
-      const counts = target.scope === 'upgrade' ? state.upgrades : state.generators
-      sum += target.id === undefined ? total(counts) : (counts[target.id] ?? 0)
-    }
-    return sum
-  }
+  const count = readEntityCount(state, key)
+  if (count !== null) return count
   return state.resources[key] ?? 0
 }

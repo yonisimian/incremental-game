@@ -4,34 +4,51 @@
 // click cards always sit above the highlight row whichever unlocks first, and
 // the row is a segmented switch (one segment per resource, then Off, which
 // becomes 🪔 Charge once the lantern is unlocked) with the lantern meter under
-// it. DOM tier because the order and the row are about the rendered panel.
+// it. The click layout setting swaps the cards for one click button with a
+// small button per resource on its left to choose it. DOM tier because the
+// order and the rows are about the rendered panel.
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getModeDefinition, registerMode } from '@game/shared'
+import {
+  getModeDefinition,
+  getModeFlavor,
+  getResourceIcon,
+  getResourceName,
+  registerMode,
+} from '@game/shared'
 import type { Modifier } from '@game/shared'
 import type { GameState } from '../src/game.js'
 import type { Panel } from '../src/ui/panels.js'
 
 const setHighlight = vi.fn()
+const doClick = vi.fn()
+const setClickTarget = vi.fn()
+let clickTarget = 'r0'
 
 vi.mock('../src/game.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/game.js')>()),
   setHighlight,
-  doClick: vi.fn(),
+  doClick,
+  setClickTarget,
+  getClickTarget: () => clickTarget,
 }))
 
 let playPanel: Panel
 let counters: typeof import('../src/ui/counters.js')
+let clickLayout: typeof import('../src/ui/click-layout.js')
 
 beforeAll(async () => {
   // `ui/helpers.ts` resolves `#app` at import time, so it must exist first.
   document.body.innerHTML = '<div id="app"></div>'
   ;({ playPanel } = await import('../src/ui/panels/play-panel.js'))
   counters = await import('../src/ui/counters.js')
+  clickLayout = await import('../src/ui/click-layout.js')
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
+  clickTarget = 'r0'
+  clickLayout.setClickLayout('cards')
 })
 
 /** Upgrade ids that open each gate in the test tree. */
@@ -392,5 +409,95 @@ describe('sell surge', () => {
     const countdown = slot().querySelector('[data-until]')
     update(soldState(5.5, [2, 4]))
     expect(slot().querySelector('[data-until]')).toBe(countdown)
+  })
+})
+
+describe('click layout', () => {
+  const flavor = () => getModeFlavor(getModeDefinition('test'))
+  const resources = () => getModeDefinition('test').resources
+  const clickButton = (): HTMLButtonElement =>
+    document.getElementById('click-btn') as HTMLButtonElement
+  const pick = (key: string): HTMLButtonElement =>
+    document.getElementById(`click-pick-${key}`) as HTMLButtonElement
+
+  it('shows one card per resource by default', () => {
+    render(makeState([CLICK]))
+    expect(blocks()).toEqual(['click-cards'])
+    expect([...container.querySelectorAll('.click-card')].map((el) => el.id)).toEqual(
+      resources().map((key) => `click-btn-${key}`),
+    )
+    expect(clickButton()).toBeNull()
+  })
+
+  it('a card clicks its own resource', () => {
+    render(makeState([CLICK]))
+    document.getElementById('click-btn-r1')!.click()
+    expect(doClick).toHaveBeenCalledExactlyOnceWith('r1')
+  })
+
+  describe('one button', () => {
+    beforeEach(() => {
+      clickLayout.setClickLayout('button')
+    })
+
+    it('puts a small button per resource left of the click button, above the highlight row', () => {
+      render(makeState([CLICK, HIGHLIGHT]))
+      expect(
+        [...container.querySelectorAll('.click-row, .highlight-row')].map((el) => el.className),
+      ).toEqual(['click-row', 'highlight-row'])
+      const row = document.getElementById('click-row')!
+      expect([...row.children].map((el) => el.className)).toEqual(['click-picker', 'click-card'])
+      expect([...row.querySelectorAll('.click-pick')].map((el) => el.textContent)).toEqual(
+        resources().map((key) => getResourceIcon(flavor(), key)),
+      )
+    })
+
+    it('shows the chosen resource on the click button and marks its small button', () => {
+      render(makeState([CLICK]))
+      expect(document.getElementById('click-btn-icon')!.textContent).toBe(
+        getResourceIcon(flavor(), 'r0'),
+      )
+      expect(document.getElementById('click-btn-name')!.textContent).toBe(
+        getResourceName(flavor(), 'r0'),
+      )
+      expect(pick('r0').getAttribute('aria-pressed')).toBe('true')
+      expect(pick('r1').classList.contains('selected')).toBe(false)
+    })
+
+    it('follows a new target in place', () => {
+      render(makeState([CLICK]))
+      const before = clickButton()
+      clickTarget = 'r1'
+      update(makeState([CLICK]))
+      expect(clickButton()).toBe(before)
+      expect(document.getElementById('click-btn-name')!.textContent).toBe(
+        getResourceName(flavor(), 'r1'),
+      )
+      expect(pick('r1').classList.contains('selected')).toBe(true)
+      expect(pick('r0').getAttribute('aria-pressed')).toBe('false')
+    })
+
+    it('clicks the chosen resource and chooses with the small buttons', () => {
+      render(makeState([CLICK]))
+      clickButton().click()
+      expect(doClick).toHaveBeenCalledExactlyOnceWith()
+      pick('r1').click()
+      expect(setClickTarget).toHaveBeenCalledExactlyOnceWith('r1')
+    })
+  })
+
+  it('swaps layouts mid-match on the next update, and the new controls work', () => {
+    render(makeState([CLICK]))
+    clickLayout.setClickLayout('button')
+    update(makeState([CLICK]))
+    expect(document.getElementById('click-row')).not.toBeNull()
+    expect(container.querySelector('.click-cards')).toBeNull()
+    clickButton().click()
+    expect(doClick).toHaveBeenCalledExactlyOnceWith()
+
+    clickLayout.setClickLayout('cards')
+    update(makeState([CLICK]))
+    expect(blocks()).toEqual(['click-cards'])
+    expect(clickButton()).toBeNull()
   })
 })

@@ -9,10 +9,9 @@
  */
 
 import { readFileSync, readdirSync, statSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 
-const ROOT = dirname(fileURLToPath(import.meta.url))
+const ROOT = import.meta.dirname
 const STYLE_PATH = join(ROOT, '..', 'client', 'src', 'style.css')
 const SOURCE_DIRS = [join(ROOT, '..', 'client', 'src')]
 const DEV_DIR = join(ROOT, '..', 'client', 'src', 'dev')

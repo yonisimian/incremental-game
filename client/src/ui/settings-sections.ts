@@ -2,7 +2,7 @@
 //
 // The player preferences shared by the lobby's settings modal and the in-match
 // Settings panel: audio volumes, number display (notation + decimal separator)
-// and how much of the upgrade tree is shown. Markup is scoped to its root — no
+// how much of the upgrade tree is shown, and the click layout. Markup is scoped to its root — no
 // ids — so the two hosts can never collide.
 
 import {
@@ -16,6 +16,7 @@ import {
 } from './format-number.js'
 import { getAudioSettings, setMusicVolume, setSfxVolume } from './audio-settings.js'
 import { type TreeVisibility, getTreeVisibility, setTreeVisibility } from './tree-visibility.js'
+import { type ClickLayout, getClickLayout, setClickLayout } from './click-layout.js'
 
 // ─── Options ─────────────────────────────────────────────────────────
 
@@ -49,6 +50,11 @@ const TREE_VISIBILITY_OPTIONS: { value: TreeVisibility; label: string; example: 
   { value: 'peek', label: 'Peek', example: 'Reachable + one step ahead' },
 ]
 
+const CLICK_LAYOUT_OPTIONS: { value: ClickLayout; label: string; example: string }[] = [
+  { value: 'cards', label: 'Cards', example: 'One per resource' },
+  { value: 'button', label: 'Button', example: 'One button + picker' },
+]
+
 // ─── Render ──────────────────────────────────────────────────────────
 
 /** Every settings section, ready to drop into a host container. */
@@ -56,6 +62,7 @@ export function renderSettingsSections(): string {
   const settings = getNumberFormatSettings()
   const audio = getAudioSettings()
   const treeVisibility = getTreeVisibility()
+  const clickLayout = getClickLayout()
 
   return `
           <section class="settings-section">
@@ -119,6 +126,20 @@ export function renderSettingsSections(): string {
               ).join('')}
             </div>
           </section>
+
+          <section class="settings-section">
+            <h3 class="settings-section-title">Click Buttons</h3>
+            <div class="settings-chips">
+              ${CLICK_LAYOUT_OPTIONS.map(
+                (opt) => `
+                <button class="settings-chip${clickLayout === opt.value ? ' selected' : ''}"
+                        data-click-layout="${opt.value}">
+                  <span class="chip-label">${opt.label}</span>
+                  <span class="chip-example chip-text">${opt.example}</span>
+                </button>`,
+              ).join('')}
+            </div>
+          </section>
   `
 }
 
@@ -129,10 +150,12 @@ export function bindSettingsSections(root: HTMLElement): void {
     const notation = target.closest<HTMLButtonElement>('[data-notation]')
     const decimal = target.closest<HTMLButtonElement>('[data-decimal]')
     const treeVisibility = target.closest<HTMLButtonElement>('[data-tree-visibility]')
+    const clickLayout = target.closest<HTMLButtonElement>('[data-click-layout]')
     if (notation) setNotation(notation.dataset.notation as NotationMode)
     else if (decimal) setDecimalSeparator(decimal.dataset.decimal as DecimalSeparator)
     else if (treeVisibility)
       setTreeVisibility(treeVisibility.dataset.treeVisibility as TreeVisibility)
+    else if (clickLayout) setClickLayout(clickLayout.dataset.clickLayout as ClickLayout)
     else return
     refreshSections(root)
   })
@@ -177,6 +200,11 @@ function refreshSections(root: HTMLElement): void {
   const treeVisibility = getTreeVisibility()
   for (const chip of root.querySelectorAll<HTMLButtonElement>('[data-tree-visibility]')) {
     chip.classList.toggle('selected', chip.dataset.treeVisibility === treeVisibility)
+  }
+
+  const clickLayout = getClickLayout()
+  for (const chip of root.querySelectorAll<HTMLButtonElement>('[data-click-layout]')) {
+    chip.classList.toggle('selected', chip.dataset.clickLayout === clickLayout)
   }
 
   // Update preview

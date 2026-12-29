@@ -103,6 +103,41 @@ test('ACT-02 pointer, Space, and Z preserve the selected action resource', async
     .toEqual(['r0', 'r1'])
 })
 
+test('ACT-10 the one-button click layout clicks the resource its picker chooses @chromium-only', async ({
+  players,
+}) => {
+  const actor = await players.create('Button-A')
+  const observerPlayer = await players.create('Button-B')
+  await actor.page.addInitScript(() => {
+    localStorage.setItem('click-layout', 'button')
+  })
+  const wire = new WireObserver(actor.page)
+  await Promise.all([actor.open(), observerPlayer.open()])
+  await startRoomMatch(actor, observerPlayer, { type: 'timed', durationSec: 35 })
+  await openPanel(actor.page, 0)
+  await expect(actor.page.locator('#click-btn')).toBeVisible()
+  await expect(actor.page.locator('#click-btn-r0')).toHaveCount(0)
+
+  const sentBefore = wire.sent('ACTION_BATCH').length
+  await actor.page.locator('#click-btn').click()
+  await actor.page.keyboard.press('z')
+  await expect(actor.page.locator('#click-btn-icon')).toHaveText('🍺')
+  await actor.page.keyboard.press('Space')
+  await actor.page.locator('#click-pick-r0').click()
+  await expect(actor.page.locator('#click-btn-icon')).toHaveText('🪵')
+  await actor.page.locator('#click-btn').click()
+
+  await expect
+    .poll(() =>
+      (wire.sent('ACTION_BATCH') as ObservedActionBatch[])
+        .slice(sentBefore)
+        .flatMap((message) => message.actions)
+        .filter((action) => action.type === 'click')
+        .map((action) => action.resource),
+    )
+    .toEqual(['r0', 'r1', 'r0'])
+})
+
 test('ACT-03 generator Buy 1 and Buy Max reconcile to authoritative counts @chromium-only', async ({
   players,
 }) => {

@@ -796,6 +796,26 @@ describe('generators', () => {
     expect(() => toModeDefinition(tree)).not.toThrow()
   })
 
+  it('renameGenerator rewrites an owned-copies source, which blocks removal', () => {
+    const tree = testTree()
+    const id = tree.generators[0].id
+    const owned = {
+      type: 'relativeModifier',
+      source: `generator:${id}`,
+      field: 'r0',
+      stage: 'increased',
+      factor: 0.01,
+    }
+    const total = { ...owned, source: 'generators' }
+    tree.startingEffects = [...tree.startingEffects, owned, total]
+    expect(generatorReferences(tree, id)).toContain('a relativeModifier source')
+    expect(removeGenerator(tree, id).ok).toBe(false)
+    expect(renameGenerator(tree, id, 'gX')).toBe(true)
+    expect(tree.startingEffects).toContainEqual({ ...owned, source: 'generator:gX' })
+    expect(tree.startingEffects).toContainEqual(total)
+    expect(() => toModeDefinition(tree)).not.toThrow()
+  })
+
   it('setGeneratorField patches mechanics in place', () => {
     const tree = testTree()
     const id = tree.generators[0].id
@@ -1236,6 +1256,25 @@ describe('pact effect references', () => {
     removeNode(tree, 'renamed')
     expect(effects()).toHaveLength(1)
     expect(effects()[0].target).toBe('upgrades')
+    expect(() => toModeDefinition(tree)).not.toThrow()
+  })
+
+  it('renameNode rewrites a relativeModifier upgrade-level source, and removeNode drops it', () => {
+    const tree = testTree()
+    const [target] = collectIds(tree).filter((id) => id !== 'ir-unlock' && id !== 'pact-node-3')
+    const level = {
+      type: 'relativeModifier',
+      source: `upgrade:${target}`,
+      field: 'clickIncome',
+      stage: 'additive',
+    }
+    tree.startingEffects = [...tree.startingEffects, level]
+    expect(renameNode(tree, target, 'renamed')).toBe(true)
+    expect(tree.startingEffects).toContainEqual({ ...level, source: 'upgrade:renamed' })
+    expect(() => toModeDefinition(tree)).not.toThrow()
+
+    removeNode(tree, 'renamed')
+    expect(tree.startingEffects.some((ref) => ref.type === 'relativeModifier')).toBe(false)
     expect(() => toModeDefinition(tree)).not.toThrow()
   })
 })

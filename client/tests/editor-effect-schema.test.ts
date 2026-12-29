@@ -100,6 +100,23 @@ describe('describeEffectSchema', () => {
       options: ['additive', 'increased', 'multiplicative'],
     })
   })
+
+  it('describes relativeModifier’s factor and step as required, seeded at 1', () => {
+    const def = resolveEffect('relativeModifier')!
+    const [variant] = describeEffectSchema(def.schema).variants
+    for (const key of ['factor', 'step'])
+      expect(variant.fields.find((f) => f.key === key)).toEqual({
+        key,
+        kind: 'number',
+        optional: false,
+        defaultValue: 1,
+      })
+    const params = defaultParamsForEffect(
+      describeEffectSchema(def.schema),
+      (p) => def.schema.safeParse(p).success,
+    )
+    expect(params).toMatchObject({ factor: 1, step: 1 })
+  })
 })
 
 describe('matchVariant', () => {

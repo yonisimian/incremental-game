@@ -1,6 +1,6 @@
 /**
  * The click effects of a partner's `partnerAutoClick` pact (Drum Accord), on the
- * Play panel's click cards.
+ * Play panel's click cards (or its one click button, in that click layout).
  *
  * The server credits those clicks continuously, a fraction of a click each tick,
  * and tells the client only their rate (`STATE_UPDATE.incomingAutoClicksPerSec`,
@@ -20,10 +20,10 @@
  */
 
 import { getModeDefinition } from '@game/shared'
-import type { ModeDefinition } from '@game/shared'
 import { getAutoClickTarget, getState, predictClickIncome } from '../../game.js'
 import type { GameState } from '../../game.js'
 import { hideAutoClickCursor, showAutoClickCursor, spawnAutoClick } from '../vfx/index.js'
+import { clickAnchorId } from '../click-layout.js'
 
 /** Past this rate the effects bundle clicks, so a big gift doesn't flood the card. */
 export const MAX_AUTO_CLICK_EFFECTS_PER_SEC = 8
@@ -43,7 +43,7 @@ export function syncAutoClickVfx(state: Readonly<GameState>): void {
     stopAutoClickVfx()
     return
   }
-  showAutoClickCursor(clickCardId(getModeDefinition(state.mode)))
+  showAutoClickCursor(clickAnchorId(getAutoClickTarget(getModeDefinition(state.mode))))
   if (timer !== null && clicksPerSec === rate) return
   // Retime without hiding the cursor, so a new rate doesn't make it blink.
   if (timer !== null) clearInterval(timer)
@@ -61,11 +61,6 @@ export function stopAutoClickVfx(): void {
   hideAutoClickCursor()
 }
 
-/** The click card the automatic clicks land on. */
-function clickCardId(modeDef: ModeDefinition): string {
-  return `click-btn-${getAutoClickTarget(modeDef)}`
-}
-
 function playAutoClick(): void {
   // The click cards leaving the DOM (another panel, the round over, clicking
   // gone) is the panel's unmount signal, as for the battery bar: `Panel` has no
@@ -76,7 +71,7 @@ function playAutoClick(): void {
     return
   }
   const target = getAutoClickTarget(getModeDefinition(state.mode))
-  const anchor = `click-btn-${target}`
+  const anchor = clickAnchorId(target)
   const clicksPerEffect = rate / Math.min(rate, MAX_AUTO_CLICK_EFFECTS_PER_SEC)
   // A re-render of the panel drops the cursor; restore it before the next update.
   showAutoClickCursor(anchor)

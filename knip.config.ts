@@ -6,9 +6,6 @@ const config: KnipConfig = {
     shared: {
       entry: ['src/index.ts'],
     },
-    client: {
-      entry: ['src/dev/main.ts'],
-    },
   },
 }
 
