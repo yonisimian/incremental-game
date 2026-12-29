@@ -78,10 +78,9 @@ export function isUpgradeCostOption(def: UpgradeDefinition, option: number): boo
 }
 
 /**
- * The cost option a quick buy pays: the first, in authored order, that the
- * player can afford at the price they are quoted, or `null` if none is
- * affordable. The one rule the client's quick buy, the bot and the dev
- * simulator share. `resources` is what there is to pay with: the player's
+ * The cost option a buy that names none pays: the first, in authored order,
+ * that the player can afford at the price they are quoted, or `null` if none is
+ * affordable. The one rule the bot and the dev simulator share. `resources` is what there is to pay with: the player's
  * stockpile unless the caller tracks its own spending (the bot's wallet).
  */
 export function pickUpgradeCost(

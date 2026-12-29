@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 //
 // A tab's hint marks it until the player first opens it in a match, and so does
-// a tab unlocking mid-match. DOM tier because what fails is the class on a live
+// a tab unlocking mid-match. News marks a tab until it is next opened, even one
+// already opened. DOM tier because what fails is the class on a live
 // tab button and a real click.
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -20,13 +21,15 @@ const state = {} as GameState
 let hinting = true
 let unlocked = true
 let attackUnlocked = false
+let highlight = false
 
 const stub = (id: string): Panel => ({ id, label: id, icon: 'x', render() {} })
 const hint = { when: () => hinting, title: 'something to buy' }
+const news = { when: () => highlight, title: 'highlight unlocked' }
 
 function mount(): void {
   configurePanels([
-    { index: 0, panel: stub('play') },
+    { index: 0, panel: stub('play'), news },
     { index: 1, panel: stub('upgrades'), hint },
     { index: 2, panel: stub('gated'), isUnlocked: () => unlocked, hint },
     { index: 3, panel: stub('attack'), isUnlocked: () => attackUnlocked },
@@ -45,6 +48,7 @@ beforeEach(() => {
   hinting = true
   unlocked = true
   attackUnlocked = false
+  highlight = false
 })
 
 afterEach(() => {
@@ -118,5 +122,39 @@ describe('unlock hint', () => {
     frame()
     expect(tab(2).classList.contains('hint')).toBe(true)
     expect(tab(2).title).toBe('gated — new')
+  })
+})
+
+describe('news', () => {
+  it('marks an opened tab when it fires from another tab, until the tab is opened again', () => {
+    mount()
+    tab(1).click()
+    highlight = true
+    frame()
+    expect(tab(0).classList.contains('hint')).toBe(true)
+    expect(tab(0).title).toBe('play — highlight unlocked')
+    tab(0).click()
+    expect(tab(0).classList.contains('hint')).toBe(false)
+    expect(tab(0).title).toBe('play')
+    tab(1).click()
+    frame()
+    expect(tab(0).classList.contains('hint')).toBe(false)
+  })
+
+  it('skips the tab the player is on', () => {
+    mount()
+    highlight = true
+    frame()
+    tab(1).click()
+    frame()
+    expect(tab(0).classList.contains('hint')).toBe(false)
+  })
+
+  it('skips news that is already true when the match starts', () => {
+    highlight = true
+    mount()
+    tab(1).click()
+    frame()
+    expect(tab(0).classList.contains('hint')).toBe(false)
   })
 })
