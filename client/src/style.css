@@ -41,20 +41,21 @@ textarea {
   background-color: var(--bg);
 }
 
+/* On body, not #app: modals and other overlays mount on body. */
 body {
   min-height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #app {
   width: 100%;
   max-width: 480px;
   padding: 1rem;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-tap-highlight-color: transparent;
 }
 
 /* Visually hidden but still read by screen readers. */
@@ -1286,7 +1287,6 @@ kbd {
     transform 0.08s,
     border-color 0.2s,
     box-shadow 0.08s;
-  user-select: none;
 }
 
 .click-card:hover {
@@ -1386,7 +1386,6 @@ kbd {
   background: rgb(0 0 0 / 25%);
   box-shadow: inset 0 1px 3px rgb(0 0 0 / 50%);
   cursor: default;
-  user-select: none;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   font-size: 1.1rem;
