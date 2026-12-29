@@ -318,14 +318,38 @@ describe('upgrade detail — cost options', () => {
     expect(buyButtons().map((b) => b.textContent)).toEqual(['Buy'])
   })
 
-  it('offers a Buy per cost option, each naming its price, and lists every price', () => {
+  const optionCosts = () =>
+    Array.from(document.querySelectorAll('.upgrade-detail-option-cost')).map((el) => el.textContent)
+
+  it('keeps a single price on the top line for an upgrade payable one way', () => {
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(LEVELLED.id)
+    expect(optionCosts()).toEqual([])
+    expect(document.getElementById('upgrade-detail-cost')!.textContent).toMatch(/\d/u)
+  })
+
+  it('offers a Buy per cost option with its price above it, not on the top line', () => {
     current = holding({ r0: 1e6, r1: 1e6 })
     openUpgradeDetail(ID)
-    const labels = buyButtons().map((b) => b.textContent)
-    expect(labels).toHaveLength(3)
-    for (const label of labels) expect(label).toMatch(/^Buy · \d/u)
-    expect(labels[0]).toContain('400')
-    expect(labels[2]).toContain('300')
+    expect(buyButtons().map((b) => b.textContent)).toEqual(['Buy', 'Buy', 'Buy'])
+    const costs = optionCosts()
+    expect(costs).toHaveLength(3)
+    expect(costs[0]).toContain('400')
+    expect(costs[2]).toContain('300')
+    // Each price sits in the same column as its Buy and names it for a screen reader.
+    for (const [option, button] of buyButtons().entries()) {
+      const cost = button.parentElement!.querySelector('.upgrade-detail-option-cost')!
+      expect(cost.textContent).toBe(costs[option])
+      expect(button.getAttribute('aria-describedby')).toBe(cost.id)
+    }
+    expect(document.getElementById('upgrade-detail-cost')!.textContent).toBe('')
+    expect(document.getElementById('upgrade-detail-meta')!.hidden).toBe(true)
+  })
+
+  it('lists every price on the top line in the read-only reader, which has no Buy', () => {
+    current = holding({})
+    openUpgradeDetail(ID, { readOnly: true })
+    expect(buyButtons()).toEqual([])
     expect(document.getElementById('upgrade-detail-cost')!.textContent.split(' or ')).toHaveLength(
       3,
     )

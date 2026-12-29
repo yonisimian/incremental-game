@@ -154,7 +154,7 @@ export function formatUpgradeCost(
 /**
  * One cost option of `u` at its next level, `"<amount> <icon>"` per currency,
  * marked when the factors in force moved it off the authored price. Exported
- * for the detail popup, which labels a Buy button per option with it.
+ * for the detail popup, which shows it above the option's Buy button.
  */
 export function formatCostOption(
   u: UpgradeDefinition,
