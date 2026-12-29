@@ -798,8 +798,8 @@ export function upgradeLevelLimit(s: Readonly<GameState>, u: UpgradeDefinition):
 
 /**
  * Attempt to purchase an upgrade (optimistic), paying cost option `option`. A
- * quick buy (the buy-all hotkey) names none and pays the first affordable
- * option; the detail popup names the one the player picked.
+ * quick buy (the detail popup's lone Buy) names none and pays the first
+ * affordable option; with several options, the popup names the one picked.
  */
 export function doBuy(upgradeId: string, option?: number): void {
   if (!canAct()) return
