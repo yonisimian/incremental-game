@@ -1508,6 +1508,69 @@ describe('validateModeDefinition — negative tests', () => {
     }
   })
 
+  it('throws when a bonus and a drawback move one attack stat through different ops', () => {
+    const def = makeValidDef({
+      attacks: ACTIVE_A0,
+      upgrades: [
+        {
+          id: 'u0',
+          cost: [{ r0: { baseCost: 10 } }],
+          purchaseLimit: 1,
+          effects: [
+            { type: 'attackStat', attack: 'a0', stat: 'power', op: 'mult', value: 3 },
+            {
+              type: 'attackStat',
+              attack: 'a0',
+              stat: 'power',
+              op: 'add',
+              value: -0.5,
+              drawback: true,
+            },
+          ],
+        },
+      ],
+    })
+    expect(() => {
+      validateModeDefinition(
+        'test',
+        withFlavor(def, { attacks: [{ id: 'a0', name: 'a0', icon: '⚔️', description: '' }] }),
+      )
+    }).toThrow(/same lever \(attackStat value on attack 'a0', stat 'power'\)/)
+  })
+
+  // ── batteryStat floors ───────────────────────────────────────────
+
+  it('throws when a batteryStat clamps its stat to the floor inside the purchase limit', () => {
+    const ref = (stat: string, op: string, value: number): EffectRef => ({
+      type: 'batteryStat',
+      stat,
+      op,
+      value,
+      drawback: true,
+    })
+    // `chargeRate` defaults to 1 and floors at 0.
+    expect(() => {
+      validateModeDefinition('test', withUpgradeEffect(ref('chargeRate', 'add', -0.25), 4))
+    }).toThrow(/batteryStat 'add' of -0.25 clamps 'chargeRate' to its floor of 0 at 4 copies/)
+    expect(() => {
+      validateModeDefinition('test', withUpgradeEffect(ref('chargeRate', 'add', -0.25), 3))
+    }).not.toThrow()
+    // `factor` defaults to 1.5 and floors at 1: 1.5 × 0.8² < 1.
+    expect(() => {
+      validateModeDefinition('test', withUpgradeEffect(ref('factor', 'mult', 0.8), 2))
+    }).toThrow(/clamps 'factor' to its floor of 1 at 2 copies/)
+    expect(() => {
+      validateModeDefinition('test', withUpgradeEffect(ref('factor', 'mult', 0.8), 1))
+    }).not.toThrow()
+  })
+
+  it('accepts a batteryStat mult that only decays toward a zero floor', () => {
+    const ref: EffectRef = { type: 'batteryStat', stat: 'maxCharge', op: 'mult', value: 0.9 }
+    expect(() => {
+      validateModeDefinition('test', withUpgradeEffect({ ...ref, drawback: true }, Infinity))
+    }).not.toThrow()
+  })
+
   it('throws when an attackStat is carried by an attack rather than an upgrade', () => {
     const base = makeValidDef({
       attacks: [

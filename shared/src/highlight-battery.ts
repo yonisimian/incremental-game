@@ -75,7 +75,7 @@ export const BATTERY_DEFAULTS: BatteryParams = {
  * a negative `drainRate` charges while you hold the highlight, a `factor` under
  * `1` turns the reward into a penalty. Clamping keeps a bad ref merely useless.
  */
-const FLOORS: Record<BatteryStat, number> = {
+export const BATTERY_FLOORS: Readonly<Record<BatteryStat, number>> = {
   factor: 1,
   // Not 0: a zero capacity would divide by zero when deriving the charge ratio.
   maxCharge: Number.EPSILON,
@@ -120,7 +120,10 @@ export function collectBatteryParams(
 
   const resolved = {} as Record<BatteryStat, number>
   for (const stat of BATTERY_STATS) {
-    resolved[stat] = Math.max(FLOORS[stat], (BATTERY_DEFAULTS[stat] + adds[stat]) * mults[stat])
+    resolved[stat] = Math.max(
+      BATTERY_FLOORS[stat],
+      (BATTERY_DEFAULTS[stat] + adds[stat]) * mults[stat],
+    )
   }
   return resolved
 }

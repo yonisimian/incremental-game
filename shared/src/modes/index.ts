@@ -22,7 +22,12 @@ import type {
 } from '../types.js'
 import type { ModeDefinition, ModeFlavor } from './types.js'
 import { readHighlight } from '../highlight.js'
-import { batteryFactor } from '../highlight-battery.js'
+import {
+  BATTERY_DEFAULTS,
+  BATTERY_FLOORS,
+  BATTERY_STATS,
+  batteryFactor,
+} from '../highlight-battery.js'
 // `attacks.ts` imports `isAttackUnlocked` from here in turn; the cycle is safe
 // because neither module reads the other at load time, only inside functions.
 import { ATTACK_STATS, attackStatsFor, collectAttackParams } from '../attacks.js'
@@ -646,6 +651,32 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       checkAttackStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
   }
 
+  // A `batteryStat` ref that, on its own, clamps its stat to the floor within
+  // the purchase limit leaves every copy from there on bought and inert — the
+  // battery twin of the `attackStat` `add` check, judged against the defaults.
+  const checkBatteryStat = (where: string, ref: EffectRef, purchaseLimit: number): void => {
+    if (ref.type !== 'batteryStat' || typeof ref.value !== 'number') return
+    const stat = BATTERY_STATS.find((s) => s === ref.stat)
+    if (stat === undefined) return
+    const { value } = ref
+    const base = BATTERY_DEFAULTS[stat]
+    const floor = BATTERY_FLOORS[stat]
+    let copies: number | undefined
+    if (ref.op === 'add' && value < 0) copies = Math.ceil((floor - base) / value)
+    // `maxCharge`'s epsilon floor is a divide-by-zero guard: a `mult` only decays toward it.
+    else if (ref.op === 'mult' && value < 1 && floor > Number.EPSILON)
+      copies = Math.ceil(Math.log(floor / base) / Math.log(value))
+    if (copies !== undefined && copies <= purchaseLimit)
+      throw new Error(
+        `[${id}] ${where} batteryStat '${String(ref.op)}' of ${value} clamps '${stat}' to its floor of ${floor} at ${copies} copies, within the purchase limit of ${purchaseLimit} — shrink the value or the limit`,
+      )
+  }
+  for (const ref of def.effects ?? []) checkBatteryStat('mode-level', ref, 1)
+  for (const u of def.upgrades) {
+    for (const ref of u.effects ?? [])
+      checkBatteryStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
+  }
+
   // A `drawback` `increased` `baseModifier` subtracts from its target's
   // `(1 + Σ)` bucket at every owned level, so — like a negative `attackStat`
   // `add` — it zeroes the bucket at `1/|value|` copies, and every copy from
@@ -1222,11 +1253,12 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
 /**
  * The levers a ref pulls: its type and non-numeric params (the target), once
  * per numeric param it sets — `generatorCost`'s `costFactor` and
- * `scalingFactor` on one generator are two levers.
+ * `scalingFactor` on one generator are two levers. An `op` is not part of the
+ * target: `add` and `mult` on one stat move the same number.
  */
 function effectLevers(ref: EffectRef): string[] {
   const params = Object.entries(ref)
-    .filter(([key]) => key !== 'type' && key !== 'drawback')
+    .filter(([key]) => key !== 'type' && key !== 'drawback' && key !== 'op')
     .sort(([a], [b]) => a.localeCompare(b))
   const target = params
     .filter(([, value]) => typeof value !== 'number')

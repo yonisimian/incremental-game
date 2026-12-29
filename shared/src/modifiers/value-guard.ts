@@ -329,6 +329,10 @@ export function guardCostFactors(
       })
       return
     }
+    // Whether the set factors point both ways: no single flag setting fits them.
+    const sides = new Set(
+      keys.map((key) => p[key]).flatMap((v) => (typeof v === 'number' && v !== 1 ? [v > 1] : [])),
+    )
     for (const key of keys) {
       const value = p[key]
       if (typeof value !== 'number' || value <= 0) continue
@@ -344,9 +348,11 @@ export function guardCostFactors(
       const hint =
         value === 1
           ? ''
-          : drawback
-            ? ' — untick drawback for a discount'
-            : ' — tick drawback for a markup'
+          : sides.size > 1
+            ? ' — split the discount and the markup into two refs, the markup flagged drawback'
+            : drawback
+              ? ' — untick drawback for a discount'
+              : ' — tick drawback for a markup'
       ctx.addIssue({
         code: 'custom',
         message: drawback

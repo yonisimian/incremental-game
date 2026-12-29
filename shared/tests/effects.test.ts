@@ -1634,6 +1634,9 @@ describe('drawback refs', () => {
       expect(parses(upg(1, true))).toBe(false)
       expect(parses(gen({ costFactor: 0.5, scalingFactor: 1.1 }))).toBe(false)
       expect(parses(gen({ costFactor: 0.5, scalingFactor: 1.1 }, true))).toBe(false)
+      expect(message(gen({ costFactor: 0.5, scalingFactor: 1.1 }))).toMatch(
+        /split the discount and the markup into two refs/,
+      )
     })
 
     it('rejects a generatorCost that sets no factor, and an implausible markup', () => {
