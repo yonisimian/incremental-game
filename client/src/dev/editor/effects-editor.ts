@@ -415,7 +415,7 @@ function repairOptionValues(
  * `add` and `offset` negate), so the mirrored value is the same-sized change the
  * other way: ×0.5 becomes ×2, -1s becomes +1s.
  *
- * Only reached after an {@link OPTION_SOURCE_FIELDS} edit or a `drawback` tick
+ * Only reached after an {@link OPTION_SOURCE_FIELDS} edit or a `drawback` toggle
  * (which flips the direction every guarded number must move), and only when
  * the block no longer parses — an authored number is never rewritten while it
  * is still legal. If the mirror does not parse either (a `0`, whose opposite is
@@ -435,6 +435,9 @@ function repairGuardedValue(
  * half of a trade-off upgrade (see `guardHeldModifierValue` and its siblings).
  */
 const DRAWBACK_FIELD = 'drawback'
+
+const DRAWBACK_TIP =
+  'Cost half of a trade-off: this effect must hurt the buyer. Mention it in the upgrade’s description.'
 
 /**
  * `values` with every guarded number turned into the same-sized change the
@@ -464,13 +467,7 @@ function buildEffectField(
     input.type = 'checkbox'
     input.checked = current === true || (current === undefined && spec.defaultValue === true)
     input.addEventListener('change', onChange)
-    // An optional flag with no default reads back as unset when cleared, so an
-    // untouched `drawback` never lands in the tree file as `false`.
-    const unsetWhenClear = spec.optional && spec.defaultValue === undefined
-    return {
-      row: field(label, input),
-      read: () => (input.checked ? true : unsetWhenClear ? undefined : false),
-    }
+    return { row: field(label, input), read: () => input.checked }
   }
   // A string field with a fixed option set renders as a picker: host-supplied
   // options (e.g. the `generatorCost` effect's `generator`) or the field's own
@@ -538,13 +535,15 @@ function buildEffectBlock(
   const block = el('div', 'ed-effect')
   const header = el('div', 'ed-effect-header ed-row')
   header.append(el('strong', 'ed-effect-type', ref.type))
-  // The cost half of a trade-off upgrade, marked so it can't pass for a bonus.
-  const drawbackChip = el('span', 'ed-effect-drawback', 'drawback')
-  drawbackChip.title = 'This effect hurts whoever buys the upgrade, on purpose.'
-  header.append(drawbackChip)
+  // The `drawback` param renders as this header toggle rather than a form row.
+  const drawbackToggle = el('button', 'ed-effect-drawback', 'Drawback')
+  drawbackToggle.type = 'button'
+  drawbackToggle.hidden = true
+  drawbackToggle.dataset.tip = DRAWBACK_TIP
+  header.append(drawbackToggle)
   const markDrawback = (values: Readonly<Record<string, unknown>>): void => {
     const drawback = values[DRAWBACK_FIELD] === true
-    drawbackChip.hidden = !drawback
+    drawbackToggle.setAttribute('aria-pressed', String(drawback))
     block.classList.toggle('ed-effect--drawback', drawback)
   }
   markDrawback(ref)
@@ -573,6 +572,16 @@ function buildEffectBlock(
 
   let params = paramsOf(ref)
   let variant = matchVariant(spec, params)
+  let drawbackOn = false
+  const reads = new Map<string, () => unknown>()
+  const collect = (): Record<string, unknown> => {
+    const out: Record<string, unknown> = {}
+    for (const [key, read] of reads) {
+      const value = read()
+      if (value !== undefined) out[key] = value
+    }
+    return out
+  }
   const fieldsWrap = el('div', 'ed-fields')
   // Issues about one param sit under that param's row; the block-level line is
   // for the rest (a cross-field rule like "set at least one of…").
@@ -632,17 +641,15 @@ function buildEffectBlock(
   const buildFields = (): void => {
     fieldsWrap.replaceChildren()
     fieldErrors.clear()
-    const reads = new Map<string, () => unknown>()
-    const collect = (): Record<string, unknown> => {
-      const out: Record<string, unknown> = {}
-      for (const [key, read] of reads) {
-        const value = read()
-        if (value !== undefined) out[key] = value
-      }
-      return out
-    }
+    reads.clear()
+    drawbackOn = params[DRAWBACK_FIELD] === true
+    drawbackToggle.hidden = !variant.fields.some((f) => f.key === DRAWBACK_FIELD)
     const sources = OPTION_SOURCE_FIELDS[ref.type] ?? []
     for (const fieldSpec of variant.fields) {
+      if (fieldSpec.key === DRAWBACK_FIELD) {
+        reads.set(DRAWBACK_FIELD, () => (drawbackOn ? true : undefined))
+        continue
+      }
       const { row, read } = buildEffectField(
         fieldSpec,
         params[fieldSpec.key],
@@ -655,16 +662,6 @@ function buildEffectBlock(
               schema,
               repairOptionValues(host.tree, ref.type, variant, collect()),
             )
-            buildFields()
-            writeFrom(params)
-            return
-          }
-          // Ticking `drawback` flips the direction the value must move, so the
-          // number just typed for a bonus is now wrong by design: mirror it
-          // (×2 becomes ×0.5, +1 becomes -1) rather than leave a block that
-          // refuses to save until the author redoes the arithmetic.
-          if (fieldSpec.key === DRAWBACK_FIELD) {
-            params = repairGuardedValue(schema, collect())
             buildFields()
             writeFrom(params)
             return
@@ -682,6 +679,15 @@ function buildEffectBlock(
       fieldsWrap.append(row)
     }
   }
+  // Toggling flips the direction the value must move, so the number authored
+  // for the old side is now wrong by design: mirror it (×2 becomes ×0.5, +1
+  // becomes -1) rather than leave a block that refuses to save.
+  drawbackToggle.addEventListener('click', () => {
+    drawbackOn = !drawbackOn
+    params = repairGuardedValue(schema, collect())
+    buildFields()
+    writeFrom(params)
+  })
   buildFields()
   renderPreview(params)
   // Report what the block already holds, rather than waiting for an edit: a ref

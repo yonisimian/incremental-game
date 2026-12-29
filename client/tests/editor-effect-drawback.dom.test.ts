@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 //
 // An effect flagged `drawback` (the cost half of a trade-off upgrade) is marked
-// as one in the effects editor, ticking the flag mirrors the value so the block
-// still saves, and an untouched flag never reaches the tree file as `false`.
-// DOM tier because the behavior is the form's: the chip, the class, the field
-// rewrite.
+// as one in the effects editor by a header toggle, toggling mirrors the value so
+// the block still saves, and a cleared flag never reaches the tree file as
+// `false`. DOM tier because the behavior is the form's: the toggle, the class,
+// the field rewrite.
 
 import { beforeEach, describe, expect, it } from 'vitest'
 import { parseTreeFile } from '@game/shared'
@@ -16,8 +16,6 @@ interface EffectEntry {
   readonly type: string
   readonly [param: string]: unknown
 }
-
-const DRAWBACK_LABEL = 'drawback (optional)'
 
 function mount(initial: EffectEntry) {
   let effects: readonly EffectEntry[] = [initial]
@@ -35,22 +33,24 @@ function mount(initial: EffectEntry) {
       (r) => r.querySelector('.ed-field-label')?.textContent === label,
     )!
   const block = (): HTMLElement => section.querySelector<HTMLElement>('.ed-effect')!
+  const toggle = (): HTMLButtonElement =>
+    block().querySelector<HTMLButtonElement>('.ed-effect-drawback')!
   return {
     saved: (): EffectEntry => effects[0],
     marked: (): boolean =>
       block().classList.contains('ed-effect--drawback') &&
-      !block().querySelector('.ed-effect-drawback')!.hasAttribute('hidden'),
-    chipHidden: (): boolean => block().querySelector('.ed-effect-drawback')!.hasAttribute('hidden'),
+      toggle().getAttribute('aria-pressed') === 'true',
+    toggleHidden: (): boolean => toggle().hidden === true,
+    labels: (): string[] =>
+      [...section.querySelectorAll('.ed-field-label')].map((l) => l.textContent),
     number: (label: string): string => row(label).querySelector('input')!.value,
     setNumber: (label: string, value: string): void => {
       const input = row(label).querySelector('input')!
       input.value = value
       input.dispatchEvent(new Event('change'))
     },
-    setDrawback: (checked: boolean): void => {
-      const input = row(DRAWBACK_LABEL).querySelector('input')!
-      input.checked = checked
-      input.dispatchEvent(new Event('change'))
+    toggleDrawback: (): void => {
+      toggle().click()
     },
   }
 }
@@ -72,12 +72,18 @@ describe('effects editor — drawback effects', () => {
     document.body.innerHTML = ''
     const plain = mount({ type: 'baseModifier', stage: 'multiplicative', field: 'r0', value: 2 })
     expect(plain.marked()).toBe(false)
-    expect(plain.chipHidden()).toBe(true)
+    expect(plain.toggleHidden()).toBe(false)
+    expect(plain.labels()).not.toContain('drawback (optional)')
   })
 
-  it('mirrors the value when the flag is ticked, so the block still saves', () => {
+  it('hides the toggle on an effect that takes no drawback', () => {
+    const form = mount({ type: 'highlightMultiplier', value: 2 })
+    expect(form.toggleHidden()).toBe(true)
+  })
+
+  it('mirrors the value when toggled on, so the block still saves', () => {
     const form = mount({ type: 'baseModifier', stage: 'multiplicative', field: 'r0', value: 2 })
-    form.setDrawback(true)
+    form.toggleDrawback()
     expect(form.saved()).toEqual({
       type: 'baseModifier',
       stage: 'multiplicative',
@@ -91,11 +97,11 @@ describe('effects editor — drawback effects', () => {
 
   it('negates an additive value and inverts a cost factor', () => {
     const additive = mount({ type: 'baseModifier', stage: 'additive', field: 'r0', value: 3 })
-    additive.setDrawback(true)
+    additive.toggleDrawback()
     expect(additive.saved()).toMatchObject({ value: -3, drawback: true })
     document.body.innerHTML = ''
     const cost = mount({ type: 'upgradeCost', category: 'c0', costFactor: 0.5 })
-    cost.setDrawback(true)
+    cost.toggleDrawback()
     expect(cost.saved()).toMatchObject({ costFactor: 2, drawback: true })
   })
 
@@ -108,7 +114,7 @@ describe('effects editor — drawback effects', () => {
       value: 0.5,
       drawback: true,
     })
-    form.setDrawback(false)
+    form.toggleDrawback()
     expect(form.saved()).toEqual({
       type: 'attackStat',
       attack: 'a0',

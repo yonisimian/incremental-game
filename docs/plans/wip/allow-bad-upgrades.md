@@ -41,7 +41,9 @@ In [value-guard.ts](../../../shared/src/modifiers/value-guard.ts):
 
 - **`guardHeldModifierValue(label)`** (`baseModifier`): intent `bonus`, or `debuff` when flagged. The `debuff` intent gains an `increased > -1` bound (`1 + Σ` reaches zero at `-1`), which holds for every other debuff caller too.
 - **`guardScaledStatValue(label, directions, { rawAdd })`** (`attackStat`, `batteryStat`): reads `drawback` and flips the stat's direction. `rawAdd` judges an `add` by sign alone, for `batteryStat`, whose `add` lands in the stat's own unit: a `maxCharge add -5` drawback is legal, where the `add > -1` multiplier bound would reject it. `batteryStat` was unguarded until now; it gains `BATTERY_STAT_DIRECTION` (`factor`/`maxCharge`/`chargeRate` up, `drainRate` down).
-- **`guardCostFactors(label, keys)`** (`generatorCost`, `upgradeCost`): each factor present must be `< 1`, or `> 1` when flagged. Both accepted either side of `1` before, and now refuse `1` (a no-op) and a self-markup without the flag. No authored tree used either.
+- **`guardCostFactors(label, keys)`** (`generatorCost`, `upgradeCost`): each factor present must be `< 1`, or `> 1` when flagged, and at most `MAX_SCALED_STAT_VALUE`. Both accepted either side of `1` before, and now refuse `1` (a no-op), a self-markup without the flag, and a `generatorCost` that sets neither factor. No authored tree used either.
+
+The flag itself is one shared schema, `drawbackFlag`, so its doc lives in one place.
 
 Left bonus-only: `pactProductionModifier` (a pact is a gift), the enemy-directed effects (a "harmful" debuff would buff the enemy), and the `gt(1)` multipliers. Each can take the flag later the same way.
 
@@ -52,6 +54,7 @@ In `validateModeDefinition` ([modes/index.ts](../../../shared/src/modes/index.ts
 - The `attackStat` "negative `add` must not reach zero within the purchase limit" check already covers a shrinking `power` add.
 - The offset floor check ("an offset at least as deep as the authored seconds floors them at one copy") covered `prepareTime` and `cooldown`. A drawback can now shorten `duration`, so the check is one table over all three.
 - New: a drawback `increased` `baseModifier` must not zero its target within the purchase limit (`1 + value × limit ≤ 0`). `multiplicative` never reaches zero; `additive` subtracts from a rate that depends on live generator counts, so boot can't judge it.
+- New (`validateTradeOffs`): an upgrade or perk must not hold a bonus and a drawback on the same lever: the same effect type, the same non-numeric params (target, stat, stage, op) and the same numeric param. The two net to a single change (`+1` and `-1` on `r0` is nothing; `+2` and `-1` is a plain `+1`), so the trade-off is empty. A real trade-off pulls a different lever: another stage, stat or factor.
 
 Runtime was already safe: the pipeline floors each bucket and rate at `0`, and `collectAttackParams` / `collectBatteryParams` clamp to their floors.
 
@@ -61,9 +64,9 @@ Boot does **not** reject an upgrade whose effects are all drawbacks.
 
 In [effects-editor.ts](../../../client/src/dev/editor/effects-editor.ts):
 
-- The flag renders as a checkbox (the schema form already supports booleans). A block with it ticked gets an orange border and a `drawback` chip in its header, updated live.
-- Ticking or unticking the flag mirrors the guarded numbers (a factor inverts, anything else negates: ×2 → ×0.5, +3 → -3), so the block keeps saving instead of erroring until the author redoes the sign. It's the same `repairGuardedValue` the `attackStat` stat picker already uses.
-- A cleared optional checkbox with no default now reads back as unset, so `drawback: false` never lands in the tree file.
+- The flag renders as a compact `Drawback` toggle in the block's header, not as a form row; it's hidden on effects that take no flag. Toggled on, it fills orange and so does the block's border. Hovering or focusing it explains the flag in one tooltip.
+- Toggling mirrors the guarded numbers (a factor inverts, anything else negates: ×2 → ×0.5, +3 → -3), so the block keeps saving instead of erroring until the author redoes the sign. It's the same `repairGuardedValue` the `attackStat` stat picker already uses.
+- Toggled off, the flag is dropped, so `drawback: false` never lands in the tree file.
 
 ### 5. Game
 
@@ -73,15 +76,15 @@ In [effects-editor.ts](../../../client/src/dev/editor/effects-editor.ts):
 
 - **Flag, strict both ways** (above).
 - **No all-drawback check at boot.**
-- **No in-game trade-off marker** for now; revisit once a trade-off is authored and playtested.
+- **No in-game trade-off marker** for now; revisit once a trade-off is authored and playtested. Until then the purchase preview shows production, click and generator-price drawbacks only, so an `attackStat`, `batteryStat` or `upgradeCost` drawback must be named in the upgrade's description. The editor's toggle tooltip says so.
 - **`batteryStat` included.**
 - **Bot and balance sim: nothing to do.** The bot follows fixed unlock chains and the sim strategies are authored queues, so a trade-off is bought only when listed or on one of those chains. The `C` buy-all hotkey was the one blind buyer, and [#250](https://github.com/yonisimian/incremental-game/pull/250) removes it.
 
 ## Tests
 
-- [shared/tests/effects.test.ts](../../../shared/tests/effects.test.ts) — `drawback refs`: per effect, the flag takes the wrong direction and refuses the right one; no-ops and broken values fail either way; every attack and battery stat flips; error hints point at the flag only for a coherent opposite. Plus a drawback `baseModifier` compounding with the owned count.
-- [shared/tests/flavor.test.ts](../../../shared/tests/flavor.test.ts) — a trade-off upgrade loads; a drawback `power` add, `duration` offset and `increased` modifier each throw past their limit and load inside it; a multiplicative drawback loads at any limit.
+- [shared/tests/effects.test.ts](../../../shared/tests/effects.test.ts) — `drawback refs`: per effect, the flag takes the wrong direction and refuses the right one; no-ops and broken values fail either way (including a factor-less `generatorCost` and an implausible markup); every attack and battery stat flips; error hints point at the flag only for a coherent opposite. Plus a drawback `baseModifier` compounding with the owned count.
+- [shared/tests/flavor.test.ts](../../../shared/tests/flavor.test.ts) — a trade-off upgrade loads; a drawback `power` add, `duration` offset and `increased` modifier each throw past their limit and load inside it; a multiplicative drawback loads at any limit; a bonus and a drawback on one lever throw, on different levers load.
 - [shared/tests/highlight-battery.test.ts](../../../shared/tests/highlight-battery.test.ts) — the clamp cases now reach the floors through legal (flagged) refs, since `mult 0` and `mult -2` no longer parse.
-- [client/tests/editor-effect-drawback.dom.test.ts](../../../client/tests/editor-effect-drawback.dom.test.ts) — the chip and class, mirroring on tick and untick, no `drawback: false` saved.
+- [client/tests/editor-effect-drawback.dom.test.ts](../../../client/tests/editor-effect-drawback.dom.test.ts) — the toggle and class, the toggle hidden where no flag applies, mirroring on and off, no `drawback: false` saved.
 - [client/tests/editor-effect-fields.test.ts](../../../client/tests/editor-effect-fields.test.ts) — no effect's default params are a drawback.
 - [client/tests/modifier-label.test.ts](../../../client/tests/modifier-label.test.ts) — signed formatting.

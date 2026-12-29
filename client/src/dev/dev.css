@@ -1094,11 +1094,12 @@ body {
 }
 
 .ed-effect-header {
-  justify-content: space-between;
+  gap: 6px;
   margin-bottom: 8px;
 }
 
 .ed-effect-type {
+  margin-right: auto;
   font-size: 0.85rem;
   color: var(--dev-accent);
 }
@@ -1108,20 +1109,82 @@ body {
    is valid — just bad for whoever buys it. */
 .ed-effect--drawback {
   border-color: #ff9f43;
-  background: color-mix(in srgb, #ff9f43 8%, var(--dev-bg));
 }
 
 .ed-effect-drawback {
-  margin: 0 auto 0 8px;
-  padding: 0 6px;
-  border-radius: 4px;
-  font-size: 0.75rem;
-  color: #1a1a1a;
-  background: #ff9f43;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--dev-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dev-muted);
+  font: inherit;
+  font-size: 0.7rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.ed-effect-drawback::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+}
+
+.ed-effect-drawback:hover {
+  color: var(--dev-text);
+  border-color: var(--dev-muted);
+}
+
+.ed-effect-drawback[aria-pressed='true'] {
+  border-color: #ff9f43;
+  background: color-mix(in srgb, #ff9f43 15%, transparent);
+  color: #ffb36b;
+}
+
+.ed-effect-drawback[aria-pressed='true']::before {
+  background: currentcolor;
 }
 
 .ed-effect-drawback[hidden] {
   display: none;
+}
+
+/* What the toggle means, on hover or keyboard focus. */
+.ed-effect-drawback::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  width: 200px;
+  padding: 6px 8px;
+  border: 1px solid var(--dev-border);
+  border-radius: 4px;
+  background: var(--dev-surface);
+  color: var(--dev-text);
+  font-size: 0.75rem;
+  letter-spacing: normal;
+  line-height: 1.35;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.ed-effect-drawback:hover::after,
+.ed-effect-drawback:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
 }
 
 .ed-fields {
