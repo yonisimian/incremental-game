@@ -1508,34 +1508,37 @@ describe('validateModeDefinition — negative tests', () => {
     }
   })
 
-  it('throws when a bonus and a drawback move one attack stat through different ops', () => {
-    const def = makeValidDef({
-      attacks: ACTIVE_A0,
-      upgrades: [
-        {
-          id: 'u0',
-          cost: [{ r0: { baseCost: 10 } }],
-          purchaseLimit: 1,
-          effects: [
-            { type: 'attackStat', attack: 'a0', stat: 'power', op: 'mult', value: 3 },
-            {
-              type: 'attackStat',
-              attack: 'a0',
-              stat: 'power',
-              op: 'add',
-              value: -0.5,
-              drawback: true,
-            },
-          ],
-        },
-      ],
-    })
+  it('splits attack-stat levers by op: one op throws, two ops load', () => {
+    const withPower = (bonusOp: string, bonus: number): ModeDefinition => {
+      const def = makeValidDef({
+        attacks: ACTIVE_A0,
+        upgrades: [
+          {
+            id: 'u0',
+            cost: [{ r0: { baseCost: 10 } }],
+            purchaseLimit: 1,
+            effects: [
+              { type: 'attackStat', attack: 'a0', stat: 'power', op: bonusOp, value: bonus },
+              {
+                type: 'attackStat',
+                attack: 'a0',
+                stat: 'power',
+                op: 'add',
+                value: -0.5,
+                drawback: true,
+              },
+            ],
+          },
+        ],
+      })
+      return withFlavor(def, { attacks: [{ id: 'a0', name: 'a0', icon: '⚔️', description: '' }] })
+    }
     expect(() => {
-      validateModeDefinition(
-        'test',
-        withFlavor(def, { attacks: [{ id: 'a0', name: 'a0', icon: '⚔️', description: '' }] }),
-      )
-    }).toThrow(/same lever \(attackStat value on attack 'a0', stat 'power'\)/)
+      validateModeDefinition('test', withPower('add', 1))
+    }).toThrow(/same lever \(attackStat value on attack 'a0', op 'add', stat 'power'\)/)
+    expect(() => {
+      validateModeDefinition('test', withPower('mult', 3))
+    }).not.toThrow()
   })
 
   // ── batteryStat floors ───────────────────────────────────────────

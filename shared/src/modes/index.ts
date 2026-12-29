@@ -1254,14 +1254,15 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
 }
 
 /**
- * The levers a ref pulls: its type and non-numeric params (the target), once
- * per numeric param it sets — `generatorCost`'s `costFactor` and
- * `scalingFactor` on one generator are two levers. An `op` is not part of the
- * target: `add` and `mult` on one stat move the same number.
+ * The levers a ref pulls: its type and non-numeric params (target, stat, `op`
+ * or `stage`), once per numeric param it sets. A lever is one arithmetic
+ * bucket: refs in it sum (`add`) or compound (`mult`), so two on one upgrade
+ * are always expressible as one ref. Different ops or stages are different
+ * levers — `(1 + a·n) × m^n` is no single ref.
  */
 function effectLevers(ref: EffectRef): string[] {
   const params = Object.entries(ref)
-    .filter(([key]) => key !== 'type' && key !== 'drawback' && key !== 'op')
+    .filter(([key]) => key !== 'type' && key !== 'drawback')
     .sort(([a], [b]) => a.localeCompare(b))
   const target = params
     .filter(([, value]) => typeof value !== 'number')
