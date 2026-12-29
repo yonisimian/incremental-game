@@ -266,7 +266,7 @@ function buildCostSection(ctx: InspectorContext): { element: HTMLElement; refres
     el(
       'p',
       'ed-hint',
-      'Each currency has an optional per-level scaling: Flat (constant), Linear (baseCost + factor·level), or Exponential (baseCost·factor^level). Level-0 price is the base above. One-shot upgrades (purchase limit 1) ignore scaling. With alternative costs, a buy pays exactly one option in full: a quick buy the first the player can afford, the detail popup the one they pick.',
+      'Each currency has an optional per-level scaling: Flat (constant), Linear (baseCost + factor·level), or Exponential (baseCost·factor^level). Level-0 price is the base above. One-shot upgrades (purchase limit 1) ignore scaling. With alternative costs, a buy pays exactly one option in full: the player picks it in the detail popup, the bot pays the first it can afford.',
     ),
   )
   return { element: section, refresh: render }

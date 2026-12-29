@@ -87,7 +87,7 @@
       },
       "production": {
         "resource": "r0",
-        "rate": 5
+        "rate": 8
       }
     },
     {
@@ -101,7 +101,7 @@
       },
       "production": {
         "resource": "r1",
-        "rate": 10
+        "rate": 20
       }
     }
   ],
@@ -679,7 +679,7 @@
           "id": "g1-mf",
           "name": "⚙️ Efficient Woodcutters",
           "icon": "⚙️",
-          "description": "×1.1 Woodcutter output per level."
+          "description": "+10% Woodcutter output per level."
         },
         {
           "id": "g1-dp",
@@ -727,13 +727,13 @@
           "id": "g3-af",
           "name": "⚙️ Stronger Sawmills",
           "icon": "⚙️",
-          "description": "+1 🪵/sec per Sawmill, per level."
+          "description": "+3 🪵/sec per Sawmill, per level."
         },
         {
           "id": "g3-mf",
           "name": "⚙️ Efficient Sawmills",
           "icon": "⚙️",
-          "description": "×1.1 Sawmill output per level."
+          "description": "+10% Sawmill output per level."
         },
         {
           "id": "g3-dp",
@@ -751,13 +751,13 @@
           "id": "g4-af",
           "name": "⚙️ Stronger Taverns",
           "icon": "⚙️",
-          "description": "+1 🍺/sec per Tavern, per level."
+          "description": "+5 🍺/sec per Tavern, per level."
         },
         {
           "id": "g4-mf",
           "name": "⚙️ Efficient Taverns",
           "icon": "⚙️",
-          "description": "×1.1 Tavern output per level."
+          "description": "+10% Tavern output per level."
         },
         {
           "id": "g4-dp",
@@ -1452,7 +1452,7 @@
               }
             }
           ],
-          "purchaseLimit": null,
+          "purchaseLimit": 10,
           "effects": [
             {
               "type": "baseModifier",
@@ -1477,7 +1477,7 @@
                   }
                 }
               ],
-              "purchaseLimit": null,
+              "purchaseLimit": 10,
               "prerequisites": {
                 "type": "upgrade",
                 "id": "be-af-mr",
@@ -1541,7 +1541,7 @@
                   }
                 }
               ],
-              "purchaseLimit": null,
+              "purchaseLimit": 10,
               "prerequisites": {
                 "type": "upgrade",
                 "id": "be-af-mr"
@@ -1575,7 +1575,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 10,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "be-af-sr",
@@ -1706,7 +1706,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 5,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "ae-mf-ar-time"
@@ -1800,7 +1800,7 @@
                   }
                 }
               ],
-              "purchaseLimit": null,
+              "purchaseLimit": 10,
               "prerequisites": {
                 "type": "upgrade",
                 "id": "g1-g2"
@@ -1829,7 +1829,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 5,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "g1-af"
@@ -1862,7 +1862,7 @@
                           }
                         }
                       ],
-                      "purchaseLimit": null,
+                      "purchaseLimit": 3,
                       "prerequisites": {
                         "type": "upgrade",
                         "id": "g1-dp"
@@ -1892,7 +1892,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 10,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "g1-af"
@@ -1900,9 +1900,9 @@
                   "effects": [
                     {
                       "type": "baseModifier",
-                      "stage": "multiplicative",
+                      "stage": "increased",
                       "field": "g0",
-                      "value": 1.1
+                      "value": 0.1
                     }
                   ],
                   "offset": {
@@ -1923,7 +1923,7 @@
                   }
                 }
               ],
-              "purchaseLimit": null,
+              "purchaseLimit": 10,
               "prerequisites": {
                 "type": "upgrade",
                 "id": "g1-g2"
@@ -1952,7 +1952,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 10,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "g2-af"
@@ -1981,7 +1981,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 5,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "g2-af"
@@ -2014,7 +2014,7 @@
                           }
                         }
                       ],
-                      "purchaseLimit": null,
+                      "purchaseLimit": 3,
                       "prerequisites": {
                         "type": "upgrade",
                         "id": "g2-dp"
@@ -2083,7 +2083,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 10,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "g3-g4"
@@ -2093,7 +2093,7 @@
                       "type": "baseModifier",
                       "stage": "additive",
                       "field": "g2",
-                      "value": 1
+                      "value": 3
                     }
                   ],
                   "offset": {
@@ -2112,7 +2112,7 @@
                           }
                         }
                       ],
-                      "purchaseLimit": null,
+                      "purchaseLimit": 10,
                       "prerequisites": {
                         "type": "upgrade",
                         "id": "g3-af"
@@ -2120,9 +2120,9 @@
                       "effects": [
                         {
                           "type": "baseModifier",
-                          "stage": "multiplicative",
+                          "stage": "increased",
                           "field": "g2",
-                          "value": 1.1
+                          "value": 0.1
                         }
                       ],
                       "offset": {
@@ -2141,7 +2141,7 @@
                           }
                         }
                       ],
-                      "purchaseLimit": null,
+                      "purchaseLimit": 5,
                       "prerequisites": {
                         "type": "upgrade",
                         "id": "g3-af"
@@ -2169,7 +2169,7 @@
                               }
                             }
                           ],
-                          "purchaseLimit": null,
+                          "purchaseLimit": 3,
                           "prerequisites": {
                             "type": "upgrade",
                             "id": "g3-dp"
@@ -2201,7 +2201,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 10,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "g3-g4"
@@ -2211,7 +2211,7 @@
                       "type": "baseModifier",
                       "stage": "additive",
                       "field": "g3",
-                      "value": 1
+                      "value": 5
                     }
                   ],
                   "offset": {
@@ -2230,7 +2230,7 @@
                           }
                         }
                       ],
-                      "purchaseLimit": null,
+                      "purchaseLimit": 10,
                       "prerequisites": {
                         "type": "upgrade",
                         "id": "g4-af"
@@ -2238,9 +2238,9 @@
                       "effects": [
                         {
                           "type": "baseModifier",
-                          "stage": "multiplicative",
+                          "stage": "increased",
                           "field": "g3",
-                          "value": 1.1
+                          "value": 0.1
                         }
                       ],
                       "offset": {
@@ -2259,7 +2259,7 @@
                           }
                         }
                       ],
-                      "purchaseLimit": null,
+                      "purchaseLimit": 5,
                       "prerequisites": {
                         "type": "upgrade",
                         "id": "g4-af"
@@ -2287,7 +2287,7 @@
                               }
                             }
                           ],
-                          "purchaseLimit": null,
+                          "purchaseLimit": 3,
                           "prerequisites": {
                             "type": "upgrade",
                             "id": "g4-dp"
@@ -2565,7 +2565,7 @@
                   }
                 }
               ],
-              "purchaseLimit": null,
+              "purchaseLimit": 10,
               "prerequisites": {
                 "type": "upgrade",
                 "id": "sc-unlock"
@@ -2594,7 +2594,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 10,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "sc-af-cp"
@@ -2743,7 +2743,7 @@
                   }
                 }
               ],
-              "purchaseLimit": null,
+              "purchaseLimit": 10,
               "prerequisites": {
                 "type": "upgrade",
                 "id": "sh-unlock"
@@ -2823,7 +2823,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 10,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "shb-unlock"
@@ -2852,7 +2852,7 @@
                       }
                     }
                   ],
-                  "purchaseLimit": null,
+                  "purchaseLimit": 10,
                   "prerequisites": {
                     "type": "upgrade",
                     "id": "shb-unlock"
@@ -2881,7 +2881,7 @@
                           }
                         }
                       ],
-                      "purchaseLimit": null,
+                      "purchaseLimit": 10,
                       "prerequisites": {
                         "type": "upgrade",
                         "id": "shb-mc"
@@ -2940,7 +2940,7 @@
                           }
                         }
                       ],
-                      "purchaseLimit": null,
+                      "purchaseLimit": 5,
                       "prerequisites": {
                         "type": "upgrade",
                         "id": "shb-mc"

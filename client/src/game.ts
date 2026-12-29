@@ -48,7 +48,6 @@ import {
   getUpgradeNextCost,
   upgradeCostFactors,
   applyPurchase,
-  pickUpgradeCost,
   purchaseBlockReason,
   upgradeLimit,
   grantUpgradeLevel,
@@ -796,20 +795,13 @@ export function upgradeLevelLimit(s: Readonly<GameState>, u: UpgradeDefinition):
   return s.mode ? upgradeLimit(s.player, getModeDefinition(s.mode), u) : u.purchaseLimit
 }
 
-/**
- * Attempt to purchase an upgrade (optimistic), paying cost option `option`. A
- * quick buy (the buy-all hotkey) names none and pays the first affordable
- * option; the detail popup names the one the player picked.
- */
-export function doBuy(upgradeId: string, option?: number): void {
+/** Attempt to purchase an upgrade (optimistic), paying cost option `costOption`. */
+export function doBuy(upgradeId: string, costOption = 0): void {
   if (!canAct()) return
   if (!state.mode) return
   // The server's own rule, so a predicted buy it would drop never happens here.
-  if (upgradeBlockReason(state, upgradeId, state.player, option) !== null) return
+  if (upgradeBlockReason(state, upgradeId, state.player, costOption) !== null) return
   const mode = getModeDefinition(state.mode)
-  const def = state.upgrades.find((u) => u.id === upgradeId)!
-  // Unblocked with no option named means some option is affordable.
-  const costOption = option ?? pickUpgradeCost(state.player, mode, def)!
 
   applyPurchase(state.player, upgradeId, mode, costOption)
 

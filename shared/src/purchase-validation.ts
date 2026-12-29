@@ -91,7 +91,7 @@ export type PurchaseBlockReason =
  *
  * `option` is the cost option to pay (an index into `def.cost`): given, that
  * option must be affordable, and an index the upgrade doesn't have is
- * `unknown`; absent, any affordable option will do (a quick buy's question).
+ * `unknown`; absent, any affordable option will do (is it buyable at all?).
  *
  * `upgradeMap` is the mode's upgrade lookup, built once by the caller; `mode` is
  * the definition it was built from, needed by the attack-slot rule (which reads

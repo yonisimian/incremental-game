@@ -67,17 +67,10 @@ test('INPUT-02 repeat and modifier guards do not emit extra click actions', asyn
   await expectUnchanged(actionCount, baseline, 350, 25)
 })
 
-test('INPUT-03 C, P, F6, and Escape execute their context-specific behavior', async ({
-  players,
-}) => {
+test('INPUT-03 P, F6, and Escape execute their context-specific behavior', async ({ players }) => {
   const player = await players.create('Hotkeys')
   await player.open()
   await startBotMatch(player, { type: 'timed', durationSec: 35 })
-
-  await player.page.keyboard.press('c')
-  await openPanel(player.page, 1)
-  // Cheapest first: be-af-mr (10), then e-se-mr (20); the starting 50 Wood stops short of the next tier.
-  await expect(player.page.locator('[data-upgrade="e-se-mr"]')).toHaveClass(/owned/u)
 
   await player.page.keyboard.press('F6')
   await expect(player.page.locator('#perf-overlay')).toBeVisible()
