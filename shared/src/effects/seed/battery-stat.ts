@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { drawbackFlag, guardScaledStatValue } from '../../modifiers/value-guard.js'
+import type { StatDirection } from '../../modifiers/value-guard.js'
 import type { BatteryStatOutput, EffectDef } from '../types.js'
 
 /** The highlight-battery parameters a `batteryStat` effect can move. */
@@ -9,6 +11,18 @@ export type BatteryStat = (typeof BATTERY_STATS)[number]
 /** How a `batteryStat` adjustment combines with the current value. */
 const BATTERY_STAT_OPS = ['add', 'mult'] as const
 export type BatteryStatOp = (typeof BATTERY_STAT_OPS)[number]
+
+/**
+ * Which way each battery stat has to move to help its holder: a higher peak, a
+ * bigger tank, faster charging, slower draining. Read by
+ * {@link guardScaledStatValue}; a ref flagged `drawback` must move the other way.
+ */
+export const BATTERY_STAT_DIRECTION: Readonly<Record<BatteryStat, StatDirection>> = {
+  factor: 'increase',
+  maxCharge: 'increase',
+  chargeRate: 'increase',
+  drainRate: 'decrease',
+}
 
 /**
  * Schema for the `batteryStat` effect's params.
@@ -23,18 +37,20 @@ export type BatteryStatOp = (typeof BATTERY_STAT_OPS)[number]
  * enum rejects an authored typo at boot, generates one editor form instead of
  * four, and keeps the owned-count folding in a single place.
  *
- * `value` is deliberately unconstrained beyond finiteness — the meaningful range
- * differs per `stat` and per `op` (`mult` of `0.9` is a *good* thing on
- * `drainRate` and a bad one on `factor`), so a single guard here would either be
- * wrong for half the combinations or reject legitimate authoring.
- * `collectBatteryParams` clamps the resolved parameters to their floors, so a
- * mis-authored value is inert rather than inverting the mechanic.
+ * `value` is guarded per `stat` and `op` from {@link BATTERY_STAT_DIRECTION}
+ * (`mult` of `0.9` is a *good* thing on `drainRate` and a bad one on `factor`):
+ * it must help, or hurt on a ref flagged `drawback`. `add` lands in the stat's
+ * own unit, so it is judged by sign alone. `collectBatteryParams` still clamps
+ * the resolved parameters to their floors, for a product of several refs.
  */
-const schema = z.strictObject({
-  stat: z.enum(BATTERY_STATS),
-  op: z.enum(BATTERY_STAT_OPS),
-  value: z.number(),
-})
+const schema = z
+  .strictObject({
+    stat: z.enum(BATTERY_STATS),
+    op: z.enum(BATTERY_STAT_OPS),
+    value: z.number(),
+    drawback: drawbackFlag,
+  })
+  .superRefine(guardScaledStatValue('batteryStat', BATTERY_STAT_DIRECTION, { rawAdd: true }))
 
 /** Params for the `batteryStat` effect (inferred from its schema). */
 export type BatteryStatParams = z.infer<typeof schema>

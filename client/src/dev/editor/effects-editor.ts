@@ -415,9 +415,10 @@ function repairOptionValues(
  * `add` and `offset` negate), so the mirrored value is the same-sized change the
  * other way: ×0.5 becomes ×2, -1s becomes +1s.
  *
- * Only reached after an {@link OPTION_SOURCE_FIELDS} edit, and only when the
- * block no longer parses — an authored number is never rewritten while it is
- * still legal. If the mirror does not parse either (a `0`, whose opposite is
+ * Only reached after an {@link OPTION_SOURCE_FIELDS} edit or a `drawback` toggle
+ * (which flips the direction every guarded number must move), and only when
+ * the block no longer parses — an authored number is never rewritten while it
+ * is still legal. If the mirror does not parse either (a `0`, whose opposite is
  * itself), the value stands and the error line says why.
  */
 function repairGuardedValue(
@@ -425,10 +426,33 @@ function repairGuardedValue(
   values: Record<string, unknown>,
 ): Record<string, unknown> {
   if (schema.safeParse(values).success) return values
-  const value = values.value
-  if (typeof value !== 'number' || value === 0) return values
-  const mirrored = { ...values, value: values.op === 'mult' ? 1 / value : -value }
+  const mirrored = mirrorGuardedValues(values)
   return schema.safeParse(mirrored).success ? mirrored : values
+}
+
+/**
+ * The param whose tick flips which way an effect's value must move: the cost
+ * half of a trade-off upgrade (see `guardHeldModifierValue` and its siblings).
+ */
+const DRAWBACK_FIELD = 'drawback'
+
+const DRAWBACK_TIP =
+  'Cost half of a trade-off: this effect must hurt the buyer. Mention it in the upgrade’s description.'
+
+/**
+ * `values` with every guarded number turned into the same-sized change the
+ * other way: a factor inverts (a `mult` op, a `multiplicative` stage, a cost
+ * factor), anything else negates. A `0` is its own opposite and stays.
+ */
+function mirrorGuardedValues(values: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...values }
+  for (const key of ['value', 'costFactor', 'scalingFactor']) {
+    const n = next[key]
+    if (typeof n !== 'number' || n === 0) continue
+    const factor = key !== 'value' || values.op === 'mult' || values.stage === 'multiplicative'
+    next[key] = factor ? 1 / n : -n
+  }
+  return next
 }
 
 function buildEffectField(
@@ -511,6 +535,18 @@ function buildEffectBlock(
   const block = el('div', 'ed-effect')
   const header = el('div', 'ed-effect-header ed-row')
   header.append(el('strong', 'ed-effect-type', ref.type))
+  // The `drawback` param renders as this header toggle rather than a form row.
+  const drawbackToggle = el('button', 'ed-effect-drawback', 'Drawback')
+  drawbackToggle.type = 'button'
+  drawbackToggle.hidden = true
+  drawbackToggle.dataset.tip = DRAWBACK_TIP
+  header.append(drawbackToggle)
+  const markDrawback = (values: Readonly<Record<string, unknown>>): void => {
+    const drawback = values[DRAWBACK_FIELD] === true
+    drawbackToggle.setAttribute('aria-pressed', String(drawback))
+    block.classList.toggle('ed-effect--drawback', drawback)
+  }
+  markDrawback(ref)
   const remove = el('button', 'ed-btn ed-btn-remove', '✕')
   remove.type = 'button'
   remove.addEventListener('click', () => {
@@ -536,6 +572,16 @@ function buildEffectBlock(
 
   let params = paramsOf(ref)
   let variant = matchVariant(spec, params)
+  let drawbackOn = false
+  const reads = new Map<string, () => unknown>()
+  const collect = (): Record<string, unknown> => {
+    const out: Record<string, unknown> = {}
+    for (const [key, read] of reads) {
+      const value = read()
+      if (value !== undefined) out[key] = value
+    }
+    return out
+  }
   const fieldsWrap = el('div', 'ed-fields')
   // Issues about one param sit under that param's row; the block-level line is
   // for the rest (a cross-field rule like "set at least one of…").
@@ -582,6 +628,7 @@ function buildEffectBlock(
 
   const writeFrom = (values: Record<string, unknown>, silent = false): void => {
     renderPreview(values)
+    markDrawback(values)
     if (!showError(values)) {
       if (silent) clearErrors()
       return
@@ -594,17 +641,15 @@ function buildEffectBlock(
   const buildFields = (): void => {
     fieldsWrap.replaceChildren()
     fieldErrors.clear()
-    const reads = new Map<string, () => unknown>()
-    const collect = (): Record<string, unknown> => {
-      const out: Record<string, unknown> = {}
-      for (const [key, read] of reads) {
-        const value = read()
-        if (value !== undefined) out[key] = value
-      }
-      return out
-    }
+    reads.clear()
+    drawbackOn = params[DRAWBACK_FIELD] === true
+    drawbackToggle.hidden = !variant.fields.some((f) => f.key === DRAWBACK_FIELD)
     const sources = OPTION_SOURCE_FIELDS[ref.type] ?? []
     for (const fieldSpec of variant.fields) {
+      if (fieldSpec.key === DRAWBACK_FIELD) {
+        reads.set(DRAWBACK_FIELD, () => (drawbackOn ? true : undefined))
+        continue
+      }
       const { row, read } = buildEffectField(
         fieldSpec,
         params[fieldSpec.key],
@@ -634,6 +679,15 @@ function buildEffectBlock(
       fieldsWrap.append(row)
     }
   }
+  // Toggling flips the direction the value must move, so the number authored
+  // for the old side is now wrong by design: mirror it (×2 becomes ×0.5, +1
+  // becomes -1) rather than leave a block that refuses to save.
+  drawbackToggle.addEventListener('click', () => {
+    drawbackOn = !drawbackOn
+    params = repairGuardedValue(schema, collect())
+    buildFields()
+    writeFrom(params)
+  })
   buildFields()
   renderPreview(params)
   // Report what the block already holds, rather than waiting for an edit: a ref

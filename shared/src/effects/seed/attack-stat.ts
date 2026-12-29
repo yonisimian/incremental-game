@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { guardScaledStatValue } from '../../modifiers/value-guard.js'
+import { drawbackFlag, guardScaledStatValue } from '../../modifiers/value-guard.js'
 import type { StatDirection } from '../../modifiers/value-guard.js'
 import type { AttackStatOutput, EffectDef } from '../types.js'
 
@@ -61,13 +61,10 @@ export function attackStatOpsFor(stat: AttackStat): readonly AttackStatOp[] {
  * hit harder, pay less, wait less, debuff longer, rest less.
  *
  * Read by {@link guardScaledStatValue}, which turns it into the schema's `value`
- * rules, so an upgrade that would make your own attack _worse_ fails to load.
- * That is the standing convention for an upgrade-hosted effect, not a new one:
- * `baseModifier` is guarded `intent: 'bonus'` and `relativeModifier`'s
- * `factor > 0` bound is documented on the same grounds. A deliberate trade-off
- * node ("+50% power, +2s prep") would need an explicit opt-in param that flips
- * the expected direction for that ref — a hole in the guard would instead make
- * every sign typo authorable.
+ * rules: a ref must make your own attack _better_, unless it is flagged
+ * `drawback` — the cost half of a trade-off node ("+50% power, +2s prep") — and
+ * then it must make it worse. The flag is explicit rather than inferred so a
+ * sign typo still fails to load on either side of a trade-off.
  *
  * Adding a stat means adding a direction here _and_ a floor in
  * `ATTACK_PARAM_FLOORS`; both sit next to the enum so neither is forgotten.
@@ -119,10 +116,11 @@ const guardValue = guardScaledStatValue('attackStat', ATTACK_STAT_DIRECTION)
  * `value` is guarded per `stat` *and* `op`. The meaningful range does
  * differ per combination — `mult: 0.5` is a good thing on `prepareTime` and a bad
  * one on `power` — which is an argument for a direction table, not for leaving
- * the field open: {@link ATTACK_STAT_DIRECTION} says which way each stat helps
- * and {@link guardScaledStatValue} turns that into the bounds. Every neutral
- * point is excluded, so an upgrade that buys nothing (`add: 0`, `mult: 1`,
- * `offset: 0`) is rejected alongside one that buys the wrong direction.
+ * the field open: {@link ATTACK_STAT_DIRECTION} says which way each stat helps,
+ * `drawback` flips it, and {@link guardScaledStatValue} turns that into the
+ * bounds. Every neutral point is excluded, so an upgrade that buys nothing
+ * (`add: 0`, `mult: 1`, `offset: 0`) is rejected alongside one that moves the
+ * stat the way its flag does not say.
  *
  * The runtime floors stay: `collectAttackParams` clamps the resolved multipliers
  * and `getAttackPrepareTimeSec` floors the offset delay at zero. With the schema
@@ -136,6 +134,7 @@ const schema = z
     stat: z.enum(ATTACK_STATS),
     op: z.enum(ATTACK_STAT_OPS),
     value: z.number(),
+    drawback: drawbackFlag,
   })
   // Applied object-level (like `guardModifierValue`) so the schema keeps its
   // `object` shape for the editor's form introspection.

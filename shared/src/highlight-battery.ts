@@ -30,7 +30,7 @@ import type { PlayerState } from './types.js'
 // and the load-time validation can't drift) — mirroring how `unlock-gates`
 // re-exports `UNLOCKABLE_SYSTEMS`. This module is the sole re-exporter, so the
 // shared barrel has exactly one path to each.
-export { BATTERY_STATS } from './effects/seed/battery-stat.js'
+export { BATTERY_STAT_DIRECTION, BATTERY_STATS } from './effects/seed/battery-stat.js'
 export type { BatteryStat } from './effects/seed/battery-stat.js'
 export { BATTERY_BANDS } from './effects/seed/battery-band.js'
 export type { BatteryBandSide } from './effects/seed/battery-band.js'
@@ -75,7 +75,7 @@ export const BATTERY_DEFAULTS: BatteryParams = {
  * a negative `drainRate` charges while you hold the highlight, a `factor` under
  * `1` turns the reward into a penalty. Clamping keeps a bad ref merely useless.
  */
-const FLOORS: Record<BatteryStat, number> = {
+export const BATTERY_FLOORS: Readonly<Record<BatteryStat, number>> = {
   factor: 1,
   // Not 0: a zero capacity would divide by zero when deriving the charge ratio.
   maxCharge: Number.EPSILON,
@@ -120,7 +120,10 @@ export function collectBatteryParams(
 
   const resolved = {} as Record<BatteryStat, number>
   for (const stat of BATTERY_STATS) {
-    resolved[stat] = Math.max(FLOORS[stat], (BATTERY_DEFAULTS[stat] + adds[stat]) * mults[stat])
+    resolved[stat] = Math.max(
+      BATTERY_FLOORS[stat],
+      (BATTERY_DEFAULTS[stat] + adds[stat]) * mults[stat],
+    )
   }
   return resolved
 }

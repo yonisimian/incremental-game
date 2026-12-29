@@ -297,6 +297,14 @@ describe('validateModeDefinition — perks', () => {
     )
   })
 
+  it('rejects a batteryStat drawback that floors its stat on the perk alone', () => {
+    const ref = { type: 'batteryStat', stat: 'chargeRate', op: 'add', drawback: true }
+    expect(bad([{ id: 'x', effects: [{ ...ref, value: -1 }] }])).toThrow(
+      /perk 'x' batteryStat 'add' of -1 clamps 'chargeRate'/,
+    )
+    expect(bad([{ id: 'x', effects: [{ ...ref, value: -0.5 }] }])).not.toThrow()
+  })
+
   it('rejects an upgradeCost on an unknown category', () => {
     expect(
       bad([{ id: 'x', effects: [{ type: 'upgradeCost', category: 'c9', costFactor: 0.5 }] }]),
