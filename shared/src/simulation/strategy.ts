@@ -48,8 +48,7 @@ const SimActionSchema = z.discriminatedUnion('kind', [
     count: z.number().int().positive().optional(),
     /**
      * The cost option to pay (an index into the upgrade's `cost`), as a replayed
-     * match records it. Absent pays the first affordable option, as a quick buy
-     * does.
+     * match records it. Absent pays the first affordable option, as the bot does.
      */
     costOption: z.number().int().min(0).optional(),
     ...at,

@@ -94,7 +94,7 @@ describe('helpers', () => {
     expect(upgradeBlockReason(makeState(), FREE.id)).toBeNull()
   })
 
-  // `canBuy` feeds the `C` buy-all hotkey and the node class, so a buy the
+  // `canBuy` feeds the node class and the buyable counts, so a buy the
   // server will drop must read as not buyable here.
   it('makes a free, unlocked upgrade unbuyable under an upgrade lock only', () => {
     expect(canBuy(makeState(), FREE)).toBe(true)

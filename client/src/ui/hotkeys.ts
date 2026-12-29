@@ -1,6 +1,5 @@
 import {
   doClick,
-  doBuy,
   cycleHighlight,
   cycleClickTarget,
   getState,
@@ -9,24 +8,17 @@ import {
   leaveBrowse,
   resignMatch,
 } from '../game.js'
-import { canBuy } from './helpers.js'
 import { switchToPanel, switchToPanelRelative } from './panels.js'
 import { SETTINGS_PANEL_INDEX } from './mode-ui.js'
 import { isUpgradeDetailOpen, closeUpgradeDetail } from './upgrade-detail.js'
 import { topModal } from './modal.js'
-import {
-  getModeDefinition,
-  getUpgradeCostTotal,
-  upgradeCostFactors,
-  isClickUnlocked,
-} from '@game/shared'
+import { getModeDefinition, isClickUnlocked } from '@game/shared'
 
 /** The play screen's shortcut list (its wide-screen Keys rail). Keep in step with the handler below. */
 export const HOTKEY_HELP: readonly { keys: readonly string[]; does: string; botOnly?: true }[] = [
   { keys: ['Space'], does: 'Click' },
   { keys: ['Z'], does: 'Change what Space clicks' },
   { keys: ['Tab'], does: 'Move the highlight' },
-  { keys: ['C'], does: 'Buy every upgrade you can afford' },
   { keys: ['Ctrl', '1…0'], does: 'Open a tab' },
   { keys: ['Ctrl', '← →'], does: 'Previous / next tab' },
   { keys: ['Backspace'], does: 'Zoom out to the whole map' },
@@ -163,27 +155,6 @@ export function initHotkeys(): void {
     // button), unless focus is inside the tab grid
     if (e.key === 'Tab') {
       if (!inTabGrid) cycleHighlight()
-      return
-    }
-
-    // C — buy all buyable upgrades (cheapest first); skips locked & one-shot-owned
-    if (e.key === 'c' || e.key === 'C') {
-      const buyable = state.upgrades
-        .filter((u) => canBuy(state, u))
-        .sort(
-          (a, b) =>
-            getUpgradeCostTotal(
-              a,
-              state.player.upgrades[a.id] ?? 0,
-              upgradeCostFactors(state.player, modeDef, a.id),
-            ) -
-            getUpgradeCostTotal(
-              b,
-              state.player.upgrades[b.id] ?? 0,
-              upgradeCostFactors(state.player, modeDef, b.id),
-            ),
-        )
-      for (const u of buyable) doBuy(u.id)
       return
     }
   })

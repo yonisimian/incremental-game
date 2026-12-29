@@ -366,7 +366,7 @@ export class IdlerBot implements BotStrategy {
       }
       // Past a waiting step, the plan's order no longer vouches for this one.
       if (index > this.planIndex && reason !== null) return
-      // The first cost option the wallet covers, as a player's quick buy picks.
+      // The first cost option the wallet covers.
       // Priced with any enemy cost inflation folded in (`upgradeCostFactors`), the
       // same way the server will price it — otherwise the bot emits buys that
       // validation rejects, and its plan stalls on an unaffordable target.

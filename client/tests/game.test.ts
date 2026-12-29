@@ -1493,12 +1493,12 @@ describe('game.ts', () => {
       )
     }
 
-    it('a quick buy pays the first affordable cost option and sends it', async () => {
+    it('pays a named cost option and sends it', async () => {
       enterTestPlaying(game)
       holding(game, { r0: 150, r1: 150 })
       const { queueAction } = await import('../src/network.js')
       vi.mocked(queueAction).mockClear()
-      game.doBuy('pay-any-way')
+      game.doBuy('pay-any-way', 1)
       expect(game.getState().player.resources).toMatchObject({ r0: 50, r1: 50 })
       expect(queueAction).toHaveBeenCalledWith(
         expect.objectContaining({ type: 'buy', upgradeId: 'pay-any-way', costOption: 1 }),

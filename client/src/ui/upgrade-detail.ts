@@ -137,9 +137,9 @@ function computeView(
   const limit = upgradeLevelLimit(state, u)
   // An upgrade payable several ways gets a Buy button per way, its price above
   // it and enabled by its own affordability, so the player picks what to spend;
-  // the top line then drops the prices. One way keeps the plain Buy, which pays
-  // like a quick buy, and its price on the top line, as does a maxed or
-  // coming-soon upgrade and the read-only reader, which has no Buy.
+  // the top line then drops the prices. One way keeps the plain Buy and its
+  // price on the top line, as does a maxed or coming-soon upgrade and the
+  // read-only reader, which has no Buy.
   const perOption = !readOnly && u.cost.length > 1 && !u.comingSoon && owned < limit
 
   const costLabel = perOption
@@ -328,12 +328,10 @@ export function openUpgradeDetail(upgradeId: string, options: UpgradeDetailOptio
   })
   backdrop.addEventListener('keydown', onBackdropKeydown)
 
-  // A lone Buy names no option, so it pays like a quick buy; with several, each
-  // button pays its own.
   buyBtns.forEach((buyBtn, option) => {
     buyBtn.addEventListener('click', () => {
       if (buyBtn.hasAttribute('disabled')) return
-      doBuy(upgradeId, buyBtns.length > 1 ? option : undefined)
+      doBuy(upgradeId, option)
       closeUpgradeDetail() // close on buy
     })
   })
