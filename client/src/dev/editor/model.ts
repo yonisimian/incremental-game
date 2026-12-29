@@ -172,7 +172,7 @@ function setChildren(node: TreeUpgradeNode, children: TreeUpgradeNode[]): void {
 
 /** A fresh, minimal-but-valid node at the given offset. */
 export function createNode(id: string, offset: { x: number; y: number }): TreeUpgradeNode {
-  return { id, cost: {}, purchaseLimit: 1, offset }
+  return { id, cost: [{}], purchaseLimit: 1, offset }
 }
 
 /** Generate an id not already used in the tree (`base`, then `base-2`, …). */
@@ -808,7 +808,7 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
   }
   if (highlightKey(tree) === key) refs.push('the highlight meta')
   for (const { node } of walkPositioned(tree)) {
-    if (key in node.cost) refs.push(`upgrade '${node.id}' cost`)
+    if (node.cost.some((option) => key in option)) refs.push(`upgrade '${node.id}' cost`)
   }
   for (const a of tree.attacks) {
     if (a.prepareCost && key in a.prepareCost) refs.push(`attack '${a.id}' prepare cost`)
@@ -885,9 +885,10 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
     if (g.production.resource === oldKey) g.production.resource = newKey
   }
   for (const { node } of walkPositioned(tree)) {
-    if (oldKey in node.cost) {
-      node.cost[newKey] = node.cost[oldKey]
-      Reflect.deleteProperty(node.cost, oldKey)
+    for (const option of node.cost) {
+      if (!(oldKey in option)) continue
+      option[newKey] = option[oldKey]
+      Reflect.deleteProperty(option, oldKey)
     }
   }
   for (const a of tree.attacks) {

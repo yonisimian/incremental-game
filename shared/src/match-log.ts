@@ -91,7 +91,13 @@ export type InboundChange = z.infer<typeof InboundChangeSchema>
 
 /** An accepted action, stamped with the round time the server applied it. */
 const LoggedActionSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ t: z.number().min(0), kind: z.literal('buy'), upgradeId: z.string() }),
+  z.strictObject({
+    t: z.number().min(0),
+    kind: z.literal('buy'),
+    upgradeId: z.string(),
+    /** The cost option paid (an index into the upgrade's `cost`); absent = the first. */
+    costOption: z.number().int().min(0).optional(),
+  }),
   z.strictObject({
     t: z.number().min(0),
     kind: z.literal('buy_generator'),

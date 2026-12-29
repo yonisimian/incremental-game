@@ -566,7 +566,7 @@ describe('game.ts', () => {
           {
             id: SIGN,
             category: base.upgrades[0].category,
-            cost: {},
+            cost: [{}],
             purchaseLimit: 1,
             effects: [{ type: 'unlockPact', pact: PACT }],
           },
@@ -1473,6 +1473,66 @@ describe('game.ts', () => {
       game.doBuy('sc-unlock') // costs 50 r0
       expect(game.getState().player.upgrades['sc-unlock']).toBe(1)
       expect(game.getState().player.resources.r0).toBe(0)
+    })
+
+    // ── Cost options: `pay-any-way` costs 400 r0, or 100 r0 + 100 r1, or 300 r1.
+
+    function holding(g: GameModule, resources: Record<string, number>, ackSeq = 0): void {
+      g.handleServerMessage(
+        makeStateUpdate({
+          ackSeq,
+          player: {
+            score: 0,
+            resources: { r0: 0, r1: 0, ...resources },
+            upgrades: { 'sh-unlock': 1, 'sc-unlock': 0 },
+            generators: {},
+            pendingAttacks: [],
+            meta: { highlight: 'r0' },
+          },
+        }),
+      )
+    }
+
+    it('a quick buy pays the first affordable cost option and sends it', async () => {
+      enterTestPlaying(game)
+      holding(game, { r0: 150, r1: 150 })
+      const { queueAction } = await import('../src/network.js')
+      vi.mocked(queueAction).mockClear()
+      game.doBuy('pay-any-way')
+      expect(game.getState().player.resources).toMatchObject({ r0: 50, r1: 50 })
+      expect(queueAction).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'buy', upgradeId: 'pay-any-way', costOption: 1 }),
+      )
+    })
+
+    it('sends no cost option when the first one is paid', async () => {
+      enterTestPlaying(game)
+      holding(game, { r0: 400 })
+      const { queueAction } = await import('../src/network.js')
+      vi.mocked(queueAction).mockClear()
+      game.doBuy('pay-any-way')
+      expect(game.getState().player.resources.r0).toBe(0)
+      expect(vi.mocked(queueAction).mock.calls[0][0]).not.toHaveProperty('costOption')
+    })
+
+    it('pays a named cost option, and refuses one the player cannot afford', () => {
+      enterTestPlaying(game)
+      holding(game, { r1: 1000 })
+      game.doBuy('pay-any-way', 0) // 400 r0: unaffordable, though option 2 is not
+      expect(game.getState().player.upgrades['pay-any-way']).toBeFalsy()
+      game.doBuy('pay-any-way', 2)
+      expect(game.getState().player.upgrades['pay-any-way']).toBe(1)
+      expect(game.getState().player.resources.r1).toBe(700)
+    })
+
+    it('replays an unacked buy with its cost option on top of the server state', () => {
+      enterTestPlaying(game)
+      holding(game, { r0: 1000, r1: 1000 })
+      game.doBuy('pay-any-way', 2)
+      // The server hasn't seen the buy yet: same snapshot, a little income later.
+      holding(game, { r0: 1010, r1: 1010 })
+      expect(game.getState().player.upgrades['pay-any-way']).toBe(1)
+      expect(game.getState().player.resources).toMatchObject({ r0: 1010, r1: 710 })
     })
   })
 

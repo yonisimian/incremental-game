@@ -36,20 +36,20 @@ import type {
 
 const FLAT_UPGRADE: UpgradeDefinition = {
   id: 'u-flat',
-  cost: { r0: { baseCost: 100 } },
+  cost: [{ r0: { baseCost: 100 } }],
   purchaseLimit: 5,
 }
 
 const EXPO_UPGRADE: UpgradeDefinition = {
   id: 'u-expo',
-  cost: { r0: { baseCost: 100, scaleType: 'exponential', scaleFactor: 2 } },
+  cost: [{ r0: { baseCost: 100, scaleType: 'exponential', scaleFactor: 2 } }],
   purchaseLimit: 5,
 }
 
 /** Friendly cost reduction: halves `g0`'s base price while owned. */
 const CHEAPER_G0: UpgradeDefinition = {
   id: 'u-cheap-g0',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 1,
   effects: [{ type: 'generatorCost', generator: 'g0', costFactor: 0.5 }],
 }
@@ -57,7 +57,7 @@ const CHEAPER_G0: UpgradeDefinition = {
 /** Friendly growth reduction: halves the growth portion of `g0`'s curve. */
 const FLATTER_G0: UpgradeDefinition = {
   id: 'u-flatter-g0',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 1,
   effects: [{ type: 'generatorCost', generator: 'g0', scalingFactor: 0.5 }],
 }
@@ -116,7 +116,7 @@ const ACTIVE_TARIFF: AttackDefinition = {
 function gate(attackId: string): UpgradeDefinition {
   return {
     id: `unlock-${attackId}`,
-    cost: { r0: { baseCost: 0 } },
+    cost: [{ r0: { baseCost: 0 } }],
     purchaseLimit: 1,
     effects: [{ type: 'unlockAttack', attack: attackId }],
   }
@@ -125,7 +125,7 @@ function gate(attackId: string): UpgradeDefinition {
 /** Doubles the tested inflation attacks' magnitude per level — including their inflation. */
 const POWER_UP: UpgradeDefinition = {
   id: 'u-power',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 3,
   effects: [
     { type: 'attackStat', attack: 'a-upgrades', stat: 'power', op: 'mult', value: 2 },
@@ -335,9 +335,9 @@ describe('collectEnemyCostFactors', () => {
       incomingCostFactors: collectEnemyCostFactors(buffedAttacker, mode),
     })
     const def = upgradeMap(mode).get('u-flat')!
-    const base = getUpgradeNextCost(def, 0, upgradeCostFactors(makeState(), mode, 'u-flat')).r0
-    const inflated = getUpgradeNextCost(def, 0, upgradeCostFactors(plain, mode, 'u-flat')).r0
-    const doubled = getUpgradeNextCost(def, 0, upgradeCostFactors(buffed, mode, 'u-flat')).r0
+    const base = getUpgradeNextCost(def, 0, upgradeCostFactors(makeState(), mode, 'u-flat'), 0).r0
+    const inflated = getUpgradeNextCost(def, 0, upgradeCostFactors(plain, mode, 'u-flat'), 0).r0
+    const doubled = getUpgradeNextCost(def, 0, upgradeCostFactors(buffed, mode, 'u-flat'), 0).r0
     expect(base).toBe(100)
     expect(inflated).toBe(125)
     expect(doubled).toBe(150)
@@ -394,16 +394,16 @@ describe('upgrade prices under inflation', () => {
   it('inflates every upgrade for a whole-scope attack', () => {
     const mode = makeMode()
     const victim = victimOf(mode, 'a-upgrades')
-    expect(getUpgradeNextCost(FLAT_UPGRADE, 0, upgradeCostFactors(victim, mode, 'u-flat'))).toEqual(
-      {
-        r0: 125,
-      },
-    )
-    expect(getUpgradeNextCost(EXPO_UPGRADE, 1, upgradeCostFactors(victim, mode, 'u-expo'))).toEqual(
-      {
-        r0: 250,
-      },
-    )
+    expect(
+      getUpgradeNextCost(FLAT_UPGRADE, 0, upgradeCostFactors(victim, mode, 'u-flat'), 0),
+    ).toEqual({
+      r0: 125,
+    })
+    expect(
+      getUpgradeNextCost(EXPO_UPGRADE, 1, upgradeCostFactors(victim, mode, 'u-expo'), 0),
+    ).toEqual({
+      r0: 250,
+    })
   })
 
   // The base price is untouched; only the growth compounds — which is why the
@@ -412,19 +412,19 @@ describe('upgrade prices under inflation', () => {
     const mode = makeMode()
     const factors = upgradeCostFactors(victimOf(mode, 'a-steepen'), mode, 'u-expo')
     // scaleFactor 2 → 1 + (2-1)*1.5 = 2.5
-    expect(getUpgradeNextCost(EXPO_UPGRADE, 0, factors)).toEqual({ r0: 100 })
-    expect(getUpgradeNextCost(EXPO_UPGRADE, 1, factors)).toEqual({ r0: 250 })
-    expect(getUpgradeNextCost(EXPO_UPGRADE, 2, factors)).toEqual({ r0: 625 })
+    expect(getUpgradeNextCost(EXPO_UPGRADE, 0, factors, 0)).toEqual({ r0: 100 })
+    expect(getUpgradeNextCost(EXPO_UPGRADE, 1, factors, 0)).toEqual({ r0: 250 })
+    expect(getUpgradeNextCost(EXPO_UPGRADE, 2, factors, 0)).toEqual({ r0: 625 })
   })
 
   it('leaves an upgrade the attack doesn’t name alone', () => {
     const mode = makeMode()
     const victim = victimOf(mode, 'a-steepen')
-    expect(getUpgradeNextCost(FLAT_UPGRADE, 0, upgradeCostFactors(victim, mode, 'u-flat'))).toEqual(
-      {
-        r0: 100,
-      },
-    )
+    expect(
+      getUpgradeNextCost(FLAT_UPGRADE, 0, upgradeCostFactors(victim, mode, 'u-flat'), 0),
+    ).toEqual({
+      r0: 100,
+    })
   })
 
   // `costFactor` means "×N at every level" on both curve shapes, so the
@@ -432,16 +432,16 @@ describe('upgrade prices under inflation', () => {
   it('scales a linear curve by costFactor at every level, not just its base', () => {
     const linear: UpgradeDefinition = {
       id: 'u-linear',
-      cost: { r0: { baseCost: 10, scaleType: 'linear', scaleFactor: 5 } },
+      cost: [{ r0: { baseCost: 10, scaleType: 'linear', scaleFactor: 5 } }],
       purchaseLimit: Infinity,
     }
     const inflate = { costFactor: 2, scalingFactor: 1 }
     for (const level of [0, 1, 10]) {
-      const authored = getUpgradeNextCost(linear, level, NEUTRAL_COST_FACTORS).r0
-      expect(getUpgradeNextCost(linear, level, inflate).r0).toBe(authored * 2)
+      const authored = getUpgradeNextCost(linear, level, NEUTRAL_COST_FACTORS, 0).r0
+      expect(getUpgradeNextCost(linear, level, inflate, 0).r0).toBe(authored * 2)
     }
     // scalingFactor steepens only the increment: 10 + 5·3·level.
-    expect(getUpgradeNextCost(linear, 4, { costFactor: 1, scalingFactor: 3 }).r0).toBe(70)
+    expect(getUpgradeNextCost(linear, 4, { costFactor: 1, scalingFactor: 3 }, 0).r0).toBe(70)
   })
 })
 
@@ -455,7 +455,7 @@ describe('upgrade prices under inflation', () => {
 describe('validated price === charged price', () => {
   function chargedFor(mode: ModeDefinition, victim: PlayerState, upgradeId: string): number {
     const before = victim.resources.r0
-    applyPurchase(victim, upgradeId, mode)
+    applyPurchase(victim, upgradeId, mode, 0)
     return before - victim.resources.r0
   }
 
@@ -466,6 +466,7 @@ describe('validated price === charged price', () => {
       FLAT_UPGRADE,
       0,
       upgradeCostFactors(victim, mode, 'u-flat'),
+      0,
     ).r0
     expect(quoted).toBe(125)
     expect(chargedFor(mode, victim, 'u-flat')).toBe(quoted)
@@ -624,7 +625,7 @@ describe('growth inflation (scalingFactor)', () => {
     expect(purchaseBlockReason(victim, 'u-expo', map, mode)).toBe('unaffordable')
     victim.resources.r0 = 250
     expect(purchaseBlockReason(victim, 'u-expo', map, mode)).toBeNull()
-    applyPurchase(victim, 'u-expo', mode)
+    applyPurchase(victim, 'u-expo', mode, 0)
     expect(victim.resources.r0).toBe(0)
   })
 
@@ -661,7 +662,7 @@ describe('growth inflation (scalingFactor)', () => {
   it('leaves a flat cost untouched at every level', () => {
     const steep = { costFactor: 1, scalingFactor: 5 }
     for (const level of [0, 3]) {
-      expect(getUpgradeNextCost(FLAT_UPGRADE, level, steep)).toEqual({ r0: 100 })
+      expect(getUpgradeNextCost(FLAT_UPGRADE, level, steep, 0)).toEqual({ r0: 100 })
     }
   })
 })

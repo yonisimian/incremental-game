@@ -18,6 +18,7 @@ import {
   getGeneratorCost,
   getUpgradeNextCost,
   isCostAffordable,
+  pickUpgradeCost,
   isGeneratorUnlocked,
   isPurchaseLocked,
   resolveGeneratorDef,
@@ -35,7 +36,7 @@ import {
 /** A single bot decision. */
 type BotAction =
   | { type: 'click'; resource: string }
-  | { type: 'buy'; upgradeId: string }
+  | { type: 'buy'; upgradeId: string; costOption: number }
   | { type: 'buy_generator'; generatorId: string }
   | { type: 'set_highlight'; highlight: string | null }
   | { type: 'activate_attack'; attackId: string }
@@ -365,13 +366,16 @@ export class IdlerBot implements BotStrategy {
       }
       // Past a waiting step, the plan's order no longer vouches for this one.
       if (index > this.planIndex && reason !== null) return
-      const owned = state.upgrades[next.id] ?? 0
+      // The first cost option the wallet covers, as a player's quick buy picks.
       // Priced with any enemy cost inflation folded in (`upgradeCostFactors`), the
       // same way the server will price it — otherwise the bot emits buys that
       // validation rejects, and its plan stalls on an unaffordable target.
-      const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, this.modeDef, next.id))
-      if (isCostAffordable(wallet, cost)) {
-        actions.push({ type: 'buy', upgradeId: next.id })
+      const option = pickUpgradeCost(state, this.modeDef, def, wallet)
+      if (option !== null) {
+        const owned = state.upgrades[next.id] ?? 0
+        const factors = upgradeCostFactors(state, this.modeDef, next.id)
+        const cost = getUpgradeNextCost(def, owned, factors, option)
+        actions.push({ type: 'buy', upgradeId: next.id, costOption: option })
         for (const [currency, amount] of Object.entries(cost)) wallet[currency] -= amount
         this.dropPlanStep(index)
       }

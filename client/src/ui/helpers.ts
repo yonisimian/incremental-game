@@ -1,4 +1,4 @@
-import type { CostScope, ModeFlavor, UpgradeDefinition } from '@game/shared'
+import type { CostFactors, CostScope, ModeFlavor, UpgradeDefinition } from '@game/shared'
 import {
   getGeneratorIcon,
   getModeDefinition,
@@ -125,8 +125,9 @@ function costMapChangeMarker(
 
 /**
  * The next-level price label an upgrade node / detail popup shows: `Maxed`, else
- * the cost map plus the owned count for an unlimited upgrade. A coming-soon
- * upgrade has no price to show, only its label.
+ * every cost option joined by "or" (`400 🪵 or 100 🪵  100 🍺`), plus the owned
+ * count for an unlimited upgrade. A coming-soon upgrade has no price to show,
+ * only its label.
  *
  * Priced with the factors in force, so it matches what a buy will actually
  * charge, and marked (see {@link costChangeMarker}) when an opponent's
@@ -145,13 +146,28 @@ export function formatUpgradeCost(
   const factors = state.mode
     ? upgradeCostFactors(state.player, getModeDefinition(state.mode), u.id)
     : NEUTRAL_COST_FACTORS
-  const cost = getUpgradeNextCost(u, owned, factors)
   const countLabel = isUnlimited(u) && owned > 0 ? ` (×${owned})` : ''
+  const options = u.cost.map((_, option) => formatCostOption(u, owned, factors, option, flavor))
+  return `${options.join(' or ')}${countLabel}`
+}
+
+/**
+ * One cost option of `u` at its next level, `"<amount> <icon>"` per currency,
+ * marked when the factors in force moved it off the authored price. Exported
+ * for the detail popup, which shows it above the option's Buy button.
+ */
+export function formatCostOption(
+  u: UpgradeDefinition,
+  owned: number,
+  factors: CostFactors,
+  option: number,
+  flavor: ModeFlavor,
+): string {
+  const cost = getUpgradeNextCost(u, owned, factors, option)
   const mark = isNeutralCostFactors(factors)
     ? ''
-    : costMapChangeMarker(cost, getUpgradeNextCost(u, owned, NEUTRAL_COST_FACTORS))
-  const marker = mark === '' ? '' : ` ${mark}`
-  return `${formatCostLabel(cost, flavor)}${countLabel}${marker}`
+    : costMapChangeMarker(cost, getUpgradeNextCost(u, owned, NEUTRAL_COST_FACTORS, option))
+  return mark === '' ? formatCostLabel(cost, flavor) : `${formatCostLabel(cost, flavor)} ${mark}`
 }
 
 /**

@@ -15,7 +15,13 @@
 import { isChoiceGroupAvailable } from './upgrade-groups.js'
 import { isMaxed } from './upgrade-limit.js'
 import { isPrerequisiteSatisfied } from './prerequisites.js'
-import { getUpgradeNextCost, isCostAffordable, upgradeCostFactors } from './upgrade-costs.js'
+import {
+  getUpgradeNextCost,
+  isCostAffordable,
+  isUpgradeCostOption,
+  pickUpgradeCost,
+  upgradeCostFactors,
+} from './upgrade-costs.js'
 import {
   canAffordGenerator,
   generatorRoom,
@@ -83,6 +89,10 @@ export type PurchaseBlockReason =
  * Checked in cheapest-permanent-first order so the returned reason is the most
  * fundamental one.
  *
+ * `option` is the cost option to pay (an index into `def.cost`): given, that
+ * option must be affordable, and an index the upgrade doesn't have is
+ * `unknown`; absent, any affordable option will do (a quick buy's question).
+ *
  * `upgradeMap` is the mode's upgrade lookup, built once by the caller; `mode` is
  * the definition it was built from, needed by the attack-slot rule (which reads
  * the mode's attacks and slot grants). Both are passed rather than deriving one
@@ -93,9 +103,11 @@ export function purchaseBlockReason(
   upgradeId: string,
   upgradeMap: ReadonlyMap<string, UpgradeDefinition>,
   mode: ModeDefinition,
+  option?: number,
 ): PurchaseBlockReason | null {
   const def = upgradeMap.get(upgradeId)
   if (!def) return 'unknown'
+  if (option !== undefined && !isUpgradeCostOption(def, option)) return 'unknown'
   if (def.comingSoon) return 'coming-soon'
 
   if (isMaxed(state, mode, def)) return 'maxed'
@@ -109,14 +121,17 @@ export function purchaseBlockReason(
   // locked *and* broke is told they are locked, since that is the thing no
   // income of theirs can fix right now.
   if (isPurchaseLocked(state, 'upgrade', upgradeId)) return 'locked-by-attack'
+  if (option === undefined)
+    return pickUpgradeCost(state, mode, def) === null ? 'unaffordable' : null
   const owned = state.upgrades[upgradeId] ?? 0
-  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, mode, upgradeId))
+  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, mode, upgradeId), option)
   if (!isCostAffordable(state.resources, cost)) return 'unaffordable'
   return null
 }
 
 /**
- * Validate a purchase action. True if the player can afford the upgrade, hasn't
+ * Validate a purchase action. True if the player can afford the upgrade (through
+ * cost option `option`, or through any option when it is absent), hasn't
  * hit its purchase limit, satisfies its prerequisites, no mutually exclusive
  * sibling is already owned, any attack it unlocks fits the player's slots, and
  * no enemy purchase lock is in force.
@@ -126,8 +141,9 @@ export function isValidPurchase(
   upgradeId: string,
   upgradeMap: ReadonlyMap<string, UpgradeDefinition>,
   mode: ModeDefinition,
+  option?: number,
 ): boolean {
-  return purchaseBlockReason(state, upgradeId, upgradeMap, mode) === null
+  return purchaseBlockReason(state, upgradeId, upgradeMap, mode, option) === null
 }
 
 /**

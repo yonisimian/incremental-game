@@ -25,7 +25,7 @@ const STEAL: AttackDefinition = {
 }
 
 function upgrade(id: string, effects: EffectRef[], extra: Partial<UpgradeDefinition> = {}) {
-  return { id, cost: { r0: { baseCost: 10 } }, purchaseLimit: 1, effects, ...extra }
+  return { id, cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 1, effects, ...extra }
 }
 
 /** The idler's shape: a 5s base, +1s per level up to five, and a reveal. */

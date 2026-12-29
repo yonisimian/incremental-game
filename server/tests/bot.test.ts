@@ -46,22 +46,22 @@ describe('Bot', () => {
     const idlerUpgrades: UpgradeDefinition[] = [
       {
         id: 'be-af-mr' as const,
-        cost: { r0: { baseCost: 5 } },
+        cost: [{ r0: { baseCost: 5 } }],
         purchaseLimit: 1,
       },
       {
         id: 'u0' as const,
-        cost: { r0: { baseCost: 30 } },
+        cost: [{ r0: { baseCost: 30 } }],
         purchaseLimit: 1,
       },
       {
         id: 'u1' as const,
-        cost: { r0: { baseCost: 25 } },
+        cost: [{ r0: { baseCost: 25 } }],
         purchaseLimit: 1,
       },
       {
         id: 'u2' as const,
-        cost: { r1: { baseCost: 25 } },
+        cost: [{ r1: { baseCost: 25 } }],
         purchaseLimit: 1,
       },
     ]
@@ -193,7 +193,30 @@ describe('Bot', () => {
       // Now with enough r0 for be-af-mr (costs 5)
       state.resources.r0 = 5
       actions = bot.decide(state)
-      expect(actions).toContainEqual({ type: 'buy', upgradeId: 'be-af-mr' })
+      expect(actions).toContainEqual({ type: 'buy', upgradeId: 'be-af-mr', costOption: 0 })
+    })
+
+    it('pays through the first cost option its wallet covers', () => {
+      // be-af-mr payable as 5 r0 or 5 r1; holding only r1, the bot pays the second way.
+      const upgrades = idlerUpgrades.map((u) =>
+        u.id === 'be-af-mr'
+          ? { ...u, cost: [{ r0: { baseCost: 5 } }, { r1: { baseCost: 5 } }] }
+          : u,
+      )
+      const bot = new IdlerBot(stubMode(upgrades))
+      const state = {
+        score: 0,
+        resources: { r0: 0, r1: 5 },
+        generators: {},
+        pendingAttacks: [],
+        meta: { highlight: 'r0' as const },
+        upgrades: { 'be-af-mr': 0, u0: 0, u1: 0, u2: 0 },
+      }
+      expect(bot.decide(state)).toContainEqual({
+        type: 'buy',
+        upgradeId: 'be-af-mr',
+        costOption: 1,
+      })
     })
 
     // The plan advances on *emitting* a buy, so a buy the server would
@@ -218,7 +241,11 @@ describe('Bot', () => {
       // The stamp clears (the server re-stamps before every bot turn); the
       // held step is still the first plan target.
       const { incomingPurchaseLocks: _lifted, ...unlocked } = state
-      expect(bot.decide(unlocked)).toContainEqual({ type: 'buy', upgradeId: 'be-af-mr' })
+      expect(bot.decide(unlocked)).toContainEqual({
+        type: 'buy',
+        upgradeId: 'be-af-mr',
+        costOption: 0,
+      })
     })
 
     it('farms for the step after one waiting on a time gate', () => {
@@ -226,7 +253,7 @@ describe('Bot', () => {
         { ...idlerUpgrades[0], prerequisites: { type: 'meta', key: 'gameSec', min: 60 } },
         {
           id: 'trophy',
-          cost: { r1: { baseCost: 1000 } },
+          cost: [{ r1: { baseCost: 1000 } }],
           purchaseLimit: 1,
           goalType: 'buy-upgrade',
         },
@@ -281,7 +308,7 @@ describe('Bot', () => {
         ...idlerUpgrades,
         {
           id: 'u4' as const,
-          cost: { r0: { baseCost: 50 } },
+          cost: [{ r0: { baseCost: 50 } }],
           purchaseLimit: 1,
           prerequisites: {
             type: 'all' as const,
@@ -294,7 +321,7 @@ describe('Bot', () => {
         },
         {
           id: 'u5' as const,
-          cost: { r0: { baseCost: 1000 } },
+          cost: [{ r0: { baseCost: 1000 } }],
           purchaseLimit: 1,
           goalType: 'buy-upgrade' as const,
           prerequisites: { type: 'all' as const, items: [{ type: 'upgrade' as const, id: 'u4' }] },
@@ -369,7 +396,11 @@ describe('Bot', () => {
         pendingAttacks: [],
       }
 
-      expect(bot.decide(state)).toContainEqual({ type: 'buy', upgradeId: 'sh-unlock' })
+      expect(bot.decide(state)).toContainEqual({
+        type: 'buy',
+        upgradeId: 'sh-unlock',
+        costOption: 0,
+      })
     })
 
     // The bot fires one active attack so a solo player meets the
@@ -381,20 +412,20 @@ describe('Bot', () => {
         ...idlerUpgrades,
         {
           id: 'a-unlock' as const,
-          cost: {},
+          cost: [{}],
           purchaseLimit: 1,
           effects: [{ type: 'panelUnlock', panel: 'attack' }],
         },
         {
           id: 'unlock-a0' as const,
-          cost: {},
+          cost: [{}],
           purchaseLimit: 1,
           prerequisites: { type: 'upgrade' as const, id: 'a-unlock' },
           effects: [{ type: 'unlockAttack', attack: 'a0' }],
         },
         {
           id: 'trophy' as const,
-          cost: { r0: { baseCost: 1500 } },
+          cost: [{ r0: { baseCost: 1500 } }],
           purchaseLimit: 1,
           goalType: 'buy-upgrade' as const,
         },
@@ -442,12 +473,12 @@ describe('Bot', () => {
         // 2400: buys the trophy (plan exhausted) leaving 900 — short of the raid.
         let bot = botAtTrophy()
         let actions = bot.decide(stateWith(2400))
-        expect(actions).toContainEqual({ type: 'buy', upgradeId: 'trophy' })
+        expect(actions).toContainEqual({ type: 'buy', upgradeId: 'trophy', costOption: 0 })
         expect(attacksOf(actions)).toEqual([])
         // 2600: buys the trophy leaving 1100 — the raid fits in the same tick.
         bot = botAtTrophy()
         actions = bot.decide(stateWith(2600))
-        expect(actions).toContainEqual({ type: 'buy', upgradeId: 'trophy' })
+        expect(actions).toContainEqual({ type: 'buy', upgradeId: 'trophy', costOption: 0 })
         expect(attacksOf(actions)).toEqual([{ type: 'activate_attack', attackId: 'a0' }])
         // And on a later tick with the plan exhausted, at exactly the prepare cost.
         expect(
@@ -497,27 +528,27 @@ describe('Bot', () => {
         ...idlerUpgrades,
         {
           id: 'ir-unlock' as const,
-          cost: {},
+          cost: [{}],
           purchaseLimit: 1,
           effects: [{ type: 'panelUnlock', panel: 'international-relationship' }],
         },
         {
           id: 'sign-p0' as const,
-          cost: {},
+          cost: [{}],
           purchaseLimit: 1,
           prerequisites: { type: 'upgrade' as const, id: 'ir-unlock' },
           effects: [{ type: 'unlockPact', pact: 'p0' }],
         },
         {
           id: 'sign-p2' as const,
-          cost: {},
+          cost: [{}],
           purchaseLimit: 1,
           prerequisites: { type: 'upgrade' as const, id: 'ir-unlock' },
           effects: [{ type: 'unlockPact', pact: 'p2' }],
         },
         {
           id: 'sign-p3' as const,
-          cost: {},
+          cost: [{}],
           purchaseLimit: 1,
           prerequisites: { type: 'upgrade' as const, id: 'ir-unlock' },
           effects: [{ type: 'unlockPact', pact: 'p3' }],

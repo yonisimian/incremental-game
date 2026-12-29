@@ -26,7 +26,7 @@ import { applySimAction } from '../src/simulation/apply.js'
 
 const FLAT_UPGRADE: UpgradeDefinition = {
   id: 'u-flat',
-  cost: { r0: { baseCost: 100 } },
+  cost: [{ r0: { baseCost: 100 } }],
   purchaseLimit: 5,
 }
 
@@ -82,7 +82,7 @@ const ATTACKS = [
 function gate(attackId: string): UpgradeDefinition {
   return {
     id: `unlock-${attackId}`,
-    cost: { r0: { baseCost: 0 } },
+    cost: [{ r0: { baseCost: 0 } }],
     purchaseLimit: 1,
     effects: [{ type: 'unlockAttack', attack: attackId }],
   }

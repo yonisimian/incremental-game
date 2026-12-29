@@ -17,9 +17,16 @@ import {
   prerequisiteUnlockSec,
   previewPurchase,
   readGameSec,
+  upgradeCostFactors,
   type UpgradeDefinition,
 } from '@game/shared'
-import { formatUpgradeCost, escapeAttr, purchaseLockCountdown, treeGateReason } from './helpers.js'
+import {
+  formatCostOption,
+  formatUpgradeCost,
+  escapeAttr,
+  purchaseLockCountdown,
+  treeGateReason,
+} from './helpers.js'
 import { countdownAttrs } from './counters.js'
 import { formatCountdown } from './format-number.js'
 import type { Countdown } from './format-number.js'
@@ -46,6 +53,10 @@ let shownPreviewHtml = ''
 interface DetailView {
   readonly name: string
   readonly icon: string
+  /**
+   * The top line's price: `Maxed`, the price, or, when the Buy buttons carry
+   * the prices (several cost options), only the owned count, which may be `''`.
+   */
   readonly costLabel: string
   readonly levelLabel: string
   readonly description: string
@@ -57,7 +68,41 @@ interface DetailView {
    * prerequisites that only wait on the game clock.
    */
   readonly lockCountdown: Countdown | null
+  /**
+   * The Buy buttons: one per cost option, in the upgrade's order, while there
+   * are several to pick from; else a lone Buy.
+   */
+  readonly buyOptions: readonly BuyOption[]
+}
+
+/** A Buy button: the price shown above it, and whether it can be bought now. */
+interface BuyOption {
+  /** The cost option's price; `''` for a lone Buy, whose price is on the top line. */
+  readonly cost: string
   readonly buyable: boolean
+}
+
+/** The DOM id of cost option `option`'s Buy button; the first keeps the plain id. */
+function buyButtonId(option: number): string {
+  return option === 0 ? 'upgrade-detail-buy' : `upgrade-detail-buy-${option}`
+}
+
+/** The popup's Buy buttons, one per cost option, in order. */
+function buyButtons(): HTMLButtonElement[] {
+  return Array.from(document.querySelectorAll<HTMLButtonElement>('.upgrade-detail-buy'))
+}
+
+/** The prices above the Buy buttons, one per cost option, in order. */
+function optionCostLabels(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('.upgrade-detail-option-cost'))
+}
+
+/**
+ * A price label whose single spaces (an amount and its icon) no longer break,
+ * so a narrow column wraps it only at the double space between currencies.
+ */
+function keepAmountsWithIcons(label: string): string {
+  return label.replace(/(?<! ) (?! )/gu, '\u00a0')
 }
 
 function findUpgrade(state: Readonly<GameState>, id: string): UpgradeDefinition | undefined {
@@ -88,10 +133,20 @@ function computeView(
   const owned = state.player.upgrades[u.id] ?? 0
   const reason = readOnly ? treeGateReason(u) : upgradeBlockReason(state, u.id)
 
-  const costLabel = formatUpgradeCost(state, u, flavor)
-
   // The limit in force, raises included, so a raised upgrade reads `3/5`.
   const limit = upgradeLevelLimit(state, u)
+  // An upgrade payable several ways gets a Buy button per way, its price above
+  // it and enabled by its own affordability, so the player picks what to spend;
+  // the top line then drops the prices. One way keeps the plain Buy, which pays
+  // like a quick buy, and its price on the top line, as does a maxed or
+  // coming-soon upgrade and the read-only reader, which has no Buy.
+  const perOption = !readOnly && u.cost.length > 1 && !u.comingSoon && owned < limit
+
+  const costLabel = perOption
+    ? isUnlimited(u) && owned > 0
+      ? `×${owned}`
+      : ''
+    : formatUpgradeCost(state, u, flavor)
   const levelLabel = limit > 1 && !isUnlimited(u) && owned > 0 ? `${owned}/${limit}` : ''
 
   // Without a stated reason a blocked node looks affordable and does nothing on
@@ -124,6 +179,14 @@ function computeView(
   const name = getUpgradeName(flavor, u.id)
   const icon = getUpgradeIcon(flavor, u.id)
 
+  const factors = upgradeCostFactors(state.player, modeDef, u.id)
+  const buyOptions: BuyOption[] = perOption
+    ? u.cost.map((_, option) => ({
+        cost: keepAmountsWithIcons(formatCostOption(u, owned, factors, option, flavor)),
+        buyable: upgradeBlockReason(state, u.id, state.player, option) === null,
+      }))
+    : [{ cost: '', buyable: reason === null }]
+
   // What the next level is worth, in the player's own numbers. Shown even while
   // the upgrade is locked or unaffordable — knowing its worth is planning. Not
   // in the read-only reader (no live economy) or once maxed (nothing to add).
@@ -148,7 +211,7 @@ function computeView(
     previewHtml,
     lockReason,
     lockCountdown,
-    buyable: reason === null,
+    buyOptions,
   }
 }
 
@@ -159,10 +222,24 @@ function renderMarkup(v: DetailView, readOnly: boolean): string {
   const lock = v.lockReason
     ? `<p class="upgrade-detail-lock" id="upgrade-detail-lock"${countdownAttrs(v.lockCountdown)}>${escapeAttr(v.lockReason)}</p>`
     : ''
-  const buyDisabled = v.buyable ? '' : 'disabled'
+  const buyButton = (o: BuyOption, option: number, describedBy = ''): string =>
+    `<button class="upgrade-detail-buy" id="${buyButtonId(option)}"${describedBy} ${o.buyable ? '' : 'disabled'}>Buy</button>`
+  // Several ways to pay: each price sits above its own Buy, which it describes
+  // so a screen reader tells the Buys apart.
+  const options = v.buyOptions
+    .map((o, option) => {
+      const costId = `upgrade-detail-option-cost-${option}`
+      return `<div class="upgrade-detail-option">
+            <span class="upgrade-detail-option-cost" id="${costId}">${escapeAttr(o.cost)}</span>
+            ${buyButton(o, option, ` aria-describedby="${costId}"`)}
+          </div>`
+    })
+    .join('')
   const buy = readOnly
     ? ''
-    : `<button class="upgrade-detail-buy" id="upgrade-detail-buy" ${buyDisabled}>Buy</button>`
+    : v.buyOptions.length > 1
+      ? `<div class="upgrade-detail-options">${options}</div>`
+      : buyButton(v.buyOptions[0], 0)
   return `
     <div class="upgrade-detail-backdrop" id="upgrade-detail-backdrop">
       <div class="upgrade-detail" id="upgrade-detail" role="dialog" aria-modal="true"
@@ -171,7 +248,7 @@ function renderMarkup(v: DetailView, readOnly: boolean): string {
           <span class="upgrade-detail-icon" aria-hidden="true">${v.icon}</span>
           <h3 class="upgrade-detail-name" id="upgrade-detail-name">${escapeAttr(v.name)}</h3>
         </div>
-        <div class="upgrade-detail-meta">
+        <div class="upgrade-detail-meta" id="upgrade-detail-meta"${v.costLabel || v.levelLabel ? '' : ' hidden'}>
           <span class="upgrade-detail-cost" id="upgrade-detail-cost">${escapeAttr(v.costLabel)}</span>
           ${level}
         </div>
@@ -193,12 +270,11 @@ function onBackdropKeydown(e: KeyboardEvent): void {
     closeUpgradeDetail()
     return
   }
-  // Focus trap: keep Tab cycling between Buy and Cancel.
+  // Focus trap: keep Tab cycling between the Buy buttons and Cancel.
   if (e.key === 'Tab') {
-    const focusable = [
-      document.getElementById('upgrade-detail-buy'),
-      document.getElementById('upgrade-detail-cancel'),
-    ].filter((el): el is HTMLButtonElement => el !== null && !el.hasAttribute('disabled'))
+    const focusable = [...buyButtons(), document.getElementById('upgrade-detail-cancel')].filter(
+      (el): el is HTMLButtonElement => el !== null && !el.hasAttribute('disabled'),
+    )
     if (focusable.length === 0) return
     const first = focusable[0]
     const last = focusable[focusable.length - 1]
@@ -232,7 +308,7 @@ export function openUpgradeDetail(upgradeId: string, options: UpgradeDetailOptio
 
   const backdrop = document.getElementById('upgrade-detail-backdrop')
   const dialog = document.getElementById('upgrade-detail')
-  const buyBtn = document.getElementById('upgrade-detail-buy') as HTMLButtonElement | null
+  const buyBtns = buyButtons()
   const cancelBtn = document.getElementById('upgrade-detail-cancel')
   if (!backdrop || !dialog) return
 
@@ -252,17 +328,22 @@ export function openUpgradeDetail(upgradeId: string, options: UpgradeDetailOptio
   })
   backdrop.addEventListener('keydown', onBackdropKeydown)
 
-  buyBtn?.addEventListener('click', () => {
-    if (buyBtn.hasAttribute('disabled')) return
-    doBuy(upgradeId)
-    closeUpgradeDetail() // close on buy
+  // A lone Buy names no option, so it pays like a quick buy; with several, each
+  // button pays its own.
+  buyBtns.forEach((buyBtn, option) => {
+    buyBtn.addEventListener('click', () => {
+      if (buyBtn.hasAttribute('disabled')) return
+      doBuy(upgradeId, buyBtns.length > 1 ? option : undefined)
+      closeUpgradeDetail() // close on buy
+    })
   })
   cancelBtn?.addEventListener('click', () => {
     closeUpgradeDetail()
   })
 
-  // Focus the primary action (Buy if enabled, else Cancel).
-  if (buyBtn && !buyBtn.hasAttribute('disabled')) buyBtn.focus()
+  // Focus the primary action (the first enabled Buy, else Cancel).
+  const firstBuyable = buyBtns.find((b) => !b.hasAttribute('disabled'))
+  if (firstBuyable) firstBuyable.focus()
   else if (cancelBtn instanceof HTMLElement) cancelBtn.focus()
 }
 
@@ -295,9 +376,19 @@ export function updateUpgradeDetail(state: Readonly<GameState>): void {
   // (e.g. the lock reason) visibly flicker.
   const costEl = document.getElementById('upgrade-detail-cost')
   if (costEl && costEl.textContent !== v.costLabel) costEl.textContent = v.costLabel
+  const metaEl = document.getElementById('upgrade-detail-meta')
+  const metaHidden = v.costLabel === '' && v.levelLabel === ''
+  if (metaEl && metaEl.hidden !== metaHidden) metaEl.hidden = metaHidden
 
-  const buyBtn = document.getElementById('upgrade-detail-buy') as HTMLButtonElement | null
-  if (buyBtn && buyBtn.disabled !== !v.buyable) buyBtn.disabled = !v.buyable
+  buyButtons().forEach((buyBtn, option) => {
+    // Maxed while open, the per-option Buys outlive their prices: disable them.
+    const buyable = (v.buyOptions[option] as BuyOption | undefined)?.buyable ?? false
+    if (buyBtn.disabled !== !buyable) buyBtn.disabled = !buyable
+  })
+  optionCostLabels().forEach((costLabel, option) => {
+    const o = v.buyOptions[option] as BuyOption | undefined
+    if (o && costLabel.textContent !== o.cost) costLabel.textContent = o.cost
+  })
 
   // The preview tracks income live (a generator bought, a debuff landing). Its
   // markup is rebuilt only when a number in it changes.

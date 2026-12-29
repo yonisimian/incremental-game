@@ -51,7 +51,7 @@ const G1_SURGE: EffectRef = {
 }
 
 function upgrade(id: string, effects: EffectRef[]): UpgradeDefinition {
-  return { id, cost: { r0: { baseCost: 0 } }, purchaseLimit: 1, effects }
+  return { id, cost: [{ r0: { baseCost: 0 } }], purchaseLimit: 1, effects }
 }
 
 function makeMode(upgrades: UpgradeDefinition[] = []): ModeDefinition {

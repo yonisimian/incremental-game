@@ -43,7 +43,10 @@ export function upgradeCostFactors(
 }
 
 /**
- * Cost map for the next level, with each currency's per-level scaling applied.
+ * Cost map for the next level, paid through cost option `option` (an index into
+ * `def.cost`), with each currency's per-level scaling applied. Throws on an
+ * index the upgrade doesn't have: callers validate it first
+ * (`purchaseBlockReason`), and pricing a bad one as free would grant the level.
  *
  * `factors` reshapes every currency's curve before the price is rounded, so a
  * factor is folded in exactly once and both sides of the network agree on the
@@ -58,12 +61,41 @@ export function getUpgradeNextCost(
   def: UpgradeDefinition,
   currentLevel: number,
   factors: CostFactors,
+  option: number,
 ): Record<string, number> {
+  if (!isUpgradeCostOption(def, option))
+    throw new Error(`upgrade '${def.id}' has no cost option ${option}`)
   const out: Record<string, number> = {}
-  for (const [currency, entry] of Object.entries(def.cost)) {
+  for (const [currency, entry] of Object.entries(def.cost[option])) {
     out[currency] = Math.round(scaledCost(applyCostFactors(entry, factors), currentLevel))
   }
   return out
+}
+
+/** Whether `option` names one of `def`'s cost options (a whole index in range). */
+export function isUpgradeCostOption(def: UpgradeDefinition, option: number): boolean {
+  return Number.isInteger(option) && option >= 0 && option < def.cost.length
+}
+
+/**
+ * The cost option a quick buy pays: the first, in authored order, that the
+ * player can afford at the price they are quoted, or `null` if none is
+ * affordable. The one rule the client's quick buy, the bot and the dev
+ * simulator share. `resources` is what there is to pay with: the player's
+ * stockpile unless the caller tracks its own spending (the bot's wallet).
+ */
+export function pickUpgradeCost(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+  def: UpgradeDefinition,
+  resources: Readonly<Record<string, number>> = state.resources,
+): number | null {
+  const owned = state.upgrades[def.id] ?? 0
+  const factors = upgradeCostFactors(state, mode, def.id)
+  for (let option = 0; option < def.cost.length; option++) {
+    if (isCostAffordable(resources, getUpgradeNextCost(def, owned, factors, option))) return option
+  }
+  return null
 }
 
 /** True if `resources` covers every currency required by `cost`. */
@@ -74,13 +106,16 @@ export function isCostAffordable(
   return Object.entries(cost).every(([currency, amount]) => (resources[currency] ?? 0) >= amount)
 }
 
-/** Sum of all currency amounts in the next-level cost (score-equivalent total). */
+/**
+ * Sum of all currency amounts in the next level's first cost option
+ * (score-equivalent total) — the figure price sorting compares.
+ */
 export function getUpgradeCostTotal(
   def: UpgradeDefinition,
   currentLevel: number,
   factors: CostFactors,
 ): number {
-  return Object.values(getUpgradeNextCost(def, currentLevel, factors)).reduce(
+  return Object.values(getUpgradeNextCost(def, currentLevel, factors, 0)).reduce(
     (sum, amt) => sum + amt,
     0,
   )
@@ -88,12 +123,11 @@ export function getUpgradeCostTotal(
 
 /**
  * The currency an upgrade is paid in — used to drive the single-currency
- * highlight mechanic (bot plans, dev-sim). Upgrade costs are single-currency
- * today, so this returns that currency; `fallback` is used only when the cost
- * map is empty. When multi-currency costs are introduced, this needs a
- * deliberate selection rule (e.g. weighted by production rate or scarcity)
- * rather than picking an arbitrary key.
+ * highlight mechanic (bot plans, dev-sim): the first currency of the first cost
+ * option, or `fallback` when that option is free. An upgrade whose cost names
+ * several currencies, or that has several options, gets no smarter rule than
+ * that yet (one weighted by production rate or scarcity, say).
  */
 export function getCostCurrency(def: UpgradeDefinition, fallback: string): string {
-  return Object.keys(def.cost)[0] ?? fallback
+  return Object.keys(def.cost[0]).at(0) ?? fallback
 }

@@ -20,7 +20,7 @@ function clockMode(payout: Partial<Record<string, unknown>> = {}): ModeDefinitio
   const upgrades: UpgradeDefinition[] = [
     {
       id: 'clock',
-      cost: {},
+      cost: [{}],
       purchaseLimit: 1,
       effects: [
         {
@@ -35,13 +35,13 @@ function clockMode(payout: Partial<Record<string, unknown>> = {}): ModeDefinitio
     },
     {
       id: 'boost',
-      cost: {},
+      cost: [{}],
       purchaseLimit: Infinity,
       effects: [{ type: 'timeFactorBoost', clock: 'clock', perMinute: 0.1 }],
     },
     {
       id: 'retro',
-      cost: {},
+      cost: [{}],
       purchaseLimit: 1,
       effects: [{ type: 'timeRetroactive', clock: 'clock' }],
     },
@@ -68,7 +68,7 @@ function clockMode(payout: Partial<Record<string, unknown>> = {}): ModeDefinitio
 /** Buy `id` at game second `sec`. */
 function buyAt(state: PlayerState, mode: ModeDefinition, id: string, sec: number): void {
   state.meta.gameSec = sec
-  applyPurchase(state, id, mode)
+  applyPurchase(state, id, mode, 0)
 }
 
 /** The multiplicative factor the clock's payout is contributing on `r0`. */

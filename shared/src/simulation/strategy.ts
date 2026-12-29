@@ -46,6 +46,12 @@ const SimActionSchema = z.discriminatedUnion('kind', [
     upgradeId: z.string(),
     /** How many levels to buy back-to-back; each blocks until affordable. Default 1. */
     count: z.number().int().positive().optional(),
+    /**
+     * The cost option to pay (an index into the upgrade's `cost`), as a replayed
+     * match records it. Absent pays the first affordable option, as a quick buy
+     * does.
+     */
+    costOption: z.number().int().min(0).optional(),
     ...at,
   }),
   z.strictObject({
@@ -154,6 +160,7 @@ function canonicalActionBody(action: SimAction): Record<string, unknown> {
         kind: 'buy',
         upgradeId: action.upgradeId,
         ...(action.count !== undefined && { count: action.count }),
+        ...(action.costOption !== undefined && { costOption: action.costOption }),
       }
     case 'buy_generator':
       return {

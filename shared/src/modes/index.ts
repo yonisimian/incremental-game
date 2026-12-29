@@ -468,6 +468,22 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     }
   }
 
+  // An upgrade's cost is a list of options, of which a buy pays one. The tree
+  // schema requires at least one; this covers a mode built in code. Every
+  // currency named must be a resource, or the price could never be paid.
+  const payable = new Set(def.resources)
+  for (const u of def.upgrades) {
+    if (u.cost.length === 0) throw new Error(`[${id}] upgrade '${u.id}' has no cost option`)
+    for (const option of u.cost) {
+      for (const currency of Object.keys(option)) {
+        if (!payable.has(currency))
+          throw new Error(
+            `[${id}] upgrade '${u.id}' cost references unknown resource '${currency}'`,
+          )
+      }
+    }
+  }
+
   // Generators are single-currency: their cost map must have exactly one entry.
   // (Upgrades may be multi-currency; generators are not, since their purchase,
   // affordability, and UI all assume one paying resource.)
@@ -2317,12 +2333,18 @@ export function highlightDebuffFactor(debuffs: readonly Modifier[]): number {
 
 /**
  * Apply an upgrade purchase to the player state.
- * Deducts the cost from the correct resource and grants the upgrade.
- * Mutates `state` in place.
+ * Deducts cost option `option` (an index into the upgrade's `cost`) and grants
+ * the upgrade. Mutates `state` in place.
  *
- * Callers are responsible for validating that the purchase is legal.
+ * Callers are responsible for validating that the purchase is legal, the option
+ * included.
  */
-export function applyPurchase(state: PlayerState, upgradeId: string, mode: ModeDefinition): void {
+export function applyPurchase(
+  state: PlayerState,
+  upgradeId: string,
+  mode: ModeDefinition,
+  option: number,
+): void {
   const def = mode.upgrades.find((u) => u.id === upgradeId)
   if (!def) return
 
@@ -2332,7 +2354,7 @@ export function applyPurchase(state: PlayerState, upgradeId: string, mode: ModeD
   // Deduct each currency in the cost map, at the price the player is actually
   // quoted (enemy cost inflation included — the same factors `purchaseBlockReason`
   // checked affordability against).
-  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, mode, upgradeId))
+  const cost = getUpgradeNextCost(def, owned, upgradeCostFactors(state, mode, upgradeId), option)
   for (const [currency, amount] of Object.entries(cost)) {
     state.resources[currency] = (state.resources[currency] ?? 0) - amount
   }

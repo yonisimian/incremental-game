@@ -35,7 +35,7 @@ const LEVELLED = base.upgrades.find(
 )!
 const RAISER: UpgradeDefinition = {
   id: 'test-raiser',
-  cost: {},
+  cost: [{}],
   purchaseLimit: 1,
   effects: [{ type: 'upgradeLimit', upgrade: LEVELLED.id, value: 2 }],
 }
@@ -140,7 +140,7 @@ describe('upgrade detail — attack slots', () => {
 describe('upgrade detail — choice group', () => {
   const pick = (id: string): UpgradeDefinition => ({
     id,
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     choiceGroup: 'fork',
   })
@@ -157,7 +157,7 @@ describe('upgrade detail — choice group', () => {
 })
 
 describe('upgrade detail — coming soon', () => {
-  const soon: UpgradeDefinition = { id: 'soon', cost: {}, purchaseLimit: 1, comingSoon: true }
+  const soon: UpgradeDefinition = { id: 'soon', cost: [{}], purchaseLimit: 1, comingSoon: true }
 
   it('says the upgrade is not available yet and disables Buy, even when free', () => {
     current = { ...makeState({}), upgrades: [...mode.upgrades, soon] }
@@ -174,7 +174,7 @@ describe('upgrade detail — time prerequisite', () => {
     prerequisites: UpgradeDefinition['prerequisites'],
   ): UpgradeDefinition => ({
     id,
-    cost: {},
+    cost: [{}],
     purchaseLimit: 1,
     prerequisites,
   })
@@ -295,5 +295,101 @@ describe('upgrade detail — raised level limit', () => {
     openUpgradeDetail(LEVELLED.id)
     expect(costText()).not.toBe('Maxed')
     expect(levelText()).toBe(`${max}/${max + 2}`)
+  })
+})
+
+describe('upgrade detail — cost options', () => {
+  // The test tree's `pay-any-way`: 400 r0, or 100 r0 + 100 r1, or 300 r1.
+  const ID = 'pay-any-way'
+
+  function holding(resources: Record<string, number>): GameState {
+    const state = makeState({})
+    state.player.resources = { ...state.player.resources, r0: 0, r1: 0, ...resources }
+    return state
+  }
+
+  function buyButtons(): HTMLButtonElement[] {
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('.upgrade-detail-buy'))
+  }
+
+  it('keeps a single plain Buy for an upgrade payable one way', () => {
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(LEVELLED.id)
+    expect(buyButtons().map((b) => b.textContent)).toEqual(['Buy'])
+  })
+
+  const optionCosts = () =>
+    Array.from(document.querySelectorAll('.upgrade-detail-option-cost')).map((el) => el.textContent)
+
+  it('keeps a single price on the top line for an upgrade payable one way', () => {
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(LEVELLED.id)
+    expect(optionCosts()).toEqual([])
+    expect(document.getElementById('upgrade-detail-cost')!.textContent).toMatch(/\d/u)
+  })
+
+  it('offers a Buy per cost option with its price above it, not on the top line', () => {
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(ID)
+    expect(buyButtons().map((b) => b.textContent)).toEqual(['Buy', 'Buy', 'Buy'])
+    const costs = optionCosts()
+    expect(costs).toHaveLength(3)
+    expect(costs[0]).toContain('400')
+    expect(costs[2]).toContain('300')
+    // Each price sits in the same column as its Buy and names it for a screen reader.
+    for (const [option, button] of buyButtons().entries()) {
+      const cost = button.parentElement!.querySelector('.upgrade-detail-option-cost')!
+      expect(cost.textContent).toBe(costs[option])
+      expect(button.getAttribute('aria-describedby')).toBe(cost.id)
+    }
+    expect(document.getElementById('upgrade-detail-cost')!.textContent).toBe('')
+    expect(document.getElementById('upgrade-detail-meta')!.hidden).toBe(true)
+  })
+
+  it('lists every price on the top line in the read-only reader, which has no Buy', () => {
+    current = holding({})
+    openUpgradeDetail(ID, { readOnly: true })
+    expect(buyButtons()).toEqual([])
+    expect(document.getElementById('upgrade-detail-cost')!.textContent.split(' or ')).toHaveLength(
+      3,
+    )
+  })
+
+  it('keeps one disabled Buy and reads Maxed once maxed', () => {
+    current = makeState({ [ID]: 5 })
+    openUpgradeDetail(ID)
+    expect(buyButtons().map((b) => [b.textContent, b.disabled])).toEqual([['Buy', true]])
+    expect(document.getElementById('upgrade-detail-cost')!.textContent).toBe('Maxed')
+  })
+
+  it('disables every Buy when maxed while open', () => {
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(ID)
+    current = makeState({ [ID]: 5 })
+    updateUpgradeDetail(current)
+    expect(buyButtons().map((b) => b.disabled)).toEqual([true, true, true])
+  })
+
+  it('enables each Buy by its own price', () => {
+    current = holding({ r0: 150, r1: 150 })
+    openUpgradeDetail(ID)
+    expect(buyButtons().map((b) => b.disabled)).toEqual([true, false, true])
+  })
+
+  it('pays the option whose Buy was clicked', async () => {
+    const { doBuy } = await import('../src/game.js')
+    vi.mocked(doBuy).mockClear()
+    current = holding({ r0: 1e6, r1: 1e6 })
+    openUpgradeDetail(ID)
+    buyButtons()[2].click()
+    expect(doBuy).toHaveBeenCalledWith(ID, 2)
+  })
+
+  it('tracks each price’s affordability while open', () => {
+    current = holding({ r0: 150, r1: 150 })
+    openUpgradeDetail(ID)
+    current = holding({ r1: 1000 })
+    updateUpgradeDetail(current)
+    expect(buyButtons().map((b) => b.disabled)).toEqual([true, true, false])
   })
 })

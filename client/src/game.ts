@@ -48,6 +48,7 @@ import {
   getUpgradeNextCost,
   upgradeCostFactors,
   applyPurchase,
+  pickUpgradeCost,
   purchaseBlockReason,
   upgradeLimit,
   grantUpgradeLevel,
@@ -244,7 +245,7 @@ export type StateChangeHandler = (state: Readonly<GameState>) => void
 
 type PredictedAction =
   | { kind: 'click'; resource: string }
-  | { kind: 'buy'; upgradeId: string }
+  | { kind: 'buy'; upgradeId: string; costOption: number }
   | { kind: 'buy_generator'; generatorId: string }
   | { kind: 'sell_generator'; generatorId: string }
   | { kind: 'set_highlight'; highlight: string | null }
@@ -768,12 +769,14 @@ const upgradeMaps = new WeakMap<
 
 /**
  * Why `player` can't buy `upgradeId` right now — the server's `purchaseBlockReason`
- * over this round's upgrades — or `null` if it can.
+ * over this round's upgrades — or `null` if it can. `option` names the cost
+ * option to pay; absent, any affordable option will do.
  */
 export function upgradeBlockReason(
   s: Readonly<GameState>,
   upgradeId: string,
   player: PlayerState = s.player,
+  option?: number,
 ): PurchaseBlockReason | null {
   if (!s.mode) return 'unknown'
   let map = upgradeMaps.get(s.upgrades)
@@ -781,7 +784,7 @@ export function upgradeBlockReason(
     map = new Map(s.upgrades.map((u) => [u.id, u]))
     upgradeMaps.set(s.upgrades, map)
   }
-  return purchaseBlockReason(player, upgradeId, map, getModeDefinition(s.mode))
+  return purchaseBlockReason(player, upgradeId, map, getModeDefinition(s.mode), option)
 }
 
 /**
@@ -793,21 +796,34 @@ export function upgradeLevelLimit(s: Readonly<GameState>, u: UpgradeDefinition):
   return s.mode ? upgradeLimit(s.player, getModeDefinition(s.mode), u) : u.purchaseLimit
 }
 
-/** Attempt to purchase an upgrade (optimistic). */
-export function doBuy(upgradeId: string): void {
+/**
+ * Attempt to purchase an upgrade (optimistic), paying cost option `option`. A
+ * quick buy (the buy-all hotkey) names none and pays the first affordable
+ * option; the detail popup names the one the player picked.
+ */
+export function doBuy(upgradeId: string, option?: number): void {
   if (!canAct()) return
   if (!state.mode) return
   // The server's own rule, so a predicted buy it would drop never happens here.
-  if (upgradeBlockReason(state, upgradeId) !== null) return
+  if (upgradeBlockReason(state, upgradeId, state.player, option) !== null) return
+  const mode = getModeDefinition(state.mode)
+  const def = state.upgrades.find((u) => u.id === upgradeId)!
+  // Unblocked with no option named means some option is affordable.
+  const costOption = option ?? pickUpgradeCost(state.player, mode, def)!
 
-  applyPurchase(state.player, upgradeId, getModeDefinition(state.mode))
+  applyPurchase(state.player, upgradeId, mode, costOption)
 
   // Visual effects
   flashPurchase(upgradeId)
 
-  // Queue for server
-  queueAction({ type: 'buy', timestamp: Date.now(), upgradeId })
-  trackPredicted({ kind: 'buy', upgradeId })
+  // Queue for server. The first option is the default, so only another is sent.
+  queueAction({
+    type: 'buy',
+    timestamp: Date.now(),
+    upgradeId,
+    ...(costOption > 0 && { costOption }),
+  })
+  trackPredicted({ kind: 'buy', upgradeId, costOption })
   notify()
 }
 
@@ -1300,13 +1316,15 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           // Replayed against the *server's* state, so a buy the server will
           // refuse is dropped here rather than flickering back until the next
           // snapshot.
-          if (upgradeBlockReason(state, action.upgradeId, reconciled) !== null) break
-          const def = state.upgrades.find((u) => u.id === action.upgradeId)!
-          const owned = reconciled.upgrades[action.upgradeId] ?? 0
+          const { upgradeId, costOption } = action
+          if (upgradeBlockReason(state, upgradeId, reconciled, costOption) !== null) break
+          const def = state.upgrades.find((u) => u.id === upgradeId)!
+          const owned = reconciled.upgrades[upgradeId] ?? 0
           const cost = getUpgradeNextCost(
             def,
             owned,
-            upgradeCostFactors(reconciled, modeDef, action.upgradeId),
+            upgradeCostFactors(reconciled, modeDef, upgradeId),
+            costOption,
           )
           for (const [currency, amount] of Object.entries(cost)) {
             reconciled.resources[currency] = (reconciled.resources[currency] ?? 0) - amount

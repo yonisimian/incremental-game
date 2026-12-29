@@ -21,7 +21,7 @@ import type { EffectRef, PlayerState, UpgradeDefinition } from '../src/types.js'
 // ─── Fixtures ────────────────────────────────────────────────────────
 
 function makeUpgrade(id: string, effects: EffectRef[]): UpgradeDefinition {
-  return { id, cost: { r0: { baseCost: 10 } }, purchaseLimit: 10, effects }
+  return { id, cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 10, effects }
 }
 
 function makeMode(overrides?: Partial<ModeDefinition>): ModeDefinition {

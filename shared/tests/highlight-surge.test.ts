@@ -26,15 +26,15 @@ function surgeMode(): ModeDefinition {
   const upgrades: UpgradeDefinition[] = [
     {
       id: 'hl',
-      cost: {},
+      cost: [{}],
       purchaseLimit: 1,
       effects: [
         { type: 'highlightMultiplier', multiplier: 2 },
         { type: 'systemUnlock', system: 'highlight' },
       ],
     },
-    { id: 'flare', cost: {}, purchaseLimit: 1, effects: [surge('flare')] },
-    { id: 'reflare', cost: {}, purchaseLimit: Infinity, effects: [surge('reflare')] },
+    { id: 'flare', cost: [{}], purchaseLimit: 1, effects: [surge('flare')] },
+    { id: 'reflare', cost: [{}], purchaseLimit: Infinity, effects: [surge('reflare')] },
   ]
   const { categories: _categories, ...test } = getModeDefinition('test')
   return {
@@ -53,7 +53,7 @@ function surgeMode(): ModeDefinition {
 /** Buy `id` at game second `sec`. */
 function buyAt(state: PlayerState, mode: ModeDefinition, id: string, sec: number): void {
   state.meta.gameSec = sec
-  applyPurchase(state, id, mode)
+  applyPurchase(state, id, mode, 0)
 }
 
 /** A state with the ×2 highlight held on `r0`. */

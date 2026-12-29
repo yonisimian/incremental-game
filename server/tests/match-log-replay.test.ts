@@ -60,6 +60,9 @@ describe('match log replay', () => {
           actions: [
             ...Array.from({ length: 4 }, () => ({ type: 'click', timestamp: now, resource: 'r0' })),
             ...wishlist.map((upgradeId) => ({ type: 'buy', timestamp: now, upgradeId })),
+            // Paid the second of its three ways (100 r0 + 100 r1), so the replay
+            // has to charge the option the log names.
+            { type: 'buy', timestamp: now, upgradeId: 'pay-any-way', costOption: 1 },
             ...mode.generators.map((g) => ({
               type: 'buy_generator',
               timestamp: now,
@@ -84,6 +87,9 @@ describe('match log replay', () => {
     expect(log.players[0].clicks.length).toBeGreaterThan(0)
     expect(log.players[1].strikes.length).toBeGreaterThan(0)
     expect(log.players[0].inbound.length).toBeGreaterThan(0)
+    expect(log.players[0].actions).toContainEqual(
+      expect.objectContaining({ kind: 'buy', upgradeId: 'pay-any-way', costOption: 1 }),
+    )
 
     for (const seat of [0, 1] as const) {
       const result = simulate(matchLogToStrategy(log, seat), {

@@ -37,7 +37,7 @@ const LOCK_BOTH: PurchaseLock[] = [...LOCK_UPGRADES, ...LOCK_GENERATORS]
 /** A free, prerequisite-less upgrade — buyable unless something *else* says no. */
 const FREE: UpgradeDefinition = {
   id: 'u-free',
-  cost: { r0: { baseCost: 0 } },
+  cost: [{ r0: { baseCost: 0 } }],
   purchaseLimit: 1,
   position: { x: 0, y: 0 },
 }

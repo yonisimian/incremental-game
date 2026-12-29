@@ -7,7 +7,7 @@ import type { PrerequisiteExpression } from '../types.js'
  * On-disk schema version. Bump when the file shape changes incompatibly; a file
  * at any other version is rejected (see `parseTreeFile` in `codec.ts`).
  */
-export const CURRENT_TREE_VERSION = 6
+export const CURRENT_TREE_VERSION = 7
 
 // ─── Leaf schemas ────────────────────────────────────────────────────
 
@@ -35,6 +35,12 @@ const CostEntrySchema = z
 
 /** Cost as a `currency → CostEntry` map (e.g. `{ r0: { baseCost: 15 } }`). */
 const CostSchema = z.record(z.string(), CostEntrySchema)
+
+/**
+ * An upgrade's cost options: one or more cost maps, of which a buy pays exactly
+ * one (see the runtime `UpgradeDefinition.cost`).
+ */
+const UpgradeCostSchema = z.array(CostSchema).min(1)
 
 /**
  * Recursive AND/OR prerequisite expression. Annotated with the existing runtime
@@ -204,7 +210,7 @@ const ModeFlavorSchema = z.strictObject({
 const UpgradeNodeSchema = z
   .strictObject({
     id: z.string(),
-    cost: CostSchema,
+    cost: UpgradeCostSchema,
     /** Max purchases; `null` means unlimited (maps to `Infinity` at runtime). */
     purchaseLimit: z.number().nullable(),
     choiceGroup: z.string().optional(),
@@ -226,16 +232,18 @@ const UpgradeNodeSchema = z
     // (which the editor greys out but must never silently ship).
     const node = ctx.value
     if (node.purchaseLimit !== 1) return
-    for (const [currency, entry] of Object.entries(node.cost)) {
-      if (entry.scaleType !== undefined || entry.scaleFactor !== undefined) {
-        ctx.issues.push({
-          code: 'custom',
-          input: entry,
-          path: ['cost', currency],
-          message: `one-shot upgrade '${node.id}' (purchaseLimit 1) must not scale cost; remove scaleType/scaleFactor from '${currency}'`,
-        })
+    node.cost.forEach((option, index) => {
+      for (const [currency, entry] of Object.entries(option)) {
+        if (entry.scaleType !== undefined || entry.scaleFactor !== undefined) {
+          ctx.issues.push({
+            code: 'custom',
+            input: entry,
+            path: ['cost', index, currency],
+            message: `one-shot upgrade '${node.id}' (purchaseLimit 1) must not scale cost; remove scaleType/scaleFactor from '${currency}'`,
+          })
+        }
       }
-    }
+    })
   })
 
 // ─── Category (a group of top-level upgrades) ────────────────────────

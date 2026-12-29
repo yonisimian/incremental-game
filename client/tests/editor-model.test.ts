@@ -91,7 +91,7 @@ function node(
   offset: { x: number; y: number },
   extra?: Partial<TreeUpgradeNode>,
 ): TreeUpgradeNode {
-  return { id, cost: {}, purchaseLimit: 1, offset, ...extra }
+  return { id, cost: [{}], purchaseLimit: 1, offset, ...extra }
 }
 
 /** Put `roots` in the first category and empty the rest. */
@@ -700,6 +700,19 @@ describe('resources', () => {
     expect(resourceReferences(tree, 'r1')).toContain('a relativeModifier source')
     expect(renameResource(tree, 'r1', 'ale')).toBe(true)
     expect(tree.startingEffects).toContainEqual({ ...ref, source: 'sales:refunded:ale' })
+    expect(() => toModeDefinition(tree)).not.toThrow()
+  })
+
+  it('renameResource rewrites every cost option, and any option blocks removal', () => {
+    const tree = testTree()
+    // pay-any-way: 400 r0 | 100 r0 + 100 r1 | 300 r1
+    expect(resourceReferences(tree, 'r1')).toContain("upgrade 'pay-any-way' cost")
+    expect(renameResource(tree, 'r1', 'ale')).toBe(true)
+    expect(findNode(tree, 'pay-any-way')!.cost.map((option) => Object.keys(option))).toEqual([
+      ['r0'],
+      ['r0', 'ale'],
+      ['ale'],
+    ])
     expect(() => toModeDefinition(tree)).not.toThrow()
   })
 

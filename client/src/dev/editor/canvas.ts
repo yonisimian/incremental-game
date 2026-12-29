@@ -42,8 +42,16 @@ function escapeHtml(s: string): string {
     .replace(/"/g, '&quot;')
 }
 
-/** Short, human-readable summary of a cost map (e.g. `r0:15 · r1:5`). */
-function costSummary(cost: Record<string, CostEntry>): string {
+/**
+ * Short, human-readable summary of an upgrade's cost options, each a cost map
+ * (e.g. `r0:400 or r0:100 · r1:100`).
+ */
+function costSummary(options: readonly Record<string, CostEntry>[]): string {
+  return options.map(optionSummary).join(' or ')
+}
+
+/** One cost map as `r0:15 · r1:5`, or `free` when it names nothing. */
+function optionSummary(cost: Record<string, CostEntry>): string {
   const entries = Object.entries(cost)
   if (entries.length === 0) return 'free'
   return entries

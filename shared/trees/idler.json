@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 7,
   "resources": [
     "r0",
     "r1"
@@ -1422,11 +1422,13 @@
       "upgrades": [
         {
           "id": "goal",
-          "cost": {
-            "r0": {
-              "baseCost": 30000000
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 30000000
+              }
             }
-          },
+          ],
           "purchaseLimit": 1,
           "goalType": "buy-upgrade",
           "offset": {
@@ -1441,13 +1443,15 @@
       "upgrades": [
         {
           "id": "be-af-mr",
-          "cost": {
-            "r0": {
-              "baseCost": 10,
-              "scaleType": "linear",
-              "scaleFactor": 5
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 10,
+                "scaleType": "linear",
+                "scaleFactor": 5
+              }
             }
-          },
+          ],
           "purchaseLimit": null,
           "effects": [
             {
@@ -1464,13 +1468,15 @@
           "children": [
             {
               "id": "be-mf-mr",
-              "cost": {
-                "r0": {
-                  "baseCost": 40,
-                  "scaleType": "exponential",
-                  "scaleFactor": 1.15
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 40,
+                    "scaleType": "exponential",
+                    "scaleFactor": 1.15
+                  }
                 }
-              },
+              ],
               "purchaseLimit": null,
               "prerequisites": {
                 "type": "upgrade",
@@ -1492,11 +1498,13 @@
               "children": [
                 {
                   "id": "be-mr-bank",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 1000
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 1000
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "prerequisites": {
                     "type": "upgrade",
@@ -1521,16 +1529,18 @@
             },
             {
               "id": "be-af-sr",
-              "cost": {
-                "r0": {
-                  "baseCost": 10,
-                  "scaleType": "linear",
-                  "scaleFactor": 5
-                },
-                "r1": {
-                  "baseCost": 10
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 10,
+                    "scaleType": "linear",
+                    "scaleFactor": 5
+                  },
+                  "r1": {
+                    "baseCost": 10
+                  }
                 }
-              },
+              ],
               "purchaseLimit": null,
               "prerequisites": {
                 "type": "upgrade",
@@ -1551,18 +1561,20 @@
               "children": [
                 {
                   "id": "be-mf-sr",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 40,
-                      "scaleType": "exponential",
-                      "scaleFactor": 1.15
-                    },
-                    "r1": {
-                      "baseCost": 20,
-                      "scaleType": "linear",
-                      "scaleFactor": 20
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 40,
+                        "scaleType": "exponential",
+                        "scaleFactor": 1.15
+                      },
+                      "r1": {
+                        "baseCost": 20,
+                        "scaleType": "linear",
+                        "scaleFactor": 20
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -1584,14 +1596,16 @@
                   "children": [
                     {
                       "id": "be-sr-bank",
-                      "cost": {
-                        "r0": {
-                          "baseCost": 400
-                        },
-                        "r1": {
-                          "baseCost": 1000
+                      "cost": [
+                        {
+                          "r0": {
+                            "baseCost": 400
+                          },
+                          "r1": {
+                            "baseCost": 1000
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": 1,
                       "prerequisites": {
                         "type": "upgrade",
@@ -1625,18 +1639,20 @@
       "upgrades": [
         {
           "id": "ae-mf-ar",
-          "cost": {
-            "r0": {
-              "baseCost": 50,
-              "scaleType": "exponential",
-              "scaleFactor": 1.15
-            },
-            "r1": {
-              "baseCost": 50,
-              "scaleType": "exponential",
-              "scaleFactor": 1.15
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 50,
+                "scaleType": "exponential",
+                "scaleFactor": 1.15
+              },
+              "r1": {
+                "baseCost": 50,
+                "scaleType": "exponential",
+                "scaleFactor": 1.15
+              }
             }
-          },
+          ],
           "purchaseLimit": null,
           "effects": [
             {
@@ -1653,14 +1669,16 @@
           "children": [
             {
               "id": "ae-mf-ar-time",
-              "cost": {
-                "r0": {
-                  "baseCost": 500
-                },
-                "r1": {
-                  "baseCost": 150
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 500
+                  },
+                  "r1": {
+                    "baseCost": 150
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "effects": [
                 {
@@ -1679,13 +1697,15 @@
               "children": [
                 {
                   "id": "ae-atf",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 100,
-                      "scaleType": "exponential",
-                      "scaleFactor": 2
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 100,
+                        "scaleType": "exponential",
+                        "scaleFactor": 2
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -1705,11 +1725,13 @@
                   "children": [
                     {
                       "id": "ae-tf-retro",
-                      "cost": {
-                        "r1": {
-                          "baseCost": 10000
+                      "cost": [
+                        {
+                          "r1": {
+                            "baseCost": 10000
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": 1,
                       "prerequisites": {
                         "type": "upgrade",
@@ -1740,11 +1762,13 @@
       "upgrades": [
         {
           "id": "g1-g2",
-          "cost": {
-            "r0": {
-              "baseCost": 50
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 50
+              }
             }
-          },
+          ],
           "purchaseLimit": 1,
           "effects": [
             {
@@ -1767,13 +1791,15 @@
           "children": [
             {
               "id": "g1-af",
-              "cost": {
-                "r0": {
-                  "baseCost": 15,
-                  "scaleType": "linear",
-                  "scaleFactor": 7
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 15,
+                    "scaleType": "linear",
+                    "scaleFactor": 7
+                  }
                 }
-              },
+              ],
               "purchaseLimit": null,
               "prerequisites": {
                 "type": "upgrade",
@@ -1794,13 +1820,15 @@
               "children": [
                 {
                   "id": "g1-dp",
-                  "cost": {
-                    "r1": {
-                      "baseCost": 10,
-                      "scaleType": "linear",
-                      "scaleFactor": 5
+                  "cost": [
+                    {
+                      "r1": {
+                        "baseCost": 10,
+                        "scaleType": "linear",
+                        "scaleFactor": 5
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -1820,18 +1848,20 @@
                   "children": [
                     {
                       "id": "g1-dpf",
-                      "cost": {
-                        "r0": {
-                          "baseCost": 50,
-                          "scaleType": "exponential",
-                          "scaleFactor": 2
-                        },
-                        "r1": {
-                          "baseCost": 50,
-                          "scaleType": "linear",
-                          "scaleFactor": 50
+                      "cost": [
+                        {
+                          "r0": {
+                            "baseCost": 50,
+                            "scaleType": "exponential",
+                            "scaleFactor": 2
+                          },
+                          "r1": {
+                            "baseCost": 50,
+                            "scaleType": "linear",
+                            "scaleFactor": 50
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": null,
                       "prerequisites": {
                         "type": "upgrade",
@@ -1853,13 +1883,15 @@
                 },
                 {
                   "id": "g1-mf",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 40,
-                      "scaleType": "exponential",
-                      "scaleFactor": 1.15
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 40,
+                        "scaleType": "exponential",
+                        "scaleFactor": 1.15
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -1882,13 +1914,15 @@
             },
             {
               "id": "g2-af",
-              "cost": {
-                "r0": {
-                  "baseCost": 10,
-                  "scaleType": "linear",
-                  "scaleFactor": 8
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 10,
+                    "scaleType": "linear",
+                    "scaleFactor": 8
+                  }
                 }
-              },
+              ],
               "purchaseLimit": null,
               "prerequisites": {
                 "type": "upgrade",
@@ -1909,13 +1943,15 @@
               "children": [
                 {
                   "id": "g2-mf",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 50,
-                      "scaleType": "exponential",
-                      "scaleFactor": 1.15
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 50,
+                        "scaleType": "exponential",
+                        "scaleFactor": 1.15
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -1936,13 +1972,15 @@
                 },
                 {
                   "id": "g2-dp",
-                  "cost": {
-                    "r1": {
-                      "baseCost": 20,
-                      "scaleType": "linear",
-                      "scaleFactor": 10
+                  "cost": [
+                    {
+                      "r1": {
+                        "baseCost": 20,
+                        "scaleType": "linear",
+                        "scaleFactor": 10
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -1962,18 +2000,20 @@
                   "children": [
                     {
                       "id": "g2-dpf",
-                      "cost": {
-                        "r0": {
-                          "baseCost": 100,
-                          "scaleType": "linear",
-                          "scaleFactor": 200
-                        },
-                        "r1": {
-                          "baseCost": 130,
-                          "scaleType": "exponential",
-                          "scaleFactor": 1.15
+                      "cost": [
+                        {
+                          "r0": {
+                            "baseCost": 100,
+                            "scaleType": "linear",
+                            "scaleFactor": 200
+                          },
+                          "r1": {
+                            "baseCost": 130,
+                            "scaleType": "exponential",
+                            "scaleFactor": 1.15
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": null,
                       "prerequisites": {
                         "type": "upgrade",
@@ -1997,14 +2037,21 @@
             },
             {
               "id": "g3-g4",
-              "cost": {
-                "r0": {
-                  "baseCost": 400
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 400
+                  },
+                  "r1": {
+                    "baseCost": 80
+                  }
                 },
-                "r1": {
-                  "baseCost": 80
+                {
+                  "r0": {
+                    "baseCost": 700
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -2027,13 +2074,15 @@
               "children": [
                 {
                   "id": "g3-af",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 70,
-                      "scaleType": "linear",
-                      "scaleFactor": 80
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 70,
+                        "scaleType": "linear",
+                        "scaleFactor": 80
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -2054,13 +2103,15 @@
                   "children": [
                     {
                       "id": "g3-mf",
-                      "cost": {
-                        "r1": {
-                          "baseCost": 50,
-                          "scaleType": "exponential",
-                          "scaleFactor": 1.15
+                      "cost": [
+                        {
+                          "r1": {
+                            "baseCost": 50,
+                            "scaleType": "exponential",
+                            "scaleFactor": 1.15
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": null,
                       "prerequisites": {
                         "type": "upgrade",
@@ -2081,13 +2132,15 @@
                     },
                     {
                       "id": "g3-dp",
-                      "cost": {
-                        "r1": {
-                          "baseCost": 50,
-                          "scaleType": "exponential",
-                          "scaleFactor": 1.15
+                      "cost": [
+                        {
+                          "r1": {
+                            "baseCost": 50,
+                            "scaleType": "exponential",
+                            "scaleFactor": 1.15
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": null,
                       "prerequisites": {
                         "type": "upgrade",
@@ -2107,13 +2160,15 @@
                       "children": [
                         {
                           "id": "g3-dpf",
-                          "cost": {
-                            "r1": {
-                              "baseCost": 80,
-                              "scaleType": "exponential",
-                              "scaleFactor": 1.15
+                          "cost": [
+                            {
+                              "r1": {
+                                "baseCost": 80,
+                                "scaleType": "exponential",
+                                "scaleFactor": 1.15
+                              }
                             }
-                          },
+                          ],
                           "purchaseLimit": null,
                           "prerequisites": {
                             "type": "upgrade",
@@ -2137,13 +2192,15 @@
                 },
                 {
                   "id": "g4-af",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 60,
-                      "scaleType": "exponential",
-                      "scaleFactor": 1.15
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 60,
+                        "scaleType": "exponential",
+                        "scaleFactor": 1.15
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -2164,13 +2221,15 @@
                   "children": [
                     {
                       "id": "g4-mf",
-                      "cost": {
-                        "r0": {
-                          "baseCost": 80,
-                          "scaleType": "exponential",
-                          "scaleFactor": 1.15
+                      "cost": [
+                        {
+                          "r0": {
+                            "baseCost": 80,
+                            "scaleType": "exponential",
+                            "scaleFactor": 1.15
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": null,
                       "prerequisites": {
                         "type": "upgrade",
@@ -2191,13 +2250,15 @@
                     },
                     {
                       "id": "g4-dp",
-                      "cost": {
-                        "r1": {
-                          "baseCost": 100,
-                          "scaleType": "exponential",
-                          "scaleFactor": 1.15
+                      "cost": [
+                        {
+                          "r1": {
+                            "baseCost": 100,
+                            "scaleType": "exponential",
+                            "scaleFactor": 1.15
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": null,
                       "prerequisites": {
                         "type": "upgrade",
@@ -2217,13 +2278,15 @@
                       "children": [
                         {
                           "id": "g4-dpf",
-                          "cost": {
-                            "r1": {
-                              "baseCost": 150,
-                              "scaleType": "exponential",
-                              "scaleFactor": 1.15
+                          "cost": [
+                            {
+                              "r1": {
+                                "baseCost": 150,
+                                "scaleType": "exponential",
+                                "scaleFactor": 1.15
+                              }
                             }
-                          },
+                          ],
                           "purchaseLimit": null,
                           "prerequisites": {
                             "type": "upgrade",
@@ -2247,11 +2310,13 @@
                 },
                 {
                   "id": "higher-g",
-                  "cost": {
-                    "r1": {
-                      "baseCost": 700
+                  "cost": [
+                    {
+                      "r1": {
+                        "baseCost": 700
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "choiceGroup": "g-choice",
                   "prerequisites": {
@@ -2271,14 +2336,16 @@
                 },
                 {
                   "id": "balance-g",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 500
-                    },
-                    "r1": {
-                      "baseCost": 500
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 500
+                      },
+                      "r1": {
+                        "baseCost": 500
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "choiceGroup": "g-choice",
                   "prerequisites": {
@@ -2298,11 +2365,13 @@
                 },
                 {
                   "id": "lower-g",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 1000
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 1000
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "choiceGroup": "g-choice",
                   "prerequisites": {
@@ -2322,13 +2391,15 @@
                 },
                 {
                   "id": "gs-refund",
-                  "cost": {
-                    "r1": {
-                      "baseCost": 150,
-                      "scaleType": "exponential",
-                      "scaleFactor": 3
+                  "cost": [
+                    {
+                      "r1": {
+                        "baseCost": 150,
+                        "scaleType": "exponential",
+                        "scaleFactor": 3
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 3,
                   "prerequisites": {
                     "type": "upgrade",
@@ -2348,11 +2419,13 @@
                   "children": [
                     {
                       "id": "gs-surge",
-                      "cost": {
-                        "r0": {
-                          "baseCost": 400
+                      "cost": [
+                        {
+                          "r0": {
+                            "baseCost": 400
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": 1,
                       "prerequisites": {
                         "type": "upgrade",
@@ -2376,11 +2449,13 @@
                     },
                     {
                       "id": "gs-reinvest",
-                      "cost": {
-                        "r1": {
-                          "baseCost": 600
+                      "cost": [
+                        {
+                          "r1": {
+                            "baseCost": 600
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": 1,
                       "prerequisites": {
                         "type": "upgrade",
@@ -2402,14 +2477,16 @@
                     },
                     {
                       "id": "gs-flip",
-                      "cost": {
-                        "r0": {
-                          "baseCost": 1500
-                        },
-                        "r1": {
-                          "baseCost": 300
+                      "cost": [
+                        {
+                          "r0": {
+                            "baseCost": 1500
+                          },
+                          "r1": {
+                            "baseCost": 300
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": 1,
                       "prerequisites": {
                         "type": "all",
@@ -2451,11 +2528,13 @@
       "upgrades": [
         {
           "id": "sc-unlock",
-          "cost": {
-            "r0": {
-              "baseCost": 50
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 50
+              }
             }
-          },
+          ],
           "purchaseLimit": 1,
           "startOwned": true,
           "effects": [
@@ -2477,13 +2556,15 @@
           "children": [
             {
               "id": "sc-af-cp",
-              "cost": {
-                "r0": {
-                  "baseCost": 25,
-                  "scaleType": "exponential",
-                  "scaleFactor": 1.15
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 25,
+                    "scaleType": "exponential",
+                    "scaleFactor": 1.15
+                  }
                 }
-              },
+              ],
               "purchaseLimit": null,
               "prerequisites": {
                 "type": "upgrade",
@@ -2504,13 +2585,15 @@
               "children": [
                 {
                   "id": "sc-mf-cp",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 200,
-                      "scaleType": "exponential",
-                      "scaleFactor": 1.5
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 200,
+                        "scaleType": "exponential",
+                        "scaleFactor": 1.5
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -2533,11 +2616,13 @@
             },
             {
               "id": "sc-clicking",
-              "cost": {
-                "r0": {
-                  "baseCost": 30
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 30
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "choiceGroup": "clicking-choice",
               "comingSoon": true,
@@ -2552,11 +2637,13 @@
             },
             {
               "id": "sc-production",
-              "cost": {
-                "r0": {
-                  "baseCost": 30
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 30
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "choiceGroup": "clicking-choice",
               "comingSoon": true,
@@ -2571,11 +2658,13 @@
             },
             {
               "id": "sb-unlock",
-              "cost": {
-                "r0": {
-                  "baseCost": 50
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 50
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "comingSoon": true,
               "offset": {
@@ -2585,11 +2674,13 @@
             },
             {
               "id": "sc-pcps",
-              "cost": {
-                "r0": {
-                  "baseCost": 800
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 800
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -2618,11 +2709,13 @@
       "upgrades": [
         {
           "id": "sh-unlock",
-          "cost": {
-            "r0": {
-              "baseCost": 50
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 50
+              }
             }
-          },
+          ],
           "purchaseLimit": 1,
           "effects": [
             {
@@ -2641,13 +2734,15 @@
           "children": [
             {
               "id": "sh-mf-hp",
-              "cost": {
-                "r0": {
-                  "baseCost": 50,
-                  "scaleType": "exponential",
-                  "scaleFactor": 1.15
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 50,
+                    "scaleType": "exponential",
+                    "scaleFactor": 1.15
+                  }
                 }
-              },
+              ],
               "purchaseLimit": null,
               "prerequisites": {
                 "type": "upgrade",
@@ -2666,11 +2761,13 @@
             },
             {
               "id": "sh-flare",
-              "cost": {
-                "r0": {
-                  "baseCost": 2500
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 2500
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -2691,11 +2788,13 @@
             },
             {
               "id": "shb-unlock",
-              "cost": {
-                "r0": {
-                  "baseCost": 100
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 100
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "choiceGroup": "highlight-choice",
               "prerequisites": {
@@ -2715,13 +2814,15 @@
               "children": [
                 {
                   "id": "shb-bp",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 100,
-                      "scaleType": "exponential",
-                      "scaleFactor": 1.2
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 100,
+                        "scaleType": "exponential",
+                        "scaleFactor": 1.2
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -2742,13 +2843,15 @@
                 },
                 {
                   "id": "shb-mc",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 75,
-                      "scaleType": "exponential",
-                      "scaleFactor": 1.15
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 75,
+                        "scaleType": "exponential",
+                        "scaleFactor": 1.15
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": null,
                   "prerequisites": {
                     "type": "upgrade",
@@ -2769,13 +2872,15 @@
                   "children": [
                     {
                       "id": "shb-mf-cs",
-                      "cost": {
-                        "r0": {
-                          "baseCost": 75,
-                          "scaleType": "exponential",
-                          "scaleFactor": 1.15
+                      "cost": [
+                        {
+                          "r0": {
+                            "baseCost": 75,
+                            "scaleType": "exponential",
+                            "scaleFactor": 1.15
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": null,
                       "prerequisites": {
                         "type": "upgrade",
@@ -2796,11 +2901,13 @@
                       "children": [
                         {
                           "id": "shb-lcp",
-                          "cost": {
-                            "r0": {
-                              "baseCost": 250
+                          "cost": [
+                            {
+                              "r0": {
+                                "baseCost": 250
+                              }
                             }
-                          },
+                          ],
                           "purchaseLimit": 1,
                           "choiceGroup": "battery-choice",
                           "prerequisites": {
@@ -2824,13 +2931,15 @@
                     },
                     {
                       "id": "shb-mf-ds",
-                      "cost": {
-                        "r0": {
-                          "baseCost": 75,
-                          "scaleType": "exponential",
-                          "scaleFactor": 1.15
+                      "cost": [
+                        {
+                          "r0": {
+                            "baseCost": 75,
+                            "scaleType": "exponential",
+                            "scaleFactor": 1.15
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": null,
                       "prerequisites": {
                         "type": "upgrade",
@@ -2851,11 +2960,13 @@
                       "children": [
                         {
                           "id": "shb-hcp",
-                          "cost": {
-                            "r0": {
-                              "baseCost": 250
+                          "cost": [
+                            {
+                              "r0": {
+                                "baseCost": 250
+                              }
                             }
-                          },
+                          ],
                           "purchaseLimit": 1,
                           "choiceGroup": "battery-choice",
                           "prerequisites": {
@@ -2883,11 +2994,13 @@
             },
             {
               "id": "sh-clicks",
-              "cost": {
-                "r0": {
-                  "baseCost": 100
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 100
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "choiceGroup": "highlight-choice",
               "prerequisites": {
@@ -2914,11 +3027,13 @@
       "upgrades": [
         {
           "id": "a-unlock",
-          "cost": {
-            "r0": {
-              "baseCost": 50
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 50
+              }
             }
-          },
+          ],
           "purchaseLimit": 1,
           "effects": [
             {
@@ -2933,11 +3048,13 @@
           "children": [
             {
               "id": "node",
-              "cost": {
-                "r0": {
-                  "baseCost": 150
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 150
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "all",
@@ -2966,14 +3083,16 @@
               "children": [
                 {
                   "id": "node-2",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 40
-                    },
-                    "r1": {
-                      "baseCost": 20
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 40
+                      },
+                      "r1": {
+                        "baseCost": 20
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "prerequisites": {
                     "type": "all",
@@ -3004,11 +3123,13 @@
             },
             {
               "id": "node-3",
-              "cost": {
-                "r0": {
-                  "baseCost": 80
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 80
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "all",
@@ -3037,11 +3158,13 @@
             },
             {
               "id": "node-5",
-              "cost": {
-                "r1": {
-                  "baseCost": 30
+              "cost": [
+                {
+                  "r1": {
+                    "baseCost": 30
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "all",
@@ -3074,11 +3197,13 @@
             },
             {
               "id": "node-6",
-              "cost": {
-                "r1": {
-                  "baseCost": 50
+              "cost": [
+                {
+                  "r1": {
+                    "baseCost": 50
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "all",
@@ -3111,11 +3236,13 @@
             },
             {
               "id": "node-7",
-              "cost": {
-                "r0": {
-                  "baseCost": 120
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 120
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3138,11 +3265,13 @@
             },
             {
               "id": "node-8",
-              "cost": {
-                "r0": {
-                  "baseCost": 120
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 120
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3165,11 +3294,13 @@
             },
             {
               "id": "unlock-numb-hands",
-              "cost": {
-                "r0": {
-                  "baseCost": 100
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 100
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3188,11 +3319,13 @@
             },
             {
               "id": "unlock-fog-of-war",
-              "cost": {
-                "r0": {
-                  "baseCost": 80
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 80
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3211,11 +3344,13 @@
             },
             {
               "id": "unlock-termite-swarm",
-              "cost": {
-                "r1": {
-                  "baseCost": 60
+              "cost": [
+                {
+                  "r1": {
+                    "baseCost": 60
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "all",
@@ -3244,11 +3379,13 @@
             },
             {
               "id": "slot-active-1",
-              "cost": {
-                "r0": {
-                  "baseCost": 150
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 150
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3268,14 +3405,16 @@
             },
             {
               "id": "slot-passive",
-              "cost": {
-                "r0": {
-                  "baseCost": 150
-                },
-                "r1": {
-                  "baseCost": 50
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 150
+                  },
+                  "r1": {
+                    "baseCost": 50
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3295,11 +3434,13 @@
             },
             {
               "id": "slot-active-2",
-              "cost": {
-                "r0": {
-                  "baseCost": 400
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 400
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3319,14 +3460,26 @@
             },
             {
               "id": "unlock-embargo",
-              "cost": {
-                "r0": {
-                  "baseCost": 150
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 150
+                  },
+                  "r1": {
+                    "baseCost": 50
+                  }
                 },
-                "r1": {
-                  "baseCost": 50
+                {
+                  "r0": {
+                    "baseCost": 300
+                  }
+                },
+                {
+                  "r1": {
+                    "baseCost": 120
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "all",
@@ -3355,11 +3508,13 @@
             },
             {
               "id": "unlock-crooked-pawnbroker",
-              "cost": {
-                "r0": {
-                  "baseCost": 100
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 100
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3378,11 +3533,13 @@
             },
             {
               "id": "unlock-misdirection",
-              "cost": {
-                "r0": {
-                  "baseCost": 60
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 60
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3401,14 +3558,16 @@
             },
             {
               "id": "unlock-rewind",
-              "cost": {
-                "r0": {
-                  "baseCost": 150
-                },
-                "r1": {
-                  "baseCost": 50
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 150
+                  },
+                  "r1": {
+                    "baseCost": 50
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3434,11 +3593,13 @@
       "upgrades": [
         {
           "id": "ir-unlock",
-          "cost": {
-            "r0": {
-              "baseCost": 50
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 50
+              }
             }
-          },
+          ],
           "purchaseLimit": 1,
           "effects": [
             {
@@ -3453,11 +3614,13 @@
           "children": [
             {
               "id": "pact-node",
-              "cost": {
-                "r0": {
-                  "baseCost": 60
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 60
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3476,11 +3639,13 @@
               "children": [
                 {
                   "id": "pact-node-2",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 80
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 80
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "prerequisites": {
                     "type": "upgrade",
@@ -3501,14 +3666,16 @@
             },
             {
               "id": "pact-node-3",
-              "cost": {
-                "r0": {
-                  "baseCost": 150
-                },
-                "r1": {
-                  "baseCost": 50
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 150
+                  },
+                  "r1": {
+                    "baseCost": 50
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3527,11 +3694,13 @@
             },
             {
               "id": "pact-node-4",
-              "cost": {
-                "r0": {
-                  "baseCost": 100
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 100
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3550,11 +3719,13 @@
             },
             {
               "id": "pact-drum-accord",
-              "cost": {
-                "r0": {
-                  "baseCost": 1200
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 1200
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3573,14 +3744,16 @@
             },
             {
               "id": "pact-harvest-festival",
-              "cost": {
-                "r0": {
-                  "baseCost": 4000
-                },
-                "r1": {
-                  "baseCost": 500
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 4000
+                  },
+                  "r1": {
+                    "baseCost": 500
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3606,11 +3779,13 @@
       "upgrades": [
         {
           "id": "e-se-mr",
-          "cost": {
-            "r0": {
-              "baseCost": 20
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 20
+              }
             }
-          },
+          ],
           "purchaseLimit": 1,
           "effects": [
             {
@@ -3629,11 +3804,13 @@
           "children": [
             {
               "id": "e-se-pk",
-              "cost": {
-                "r0": {
-                  "baseCost": 25
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 25
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3652,11 +3829,13 @@
             },
             {
               "id": "e-se-sr",
-              "cost": {
-                "r0": {
-                  "baseCost": 15
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 15
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3675,11 +3854,13 @@
             },
             {
               "id": "e-se-mr-ps",
-              "cost": {
-                "r0": {
-                  "baseCost": 30
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 30
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "upgrade",
@@ -3698,14 +3879,16 @@
               "children": [
                 {
                   "id": "e-se-sr-ps",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 30
-                    },
-                    "r1": {
-                      "baseCost": 10
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 30
+                      },
+                      "r1": {
+                        "baseCost": 10
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "prerequisites": {
                     "type": "all",
@@ -3733,11 +3916,13 @@
                 },
                 {
                   "id": "e-se-cps",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 40
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 40
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "prerequisites": {
                     "type": "upgrade",
@@ -3756,11 +3941,13 @@
                 },
                 {
                   "id": "e-se-p",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 50
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 50
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "prerequisites": {
                     "type": "upgrade",
@@ -3779,11 +3966,13 @@
                   "children": [
                     {
                       "id": "e-p-ug",
-                      "cost": {
-                        "r0": {
-                          "baseCost": 40
+                      "cost": [
+                        {
+                          "r0": {
+                            "baseCost": 40
+                          }
                         }
-                      },
+                      ],
                       "purchaseLimit": 1,
                       "prerequisites": {
                         "type": "upgrade",
@@ -3802,11 +3991,13 @@
                       "children": [
                         {
                           "id": "e-p-u",
-                          "cost": {
-                            "r0": {
-                              "baseCost": 60
+                          "cost": [
+                            {
+                              "r0": {
+                                "baseCost": 60
+                              }
                             }
-                          },
+                          ],
                           "purchaseLimit": 1,
                           "prerequisites": {
                             "type": "upgrade",
@@ -3825,11 +4016,13 @@
                         },
                         {
                           "id": "e-p-g",
-                          "cost": {
-                            "r0": {
-                              "baseCost": 60
+                          "cost": [
+                            {
+                              "r0": {
+                                "baseCost": 60
+                              }
                             }
-                          },
+                          ],
                           "purchaseLimit": 1,
                           "prerequisites": {
                             "type": "upgrade",
@@ -3854,11 +4047,13 @@
             },
             {
               "id": "d-alert",
-              "cost": {
-                "r0": {
-                  "baseCost": 30
+              "cost": [
+                {
+                  "r0": {
+                    "baseCost": 30
+                  }
                 }
-              },
+              ],
               "purchaseLimit": 1,
               "prerequisites": {
                 "type": "meta",
@@ -3878,13 +4073,15 @@
               "children": [
                 {
                   "id": "d-as",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 20,
-                      "scaleType": "exponential",
-                      "scaleFactor": 1.5
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 20,
+                        "scaleType": "exponential",
+                        "scaleFactor": 1.5
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 5,
                   "prerequisites": {
                     "type": "upgrade",
@@ -3903,11 +4100,13 @@
                 },
                 {
                   "id": "d-aa",
-                  "cost": {
-                    "r0": {
-                      "baseCost": 80
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 80
+                      }
                     }
-                  },
+                  ],
                   "purchaseLimit": 1,
                   "prerequisites": {
                     "type": "upgrade",

@@ -26,7 +26,7 @@ function makeGen(id: string, resource: string, rate: number): GeneratorDefinitio
 function makeUpgrade(id: string, effects: EffectRef[], purchaseLimit = 1): UpgradeDefinition {
   return {
     id,
-    cost: { r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } },
+    cost: [{ r0: { baseCost: 10, scaleType: 'exponential', scaleFactor: 1 } }],
     purchaseLimit,
     effects,
   }

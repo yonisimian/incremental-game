@@ -60,11 +60,11 @@ function wireHazards(node: unknown, path = '$', out: string[] = []): string[] {
 /** Enough of both currencies to walk the test tree's unlock chains (attack, pact, espionage). */
 const UNLOCK_FUNDS = { r0: 20_000, r1: 5_000 }
 
-/** Exactly the authored level-0 price of `upgrades`, summed per currency. */
+/** Exactly the authored level-0 price of `upgrades` (their first cost option), summed per currency. */
 function priceOf(...upgrades: UpgradeDefinition[]): Record<string, number> {
   const total: Record<string, number> = {}
   for (const u of upgrades)
-    for (const [r, e] of Object.entries(u.cost)) total[r] = (total[r] ?? 0) + e.baseCost
+    for (const [r, e] of Object.entries(u.cost[0])) total[r] = (total[r] ?? 0) + e.baseCost
   return total
 }
 
@@ -87,7 +87,7 @@ function withFixtureAttack(attack: Omit<AttackDefinition, 'id'>): ModeDefinition
         id: FIXTURE_UNLOCK,
         // Its parent's category: prerequisites can't cross categories.
         category: base.upgrades.find((u) => u.id === 'a-unlock')!.category,
-        cost: {},
+        cost: [{}],
         purchaseLimit: 1,
         prerequisites: { type: 'upgrade', id: 'a-unlock' },
         effects: [{ type: 'unlockAttack', attack: FIXTURE_ATTACK }],
@@ -595,7 +595,7 @@ describe('Match', () => {
         expect(latestUpdate(ws1).player.incomingCostFactors).toBeUndefined()
 
         const def = patched.upgrades.find((u) => u.id === 'sh-unlock')!
-        const price = getUpgradeNextCost(def, 0, NEUTRAL_COST_FACTORS).r0
+        const price = getUpgradeNextCost(def, 0, NEUTRAL_COST_FACTORS, 0).r0
         // p2 holds more than the authored price and still can't buy: validation
         // charges the inflated one.
         m.handleMessage('p2', buyMsg('sh-unlock', 1))
@@ -2218,7 +2218,7 @@ describe('Match', () => {
           {
             id: FIXTURE_REST,
             category: def.upgrades.find((u) => u.id === 'a-unlock')!.category,
-            cost: {},
+            cost: [{}],
             purchaseLimit: 1,
             prerequisites: { type: 'upgrade', id: 'a-unlock' },
             effects: [
@@ -2465,7 +2465,7 @@ describe('Match', () => {
         const node = (id: string, effects: ModeDefinition['upgrades'][number]['effects']) => ({
           id,
           category: base.upgrades[0].category,
-          cost: {},
+          cost: [{}],
           purchaseLimit: 1,
           effects,
         })
@@ -3528,6 +3528,63 @@ describe('Match', () => {
       // Sampled from the first instant to the last, ending on the decided score.
       expect(p1.samples[0].t).toBe(0)
       expect(p1.samples.at(-1)).toMatchObject({ t: 1, score: log.result.scores[0] })
+    })
+
+    // ── Cost options ──────────────────────────────────────────────
+    // The test tree's `pay-any-way`: 400 r0, or 100 r0 + 100 r1, or 300 r1.
+
+    function buyOptionMsg(costOption: unknown, seq: number) {
+      return JSON.stringify({
+        type: 'ACTION_BATCH',
+        seq,
+        actions: [{ type: 'buy', timestamp: Date.now(), upgradeId: 'pay-any-way', costOption }],
+      })
+    }
+
+    it('charges the cost option a buy names, and logs it', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', { r1: 10_000 })
+      m.handleMessage('p1', buyOptionMsg(2, 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+
+      // Both players earn the same income, so p2 is p1 without the grant and the buy.
+      const mine = latestUpdate(ws1).player
+      const theirs = latestUpdate(ws2).player
+      expect(mine.upgrades['pay-any-way']).toBe(1)
+      expect(mine.resources.r0).toBeCloseTo(theirs.resources.r0, 5)
+      expect(mine.resources.r1).toBeCloseTo(theirs.resources.r1 + 10_000 - 300, 5)
+
+      m.handleMessage('p1', quitMsg())
+      expect(logOf(ws1).players[0].actions).toEqual([
+        { t: 0, kind: 'buy', upgradeId: 'pay-any-way', costOption: 2 },
+      ])
+    })
+
+    it('refuses a named cost option the player cannot afford, though another is affordable', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', { r1: 10_000 }) // option 2 affordable, option 0 (400 r0) not
+      m.handleMessage('p1', buyOptionMsg(0, 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      expect(latestUpdate(ws1).player.upgrades['pay-any-way']).toBe(0)
+    })
+
+    it('refuses a cost option the upgrade does not have', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', { r0: 10_000, r1: 10_000 })
+      for (const [seq, costOption] of [3, -1, 0.5, 'x'].entries())
+        m.handleMessage('p1', buyOptionMsg(costOption, seq + 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      expect(latestUpdate(ws1).player.upgrades['pay-any-way']).toBe(0)
+    })
+
+    it('pays the first option when a buy names none, logging no option', () => {
+      const m = enterPlaying()
+      m.grantResourcesForTest('p1', { r0: 10_000 })
+      m.handleMessage('p1', buyMsg('pay-any-way', 1))
+      m.handleMessage('p1', quitMsg())
+      expect(logOf(ws1).players[0].actions).toEqual([
+        { t: 0, kind: 'buy', upgradeId: 'pay-any-way' },
+      ])
     })
 
     it('logs a strike with the power and holdings a replay needs to re-size it', () => {

@@ -2116,8 +2116,42 @@ kbd {
 
 .upgrade-detail-actions {
   display: flex;
+  flex-wrap: wrap; /* the Buy per cost option fill a row of their own, Cancel goes below */
   gap: 0.6rem;
   margin-top: 0.25rem;
+}
+
+/* An upgrade payable several ways: a column per way, its price above its Buy. */
+.upgrade-detail-options {
+  flex: 1 1 100%;
+  display: flex;
+  gap: 0.6rem;
+}
+
+.upgrade-detail-option {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.3rem;
+}
+
+.upgrade-detail-option-cost {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--gold);
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.upgrade-detail-option:has(.upgrade-detail-buy:disabled) .upgrade-detail-option-cost {
+  opacity: 0.6;
+}
+
+.upgrade-detail-option .upgrade-detail-buy {
+  flex: none; /* in a column, the shared flex: 1 would stretch it tall */
+  padding-inline: 0.5rem;
 }
 
 .upgrade-detail-buy,

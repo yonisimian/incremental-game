@@ -30,6 +30,7 @@ import {
 import { applyPactActivation, pactBlockReason } from '../pacts.js'
 import { prerequisiteUnlockSec } from '../prerequisites.js'
 import type { PlayerState, UpgradeDefinition } from '../types.js'
+import { pickUpgradeCost } from '../upgrade-costs.js'
 import type {
   ActivateAttackAction,
   ActivatePactAction,
@@ -104,9 +105,19 @@ export function applySimAction(
       return { status: 'applied' }
     }
     case 'buy': {
-      const reason = purchaseBlockReason(state, action.upgradeId, upgradeMap, mode)
+      const reason = purchaseBlockReason(
+        state,
+        action.upgradeId,
+        upgradeMap,
+        mode,
+        action.costOption,
+      )
       if (reason === null) {
-        applyPurchase(state, action.upgradeId, mode)
+        // Unblocked with no option named means some option is affordable, so the
+        // pick is never null here.
+        const option =
+          action.costOption ?? pickUpgradeCost(state, mode, upgradeMap.get(action.upgradeId)!)!
+        applyPurchase(state, action.upgradeId, mode, option)
         return { status: 'applied' }
       }
       // A time gate opens by waiting, like income; any other unmet prerequisite won't.

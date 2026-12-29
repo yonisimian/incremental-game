@@ -64,14 +64,20 @@ export interface EffectRef {
   readonly [param: string]: unknown
 }
 
+/** One way to pay for an upgrade level: a currency→{@link CostEntry} map, all paid. */
+export type UpgradeCostOption = Readonly<Record<string, CostEntry>>
+
 /** Static definition of an upgrade (cost, modifiers, prerequisites). */
 export interface UpgradeDefinition {
   readonly id: string
   /**
-   * Cost as a currency→{@link CostEntry} map (e.g. `{ r0: { baseCost: 15 } }`).
-   * Each currency carries its own optional per-level scaling.
+   * The ways to pay for a level, the **cost options**: at least one, each a
+   * currency→{@link CostEntry} map (e.g. `[{ r0: { baseCost: 15 } }]`). A buy
+   * pays exactly one option in full (`PlayerAction.costOption` names which).
+   * Each currency carries its own optional per-level scaling. An empty option is
+   * free.
    */
-  readonly cost: Readonly<Record<string, CostEntry>>
+  readonly cost: readonly UpgradeCostOption[]
   /**
    * Maximum number of times this upgrade can be purchased.
    * Use `1` for one-shot, `Infinity` for unlimited, or a finite number for a cap.
@@ -554,6 +560,11 @@ export interface PlayerAction {
   timestamp: number
   /** For 'buy' actions: the upgrade to purchase. */
   upgradeId?: string
+  /**
+   * For 'buy' actions: which of the upgrade's cost options to pay, an index
+   * into `UpgradeDefinition.cost`. Absent pays the first.
+   */
+  costOption?: number
   /** For 'buy_generator' / 'sell_generator' actions: the generator to buy or sell. */
   generatorId?: string
   /**

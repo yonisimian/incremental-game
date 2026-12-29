@@ -15,20 +15,20 @@ import { upgradeCostFactors } from '../src/upgrade-costs.js'
 const UNLOCK_GEN: UpgradeDefinition = {
   id: 'unlock-gen',
   category: 'c0',
-  cost: { r0: { baseCost: 10 } },
+  cost: [{ r0: { baseCost: 10 } }],
   purchaseLimit: 1,
   effects: [{ type: 'generatorUnlock', generator: 'g0' }],
 }
 const LEVELS: UpgradeDefinition = {
   id: 'levels',
   category: 'c0',
-  cost: { r0: { baseCost: 100 } },
+  cost: [{ r0: { baseCost: 100 } }],
   purchaseLimit: 3,
 }
 const OTHER: UpgradeDefinition = {
   id: 'other',
   category: 'c1',
-  cost: { r0: { baseCost: 100 } },
+  cost: [{ r0: { baseCost: 100 } }],
   purchaseLimit: 1,
 }
 
