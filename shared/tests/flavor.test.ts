@@ -1450,6 +1450,64 @@ describe('validateModeDefinition — negative tests', () => {
     }).not.toThrow()
   })
 
+  // ── bonus and drawback on one lever ──────────────────────────────
+
+  /** One upgrade carrying `effects`, beside a generator `g0`. */
+  function withUpgradeEffects(effects: readonly EffectRef[]): ModeDefinition {
+    const def = makeValidDef({
+      generators: [
+        { id: 'g0', cost: { r0: { baseCost: 10 } }, production: { resource: 'r0', rate: 1 } },
+      ],
+      upgrades: [{ id: 'u0', cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 1, effects }],
+    })
+    return withFlavor(def, { generators: [{ id: 'g0', name: 'Gen', icon: '⚙️' }] })
+  }
+
+  it('throws when a bonus and a drawback pull the same lever, whatever the param order', () => {
+    expect(() => {
+      validateModeDefinition(
+        'test',
+        withUpgradeEffects([
+          { type: 'baseModifier', stage: 'additive', field: 'r0', value: 1 },
+          { type: 'baseModifier', field: 'r0', stage: 'additive', value: -1, drawback: true },
+        ]),
+      )
+    }).toThrow(
+      /upgrade 'u0' has a bonus and a drawback on the same lever \(baseModifier value on field 'r0', stage 'additive'\)/,
+    )
+    expect(() => {
+      validateModeDefinition(
+        'test',
+        withUpgradeEffects([
+          { type: 'generatorCost', generator: 'g0', costFactor: 0.5 },
+          { type: 'generatorCost', generator: 'g0', costFactor: 1.5, drawback: true },
+        ]),
+      )
+    }).toThrow(/same lever \(generatorCost costFactor on generator 'g0'\)/)
+  })
+
+  it('accepts a bonus and a drawback on different levers', () => {
+    const tradeOffs: readonly (readonly EffectRef[])[] = [
+      [
+        { type: 'baseModifier', stage: 'additive', field: 'r0', value: 1 },
+        { type: 'baseModifier', stage: 'multiplicative', field: 'r0', value: 0.5, drawback: true },
+      ],
+      [
+        { type: 'baseModifier', stage: 'multiplicative', field: 'g0', value: 0.7, drawback: true },
+        { type: 'generatorCost', generator: 'g0', costFactor: 0.4 },
+      ],
+      [
+        { type: 'generatorCost', generator: 'g0', costFactor: 0.5 },
+        { type: 'generatorCost', generator: 'g0', scalingFactor: 1.05, drawback: true },
+      ],
+    ]
+    for (const effects of tradeOffs) {
+      expect(() => {
+        validateModeDefinition('test', withUpgradeEffects(effects))
+      }).not.toThrow()
+    }
+  })
+
   it('throws when an attackStat is carried by an attack rather than an upgrade', () => {
     const base = makeValidDef({
       attacks: [

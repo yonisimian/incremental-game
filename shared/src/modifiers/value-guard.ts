@@ -1,4 +1,13 @@
+import { z } from 'zod'
+
 import type { ModifierStage } from './types.js'
+
+/**
+ * The optional `drawback` param: marks a ref as the cost half of a trade-off
+ * upgrade, so its value must hurt the holder instead of helping them. Strict
+ * both ways, so a sign typo fails at load on either side of a trade-off.
+ */
+export const drawbackFlag = z.boolean().optional()
 
 /**
  * Whether a modifier's `value` *helps* its target (`bonus`) or *hurts* it
@@ -302,8 +311,9 @@ export function guardHeldModifierValue(
  * Build a zod `superRefine` callback for an effect that scales its holder's own
  * prices by the factors under `keys` (`generatorCost`, `upgradeCost`): each one
  * present must be a discount (`< 1`), or a markup (`> 1`) when the ref is
- * flagged `drawback`. `1` is a no-op either way. The schema keeps `positive()`
- * on each field, so this only judges the side of `1`.
+ * flagged `drawback`. `1` is a no-op either way, and so is a ref with none of
+ * `keys` set. The schema keeps `positive()` on each field, so this only judges
+ * the side of `1` and the magnitude.
  */
 export function guardCostFactors(
   label: string,
@@ -311,9 +321,25 @@ export function guardCostFactors(
 ): (p: Readonly<Record<string, unknown>>, ctx: RefinementIssueSink) => void {
   return (p, ctx) => {
     const drawback = p.drawback === true
+    if (!keys.some((key) => p[key] !== undefined)) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `${label} changes nothing: set ${keys.join(' or ')}`,
+        path: [],
+      })
+      return
+    }
     for (const key of keys) {
       const value = p[key]
       if (typeof value !== 'number' || value <= 0) continue
+      if (value > MAX_SCALED_STAT_VALUE) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${label} ${key} is implausibly large — it compounds with the owned count, so it must be at most ${MAX_SCALED_STAT_VALUE}; got ${value}`,
+          path: [key],
+        })
+        continue
+      }
       if (drawback ? value > 1 : value < 1) continue
       const hint =
         value === 1

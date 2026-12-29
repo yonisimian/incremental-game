@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { guardCostFactors } from '../../modifiers/value-guard.js'
+import { drawbackFlag, guardCostFactors } from '../../modifiers/value-guard.js'
 import type { EffectDef, UpgradeCostOutput } from '../types.js'
 
 /**
@@ -16,12 +16,7 @@ const schema = z
   .strictObject({
     category: z.string(),
     costFactor: z.number().positive(),
-    /**
-     * Marks this ref as the cost half of a trade-off upgrade: its value must then
-     * hurt the holder instead of helping them. Strict both ways, so a sign typo
-     * fails at load on either side, and the editor tints the block as a drawback.
-     */
-    drawback: z.boolean().optional(),
+    drawback: drawbackFlag,
   })
   .superRefine(guardCostFactors('upgradeCost', ['costFactor']))
 

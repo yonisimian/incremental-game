@@ -1635,6 +1635,13 @@ describe('drawback refs', () => {
       expect(parses(gen({ costFactor: 0.5, scalingFactor: 1.1 }))).toBe(false)
       expect(parses(gen({ costFactor: 0.5, scalingFactor: 1.1 }, true))).toBe(false)
     })
+
+    it('rejects a generatorCost that sets no factor, and an implausible markup', () => {
+      expect(parses(gen({}))).toBe(false)
+      expect(parses(gen({}, true))).toBe(false)
+      expect(parses(upg(2e6, true))).toBe(false)
+      expect(parses(gen({ scalingFactor: 2e6 }, true))).toBe(false)
+    })
   })
 
   describe('batteryStat', () => {

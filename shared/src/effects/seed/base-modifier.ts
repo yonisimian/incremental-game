@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 import { MODIFIER_STAGES } from '../../modifiers/types.js'
-import { guardHeldModifierValue } from '../../modifiers/value-guard.js'
+import { drawbackFlag, guardHeldModifierValue } from '../../modifiers/value-guard.js'
 import type { BaseModifierOutput } from '../types.js'
 import type { EffectDef } from '../types.js'
 
@@ -24,12 +24,7 @@ const schema = z
     stage: z.enum(MODIFIER_STAGES),
     field: z.string(),
     value: z.number(),
-    /**
-     * Marks this ref as the cost half of a trade-off upgrade: its value must then
-     * hurt the holder instead of helping them. Strict both ways, so a sign typo
-     * fails at load on either side, and the editor tints the block as a drawback.
-     */
-    drawback: z.boolean().optional(),
+    drawback: drawbackFlag,
   })
   .superRefine(guardHeldModifierValue('baseModifier'))
 

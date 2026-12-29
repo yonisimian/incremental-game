@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { guardScaledStatValue } from '../../modifiers/value-guard.js'
+import { drawbackFlag, guardScaledStatValue } from '../../modifiers/value-guard.js'
 import type { StatDirection } from '../../modifiers/value-guard.js'
 import type { AttackStatOutput, EffectDef } from '../types.js'
 
@@ -134,12 +134,7 @@ const schema = z
     stat: z.enum(ATTACK_STATS),
     op: z.enum(ATTACK_STAT_OPS),
     value: z.number(),
-    /**
-     * Marks this ref as the cost half of a trade-off upgrade: its value must then
-     * hurt the holder instead of helping them. Strict both ways, so a sign typo
-     * fails at load on either side, and the editor tints the block as a drawback.
-     */
-    drawback: z.boolean().optional(),
+    drawback: drawbackFlag,
   })
   // Applied object-level (like `guardModifierValue`) so the schema keeps its
   // `object` shape for the editor's form introspection.

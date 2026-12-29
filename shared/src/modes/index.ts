@@ -1216,6 +1216,49 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   validatePerks(id, def)
+  validateTradeOffs(id, def)
+}
+
+/**
+ * The levers a ref pulls: its type and non-numeric params (the target), once
+ * per numeric param it sets — `generatorCost`'s `costFactor` and
+ * `scalingFactor` on one generator are two levers.
+ */
+function effectLevers(ref: EffectRef): string[] {
+  const params = Object.entries(ref)
+    .filter(([key]) => key !== 'type' && key !== 'drawback')
+    .sort(([a], [b]) => a.localeCompare(b))
+  const target = params
+    .filter(([, value]) => typeof value !== 'number')
+    .map(([key, value]) => `${key} '${String(value)}'`)
+    .join(', ')
+  return params
+    .filter(([, value]) => typeof value === 'number')
+    .map(([key]) => `${ref.type} ${key}${target ? ` on ${target}` : ''}`)
+}
+
+/**
+ * A bonus and a `drawback` on the same lever of one upgrade or perk net to a
+ * single change — a smaller bonus, a disguised nerf, or nothing at all — so the
+ * trade-off is empty. A real one pulls a different lever (a cheaper generator
+ * that produces less, a stronger attack that takes longer to prepare).
+ */
+function validateTradeOffs(id: string, def: ModeDefinition): void {
+  const hosts = [
+    ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects ?? [] })),
+    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+  ]
+  for (const { where, refs } of hosts) {
+    const bonusLevers = new Set(refs.filter((r) => r.drawback !== true).flatMap(effectLevers))
+    for (const ref of refs) {
+      if (ref.drawback !== true) continue
+      const lever = effectLevers(ref).find((l) => bonusLevers.has(l))
+      if (lever)
+        throw new Error(
+          `[${id}] ${where} has a bonus and a drawback on the same lever (${lever}): they net to a single change, so the trade-off is empty — author the net value as one ref, or move the drawback to a different lever`,
+        )
+    }
+  }
 }
 
 /**
