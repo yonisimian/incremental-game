@@ -2,7 +2,8 @@
 //
 // The player preferences shared by the lobby's settings modal and the in-match
 // Settings panel: audio volumes, number display (notation + decimal separator)
-// how much of the upgrade tree is shown, and the click layout. Markup is scoped to its root — no
+// how much of the upgrade tree is shown, the click layout and the diagnostics
+// overlay. Markup is scoped to its root — no
 // ids — so the two hosts can never collide.
 
 import {
@@ -17,6 +18,7 @@ import {
 import { getAudioSettings, setMusicVolume, setSfxVolume } from './audio-settings.js'
 import { type TreeVisibility, getTreeVisibility, setTreeVisibility } from './tree-visibility.js'
 import { type ClickLayout, getClickLayout, setClickLayout } from './click-layout.js'
+import { isDiagnosticsOn, onDiagnosticsChange, setDiagnosticsOn } from './perf-overlay.js'
 
 // ─── Options ─────────────────────────────────────────────────────────
 
@@ -55,6 +57,11 @@ const CLICK_LAYOUT_OPTIONS: { value: ClickLayout; label: string; example: string
   { value: 'button', label: 'Button', example: 'One button + picker' },
 ]
 
+const DIAGNOSTICS_OPTIONS: { value: 'off' | 'on'; label: string; example: string }[] = [
+  { value: 'off', label: 'Off', example: 'Hidden' },
+  { value: 'on', label: 'On', example: 'FPS and server load' },
+]
+
 // ─── Render ──────────────────────────────────────────────────────────
 
 /** Every settings section, ready to drop into a host container. */
@@ -63,6 +70,7 @@ export function renderSettingsSections(): string {
   const audio = getAudioSettings()
   const treeVisibility = getTreeVisibility()
   const clickLayout = getClickLayout()
+  const diagnostics = isDiagnosticsOn() ? 'on' : 'off'
 
   return `
           <section class="settings-section">
@@ -140,6 +148,20 @@ export function renderSettingsSections(): string {
               ).join('')}
             </div>
           </section>
+
+          <section class="settings-section">
+            <h3 class="settings-section-title">Diagnostics <kbd>F6</kbd></h3>
+            <div class="settings-chips">
+              ${DIAGNOSTICS_OPTIONS.map(
+                (opt) => `
+                <button class="settings-chip${diagnostics === opt.value ? ' selected' : ''}"
+                        data-diagnostics="${opt.value}">
+                  <span class="chip-label">${opt.label}</span>
+                  <span class="chip-example chip-text">${opt.example}</span>
+                </button>`,
+              ).join('')}
+            </div>
+          </section>
   `
 }
 
@@ -151,13 +173,22 @@ export function bindSettingsSections(root: HTMLElement): void {
     const decimal = target.closest<HTMLButtonElement>('[data-decimal]')
     const treeVisibility = target.closest<HTMLButtonElement>('[data-tree-visibility]')
     const clickLayout = target.closest<HTMLButtonElement>('[data-click-layout]')
+    const diagnostics = target.closest<HTMLButtonElement>('[data-diagnostics]')
     if (notation) setNotation(notation.dataset.notation as NotationMode)
     else if (decimal) setDecimalSeparator(decimal.dataset.decimal as DecimalSeparator)
     else if (treeVisibility)
       setTreeVisibility(treeVisibility.dataset.treeVisibility as TreeVisibility)
     else if (clickLayout) setClickLayout(clickLayout.dataset.clickLayout as ClickLayout)
+    else if (diagnostics) setDiagnosticsOn(diagnostics.dataset.diagnostics === 'on')
     else return
     refreshSections(root)
+  })
+
+  // F6 turns diagnostics on and off while the settings are open, too. The
+  // sections have no teardown, so the listener drops itself once they are gone.
+  const unsubscribe = onDiagnosticsChange(() => {
+    if (root.isConnected) refreshSections(root)
+    else unsubscribe()
   })
 
   root.addEventListener('input', (e) => {
@@ -205,6 +236,11 @@ function refreshSections(root: HTMLElement): void {
   const clickLayout = getClickLayout()
   for (const chip of root.querySelectorAll<HTMLButtonElement>('[data-click-layout]')) {
     chip.classList.toggle('selected', chip.dataset.clickLayout === clickLayout)
+  }
+
+  const diagnostics = isDiagnosticsOn() ? 'on' : 'off'
+  for (const chip of root.querySelectorAll<HTMLButtonElement>('[data-diagnostics]')) {
+    chip.classList.toggle('selected', chip.dataset.diagnostics === diagnostics)
   }
 
   // Update preview

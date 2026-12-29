@@ -7,7 +7,9 @@
  *  - **Render time** — average duration of each render() call (ms)
  *  - **Active rooms** — from periodic SERVER_STATUS messages
  *
- * Toggle with **F6**. Available in both dev and production builds.
+ * Turned on and off by a toggle in the settings, or by **F6**: both drive one
+ * setting, persisted to localStorage, so the overlay comes back on reload.
+ * Available in both dev and production builds.
  */
 
 import { MAX_ROOMS } from '@game/shared'
@@ -18,6 +20,9 @@ import { getState } from '../game.js'
 let overlay: HTMLDivElement | null = null
 let rafId = 0
 let visible = false
+
+const STORAGE_KEY = 'diagnostics-overlay'
+const listeners = new Set<() => void>()
 
 // FPS tracking (rAF-based)
 let frameCount = 0
@@ -100,7 +105,7 @@ function updateText(): void {
 // ─── Toggle ──────────────────────────────────────────────────────────
 
 function show(): void {
-  overlay ??= createOverlay()
+  if (!overlay?.isConnected) overlay = createOverlay()
   overlay.style.display = ''
   visible = true
   lastFpsTime = performance.now()
@@ -116,18 +121,46 @@ function hide(): void {
   cancelAnimationFrame(rafId)
 }
 
-function toggle(): void {
-  if (visible) hide()
-  else show()
+/** Whether the diagnostics overlay is on. */
+export function isDiagnosticsOn(): boolean {
+  return visible
+}
+
+/** Turn the overlay on or off, store the choice and tell the listeners. */
+export function setDiagnosticsOn(on: boolean): void {
+  if (on === visible) return
+  if (on) show()
+  else hide()
+  try {
+    localStorage.setItem(STORAGE_KEY, on ? 'on' : 'off')
+  } catch {
+    /* localStorage unavailable */
+  }
+  for (const listener of listeners) listener()
+}
+
+/** Call `listener` whenever the overlay is turned on or off. Returns the unsubscribe. */
+export function onDiagnosticsChange(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+function loadSetting(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === 'on'
+  } catch {
+    return false
+  }
 }
 
 // ─── Init ────────────────────────────────────────────────────────────
 
 export function initPerfOverlay(): void {
+  if (loadSetting()) show()
   document.addEventListener('keydown', (e) => {
     if (e.key === 'F6') {
       e.preventDefault()
-      toggle()
+      setDiagnosticsOn(!visible)
     }
   })
 }

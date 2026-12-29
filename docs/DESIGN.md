@@ -549,7 +549,7 @@ incremental-game/
 │           │   └── upgrade-tree-panel.ts ← pan/zoom tree viewport
 │           ├── lobby.ts         ← lobby: Quick Match / Rooms
 │           ├── browse.ts        ← Rooms: create, join by code, the public rooms list
-│           ├── perf-overlay.ts  ← performance + server-status overlay (F6)
+│           ├── perf-overlay.ts  ← performance + server-status overlay (Settings → Diagnostics, or F6)
 │           ├── playing.ts       ← playing screen render + in-place updates
 │           ├── screens.ts       ← waking, waiting, countdown, room screens
 │           ├── end.ts           ← end-of-round results screen
