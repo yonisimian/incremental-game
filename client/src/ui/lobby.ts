@@ -1,11 +1,14 @@
-import { quickMatch, browseRooms, getState, setPlayerName } from '../game.js'
+import { RANDOM_GOAL, getQuickGoals, sanitizeQuickGoal } from '@game/shared'
+import { quickMatch, browseRooms, getState, setPlayerName, setQuickGoal } from '../game.js'
 import { app, escapeAttr } from './helpers.js'
 import { openAbout } from './about-modal.js'
 import { openHowToPlay } from './how-to-play/index.js'
 import { openSettings } from './settings-modal.js'
 
 export function renderLobbyScreen(): void {
-  const { playerName, roomError } = getState()
+  const { playerName, roomError, quickGoal } = getState()
+  const goals = getQuickGoals()
+  const pickGoal = goals.length > 1
 
   const errorHtml = roomError
     ? `<p class="lobby-error" id="lobby-error">${errorMessage(roomError)}</p>`
@@ -32,11 +35,14 @@ export function renderLobbyScreen(): void {
       />
       ${errorHtml}
       <div class="lobby-actions">
-        <button class="lobby-btn primary" id="quick-match-btn">
-          <span class="btn-icon">⚡</span>
-          <span class="btn-label">Quick Match</span>
-          <span class="btn-desc">Random mode &amp; goal — instant pairing</span>
-        </button>
+        <div class="quick-match">
+          <button class="lobby-btn primary" id="quick-match-btn">
+            <span class="btn-icon">⚡</span>
+            <span class="btn-label">Quick Match</span>
+            <span class="btn-desc">${pickGoal ? 'Instant pairing — any goal, or pick one below' : 'Instant pairing'}</span>
+          </button>
+          ${pickGoal ? quickGoalPickerHtml() : ''}
+        </div>
         <button class="lobby-btn" id="rooms-btn">
           <span class="btn-icon">🏠</span>
           <span class="btn-label">Rooms</span>
@@ -60,7 +66,31 @@ export function renderLobbyScreen(): void {
     quickMatch()
   })
 
+  const goalSelect = document.getElementById('quick-goal-select') as HTMLSelectElement | null
+  if (goalSelect) {
+    goalSelect.value = quickGoal
+    goalSelect.addEventListener('change', () => {
+      setQuickGoal(sanitizeQuickGoal(goalSelect.value))
+    })
+  }
+
   document.getElementById('rooms-btn')!.addEventListener('click', browseRooms)
+}
+
+/**
+ * The goal to pair on, under the Quick Match button: random (any goal, so the
+ * fastest pairing) or one goal, which only pairs with players on that goal.
+ */
+function quickGoalPickerHtml(): string {
+  const options = [RANDOM_GOAL, ...getQuickGoals()]
+    .map((g) => `<option value="${g.type}">${escapeAttr(g.label)}</option>`)
+    .join('')
+  return `
+    <label class="quick-goal">
+      <span class="quick-goal-label">Goal</span>
+      <select class="quick-goal-select" id="quick-goal-select">${options}</select>
+    </label>
+  `
 }
 
 export function errorMessage(reason: string): string {

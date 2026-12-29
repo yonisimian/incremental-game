@@ -198,6 +198,49 @@ body {
   color: var(--text-dim);
 }
 
+/* Quick Match with its goal dropdown attached under it, as one card. */
+.quick-match {
+  display: flex;
+  flex-direction: column;
+}
+
+.quick-match .lobby-btn:has(+ .quick-goal) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.quick-goal {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1.25rem;
+  border: 2px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 10px 10px;
+  background: var(--surface);
+}
+
+.quick-goal-label {
+  font-size: 0.85rem;
+  color: var(--text-dim);
+}
+
+.quick-goal-select {
+  flex: 1;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.quick-goal-select:hover,
+.quick-goal-select:focus {
+  border-color: var(--accent);
+}
+
 .lobby-btn.side-icon {
   display: grid;
   grid-template-columns: auto 1fr;
@@ -841,6 +884,17 @@ body {
   position: absolute;
   top: 0;
   left: 0;
+}
+
+.waiting-screen .waiting-goal {
+  font-size: 0.95rem;
+}
+
+.waiting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
 }
 
 .bot-btn {

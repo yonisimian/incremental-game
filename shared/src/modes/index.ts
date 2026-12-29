@@ -17,6 +17,7 @@ import type {
   PlayerState,
   PurchaseLock,
   PurchaseTarget,
+  QuickGoal,
   RandomGoalChoice,
   UpgradeDefinition,
 } from '../types.js'
@@ -1419,6 +1420,43 @@ export function resolveGoal(
   if (choice.type !== 'random') return choice
   const goals = getModeDefinition(mode).goals
   return goals[Math.min(goals.length - 1, Math.floor(random() * goals.length))]
+}
+
+/**
+ * The goals the quick-match picker offers: each goal type some loaded mode
+ * has, once, as the first mode to have it defines it (registration order).
+ */
+export function getQuickGoals(): Goal[] {
+  const byType = new Map<Goal['type'], Goal>()
+  for (const mode of MODE_REGISTRY.values()) {
+    for (const goal of mode.goals) if (!byType.has(goal.type)) byType.set(goal.type, goal)
+  }
+  return [...byType.values()]
+}
+
+/** The quick-match pick for an untrusted value: a goal type some mode offers, else `random`. */
+export function sanitizeQuickGoal(requested: unknown): QuickGoal {
+  return getQuickGoals().find((g) => g.type === requested)?.type ?? 'random'
+}
+
+/**
+ * The mode and goal a quick match plays for its pick: a random mode among those
+ * that offer the goal type, at that mode's tuning of it; for `random`, any mode
+ * and any of its goals. `random` is injectable for tests.
+ */
+export function resolveQuickGoal(
+  pick: QuickGoal,
+  random: () => number = Math.random,
+): { mode: GameMode; goal: Goal } {
+  const roll = <T>(items: readonly T[]): T =>
+    items[Math.min(items.length - 1, Math.floor(random() * items.length))]
+  const offering = getAvailableModes().filter(
+    (m) => pick === 'random' || getModeDefinition(m).goals.some((g) => g.type === pick),
+  )
+  // A pick no mode offers (sanitized away upstream) falls back to any mode.
+  const mode = roll(offering.length > 0 ? offering : getAvailableModes())
+  const goals = getModeDefinition(mode).goals
+  return { mode, goal: goals.find((g) => g.type === pick) ?? roll(goals) }
 }
 
 /**

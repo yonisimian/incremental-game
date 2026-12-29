@@ -67,7 +67,7 @@ A real-time head-to-head incremental game playable on any device via the browser
    ```text
    Client → Server:
      ACTION_BATCH   { actions, seq }                 ← batched player actions
-     QUICK_MATCH    { name }                          ← enter quick-match queue
+     QUICK_MATCH    { name, goal? }                   ← enter quick-match queue (again: change goal)
      ROOM_CREATE    { name }                          ← create a room (private)
      ROOM_JOIN      { code, name }                    ← join room by 6-char code
      ROOM_BROWSE    {}                                ← list the public rooms (polled)
@@ -139,7 +139,10 @@ ModeDefinition (mechanics)          ModeFlavor (display)
 ```text
 1. LOBBY
    Player enters a name and chooses one of two paths:
-   ├─► Quick Match  → joins a server queue, paired with the first available opponent
+   ├─► Quick Match  → joins a server queue, paired with the longest-waiting compatible opponent.
+   │                  A goal dropdown under the button (default 🎲 Random) narrows pairing to
+   │                  players on that goal; Random pairs with anyone and plays their goal. While
+   │                  waiting on a goal, "Switch to random goal" widens the search in place.
    └─► Rooms        → every way into a room, on one screen:
        ├─► Create Room  → creates a room (private at first), receives a 6-char invite code
        ├─► Join         → enters a code to join an existing room
@@ -626,7 +629,7 @@ incremental-game/
    - Bind to `process.env.PORT || 10000`
 2. Implement heartbeat (ping every 30s, terminate on no pong)
 3. Implement matchmaking in `server/src/matchmaking.ts`:
-   - Quick-match queue: when 2 players are queued, create a match
+   - Quick-match queue: pair players whose goal picks agree (equal, or either `random`), longest wait first
    - Room CRUD: create room (6-char code), join by code, update settings, list public rooms
    - Room TTL: auto-expire after 10 minutes of inactivity
 4. Implement match lifecycle in `server/src/match.ts`:

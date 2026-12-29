@@ -5,12 +5,12 @@ import {
   HEARTBEAT_INTERVAL_MS,
   RECONNECT_GRACE_SEC,
   SERVER_STATUS_INTERVAL_MS,
-  RANDOM_GOAL,
   getAvailableUpgrades,
   getModeDefinition,
-  getAvailableModes,
   isAvailableMode,
   resolveGoal,
+  resolveQuickGoal,
+  sanitizeQuickGoal,
   QUICK_PERK_PICK,
 } from '@game/shared'
 import type {
@@ -19,6 +19,7 @@ import type {
   Goal,
   GoalChoice,
   PerkPickSettings,
+  QuickGoal,
   ServerMessage,
   ServerStatusMessage,
 } from '@game/shared'
@@ -163,15 +164,13 @@ function reopenRoomForRematch(
   send(joiner.ws, { type: 'ROOM_JOINED', code: room.code, settings, players })
 }
 
-/** Settings for a quick match: a random mode and goal, and the quick perk pick. */
-function rollRandomSettings(): { mode: GameMode; goal: Goal; perkPick: PerkPickSettings } {
-  const modes = getAvailableModes()
-  const mode = modes[Math.floor(Math.random() * modes.length)]
-  return {
-    mode,
-    goal: resolveGoal(mode, RANDOM_GOAL),
-    perkPick: QUICK_PERK_PICK,
-  }
+/** Settings for a quick match: a mode and goal for the pair's pick, and the quick perk pick. */
+function rollQuickSettings(pick: QuickGoal): {
+  mode: GameMode
+  goal: Goal
+  perkPick: PerkPickSettings
+} {
+  return { ...resolveQuickGoal(pick), perkPick: QUICK_PERK_PICK }
 }
 
 /** Callback when a room's TTL expires — notify remaining players. */
@@ -241,17 +240,19 @@ wss.on('connection', (ws: WebSocket) => {
 
     // ── QUICK_MATCH ──────────────────────────────────────────────
     if (msg.type === 'QUICK_MATCH') {
-      if (getQueuedPlayer(data.id)) return // already in queue
       if (getRoomByPlayerId(data.id)) return // already in a room
 
-      removeFromRematchQueue(data.id) // starting something else gives up a rematch
-      const name = sanitizeName(msg.name)
-      const pair = addToQuickQueue({ id: data.id, ws, name })
+      // Sent again while queued, it only changes the pick (e.g. "switch to random").
+      const queued = getQueuedPlayer(data.id)
+      if (!queued) removeFromRematchQueue(data.id) // starting something else gives up a rematch
+      const name = queued?.name ?? sanitizeName(msg.name)
+      const pair = addToQuickQueue({ id: data.id, ws, name }, sanitizeQuickGoal(msg.goal))
       if (pair) {
-        const { mode, goal, perkPick } = rollRandomSettings()
+        const [p1, p2] = pair.players
+        const { mode, goal, perkPick } = rollQuickSettings(pair.goal)
         const match = new Match(
-          { id: pair[0].id, ws: pair[0].ws!, name: pair[0].name },
-          { id: pair[1].id, ws: pair[1].ws!, name: pair[1].name },
+          { id: p1.id, ws: p1.ws!, name: p1.name },
+          { id: p2.id, ws: p2.ws!, name: p2.name },
           mode,
           goal,
           { perkPick, quickPick: true },
@@ -399,7 +400,7 @@ wss.on('connection', (ws: WebSocket) => {
       const queueEntry = getQueuedPlayer(data.id)
       if (queueEntry) {
         removeFromQuickQueue(data.id)
-        const { mode, goal, perkPick } = rollRandomSettings()
+        const { mode, goal, perkPick } = rollQuickSettings(queueEntry.goal)
         startBotMatch({ id: data.id, ws, name: queueEntry.name }, mode, goal, {
           perkPick,
           quickPick: true,

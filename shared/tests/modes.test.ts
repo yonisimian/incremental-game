@@ -8,6 +8,9 @@ import {
   findGoalChoice,
   isAvailableGoalChoice,
   resolveGoal,
+  resolveQuickGoal,
+  getQuickGoals,
+  sanitizeQuickGoal,
   sanitizeGoalChoice,
   registerMode,
   RANDOM_GOAL,
@@ -850,5 +853,30 @@ describe('purchase timestamps (state.meta.purchaseTimes)', () => {
     applyPurchase(state, 'ae-atf', def, 0)
     expect(readPurchaseTimes(state, 'ae-mf-ar-time')).toEqual([3])
     expect(readPurchaseTimes(state, 'ae-atf')).toEqual([8, 20])
+  })
+})
+
+describe('quick-match goals', () => {
+  it('offers each goal type once, as the mode defines it', () => {
+    expect(getQuickGoals()).toEqual(getModeDefinition('test').goals)
+  })
+
+  it('sanitizes a pick to an offered goal type, else random', () => {
+    expect(sanitizeQuickGoal('timed')).toBe('timed')
+    expect(sanitizeQuickGoal('sudden-death')).toBe('random')
+    expect(sanitizeQuickGoal(undefined)).toBe('random')
+    expect(sanitizeQuickGoal({ type: 'timed' })).toBe('random')
+  })
+
+  it('plays the picked goal at its default tuning', () => {
+    const timed = getModeDefinition('test').goals.find((g) => g.type === 'timed')
+    for (const roll of [0, 0.999]) expect(resolveQuickGoal('timed', () => roll).goal).toEqual(timed)
+  })
+
+  it('rolls any goal of the rolled mode for random', () => {
+    for (const roll of [0, 0.5, 0.999]) {
+      const { mode, goal } = resolveQuickGoal('random', () => roll)
+      expect(getModeDefinition(mode).goals).toContain(goal)
+    }
   })
 })

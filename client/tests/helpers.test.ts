@@ -57,6 +57,8 @@ function makeState(overrides: Partial<GameState['player']> = {}): GameState {
     countdown: COUNTDOWN_SEC,
     endData: null,
     playerName: '',
+    quickGoal: 'random',
+    queuedGoal: null,
     opponentName: '',
     roomCode: null,
     roomSettings: null,
