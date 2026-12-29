@@ -45,11 +45,13 @@ export function openModal(
     'beforeend',
     `<div class="modal-overlay" id="${id}">
       <div class="modal${options.wide ? ' modal-wide' : ''}" role="dialog" aria-modal="true" aria-label="${title}">
-        <header class="modal-header">
-          <h2>${title}</h2>
-          <button class="modal-close" aria-label="Close">${CLOSE_ICON}</button>
-        </header>
-        ${body}
+        <div class="modal-scroll">
+          <header class="modal-header">
+            <h2>${title}</h2>
+            <button class="modal-close" aria-label="Close">${CLOSE_ICON}</button>
+          </header>
+          ${body}
+        </div>
       </div>
     </div>`,
   )
