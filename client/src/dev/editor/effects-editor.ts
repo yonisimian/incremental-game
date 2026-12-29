@@ -415,9 +415,10 @@ function repairOptionValues(
  * `add` and `offset` negate), so the mirrored value is the same-sized change the
  * other way: ×0.5 becomes ×2, -1s becomes +1s.
  *
- * Only reached after an {@link OPTION_SOURCE_FIELDS} edit, and only when the
- * block no longer parses — an authored number is never rewritten while it is
- * still legal. If the mirror does not parse either (a `0`, whose opposite is
+ * Only reached after an {@link OPTION_SOURCE_FIELDS} edit or a `drawback` tick
+ * (which flips the direction every guarded number must move), and only when
+ * the block no longer parses — an authored number is never rewritten while it
+ * is still legal. If the mirror does not parse either (a `0`, whose opposite is
  * itself), the value stands and the error line says why.
  */
 function repairGuardedValue(
@@ -425,10 +426,30 @@ function repairGuardedValue(
   values: Record<string, unknown>,
 ): Record<string, unknown> {
   if (schema.safeParse(values).success) return values
-  const value = values.value
-  if (typeof value !== 'number' || value === 0) return values
-  const mirrored = { ...values, value: values.op === 'mult' ? 1 / value : -value }
+  const mirrored = mirrorGuardedValues(values)
   return schema.safeParse(mirrored).success ? mirrored : values
+}
+
+/**
+ * The param whose tick flips which way an effect's value must move: the cost
+ * half of a trade-off upgrade (see `guardHeldModifierValue` and its siblings).
+ */
+const DRAWBACK_FIELD = 'drawback'
+
+/**
+ * `values` with every guarded number turned into the same-sized change the
+ * other way: a factor inverts (a `mult` op, a `multiplicative` stage, a cost
+ * factor), anything else negates. A `0` is its own opposite and stays.
+ */
+function mirrorGuardedValues(values: Record<string, unknown>): Record<string, unknown> {
+  const next = { ...values }
+  for (const key of ['value', 'costFactor', 'scalingFactor']) {
+    const n = next[key]
+    if (typeof n !== 'number' || n === 0) continue
+    const factor = key !== 'value' || values.op === 'mult' || values.stage === 'multiplicative'
+    next[key] = factor ? 1 / n : -n
+  }
+  return next
 }
 
 function buildEffectField(
@@ -443,7 +464,13 @@ function buildEffectField(
     input.type = 'checkbox'
     input.checked = current === true || (current === undefined && spec.defaultValue === true)
     input.addEventListener('change', onChange)
-    return { row: field(label, input), read: () => input.checked }
+    // An optional flag with no default reads back as unset when cleared, so an
+    // untouched `drawback` never lands in the tree file as `false`.
+    const unsetWhenClear = spec.optional && spec.defaultValue === undefined
+    return {
+      row: field(label, input),
+      read: () => (input.checked ? true : unsetWhenClear ? undefined : false),
+    }
   }
   // A string field with a fixed option set renders as a picker: host-supplied
   // options (e.g. the `generatorCost` effect's `generator`) or the field's own
@@ -511,6 +538,16 @@ function buildEffectBlock(
   const block = el('div', 'ed-effect')
   const header = el('div', 'ed-effect-header ed-row')
   header.append(el('strong', 'ed-effect-type', ref.type))
+  // The cost half of a trade-off upgrade, marked so it can't pass for a bonus.
+  const drawbackChip = el('span', 'ed-effect-drawback', 'drawback')
+  drawbackChip.title = 'This effect hurts whoever buys the upgrade, on purpose.'
+  header.append(drawbackChip)
+  const markDrawback = (values: Readonly<Record<string, unknown>>): void => {
+    const drawback = values[DRAWBACK_FIELD] === true
+    drawbackChip.hidden = !drawback
+    block.classList.toggle('ed-effect--drawback', drawback)
+  }
+  markDrawback(ref)
   const remove = el('button', 'ed-btn ed-btn-remove', '✕')
   remove.type = 'button'
   remove.addEventListener('click', () => {
@@ -582,6 +619,7 @@ function buildEffectBlock(
 
   const writeFrom = (values: Record<string, unknown>, silent = false): void => {
     renderPreview(values)
+    markDrawback(values)
     if (!showError(values)) {
       if (silent) clearErrors()
       return
@@ -617,6 +655,16 @@ function buildEffectBlock(
               schema,
               repairOptionValues(host.tree, ref.type, variant, collect()),
             )
+            buildFields()
+            writeFrom(params)
+            return
+          }
+          // Ticking `drawback` flips the direction the value must move, so the
+          // number just typed for a bonus is now wrong by design: mirror it
+          // (×2 becomes ×0.5, +1 becomes -1) rather than leave a block that
+          // refuses to save until the author redoes the arithmetic.
+          if (fieldSpec.key === DRAWBACK_FIELD) {
+            params = repairGuardedValue(schema, collect())
             buildFields()
             writeFrom(params)
             return

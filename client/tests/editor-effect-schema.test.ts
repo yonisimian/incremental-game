@@ -91,7 +91,9 @@ describe('describeEffectSchema', () => {
     const spec = describeEffectSchema(def.schema)
     expect(spec.variants).toHaveLength(1)
     const fields = spec.variants[0].fields
-    expect(fields.map((f) => f.key)).toEqual(['stage', 'field', 'value'])
+    expect(fields.map((f) => f.key)).toEqual(['stage', 'field', 'value', 'drawback'])
+    // The trade-off flag renders as an optional checkbox, off unless ticked.
+    expect(fields[3]).toEqual({ key: 'drawback', kind: 'boolean', optional: true })
     expect(fields[0]).toEqual({
       key: 'stage',
       kind: 'string',

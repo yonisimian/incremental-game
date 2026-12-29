@@ -8,6 +8,8 @@ import {
   applyGeneratorSell,
   ATTACK_STAT_DIRECTION,
   ATTACK_STATS,
+  BATTERY_STAT_DIRECTION,
+  BATTERY_STATS,
   collectModifiers,
   createInitialState,
   DEFAULT_MODE,
@@ -425,6 +427,27 @@ describe('collectModifiers effect wiring', () => {
       field: 'r0',
       value: 8,
     })
+  })
+
+  it('compounds a drawback baseModifier with the owned count, like a bonus', () => {
+    const base = getModeDefinition('test')
+    const up: UpgradeDefinition = {
+      id: 'uCut',
+      cost: [{ r0: { baseCost: 10 } }],
+      purchaseLimit: Infinity,
+      effects: [
+        { type: 'baseModifier', stage: 'multiplicative', field: 'r0', value: 0.5, drawback: true },
+        { type: 'baseModifier', stage: 'additive', field: 'r1', value: -1, drawback: true },
+      ],
+    }
+    const def: ModeDefinition = { ...base, upgrades: [...base.upgrades, up] }
+    const state = createInitialState(def)
+    state.upgrades.uCut = 2
+    // 0.5 ** 2 and -1 × 2: the penalty grows with each copy. The pipeline floors
+    // the resulting bucket at 0, so a deep cut zeroes a line but never inverts it.
+    const mods = collectModifiers(state, def)
+    expect(mods).toContainEqual({ stage: 'multiplicative', field: 'r0', value: 0.25 })
+    expect(mods).toContainEqual({ stage: 'additive', field: 'r1', value: -2 })
   })
 
   it('folds a generator-targeted baseModifier into generator output (not leaked)', () => {
@@ -1468,6 +1491,186 @@ describe('attackStat value direction', () => {
       expect(attempt(stat, 'mult', 1)).toThrow()
       expect(attempt(stat, 'mult', direction === 'increase' ? 2 : 0.5)).not.toThrow()
     }
+  })
+})
+
+// ─── drawback refs ───────────────────────────────────────────────────
+//
+// A ref flagged `drawback` is the cost half of a trade-off upgrade: its value
+// must hurt the holder. The flag is strict both ways — an unflagged ref must
+// help, a flagged one must hurt — so a sign typo fails on either side, and a
+// flag left on a value that helps fails too. No-ops and broken values fail
+// under either setting.
+
+describe('drawback refs', () => {
+  const mode = getModeDefinition('test')
+  const state = createInitialState(mode)
+  const parses = (ref: Record<string, unknown>): boolean => {
+    try {
+      applyEffect({ ...ref } as EffectRef, state, mode)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const message = (ref: Record<string, unknown>): string => {
+    try {
+      applyEffect({ ...ref } as EffectRef, state, mode)
+      return ''
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  describe('attackStat', () => {
+    const ref = (stat: string, op: string, value: number, drawback?: boolean) => ({
+      type: 'attackStat',
+      attack: 'a0',
+      stat,
+      op,
+      value,
+      ...(drawback === undefined ? {} : { drawback }),
+    })
+
+    it('takes the wrong direction only when flagged', () => {
+      expect(parses(ref('prepareTime', 'mult', 1.5, true))).toBe(true)
+      expect(parses(ref('prepareTime', 'offset', 2, true))).toBe(true)
+      expect(parses(ref('power', 'mult', 0.5, true))).toBe(true)
+      expect(parses(ref('power', 'add', -0.5, true))).toBe(true)
+      expect(parses(ref('prepareTime', 'mult', 1.5))).toBe(false)
+      expect(parses(ref('power', 'mult', 0.5, false))).toBe(false)
+    })
+
+    it('rejects a flagged value that helps', () => {
+      expect(parses(ref('power', 'mult', 2, true))).toBe(false)
+      expect(parses(ref('prepareTime', 'mult', 0.5, true))).toBe(false)
+      expect(message(ref('power', 'mult', 2, true))).toMatch(/untick drawback/u)
+    })
+
+    it('points at the flag only for a coherent move the other way', () => {
+      expect(message(ref('prepareTime', 'mult', 2))).toMatch(/tick drawback/u)
+      expect(message(ref('prepareTime', 'mult', 1))).not.toMatch(/drawback/u)
+      expect(message(ref('power', 'mult', 1, true))).not.toMatch(/untick/u)
+    })
+
+    it('keeps the coherence bounds on a drawback', () => {
+      // A shrinking power add zeroes at -1 exactly as a shrinking cost add does.
+      expect(parses(ref('power', 'add', -0.999, true))).toBe(true)
+      expect(parses(ref('power', 'add', -1, true))).toBe(false)
+      expect(parses(ref('power', 'mult', 0, true))).toBe(false)
+      expect(parses(ref('power', 'mult', -2, true))).toBe(false)
+      expect(parses(ref('prepareTime', 'mult', 1e7, true))).toBe(false)
+    })
+
+    it('flips every stat', () => {
+      for (const stat of ATTACK_STATS) {
+        const hurts = ATTACK_STAT_DIRECTION[stat] === 'increase' ? 0.5 : 2
+        expect(parses(ref(stat, 'mult', hurts, true))).toBe(true)
+        expect(parses(ref(stat, 'mult', hurts))).toBe(false)
+      }
+    })
+  })
+
+  describe('baseModifier', () => {
+    const ref = (stage: string, value: number, drawback?: boolean) => ({
+      type: 'baseModifier',
+      stage,
+      field: 'r0',
+      value,
+      ...(drawback === undefined ? {} : { drawback }),
+    })
+
+    it('takes a penalty only when flagged, on every stage', () => {
+      for (const [stage, penalty] of [
+        ['additive', -1],
+        ['increased', -0.3],
+        ['multiplicative', 0.7],
+      ] as const) {
+        expect(parses(ref(stage, penalty, true))).toBe(true)
+        expect(parses(ref(stage, penalty))).toBe(false)
+        expect(message(ref(stage, penalty))).toMatch(/tick drawback/u)
+      }
+    })
+
+    it('rejects a flagged bonus, a no-op, and a broken penalty', () => {
+      expect(parses(ref('multiplicative', 2, true))).toBe(false)
+      expect(message(ref('multiplicative', 2, true))).toMatch(/untick drawback/u)
+      expect(parses(ref('additive', 0, true))).toBe(false)
+      expect(parses(ref('multiplicative', 1, true))).toBe(false)
+      expect(parses(ref('multiplicative', 0, true))).toBe(false)
+      // `1 + Σ` reaches zero at -1: one copy would delete the target.
+      expect(parses(ref('increased', -1, true))).toBe(false)
+    })
+  })
+
+  describe('generatorCost and upgradeCost', () => {
+    const gen = (fields: Record<string, number>, drawback?: boolean) => ({
+      type: 'generatorCost',
+      generator: 'g0',
+      ...fields,
+      ...(drawback === undefined ? {} : { drawback }),
+    })
+    const upg = (costFactor: number, drawback?: boolean) => ({
+      type: 'upgradeCost',
+      category: 'c0',
+      costFactor,
+      ...(drawback === undefined ? {} : { drawback }),
+    })
+
+    it('takes a discount unflagged and a markup flagged, never the reverse', () => {
+      expect(parses(gen({ costFactor: 0.5 }))).toBe(true)
+      expect(parses(gen({ costFactor: 1.5 }))).toBe(false)
+      expect(parses(gen({ costFactor: 1.5 }, true))).toBe(true)
+      expect(parses(gen({ scalingFactor: 1.1 }, true))).toBe(true)
+      expect(parses(gen({ costFactor: 0.5 }, true))).toBe(false)
+      expect(parses(upg(0.75))).toBe(true)
+      expect(parses(upg(1.25))).toBe(false)
+      expect(parses(upg(1.25, true))).toBe(true)
+      expect(parses(upg(0.75, true))).toBe(false)
+    })
+
+    it('rejects a factor of 1 either way, and a ref that mixes directions', () => {
+      expect(parses(gen({ costFactor: 1 }))).toBe(false)
+      expect(parses(upg(1, true))).toBe(false)
+      expect(parses(gen({ costFactor: 0.5, scalingFactor: 1.1 }))).toBe(false)
+      expect(parses(gen({ costFactor: 0.5, scalingFactor: 1.1 }, true))).toBe(false)
+    })
+  })
+
+  describe('batteryStat', () => {
+    const ref = (stat: string, op: string, value: number, drawback?: boolean) => ({
+      type: 'batteryStat',
+      stat,
+      op,
+      value,
+      ...(drawback === undefined ? {} : { drawback }),
+    })
+
+    it('helps unflagged and hurts flagged, for every stat and op', () => {
+      for (const stat of BATTERY_STATS) {
+        const up = BATTERY_STAT_DIRECTION[stat] === 'increase'
+        expect(parses(ref(stat, 'add', up ? 1 : -1))).toBe(true)
+        expect(parses(ref(stat, 'mult', up ? 2 : 0.5))).toBe(true)
+        expect(parses(ref(stat, 'add', up ? -1 : 1))).toBe(false)
+        expect(parses(ref(stat, 'mult', up ? 0.5 : 2))).toBe(false)
+        expect(parses(ref(stat, 'add', up ? -1 : 1, true))).toBe(true)
+        expect(parses(ref(stat, 'mult', up ? 0.5 : 2, true))).toBe(true)
+        expect(parses(ref(stat, 'add', up ? 1 : -1, true))).toBe(false)
+      }
+    })
+
+    it('judges an add by sign alone, since it lands in the stat’s own unit', () => {
+      // A capacity cut of 5 is a drawback, not a multiplier zeroed past -1.
+      expect(parses(ref('maxCharge', 'add', -5, true))).toBe(true)
+      expect(parses(ref('drainRate', 'add', -5))).toBe(true)
+    })
+
+    it('rejects a no-op and a mult at or below zero either way', () => {
+      expect(parses(ref('factor', 'add', 0))).toBe(false)
+      expect(parses(ref('factor', 'mult', 1, true))).toBe(false)
+      expect(parses(ref('maxCharge', 'mult', 0, true))).toBe(false)
+      expect(parses(ref('factor', 'mult', -2))).toBe(false)
+    })
   })
 })
 

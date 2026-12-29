@@ -10,10 +10,14 @@ import {
 import type { ModeDefinition, ModeFlavor, Modifier } from '@game/shared'
 import { formatDecimal, formatMultiplier } from './format-number.js'
 
-/** A modifier's current value ("×1.04", "+3", "+12%"). */
+/**
+ * A modifier's current value ("×1.04", "+3", "+12%"), signed so a drawback reads
+ * as one ("-3", "-12%", "×0.7").
+ */
 export function formatModifierValue(m: Modifier): string {
-  if (m.stage === 'additive') return `+${formatDecimal(m.value, 1)}`
-  if (m.stage === 'increased') return `+${formatDecimal(m.value * 100, 1)}%`
+  const sign = m.value < 0 ? '-' : '+'
+  if (m.stage === 'additive') return `${sign}${formatDecimal(Math.abs(m.value), 1)}`
+  if (m.stage === 'increased') return `${sign}${formatDecimal(Math.abs(m.value) * 100, 1)}%`
   return `×${formatMultiplier(m.value)}`
 }
 

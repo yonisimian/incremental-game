@@ -30,7 +30,7 @@ import type { PlayerState } from './types.js'
 // and the load-time validation can't drift) — mirroring how `unlock-gates`
 // re-exports `UNLOCKABLE_SYSTEMS`. This module is the sole re-exporter, so the
 // shared barrel has exactly one path to each.
-export { BATTERY_STATS } from './effects/seed/battery-stat.js'
+export { BATTERY_STAT_DIRECTION, BATTERY_STATS } from './effects/seed/battery-stat.js'
 export type { BatteryStat } from './effects/seed/battery-stat.js'
 export { BATTERY_BANDS } from './effects/seed/battery-band.js'
 export type { BatteryBandSide } from './effects/seed/battery-band.js'

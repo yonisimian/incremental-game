@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { guardCostFactors } from '../../modifiers/value-guard.js'
 import type { GeneratorCostOutput } from '../types.js'
 import type { EffectDef } from '../types.js'
 
@@ -12,12 +13,23 @@ import type { EffectDef } from '../types.js'
  * of `costScaling` (e.g. `0.98` = 2% slower price growth) from the current copy
  * on, leaving copies already owned at their price. Both default to `1`
  * (no change) and compound with the owning upgrade's owned count.
+ *
+ * Each factor must be a discount (`< 1`), or a markup (`> 1`) on a ref flagged
+ * `drawback` — the cost half of a trade-off upgrade.
  */
-const schema = z.strictObject({
-  generator: z.string(),
-  costFactor: z.number().positive().optional(),
-  scalingFactor: z.number().positive().optional(),
-})
+const schema = z
+  .strictObject({
+    generator: z.string(),
+    costFactor: z.number().positive().optional(),
+    scalingFactor: z.number().positive().optional(),
+    /**
+     * Marks this ref as the cost half of a trade-off upgrade: its value must then
+     * hurt the holder instead of helping them. Strict both ways, so a sign typo
+     * fails at load on either side, and the editor tints the block as a drawback.
+     */
+    drawback: z.boolean().optional(),
+  })
+  .superRefine(guardCostFactors('generatorCost', ['costFactor', 'scalingFactor']))
 
 /** Params for the `generatorCost` effect (inferred from its schema). */
 export type GeneratorCostParams = z.infer<typeof schema>

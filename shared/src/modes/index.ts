@@ -624,28 +624,46 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] ${where} attackStat moves 'power' on attack '${target}', whose only effects are purchase locks or highlight shifts — neither has a magnitude to scale`,
       )
-    // An offset at least as deep as the authored delay floors it to zero at a
-    // single copy, so every later copy is bought and does nothing — the absolute
-    // twin of the `add` check above, and the reason that one needs no attack.
-    const offsetsDelay = ref.stat === 'prepareTime' && ref.op === 'offset'
-    if (offsetsDelay && typeof value === 'number' && value <= -delaySec)
+    // An offset at least as deep as the authored seconds floors them to zero at
+    // a single copy, so every later copy is bought and does nothing — the
+    // absolute twin of the `add` check above, and the reason that one needs no
+    // attack. A negative offset is a bonus on the delay and the cooldown, and a
+    // `drawback` on the debuff window; the arithmetic is the same either way.
+    const offsetSeconds: Partial<Record<string, readonly [string, number]>> = {
+      prepareTime: ['delay', delaySec],
+      cooldown: ['cooldown', cooldownSec],
+      duration: ['debuff window', windowSec],
+    }
+    const offsetTarget = ref.op === 'offset' ? offsetSeconds[ref.stat] : undefined
+    if (offsetTarget && typeof value === 'number' && value <= -offsetTarget[1])
       throw new Error(
-        `[${id}] ${where} attackStat 'offset' of ${value}s already floors attack '${target}'s ${delaySec}s delay to 0 at one copy, leaving every later copy inert`,
+        `[${id}] ${where} attackStat 'offset' of ${value}s already floors attack '${target}'s ${offsetTarget[1]}s ${offsetTarget[0]} to 0 at one copy, leaving every later copy inert`,
       )
-    // The cooldown is improved by *shortening* it, so its offset is negative by
-    // schema and floors exactly like the delay's.
-    const offsetsCooldown = ref.stat === 'cooldown' && ref.op === 'offset'
-    if (offsetsCooldown && typeof value === 'number' && value <= -cooldownSec)
-      throw new Error(
-        `[${id}] ${where} attackStat 'offset' of ${value}s already floors attack '${target}'s ${cooldownSec}s cooldown to 0 at one copy, leaving every later copy inert`,
-      )
-    // (`duration` is improved by *increasing* it, so its offset is positive by
-    // schema and can never floor the window — no twin check is needed.)
   }
   for (const ref of def.effects ?? []) checkAttackStat('mode-level', ref, 1)
   for (const u of def.upgrades) {
     for (const ref of u.effects ?? [])
       checkAttackStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
+  }
+
+  // A `drawback` `increased` `baseModifier` subtracts from its target's
+  // `(1 + Σ)` bucket at every owned level, so — like a negative `attackStat`
+  // `add` — it zeroes the bucket at `1/|value|` copies, and every copy from
+  // there on is bought and does nothing. (The schema keeps a single copy above
+  // `-1`; only the purchase limit can say whether the track goes too far.) A
+  // `multiplicative` penalty decays without reaching zero, and an `additive`
+  // one subtracts from a rate that depends on live generator counts, so boot
+  // cannot judge either.
+  for (const u of def.upgrades) {
+    const purchaseLimit = upgradeLimits.get(u.id) ?? u.purchaseLimit
+    for (const ref of u.effects ?? []) {
+      if (ref.type !== 'baseModifier' || ref.stage !== 'increased') continue
+      const value = ref.value
+      if (typeof value === 'number' && value < 0 && 1 + value * purchaseLimit <= 0)
+        throw new Error(
+          `[${id}] upgrade '${u.id}' baseModifier 'increased' of ${value} zeroes its target at ${Math.ceil(-1 / value)} copies, within the upgrade's purchase limit of ${purchaseLimit} — use 'multiplicative' for a penalty that keeps stacking`,
+        )
+    }
   }
 
   // `attackSlots` / `pactSlots`: a kind is capped once any grant names it,

@@ -1342,6 +1342,114 @@ describe('validateModeDefinition — negative tests', () => {
     }).toThrow(/reaches a zero multiplier at 4 copies/)
   })
 
+  // ── drawback attackStats ─────────────────────────────────────────
+  //
+  // A ref flagged `drawback` moves its stat the wrong way on purpose, so the
+  // context checks above meet signs they never met before: a shrinking `power`
+  // add, a negative `duration` offset.
+
+  it('accepts a trade-off upgrade: a stronger attack that takes longer to prepare', () => {
+    const def = makeValidDef({
+      attacks: ACTIVE_A0,
+      upgrades: [
+        {
+          id: 'u0',
+          cost: [{ r0: { baseCost: 10 } }],
+          purchaseLimit: 3,
+          effects: [
+            { type: 'attackStat', attack: 'a0', stat: 'power', op: 'mult', value: 3 },
+            {
+              type: 'attackStat',
+              attack: 'a0',
+              stat: 'prepareTime',
+              op: 'offset',
+              value: 2,
+              drawback: true,
+            },
+          ],
+        },
+      ],
+    })
+    expect(() => {
+      validateModeDefinition(
+        'test',
+        withFlavor(def, { attacks: [{ id: 'a0', name: 'a0', icon: '⚔️', description: '' }] }),
+      )
+    }).not.toThrow()
+  })
+
+  it('throws when a drawback power add dies inside its own purchase limit', () => {
+    const ref: EffectRef = {
+      type: 'attackStat',
+      attack: 'a0',
+      stat: 'power',
+      op: 'add',
+      value: -0.25,
+      drawback: true,
+    }
+    expect(() => {
+      validateModeDefinition('test', withAttackStat(ref, ACTIVE_A0, 4))
+    }).toThrow(/reaches a zero multiplier at 4 copies/)
+    expect(() => {
+      validateModeDefinition('test', withAttackStat(ref, ACTIVE_A0, 3))
+    }).not.toThrow()
+  })
+
+  it('throws when a drawback offset already floors the debuff window at one copy', () => {
+    const offset = (value: number): EffectRef => ({
+      type: 'attackStat',
+      attack: 'a0',
+      stat: 'duration',
+      op: 'offset',
+      value,
+      drawback: true,
+    })
+    expect(() => {
+      validateModeDefinition('test', withAttackStat(offset(-10), WINDOW_A0, 2))
+    }).toThrow(/already floors attack 'a0's 10s debuff window to 0 at one copy/)
+    expect(() => {
+      validateModeDefinition('test', withAttackStat(offset(-3), WINDOW_A0, 2))
+    }).not.toThrow()
+  })
+
+  // ── drawback baseModifiers ───────────────────────────────────────
+
+  /** One upgrade carrying `ref`, sold `purchaseLimit` times. */
+  function withUpgradeEffect(ref: EffectRef, purchaseLimit: number): ModeDefinition {
+    return makeValidDef({
+      upgrades: [{ id: 'u0', cost: [{ r0: { baseCost: 10 } }], purchaseLimit, effects: [ref] }],
+    })
+  }
+
+  it('throws when a drawback increased modifier zeroes its target inside the purchase limit', () => {
+    const ref: EffectRef = {
+      type: 'baseModifier',
+      stage: 'increased',
+      field: 'r0',
+      value: -0.25,
+      drawback: true,
+    }
+    expect(() => {
+      validateModeDefinition('test', withUpgradeEffect(ref, 4))
+    }).toThrow(/baseModifier 'increased' of -0.25 zeroes its target at 4 copies/)
+    expect(() => {
+      validateModeDefinition('test', withUpgradeEffect(ref, 3))
+    }).not.toThrow()
+  })
+
+  it('accepts a multiplicative drawback at any purchase limit — it never reaches zero', () => {
+    const ref: EffectRef = {
+      type: 'baseModifier',
+      stage: 'multiplicative',
+      field: 'r0',
+      value: 0.5,
+      drawback: true,
+    }
+    expect(() => {
+      validateModeDefinition('test', withUpgradeEffect(ref, 50))
+    }).not.toThrow()
+  })
+
   it('throws when an attackStat is carried by an attack rather than an upgrade', () => {
     const base = makeValidDef({
       attacks: [

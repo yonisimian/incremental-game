@@ -1103,6 +1103,27 @@ body {
   color: var(--dev-accent);
 }
 
+/* An effect flagged `drawback`: the cost half of a trade-off upgrade, which
+   hurts its holder on purpose. Orange rather than the error red, since the ref
+   is valid — just bad for whoever buys it. */
+.ed-effect--drawback {
+  border-color: #ff9f43;
+  background: color-mix(in srgb, #ff9f43 8%, var(--dev-bg));
+}
+
+.ed-effect-drawback {
+  margin: 0 auto 0 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  color: #1a1a1a;
+  background: #ff9f43;
+}
+
+.ed-effect-drawback[hidden] {
+  display: none;
+}
+
 .ed-fields {
   display: flex;
   flex-direction: column;
