@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/TthdjQQN
----
-
 # Attack Slots
 
 **Status (2026-12-19):** Not done. Slots (#139) only cap how many attacks of each kind you hold, and #169 gives each attack a slot cost. Targets are still fixed in the tree.
@@ -19,4 +15,4 @@ trello: https://trello.com/c/TthdjQQN
 
 ## Upgrades too
 
-The same idea for upgrades: slots the player fills with the upgrades they pick, rather than a fixed tree. From the card "Select-able upgrades/attacks" ([Trello](https://trello.com/c/yBnKwv60)).
+The same idea for upgrades: slots the player fills with the upgrades they pick, rather than a fixed tree. From the card "Select-able upgrades/attacks".

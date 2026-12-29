@@ -28,15 +28,17 @@ Areas:
 
 ## Cards
 
-A card is the title as a heading, then the description, checklists and notes in plain Markdown. Cards imported from Trello keep their link in a header:
+A card is the title as a heading, then the description, checklists and notes in plain Markdown.
+
+An idea we haven't decided to build has a `kind: idea` header:
 
 ```yaml
 ---
-trello: https://trello.com/c/…
+kind: idea
 ---
 ```
 
-An idea we haven't decided to build has `kind: idea` in the same header. `grep -rl 'kind: idea' docs/board` lists them all.
+`grep -rl 'kind: idea' docs/board` lists them all.
 
 A card that is partly done, or could look done, has a dated **Status** line under its title saying what exists and what is missing. No Status line means nothing is built yet.
 

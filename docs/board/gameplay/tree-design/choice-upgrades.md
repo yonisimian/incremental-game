@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/EdXgQH0U
----
-
 # Choice upgrades
 
 **Status (2026-12-19):** Not done. An unchosen choice sibling only gets the generic locked style and a text reason in the popup. There is no group visual and no X.
@@ -18,6 +14,6 @@ From the alpha reviews:
 
 ## Switch a choice
 
-Idea from Ghapeto ([Trello](https://trello.com/c/wSZ9MJPE)): let the player switch a choice upgrade, for a price or for free.
+Idea from Ghapeto: let the player switch a choice upgrade, for a price or for free.
 
 See also [Strategy plans](strategy-plans.md), which suggests an upgrade further down that breaks a choice.

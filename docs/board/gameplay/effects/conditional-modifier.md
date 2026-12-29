@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/h5h28Wnz
----
-
 # Conditional Modifier
 
 **Status (2026-12-19):** Not done.

@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/7CNjCUh5
----
-
 # End to end tests
 
 **Status (2026-12-19):** The e2e suite shipped in #126. Slow-connection and repeated-disconnect tests are not done; the resilience tests cover single failures only.

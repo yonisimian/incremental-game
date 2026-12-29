@@ -1,6 +1,5 @@
 ---
 kind: idea
-trello: https://trello.com/c/QLYIIN5x
 ---
 
 # Auto Clicker

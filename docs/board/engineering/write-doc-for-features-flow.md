@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/AnGWsWGo
----
-
 # write doc for features flow
 
 **Status (2026-12-19):** Not done. DESIGN.md covers the architecture and pipeline but not attacks or pacts. Per-feature detail lives only in the done plans.

@@ -1,10 +1,6 @@
----
-trello: https://trello.com/c/BvxD98cg
----
-
 # Generator prerequisites
 
-**Status (2026-12-19):** Not done. Prerequisites can require upgrades or `attacksSuffered`, not generators.
+**Status (2026-12-29):** Not done. Prerequisites can require upgrades, `attacksSuffered` or game time (#237), not generators. See also [Production prerequisite](../tree-design/production-prerequisite.md).
 
 maybe add the option to have a prerequisite for upgrades to have some generators of some tier?
 

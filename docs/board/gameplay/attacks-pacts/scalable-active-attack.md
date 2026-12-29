@@ -1,6 +1,5 @@
 ---
 kind: idea
-trello: https://trello.com/c/nqgsD9Rf
 ---
 
 # Scalable active attack

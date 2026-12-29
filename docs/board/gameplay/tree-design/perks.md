@@ -1,6 +1,5 @@
 ---
 kind: idea
-trello: https://trello.com/c/MiFUcBO8
 ---
 
 # Perks: bonuses to bonuses

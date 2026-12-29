@@ -7,4 +7,4 @@
 - [ ] Prerequisite-aware enumeration (or heuristic/beam search) that handles 50+ upgrades
 - [ ] Purchase timeline table: what was bought at each second, with its description
 - [ ] Derive strategy names from the flavor, or delete `UPGRADE_ABBR`
-- [ ] Two strategies playing against each other. The simulator can already activate attacks and pacts, and since #198 it replays the strikes received in a recorded match (from the card "simulator vs support", [Trello](https://trello.com/c/bzomcKe3))
+- [ ] Two strategies playing against each other. The simulator can already activate attacks and pacts, and since #198 it replays the strikes received in a recorded match (from the card "simulator vs support")

@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/rDI4pwBn
----
-
 # Clicker: CPS Encourager Mechanism
 
 **Status (2026-12-19):** Not done. The only CPS reward is the peak-CPS click bonus (#68).

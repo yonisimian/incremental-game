@@ -1,6 +1,5 @@
 ---
 kind: idea
-trello: https://trello.com/c/m0LWgcaa
 ---
 
 # Thoughts

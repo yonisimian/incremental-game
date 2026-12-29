@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/kGfk4Per
----
-
 # Data panel stats
 
 **Status (2026-12-29):** Peak CPS, total clicks and average CPS are in the Data panel. It breaks each generator's rate into its stages and shows all generators' share of a resource's income together. The items below are not done.

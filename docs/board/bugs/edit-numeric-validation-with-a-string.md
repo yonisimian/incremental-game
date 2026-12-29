@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/hVaUcvMj
----
-
 # Edit numeric validation with a string
 
 **Status (2026-12-19):** Still happens. The editor's number inputs turn non-numeric text into 0, and 0 is a valid prepare time. Only the slot-cost fields reject a blank, and effect params show "value is required".

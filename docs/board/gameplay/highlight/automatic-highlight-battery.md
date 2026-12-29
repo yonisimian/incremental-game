@@ -1,6 +1,5 @@
 ---
 kind: idea
-trello: https://trello.com/c/muHAg5ga
 ---
 
 # Automatic highlight battery

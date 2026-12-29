@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/KuWUThei
----
-
 # Error Handling
 
 **Status (2026-12-19):** Partly done. (1) #162 shows effect-param errors under each field, and #169 marks bad slot costs; other fields and the header summary are not done. (2) Copy, Export and Import run the boot validator, but only when clicked. (3) Not done: no live validation, red tab or link to the field.

@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/Cj7ePraQ
----
-
 # UX: "gathering results" interstitial
 
 **Status (2026-12-19):** Not done.

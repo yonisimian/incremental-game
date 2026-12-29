@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/VgKQ5BI8
----
-
 # Tal game slow
 
 In local dev (Firefox on Windows, server in WSL), the game sometimes takes long to connect: the health probe to port 10000 aborts and the reconnects back off. It's intermittent. #216 fixed one cause of aborted probes (an unread body, on reload), so first check whether it still happens.

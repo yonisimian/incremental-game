@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/75AovOMG
----
-
 # Client doesn't predict its own pact bonus
 
 **Status (2026-12-19):** Not fixed. The client still takes pact bonuses only from the server snapshot.

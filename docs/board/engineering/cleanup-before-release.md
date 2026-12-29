@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/uyyu9AnW
----
-
 # Cleanup before release
 
 **Status (2026-12-19):** Nothing done yet. All four are still in; PR #164's mode picker is hidden while there is one tree.

@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/JAVgTeix
----
-
 # Conditional Pacts
 
 **Status (2026-12-19):** Not done.

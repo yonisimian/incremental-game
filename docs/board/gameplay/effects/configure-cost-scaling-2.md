@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/kKWflvM9
----
-
 # Configure cost scaling 2
 
 **Status (2026-12-19):** Not done. Cost scaling is still linear or exponential only.

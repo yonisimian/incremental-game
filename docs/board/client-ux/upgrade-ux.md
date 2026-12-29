@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/MEtNhl2m
----
-
 # Upgrade ux
 
 **Status (2026-12-19):** Not done. Buying always closes the popup.

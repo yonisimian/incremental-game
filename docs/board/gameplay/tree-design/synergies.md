@@ -1,6 +1,5 @@
 ---
 kind: idea
-trello: https://trello.com/c/3Snz9S73
 ---
 
 # Synergies

@@ -1,6 +1,5 @@
 ---
 kind: idea
-trello: https://trello.com/c/RzNmBfYb
 ---
 
 # Competitive Ideas

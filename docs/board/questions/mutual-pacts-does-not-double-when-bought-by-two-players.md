@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/1kprtg6T
----
-
 # Mutual pacts does not double when bought by two players
 
 **Status (2026-12-19):** Still undecided. A pact both players signed counts once, and nothing stops the second player buying it, so their purchase adds nothing.

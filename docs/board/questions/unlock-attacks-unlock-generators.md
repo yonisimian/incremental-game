@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/7KTQYtzL
----
-
 # Unlock Attacks => Unlock Generators
 
 **Status (2026-12-19):** Unchanged. The attack-unlock nodes still also unlock the generators panel.

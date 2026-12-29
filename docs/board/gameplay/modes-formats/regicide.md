@@ -1,6 +1,5 @@
 ---
 kind: idea
-trello: https://trello.com/c/c5s4MT2Q
 ---
 
 # Regicide

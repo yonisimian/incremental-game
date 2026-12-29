@@ -1,6 +1,5 @@
 ---
 kind: idea
-trello: https://trello.com/c/5QQbKCR3
 ---
 
 # Semi turns

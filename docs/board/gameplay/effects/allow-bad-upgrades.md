@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/iyDnF45h
----
-
 # Allow bad upgrades
 
 **Status (2026-12-19):** Not done. Validation still rejects harmful values, such as an attack stat moved the wrong way or a `baseModifier` below 1.

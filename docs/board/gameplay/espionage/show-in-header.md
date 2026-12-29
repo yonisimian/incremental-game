@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/8eAVw1GW
----
-
 # Show in header
 
 **Status (2026-12-19):** Not done. The header shows only the opponent's score.

@@ -1,7 +1,3 @@
----
-trello: https://trello.com/c/F7CWLYRE
----
-
 # Flavor thingy
 
 **Status (2026-12-19):** Still hard-coded, in both the espionage panel ("Max CPS") and the Data panel ("Peak CPS").
