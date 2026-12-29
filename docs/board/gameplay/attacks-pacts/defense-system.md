@@ -1,0 +1,5 @@
+---
+kind: idea
+---
+
+# Defense system
