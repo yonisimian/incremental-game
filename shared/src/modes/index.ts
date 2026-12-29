@@ -676,6 +676,9 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     for (const ref of u.effects ?? [])
       checkBatteryStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
   }
+  for (const p of def.perks ?? []) {
+    for (const ref of p.effects ?? []) checkBatteryStat(`perk '${p.id}'`, ref, 1)
+  }
 
   // A `drawback` `increased` `baseModifier` subtracts from its target's
   // `(1 + Σ)` bucket at every owned level, so — like a negative `attackStat`
