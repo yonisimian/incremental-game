@@ -184,13 +184,6 @@ export function bindSettingsSections(root: HTMLElement): void {
     refreshSections(root)
   })
 
-  // F6 turns diagnostics on and off while the settings are open, too. The
-  // sections have no teardown, so the listener drops itself once they are gone.
-  const unsubscribe = onDiagnosticsChange(() => {
-    if (root.isConnected) refreshSections(root)
-    else unsubscribe()
-  })
-
   root.addEventListener('input', (e) => {
     const slider = (e.target as HTMLElement).closest<HTMLInputElement>('input[data-volume]')
     if (!slider) return
@@ -204,6 +197,11 @@ export function bindSettingsSections(root: HTMLElement): void {
 }
 
 // ─── Internals ───────────────────────────────────────────────────────
+
+// F6 can flip diagnostics while the settings are open; one listener serves every host.
+onDiagnosticsChange(() => {
+  refreshSections(document.body)
+})
 
 function refreshSections(root: HTMLElement): void {
   const settings = getNumberFormatSettings()

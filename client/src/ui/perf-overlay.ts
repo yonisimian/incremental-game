@@ -139,10 +139,9 @@ export function setDiagnosticsOn(on: boolean): void {
   for (const listener of listeners) listener()
 }
 
-/** Call `listener` whenever the overlay is turned on or off. Returns the unsubscribe. */
-export function onDiagnosticsChange(listener: () => void): () => void {
+/** Call `listener` whenever the overlay is turned on or off. */
+export function onDiagnosticsChange(listener: () => void): void {
   listeners.add(listener)
-  return () => listeners.delete(listener)
 }
 
 function loadSetting(): boolean {
