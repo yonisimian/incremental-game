@@ -221,6 +221,7 @@ describe('espionage panel — incoming strikes', () => {
       roomPlayers: [],
       isRoomCreator: false,
       serverActiveRooms: 0,
+      onlinePlayers: 0,
       roomError: null,
       publicRooms: null,
     }

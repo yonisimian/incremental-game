@@ -182,6 +182,7 @@ wss.on('connection', (ws: WebSocket) => {
   const playerId = randomUUID()
   const data: PlayerData = { id: playerId, isAlive: true }
   wsData.set(ws, data)
+  send(ws, serverStatus())
 
   console.info(`[connect] ${playerId}`)
 
@@ -541,12 +542,12 @@ const heartbeat = setInterval(() => {
 
 // ─── Server Status Broadcast ─────────────────────────────────────────
 
+function serverStatus(): ServerStatusMessage {
+  return { type: 'SERVER_STATUS', activeRooms: getRoomCount(), onlinePlayers: wsData.size }
+}
+
 const statusBroadcast = setInterval(() => {
-  const msg: ServerStatusMessage = {
-    type: 'SERVER_STATUS',
-    activeRooms: getRoomCount(),
-  }
-  const payload = JSON.stringify(msg)
+  const payload = JSON.stringify(serverStatus())
   for (const [client] of wsData) {
     if (client.readyState === WebSocket.OPEN) {
       client.send(payload)

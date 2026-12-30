@@ -164,6 +164,20 @@ describe('game.ts', () => {
     })
   })
 
+  describe('SERVER_STATUS', () => {
+    it('stores the counts and calls the status handler, not a full render', () => {
+      const onChange = vi.fn()
+      const onStatus = vi.fn()
+      game.setStateChangeHandler(onChange)
+      game.setServerStatusHandler(onStatus)
+      game.handleServerMessage({ type: 'SERVER_STATUS', activeRooms: 2, onlinePlayers: 7 })
+      expect(game.getState().onlinePlayers).toBe(7)
+      expect(game.getState().serverActiveRooms).toBe(2)
+      expect(onStatus).toHaveBeenCalledOnce()
+      expect(onChange).not.toHaveBeenCalled()
+    })
+  })
+
   // ── quickMatch → waiting ─────────────────────────────────────────
 
   describe('quickMatch', () => {

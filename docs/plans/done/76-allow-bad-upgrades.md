@@ -1,6 +1,6 @@
 # Allow bad upgrades (trade-off upgrades)
 
-## Status: WIP · `feat/allow-bad-upgrades` · [#251](https://github.com/yonisimian/incremental-game/pull/251)
+## Status: Done · 2026-12-29 · `feat/allow-bad-upgrades` · [#251](https://github.com/yonisimian/incremental-game/pull/251)
 
 Grew from the board card _Allow bad upgrades_ (`gameplay/effects/`), which this plan replaces.
 

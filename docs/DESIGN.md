@@ -97,7 +97,7 @@ A real-time head-to-head incremental game playable on any device via the browser
      ROOM_CLOSED        { reason }                    ← room expired / TTL
      ROOM_ERROR         { reason }                    ← full / not_found / etc.
      ROOM_LIST          { rooms, activeRooms }        ← public rooms with a free seat, and how many rooms are open
-     SERVER_STATUS      { activeRooms }               ← periodic diagnostics
+     SERVER_STATUS      { activeRooms, onlinePlayers } ← periodic status, and once on connect
 
    ackSeq: the highest client ACTION_BATCH seq the server has processed.
    The client re-applies any local actions with seq > ackSeq on top of the

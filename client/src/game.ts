@@ -219,6 +219,8 @@ export interface GameState {
   isRoomCreator: boolean
   /** Latest server-reported active room count. */
   serverActiveRooms: number
+  /** Latest server-reported count of connected players; 0 until the first status. */
+  onlinePlayers: number
   /** Last room error reason (shown as toast, cleared on next action). */
   roomError: RoomErrorReason | null
   /** The public rooms (the `'browse'` screen); `null` until the first list arrives. */
@@ -315,6 +317,7 @@ const state: GameState = {
   roomPlayers: [],
   isRoomCreator: false,
   serverActiveRooms: 0,
+  onlinePlayers: 0,
   roomError: null,
   publicRooms: null,
   perkPick: null,
@@ -333,6 +336,7 @@ let resignTimer: ReturnType<typeof setTimeout> | null = null
 /** The match whose round this page has set up, so a resume into it keeps what the page built. */
 let roundOnPage: string | null = null
 let onChange: StateChangeHandler = () => {}
+let onServerStatus: StateChangeHandler = () => {}
 let onRoomJoinResolved: (() => void) | null = null
 let countdownTimer: ReturnType<typeof setInterval> | null = null
 /** How often the browse screen asks for the public rooms again. */
@@ -382,6 +386,11 @@ export function getSnapshotCount(): number {
 /** Subscribe to state changes. */
 export function setStateChangeHandler(handler: StateChangeHandler): void {
   onChange = handler
+}
+
+/** Called on each `SERVER_STATUS`, which skips the full render so it can't reset the lobby's inputs. */
+export function setServerStatusHandler(handler: StateChangeHandler): void {
+  onServerStatus = handler
 }
 
 /**
@@ -517,8 +526,8 @@ export function handleServerMessage(msg: ServerMessage): void {
       break
     case 'SERVER_STATUS':
       state.serverActiveRooms = msg.activeRooms
-      // Don't trigger a full render for diagnostics — the perf overlay
-      // reads state.serverActiveRooms directly.
+      state.onlinePlayers = msg.onlinePlayers
+      onServerStatus(state)
       break
   }
 }
