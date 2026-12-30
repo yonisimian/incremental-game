@@ -62,6 +62,7 @@ function makeTestModeState(playerOverrides: Partial<GameState['player']> = {}): 
     isRoomCreator: false,
     serverActiveRooms: 0,
     onlinePlayers: 0,
+    queuedGoals: [],
     roomError: null,
     publicRooms: null,
   }

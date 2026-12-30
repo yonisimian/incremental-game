@@ -204,6 +204,7 @@ test('QUEUE-03 quick match pairs on the picked goal; switching to random widens 
   const score = await players.create('Goal-Score')
   const timedWire = new WireObserver(timed.page)
   const scoreWire = new WireObserver(score.page)
+  await score.page.clock.install()
   await Promise.all([timed.open(), score.open()])
 
   await timed.page.getByLabel('Goal').selectOption('timed')
@@ -216,7 +217,11 @@ test('QUEUE-03 quick match pairs on the picked goal; switching to random widens 
   await expect(score.page.locator('#waiting-goal')).toContainText('Race to Score')
   await expect(score.page.locator('.waiting-screen')).toBeVisible()
 
-  await score.page.locator('#any-goal-btn').click()
+  // Offered once the wait runs long, since someone waits on another goal.
+  const anyGoal = score.page.locator('#any-goal-btn')
+  await expect(anyGoal).toBeHidden()
+  await score.page.clock.fastForward(10_000)
+  await anyGoal.click()
   await Promise.all([waitForPlaying(timed), waitForPlaying(score)])
   for (const wire of [timedWire, scoreWire]) {
     const start = wire.received('ROUND_START').at(-1) as { config?: { goal?: { type?: string } } }

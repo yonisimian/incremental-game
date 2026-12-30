@@ -51,6 +51,7 @@ function makeState(): GameState {
     isRoomCreator: false,
     serverActiveRooms: 0,
     onlinePlayers: 0,
+    queuedGoals: [],
     roomError: null,
     publicRooms: null,
   }

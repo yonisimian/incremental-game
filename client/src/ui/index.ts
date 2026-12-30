@@ -9,6 +9,7 @@ import {
   renderLoadingScreen,
   renderLoadErrorScreen,
   renderWaitingScreen,
+  updateWaitingScreen,
   renderResumingScreen,
   renderCountdownScreen,
   updateCountdown,
@@ -100,8 +101,8 @@ export function render(state: Readonly<GameState>): void {
         updateBrowseScreen(state)
         break
       case 'waiting':
-        // Switching to a random goal drops the goal line and its button.
-        renderWaitingScreen(state)
+        // Switching to a random goal drops the goal line and its offer.
+        updateWaitingScreen(state)
         break
       case 'room':
         updateRoomScreen(state)

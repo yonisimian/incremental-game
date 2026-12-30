@@ -170,8 +170,14 @@ describe('game.ts', () => {
       const onStatus = vi.fn()
       game.setStateChangeHandler(onChange)
       game.setServerStatusHandler(onStatus)
-      game.handleServerMessage({ type: 'SERVER_STATUS', activeRooms: 2, onlinePlayers: 7 })
+      game.handleServerMessage({
+        type: 'SERVER_STATUS',
+        activeRooms: 2,
+        onlinePlayers: 7,
+        queuedGoals: ['timed'],
+      })
       expect(game.getState().onlinePlayers).toBe(7)
+      expect(game.getState().queuedGoals).toEqual(['timed'])
       expect(game.getState().serverActiveRooms).toBe(2)
       expect(onStatus).toHaveBeenCalledOnce()
       expect(onChange).not.toHaveBeenCalled()

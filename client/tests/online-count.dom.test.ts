@@ -55,7 +55,7 @@ describe('online count (DOM)', () => {
     [
       'waiting',
       () => {
-        renderWaitingScreen({ queuedGoal: 'random' })
+        renderWaitingScreen({ queuedGoal: 'random', queuedGoals: [] })
       },
     ],
   ])('shows the count on the %s screen', (_, render) => {

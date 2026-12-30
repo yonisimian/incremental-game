@@ -119,6 +119,11 @@ export function getQueuedPlayer(playerId: string): QuickQueueEntry | undefined {
   return quickQueue.find((p) => p.id === playerId)
 }
 
+/** The goals players wait on, each once. */
+export function getQueuedGoals(): QuickGoal[] {
+  return [...new Set(quickQueue.map((p) => p.goal))]
+}
+
 // ─── Rooms ───────────────────────────────────────────────────────────
 
 const rooms = new Map<string, Room>()

@@ -25,6 +25,7 @@ import type {
 } from '@game/shared'
 import {
   addToQuickQueue,
+  getQueuedGoals,
   removeFromQuickQueue,
   getQueuedPlayer,
   createRoom,
@@ -543,7 +544,12 @@ const heartbeat = setInterval(() => {
 // ─── Server Status Broadcast ─────────────────────────────────────────
 
 function serverStatus(): ServerStatusMessage {
-  return { type: 'SERVER_STATUS', activeRooms: getRoomCount(), onlinePlayers: wsData.size }
+  return {
+    type: 'SERVER_STATUS',
+    activeRooms: getRoomCount(),
+    onlinePlayers: wsData.size,
+    queuedGoals: getQueuedGoals(),
+  }
 }
 
 const statusBroadcast = setInterval(() => {
