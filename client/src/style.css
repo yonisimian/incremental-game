@@ -3385,6 +3385,23 @@ kbd {
   color: var(--accent);
 }
 
+/* ─── Online Count ────────────────────────────────────────────────────── */
+
+.online-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--text-dim);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keeps its space, so the centered lobby doesn't shift when the first count arrives. */
+.online-count[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+
 #how-to-play-overlay .modal {
   max-width: 520px;
 }

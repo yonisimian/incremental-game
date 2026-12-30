@@ -652,10 +652,12 @@ export interface RoomErrorMessage {
   reason: RoomErrorReason
 }
 
-/** Periodic server diagnostics (active rooms, etc.). */
+/** Periodic server status, also sent once on connect. */
 export interface ServerStatusMessage {
   type: 'SERVER_STATUS'
   activeRooms: number
+  /** Open connections: players on the menu, in rooms, queued or playing. */
+  onlinePlayers: number
 }
 
 export type ServerMessage =

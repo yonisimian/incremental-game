@@ -64,6 +64,7 @@ function makeState(highlight: string | null, debuffs: Modifier[]): GameState {
     roomPlayers: [],
     isRoomCreator: false,
     serverActiveRooms: 0,
+    onlinePlayers: 0,
     roomError: null,
     publicRooms: null,
   }

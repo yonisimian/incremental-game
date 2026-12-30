@@ -33,6 +33,7 @@ import { connect } from '../network.js'
 import { app, escapeAttr } from './helpers.js'
 import { formatNumber } from './format-number.js'
 import { renderResignButton, syncResignButton } from './components.js'
+import { onlineCountHtml } from './online-count.js'
 
 // ─── Shared Fragments ────────────────────────────────────────────────
 
@@ -100,6 +101,7 @@ export function renderWaitingScreen({ queuedGoal }: Pick<GameState, 'queuedGoal'
         ${botButtonHtml('bot-btn')}
         ${anyGoalHtml}
       </div>
+      ${onlineCountHtml()}
     </div>
   `
 

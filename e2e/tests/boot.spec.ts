@@ -7,6 +7,8 @@ test('BOOT-01 built client boots through health, tree, and WebSocket', async ({ 
 
   await expect(player.page.locator('.lobby-screen')).toBeVisible()
   await expect(player.page).toHaveTitle('incremenTal')
+  // Not an exact count: the worker's server is shared with earlier tests' closing sockets.
+  await expect(player.page.locator('#online-count')).toHaveText(/^[1-9]\d* online$/u)
 })
 
 test('BOOT-02 player name survives a real reload', async ({ players }) => {

@@ -4,6 +4,7 @@ import { app, escapeAttr } from './helpers.js'
 import { openAbout } from './about-modal.js'
 import { openHowToPlay } from './how-to-play/index.js'
 import { openSettings } from './settings-modal.js'
+import { onlineCountHtml } from './online-count.js'
 
 export function renderLobbyScreen(): void {
   const { playerName, roomError, quickGoal } = getState()
@@ -50,6 +51,7 @@ export function renderLobbyScreen(): void {
         </button>
       </div>
       <button class="how-to-play-btn" id="how-to-play-btn"><span aria-hidden="true">📖</span> How to play</button>
+      ${onlineCountHtml()}
     </div>
   `
 
