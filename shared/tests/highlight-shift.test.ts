@@ -16,6 +16,7 @@ const SHIFT: AttackDefinition = {
   kind: 'active',
   prepareCost: { r0: { baseCost: 10 } },
   prepareTimeSec: 1,
+  stealthPoints: 1,
   cooldownSec: 5,
   effects: [{ type: 'shiftEnemyHighlight' }],
 }

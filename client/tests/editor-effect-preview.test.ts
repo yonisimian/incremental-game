@@ -67,6 +67,19 @@ describe('describeEffectRef — attackStat', () => {
     ).toBe(`${def.id} debuff duration: 10s → 12s (L1) · 14s (L2)`)
   })
 
+  it('resolves a stealth stat against the attack’s stealth, factor and offset alike', () => {
+    const tree = testTree()
+    const def = activeAttack(tree)
+    def.stealthPoints = 3
+    const ref = { type: 'attackStat', attack: def.id, stat: 'stealth' } as const
+    expect(describeEffectRef(tree, { ...ref, op: 'mult', value: 2 })).toBe(
+      `${def.id} stealth: 3 stealth → 6 stealth (L1) · 12 stealth (L2)`,
+    )
+    expect(describeEffectRef(tree, { ...ref, op: 'offset', value: 1 })).toBe(
+      `${def.id} stealth: 3 stealth → 4 stealth (L1) · 5 stealth (L2)`,
+    )
+  })
+
   it('resolves a cooldown stat against the attack’s rest, factor and offset alike', () => {
     const tree = testTree()
     const def = activeAttack(tree)

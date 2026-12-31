@@ -5,31 +5,35 @@ import type { AttackAlertOutput, EffectDef } from '../types.js'
 /**
  * Schema for the `attackAlert` effect's params.
  *
- * Grants the owner an early warning of enemy active strikes: while a pending
- * enemy strike is due within `leadSec` game seconds, the server includes it in
- * the owner's opponent view (`OpponentView.incomingAttacks`) and the client
+ * Grants the owner alert points, an early warning of enemy active strikes. A
+ * pending enemy strike is seen `alertPoints / stealthPoints` game seconds
+ * before it lands, where `stealthPoints` is the attack's own (stamped on the
+ * strike at activation). While a strike is that close, the server includes it
+ * in the owner's opponent view (`OpponentView.incomingAttacks`) and the client
  * shows a countdown. `revealAttack` adds the attack's id to that warning, which
  * the client resolves to a name — without it the warning says only that
  * *something* is coming.
  *
- * `leadSec` scales with the owned count in `collectAttackAlert` (`leadSec ×
- * owned`), so "+1 second per level" is one authored ref on a multi-level node.
- * `revealAttack` is a flag and does not scale. A grant must carry at least one
- * of the two — a ref granting neither would be a node that is bought and does
- * nothing.
+ * `alertPoints` scales with the owned count in `collectAttackAlert`
+ * (`alertPoints × owned`), so "+2 points per level" is one authored ref on a
+ * multi-level node. `revealAttack` is a flag and does not scale. A grant must
+ * carry at least one of the two — a ref granting neither would be a node that
+ * is bought and does nothing.
  *
- * The lead is deliberately not clamped to any attack's prepare time: a lead
- * longer than the delay simply means the warning appears at activation.
+ * The alert never moves the strike: it decides only when the warning appears.
+ * The lead is deliberately not clamped to any attack's prepare time either: a
+ * lead longer than the delay simply means the warning appears at activation.
  */
 const schema = z
   .strictObject({
-    /** Seconds of warning granted, per owned level. */
-    leadSec: z.number().positive().optional(),
+    /** Alert points granted, per owned level. */
+    alertPoints: z.number().positive().optional(),
     /** Whether the warning names the incoming attack. */
     revealAttack: z.boolean().optional(),
   })
-  .refine((p) => p.leadSec !== undefined || p.revealAttack === true, {
-    error: 'attackAlert must grant a lead (leadSec), a reveal (revealAttack: true), or both',
+  .refine((p) => p.alertPoints !== undefined || p.revealAttack === true, {
+    error:
+      'attackAlert must grant alert points (alertPoints), a reveal (revealAttack: true), or both',
   })
 
 /** Params for the `attackAlert` effect (inferred from its schema). */
@@ -41,7 +45,11 @@ export type AttackAlertParams = z.infer<typeof schema>
  * `collectAttackAlert`, which owns this output.
  */
 function apply(p: AttackAlertParams): AttackAlertOutput {
-  return { kind: 'attackAlert', leadSec: p.leadSec ?? 0, revealAttack: p.revealAttack ?? false }
+  return {
+    kind: 'attackAlert',
+    alertPoints: p.alertPoints ?? 0,
+    revealAttack: p.revealAttack ?? false,
+  }
 }
 
 export const attackAlert: EffectDef<AttackAlertParams> = { schema, apply }

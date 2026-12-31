@@ -79,12 +79,12 @@ describe('effects editor — per-field errors', () => {
   })
 
   it('keeps a pathless cross-field rule on the block line', () => {
-    const form = mount({ type: 'attackAlert', leadSec: 5 })
+    const form = mount({ type: 'attackAlert', alertPoints: 5 })
 
-    form.setNumber('leadSec (optional)', '')
+    form.setNumber('alertPoints (optional)', '')
 
-    expect(form.blockError()).toContain('attackAlert must grant a lead')
-    expect(form.fieldError('leadSec (optional)')).toBe('')
+    expect(form.blockError()).toContain('attackAlert must grant alert points')
+    expect(form.fieldError('alertPoints (optional)')).toBe('')
   })
 
   it('reports the edited variant’s issue when no union option accepts the params', () => {

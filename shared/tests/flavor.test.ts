@@ -569,6 +569,7 @@ describe('validateModeDefinition — negative tests', () => {
           kind: 'active',
           prepareCost: { r0: { baseCost: 10 } },
           prepareTimeSec: 1,
+          stealthPoints: 1,
           durationSec: 10,
           effects: [
             { type: 'enemyProductionModifier', stage: 'multiplicative', field: 'r0', value: 0.5 },
@@ -850,6 +851,7 @@ describe('validateModeDefinition — negative tests', () => {
           kind: 'active',
           prepareCost: { r0: { baseCost: 10 } },
           prepareTimeSec: 1,
+          stealthPoints: 1,
           effects: [{ type: 'enemyCostModifier', target: 'upgrades', costFactor: 1.5 }],
         },
       ],
@@ -976,6 +978,7 @@ describe('validateModeDefinition — negative tests', () => {
       kind: 'active',
       prepareCost: { r0: { baseCost: 10 } },
       prepareTimeSec: 1,
+      stealthPoints: 1,
       effects: [{ type: 'stealResource', resource: 'r0', fraction: 0.1 }],
     },
   ]
@@ -1057,6 +1060,7 @@ describe('validateModeDefinition — negative tests', () => {
       kind: 'active',
       prepareCost: { r0: { baseCost: 10 } },
       prepareTimeSec: 1,
+      stealthPoints: 1,
       durationSec: 10,
       effects: [
         { type: 'enemyProductionModifier', stage: 'multiplicative', field: 'r0', value: 0.5 },
@@ -1083,6 +1087,7 @@ describe('validateModeDefinition — negative tests', () => {
         kind: 'active',
         prepareCost: { r0: { baseCost: 10 } },
         prepareTimeSec: 1,
+        stealthPoints: 1,
         durationSec: 10,
         effects: [{ type: 'enemyPurchaseLock', target: 'upgrades' }],
       },
@@ -1159,6 +1164,7 @@ describe('validateModeDefinition — negative tests', () => {
       id: 'a0',
       kind: 'active',
       prepareTimeSec: 1,
+      stealthPoints: 1,
       effects: [{ type: 'stealResource', resource: 'r0', fraction: 0.1 }],
     },
   ]
@@ -1170,6 +1176,7 @@ describe('validateModeDefinition — negative tests', () => {
       kind: 'active',
       prepareCost: { r0: { baseCost: 10 } },
       prepareTimeSec: 0,
+      stealthPoints: 1,
       effects: [{ type: 'stealResource', resource: 'r0', fraction: 0.1 }],
     },
   ]

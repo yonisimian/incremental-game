@@ -416,7 +416,7 @@ describe('attackPanel', () => {
   it('shows a countdown while an activation is preparing', () => {
     const html = renderHtml(
       withA0Unlocked(1000, {
-        pendingAttacks: [{ attack: 'a0', readyAtSec: 12 }],
+        pendingAttacks: [{ attack: 'a0', readyAtSec: 12, stealthPoints: 1 }],
         meta: { highlight: 'r0', gameSec: 10 },
       }),
     )

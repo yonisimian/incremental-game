@@ -509,7 +509,10 @@ describe('Bot', () => {
         expect(
           attacksOf(
             bot.decide(
-              stateWith(5000, { ...done, pendingAttacks: [{ attack: 'a0', readyAtSec: 11 }] }),
+              stateWith(5000, {
+                ...done,
+                pendingAttacks: [{ attack: 'a0', readyAtSec: 11, stealthPoints: 1 }],
+              }),
             ),
           ),
         ).toEqual([])

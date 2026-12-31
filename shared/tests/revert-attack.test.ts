@@ -21,6 +21,7 @@ const REWIND: AttackDefinition = {
   kind: 'active',
   prepareCost: { r0: { baseCost: 10 } },
   prepareTimeSec: 2,
+  stealthPoints: 1,
   effects: [{ type: 'revertResources', seconds: 10 }],
 }
 

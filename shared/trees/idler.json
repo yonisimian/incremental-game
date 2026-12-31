@@ -115,6 +115,7 @@
         }
       },
       "prepareTimeSec": 6,
+      "stealthPoints": 3,
       "cooldownSec": 10,
       "effects": [
         {
@@ -136,6 +137,7 @@
         }
       },
       "prepareTimeSec": 3,
+      "stealthPoints": 4,
       "effects": [
         {
           "type": "stealResource",
@@ -165,6 +167,7 @@
         }
       },
       "prepareTimeSec": 10,
+      "stealthPoints": 2,
       "effects": [
         {
           "type": "stealGenerator",
@@ -182,6 +185,7 @@
         }
       },
       "prepareTimeSec": 8,
+      "stealthPoints": 2,
       "effects": [
         {
           "type": "stealGenerator",
@@ -247,6 +251,7 @@
         }
       },
       "prepareTimeSec": 8,
+      "stealthPoints": 2,
       "durationSec": 15,
       "effects": [
         {
@@ -266,6 +271,7 @@
         }
       },
       "prepareTimeSec": 3,
+      "stealthPoints": 4,
       "durationSec": 8,
       "effects": [
         {
@@ -288,6 +294,7 @@
         }
       },
       "prepareTimeSec": 15,
+      "stealthPoints": 1,
       "durationSec": 67,
       "effects": [
         {
@@ -310,6 +317,7 @@
         }
       },
       "prepareTimeSec": 10,
+      "stealthPoints": 2,
       "durationSec": 10,
       "effects": [
         {
@@ -330,6 +338,7 @@
         }
       },
       "prepareTimeSec": 6,
+      "stealthPoints": 3,
       "cooldownSec": 20,
       "effects": [
         {
@@ -357,6 +366,7 @@
         }
       },
       "prepareTimeSec": 2,
+      "stealthPoints": 5,
       "cooldownSec": 15,
       "effects": [
         {
@@ -967,13 +977,13 @@
           "id": "d-alert",
           "name": "🛡️ Early warning",
           "icon": "🛡️",
-          "description": "Get warned 5 seconds before an enemy attack lands on you. Unlocks after you have been hit once."
+          "description": "Get 10 alert points: an enemy attack is announced (alert ÷ its stealth) seconds before it lands. Unlocks after you have been hit once."
         },
         {
           "id": "d-as",
           "name": "🛡️ Longer warning",
           "icon": "🛡️",
-          "description": "+1 second of warning per level."
+          "description": "+2 alert points per level."
         },
         {
           "id": "d-aa",
@@ -4063,7 +4073,7 @@
               "effects": [
                 {
                   "type": "attackAlert",
-                  "leadSec": 5
+                  "alertPoints": 10
                 }
               ],
               "offset": {
@@ -4090,7 +4100,7 @@
                   "effects": [
                     {
                       "type": "attackAlert",
-                      "leadSec": 1
+                      "alertPoints": 2
                     }
                   ],
                   "offset": {

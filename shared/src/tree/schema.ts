@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { MIN_STEALTH_POINTS } from '../game-config.js'
 import { PREREQUISITE_META_KEYS } from '../prerequisites.js'
 import type { PrerequisiteExpression } from '../types.js'
 
@@ -93,7 +94,8 @@ const GeneratorSchema = z.strictObject({
 /**
  * An attack — a stable id, its kind, and the offensive effects it carries.
  * Active attacks also carry a `prepareCost` (paid on activation) and a
- * `prepareTimeSec` (delay before the strike lands), plus a `durationSec` when
+ * `prepareTimeSec` (delay before the strike lands) and `stealthPoints` (how
+ * early an enemy alert sees the strike coming), plus a `durationSec` when
  * the strike opens a debuff window and an optional `cooldownSec` (the rest
  * after the attack finishes before it can be activated again). Effects are validated
  * per-effect by the registry once assembled into a `ModeDefinition` (see
@@ -105,6 +107,7 @@ const AttackSchema = z.strictObject({
   kind: z.enum(['active', 'passive']),
   prepareCost: CostSchema.optional(),
   prepareTimeSec: z.number().min(0).optional(),
+  stealthPoints: z.number().min(MIN_STEALTH_POINTS).optional(),
   durationSec: z.number().positive().optional(),
   cooldownSec: z.number().positive().optional(),
   slotCost: z.number().int().positive().optional(),

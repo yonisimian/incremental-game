@@ -8,6 +8,7 @@
 // the client re-uses `applyAttackActivation` for optimistic prediction.
 
 import { scaledCost } from './cost.js'
+import { MIN_STEALTH_POINTS } from './game-config.js'
 import { readGameSec } from './game-clock.js'
 import { cooldownUntilSec, startCooldown } from './cooldowns.js'
 import { isCostAffordable } from './upgrade-costs.js'
@@ -87,6 +88,14 @@ export interface AttackParams {
    * counterpart. {@link getAttackCooldownSec} owns the floor at zero.
    */
   readonly cooldownOffsetSec: number
+  /** Scales `stealthPoints`, how late an enemy alert sees the strike coming. */
+  readonly stealth: number
+  /**
+   * Stealth points added onto the *scaled* stealth — `stealth`'s absolute
+   * counterpart. {@link getAttackStealthPoints} owns the floor at
+   * `MIN_STEALTH_POINTS`.
+   */
+  readonly stealthOffset: number
 }
 
 /**
@@ -104,19 +113,23 @@ export const NEUTRAL_ATTACK_PARAMS: AttackParams = {
   durationOffsetSec: 0,
   cooldown: 1,
   cooldownOffsetSec: 0,
+  stealth: 1,
+  stealthOffset: 0,
 }
 
 /**
  * The stats only an *active* attack can use. A passive attack is always-on and
  * never activated — `validateModeDefinition` forbids it from declaring a
- * `prepareCost`, `prepareTimeSec`, `durationSec` or `cooldownSec` at all — so a
- * stat moving any of them would be authored dead weight.
+ * `prepareCost`, `prepareTimeSec`, `stealthPoints`, `durationSec` or
+ * `cooldownSec` at all — so a stat moving any of them would be authored dead
+ * weight.
  */
 const ACTIVE_ONLY_ATTACK_STATS: readonly AttackStat[] = [
   'prepareCost',
   'prepareTime',
   'duration',
   'cooldown',
+  'stealth',
 ]
 
 /**
@@ -142,6 +155,9 @@ export function attackStatsFor(kind: AttackKind): readonly AttackStat[] {
  * - `duration` — a window of no length is gathered by no tick; negative would
  *   stamp an `expiresAtSec` in the past, which reads the same.
  * - `cooldown` — `0` is no rest at all; negative would lift it in the past.
+ * - `stealth` — the multiplier may reach `0`: the resolved points are floored
+ *   at `MIN_STEALTH_POINTS` by {@link getAttackStealthPoints}, which knows the
+ *   authored value.
  */
 const ATTACK_PARAM_FLOORS: Record<AttackStat, number> = {
   power: 0,
@@ -149,6 +165,7 @@ const ATTACK_PARAM_FLOORS: Record<AttackStat, number> = {
   prepareTime: 0,
   duration: 0,
   cooldown: 0,
+  stealth: 0,
 }
 
 /**
@@ -245,13 +262,14 @@ export function collectAttackParams(
     prepareTimeOffsetSec: clampOffsetSec(offsets.prepareTime),
     durationOffsetSec: clampOffsetSec(offsets.duration),
     cooldownOffsetSec: clampOffsetSec(offsets.cooldown),
+    stealthOffset: clampOffsetSec(offsets.stealth),
   }
 }
 
 /**
- * Bound a collected `offset` total. It is in seconds, not a multiplier, so it is
- * bounded on both sides and its corrupted reading is `0` (shift nothing) rather
- * than `1`.
+ * Bound a collected `offset` total. It is in the stat's own unit (seconds, or
+ * stealth points), not a multiplier, so it is bounded on both sides and its
+ * corrupted reading is `0` (shift nothing) rather than `1`.
  */
 function clampOffsetSec(offsetSec: number): number {
   if (Number.isNaN(offsetSec)) return 0
@@ -299,6 +317,18 @@ export function getAttackCooldownSec(def: AttackDefinition, params: AttackParams
   if (def.cooldownSec === undefined) return 0
   const scaled = def.cooldownSec * params.cooldown
   return Math.max(0, scaled + params.cooldownOffsetSec)
+}
+
+/**
+ * How hard the strike is to see coming, with the attacker's stats applied —
+ * the authored `stealthPoints` **scaled** by `stealth`, then **shifted** by
+ * `stealthOffset`, floored at `MIN_STEALTH_POINTS`, as the timings are floored
+ * at zero. Validation requires the field on every active attack that can be
+ * activated; the floor stands in for it on an effect-less placeholder.
+ */
+export function getAttackStealthPoints(def: AttackDefinition, params: AttackParams): number {
+  const scaled = (def.stealthPoints ?? MIN_STEALTH_POINTS) * params.stealth
+  return Math.max(MIN_STEALTH_POINTS, scaled + params.stealthOffset)
 }
 
 /**
@@ -418,10 +448,12 @@ export function isValidAttackActivation(
  * in place. Callers validate legality first (see `isValidAttackActivation`).
  * Never touches `score` — the prepare cost is spent from stockpile only.
  *
- * Both the cost and the delay are scaled by the attacker's `attackStat` upgrades
- * ({@link collectAttackParams}). The delay is **frozen at activation**: buying a
- * prepare-time upgrade while a strike is in flight does not pull that strike
- * forward, since the client predicted a `readyAtSec` the server must agree with.
+ * The cost, the delay and the stealth are scaled by the attacker's `attackStat`
+ * upgrades ({@link collectAttackParams}). The delay and the stealth are
+ * **frozen at activation**: buying a prepare-time upgrade while a strike is in
+ * flight does not pull that strike forward, since the client predicted a
+ * `readyAtSec` the server must agree with, and buying stealth does not hide a
+ * warning the victim already sees.
  */
 export function applyAttackActivation(
   state: PlayerState,
@@ -438,6 +470,7 @@ export function applyAttackActivation(
   state.pendingAttacks.push({
     attack: attackId,
     readyAtSec: gameSec + getAttackPrepareTimeSec(def, params),
+    stealthPoints: getAttackStealthPoints(def, params),
   })
 }
 
@@ -936,9 +969,11 @@ export function hasAttackSlotsFor(
 // ─── Attack alert ────────────────────────────────────────────────────
 //
 // An early warning of enemy active strikes. Purely a *viewer-side* grant: the
-// server reads it for the victim and projects the attacker's pending strikes
-// due within the lead onto the victim's opponent view. Nothing here touches
-// the attacker's state or the strike itself.
+// server reads the victim's alert points and projects the attacker's pending
+// strikes that are close enough onto the victim's opponent view. How close is
+// per strike: `alertPoints / stealthPoints` game seconds before it lands.
+// Nothing here touches the attacker's state or the strike itself — the strike
+// lands at its `readyAtSec` whether it was seen or not.
 
 /** Whether an effect output is an attack-alert grant. */
 function isAttackAlertOutput(out: EffectOutput): out is AttackAlertOutput {
@@ -947,49 +982,60 @@ function isAttackAlertOutput(out: EffectOutput): out is AttackAlertOutput {
 
 /** A player's resolved early-warning grant (see {@link collectAttackAlert}). */
 export interface AttackAlert {
-  /** Total seconds of warning; `0` when no alert is owned. */
-  readonly leadSec: number
+  /** Total alert points; `0` when no alert is owned. */
+  readonly alertPoints: number
   /** Whether the warning may name the incoming attack. */
   readonly revealAttack: boolean
 }
 
 /** The alert a player with no `attackAlert` grant has — no warning at all. */
-export const NO_ATTACK_ALERT: AttackAlert = { leadSec: 0, revealAttack: false }
+export const NO_ATTACK_ALERT: AttackAlert = { alertPoints: 0, revealAttack: false }
 
 /**
  * Collect a player's early-warning grant from every owned `attackAlert`
- * effect (plus the mode's own): the lead is the additive fold `attackLimit`
- * applies to slots — `leadSec × owned` per grant — and the reveal is true if
- * any owned grant says so. A reveal-only grant contributes no lead, and a lead
- * of `0` means "no alert" however the reveal reads: there is nothing to reveal
- * on.
+ * effect (plus the mode's own): the points are the additive fold `attackLimit`
+ * applies to slots — `alertPoints × owned` per grant — and the reveal is true
+ * if any owned grant says so. A reveal-only grant contributes no points, and
+ * `0` points means "no alert" however the reveal reads: there is nothing to
+ * reveal on.
  */
 export function collectAttackAlert(
   state: Readonly<PlayerState>,
   mode: ModeDefinition,
 ): AttackAlert {
-  let leadSec = 0
+  let alertPoints = 0
   let revealAttack = false
   forEachHeldEffectOutput(state, mode, 'attackAlert', (out, owned) => {
     if (!isAttackAlertOutput(out)) return
-    leadSec += out.leadSec * owned
+    alertPoints += out.alertPoints * owned
     if (out.revealAttack) revealAttack = true
   })
-  if (leadSec <= 0) return NO_ATTACK_ALERT
-  return { leadSec, revealAttack }
+  if (alertPoints <= 0) return NO_ATTACK_ALERT
+  return { alertPoints, revealAttack }
+}
+
+/**
+ * How many game seconds before `strike` lands an alert of `alert` sees it:
+ * `alertPoints / stealthPoints`, with the stealth stamped on the strike at
+ * activation. Not clamped to the strike's prepare time — a lead longer than the
+ * delay simply means the warning appears as soon as the attack is fired.
+ */
+export function alertLeadSec(alert: AttackAlert, strike: PendingAttack): number {
+  return alert.alertPoints / strike.stealthPoints
 }
 
 /**
  * The opponent's pending strikes that fall inside `alert`'s lead at `gameSec`,
- * in activation order — what the server shows the warned player. Pure. Empty
- * when the alert grants no lead, so a caller never needs to test that first.
- * Inclusive at exactly `leadSec` remaining, as `dueAttacks` is at zero.
+ * in activation order — what the server shows the warned player. Pure. Each
+ * strike has its own lead ({@link alertLeadSec}). Empty when the alert has no
+ * points, so a caller never needs to test that first. Inclusive at exactly the
+ * lead remaining, as `dueAttacks` is at zero.
  */
 export function incomingAttacksWithin(
   attacker: Readonly<PlayerState>,
   gameSec: number,
   alert: AttackAlert,
 ): PendingAttack[] {
-  if (alert.leadSec <= 0) return []
-  return attacker.pendingAttacks.filter((p) => p.readyAtSec - gameSec <= alert.leadSec)
+  if (alert.alertPoints <= 0) return []
+  return attacker.pendingAttacks.filter((p) => p.readyAtSec - gameSec <= alertLeadSec(alert, p))
 }

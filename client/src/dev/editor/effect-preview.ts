@@ -8,7 +8,8 @@
  * `add: 5` on `prepareTime` from reading as "+5 seconds".
  *
  * Every number here comes from the shared resolvers (`collectAttackParams`,
- * `getAttackPrepareCost`, `getAttackPrepareTimeSec`) run over a synthetic
+ * `getAttackPrepareCost`, `getAttackPrepareTimeSec`, `getAttackStealthPoints`)
+ * run over a synthetic
  * one-upgrade mode — never from a formula restated locally, which would be free
  * to drift from what the game actually does.
  *
@@ -22,6 +23,7 @@ import {
   getAttackDurationSec,
   getAttackPrepareCost,
   getAttackPrepareTimeSec,
+  getAttackStealthPoints,
   NEUTRAL_ATTACK_PARAMS,
 } from '@game/shared'
 import type {
@@ -47,6 +49,7 @@ const STAT_LABELS: Readonly<Record<AttackStat, string>> = {
   prepareTime: 'prepare time',
   duration: 'debuff duration',
   cooldown: 'cooldown',
+  stealth: 'stealth',
 }
 
 /** Trim a resolved number to something readable (2 decimals, no trailing zeros). */
@@ -95,6 +98,7 @@ function hasAbsolute(stat: AttackStat, def: AttackDefinition): boolean {
   if (stat === 'duration') return def.durationSec !== undefined
   if (stat === 'cooldown') return def.cooldownSec !== undefined
   if (stat === 'prepareCost') return Object.keys(def.prepareCost ?? {}).length > 0
+  if (stat === 'stealth') return def.stealthPoints !== undefined
   return false
 }
 
@@ -104,10 +108,21 @@ function describeLevel(stat: AttackStat, params: AttackParams, def: AttackDefini
     if (stat === 'prepareTime') return `${num(getAttackPrepareTimeSec(def, params))}s`
     if (stat === 'duration') return `${num(getAttackDurationSec(def, params))}s`
     if (stat === 'cooldown') return `${num(getAttackCooldownSec(def, params))}s`
+    if (stat === 'stealth') return `${num(getAttackStealthPoints(def, params))} stealth`
     return formatCost(getAttackPrepareCost(def, params))
   }
   if (stat === 'power') return `×${num(params.power)}`
   if (stat === 'prepareCost') return `×${num(params.prepareCost)}`
+  if (stat === 'stealth') {
+    // No authored stealth to resolve against (a placeholder attack): the shape
+    // of the change, as the time stats below report theirs.
+    const factor = params.stealth === 1 ? '' : `×${num(params.stealth)}`
+    const offset =
+      params.stealthOffset === 0
+        ? ''
+        : `${params.stealthOffset > 0 ? '+' : ''}${num(params.stealthOffset)}`
+    return [factor, offset].filter(Boolean).join(' ') || 'no change'
+  }
   // A time stat with no authored seconds to resolve against: report the shape of
   // the change, factor and offset alike, since one ref can carry either.
   const [scale, offsetSec] =

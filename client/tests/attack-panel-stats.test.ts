@@ -248,7 +248,7 @@ describe('attackPanel — timing chips', () => {
   it('keeps the chips beside the live countdown while preparing and cooling', () => {
     const preparing = makeState(a0Cost)
     preparing.player.meta.gameSec = 10
-    preparing.player.pendingAttacks = [{ attack: 'a0', readyAtSec: 12 }]
+    preparing.player.pendingAttacks = [{ attack: 'a0', readyAtSec: 12, stealthPoints: 1 }]
     const prepHtml = renderHtml(preparing)
     expect(prepHtml).toContain('Striking in 2.0s')
     expect(chipOf(prepHtml, 'prepare')?.text).toBe(chipText('prepare', a0Delay))
@@ -309,7 +309,7 @@ describe('attackPanel — debuff window status', () => {
     // Can't happen in play (an open window blocks activation), but the order
     // is part of the contract: a pending strike is the more urgent state.
     const state = windowState(10, 17.4)
-    state.player.pendingAttacks.push({ attack: 'a0', readyAtSec: 12 })
+    state.player.pendingAttacks.push({ attack: 'a0', readyAtSec: 12, stealthPoints: 1 })
     const card = a0Card(renderHtml(state))
     expect(card).toContain('Striking in 2.0s')
     expect(card).not.toContain('Active for')

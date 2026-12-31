@@ -194,15 +194,16 @@ export interface GeneratorLimitOutput {
  * held (or for the whole round when authored on the mode). Emitted by the
  * `attackAlert` effect.
  *
- * Consumed by `collectAttackAlert`, which sums `leadSec × owned` across every
- * grant and ORs `revealAttack`; the server then projects the opponent's pending
- * strikes due within that lead onto `OpponentView.incomingAttacks`. Carries no
- * production weight, so the modifier pipeline ignores it.
+ * Consumed by `collectAttackAlert`, which sums `alertPoints × owned` across
+ * every grant and ORs `revealAttack`; the server then projects each opponent
+ * strike due within `alertPoints / stealthPoints` seconds onto
+ * `OpponentView.incomingAttacks`. Carries no production weight, so the modifier
+ * pipeline ignores it.
  */
 export interface AttackAlertOutput {
   readonly kind: 'attackAlert'
-  /** Seconds of warning granted, per owned level (`0` for a reveal-only grant). */
-  readonly leadSec: number
+  /** Alert points granted, per owned level (`0` for a reveal-only grant). */
+  readonly alertPoints: number
   /** Whether the warning may name the incoming attack. */
   readonly revealAttack: boolean
 }

@@ -8,6 +8,7 @@
  *
  * `active` attacks additionally expose a preparation cost + lead time: the
  * player pays the cost to arm the attack, and the strike lands after the delay.
+ * They also carry stealth: how late an enemy alert sees the strike coming.
  * The cost may charge several resources at once, so it is authored as a list of
  * currency rows (like the upgrade inspector's cost section, minus the per-level
  * scaling — attack costs are always flat). An active attack carrying a debuff
@@ -34,6 +35,7 @@ import {
   setAttackPrepareCurrency,
   setAttackPrepareTime,
   setAttackSlotCost,
+  setAttackStealth,
   type AttackCostRow,
   type AttackRow,
 } from '../model.js'
@@ -179,6 +181,17 @@ function buildRow(ctx: EditorContext, row: AttackRow, render: () => void): HTMLE
       { step: '0.5' },
     )
     fields.append(labeled('Prepare time /s', prepareTime))
+    // How hard the strike is to see coming: an enemy alert sees it
+    // alertPoints / stealth seconds before it lands. Never moves the strike.
+    const stealth = numberInput(
+      ctx,
+      row.stealthPoints,
+      (n) => {
+        setAttackStealth(tree, row.id, n)
+      },
+      { step: '1', min: '1', allowBlank: false },
+    )
+    fields.append(labeled('Stealth', stealth))
     // The debuff window. Blank (0) means "no window": the validator requires
     // one only when the attack carries a debuff effect, and forbids it otherwise.
     const duration = numberInput(

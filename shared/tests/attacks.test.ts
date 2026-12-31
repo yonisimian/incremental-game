@@ -31,6 +31,7 @@ const STEAL_ATTACK: AttackDefinition = {
   kind: 'active',
   prepareCost: { r0: { baseCost: 1000 } },
   prepareTimeSec: 3,
+  stealthPoints: 1,
   effects: [{ type: 'stealResource', resource: 'r0', fraction: 0.1 }],
 }
 
@@ -69,6 +70,7 @@ const DEBUFF_ATTACK: AttackDefinition = {
   kind: 'active',
   prepareCost: { r0: { baseCost: 100 } },
   prepareTimeSec: 2,
+  stealthPoints: 1,
   durationSec: 10,
   effects: [{ type: 'enemyProductionModifier', stage: 'multiplicative', field: 'r0', value: 0.5 }],
 }
@@ -363,6 +365,8 @@ describe('collectAttackParams', () => {
       durationOffsetSec: 0,
       cooldown: 1,
       cooldownOffsetSec: 0,
+      stealth: 1,
+      stealthOffset: 0,
     })
   })
 
@@ -512,7 +516,7 @@ describe('attackBlockReason', () => {
   })
 
   it('returns already-preparing when an activation is pending', () => {
-    const state = makeState({ pendingAttacks: [{ attack: 'a0', readyAtSec: 3 }] })
+    const state = makeState({ pendingAttacks: [{ attack: 'a0', readyAtSec: 3, stealthPoints: 1 }] })
     expect(attackBlockReason(state, 'a0', mode)).toBe('already-preparing')
   })
 
@@ -565,7 +569,7 @@ describe('applyAttackActivation', () => {
     const state = makeState({ resources: { r0: 5000 }, meta: { gameSec: 10 } })
     applyAttackActivation(state, 'a0', mode)
     expect(state.resources.r0).toBe(4000)
-    expect(state.pendingAttacks).toEqual([{ attack: 'a0', readyAtSec: 13 }])
+    expect(state.pendingAttacks).toEqual([{ attack: 'a0', readyAtSec: 13, stealthPoints: 1 }])
   })
 
   it('never touches score', () => {
@@ -591,7 +595,7 @@ describe('applyAttackActivation', () => {
     })
     applyAttackActivation(state, 'a0', mode)
     expect(state.resources.r0).toBe(4500)
-    expect(state.pendingAttacks).toEqual([{ attack: 'a0', readyAtSec: 11.5 }])
+    expect(state.pendingAttacks).toEqual([{ attack: 'a0', readyAtSec: 11.5, stealthPoints: 1 }])
   })
 
   it('freezes the delay at activation — a later stat purchase does not pull it in', () => {
@@ -610,8 +614,8 @@ describe('applyAttackActivation', () => {
 describe('dueAttacks', () => {
   const state = makeState({
     pendingAttacks: [
-      { attack: 'a0', readyAtSec: 3 },
-      { attack: 'a0', readyAtSec: 8 },
+      { attack: 'a0', readyAtSec: 3, stealthPoints: 1 },
+      { attack: 'a0', readyAtSec: 8, stealthPoints: 1 },
     ],
   })
 
@@ -620,13 +624,13 @@ describe('dueAttacks', () => {
   })
 
   it('includes an attack exactly at its ready time', () => {
-    expect(dueAttacks(state, 3)).toEqual([{ attack: 'a0', readyAtSec: 3 }])
+    expect(dueAttacks(state, 3)).toEqual([{ attack: 'a0', readyAtSec: 3, stealthPoints: 1 }])
   })
 
   it('returns every due attack in activation order', () => {
     expect(dueAttacks(state, 10)).toEqual([
-      { attack: 'a0', readyAtSec: 3 },
-      { attack: 'a0', readyAtSec: 8 },
+      { attack: 'a0', readyAtSec: 3, stealthPoints: 1 },
+      { attack: 'a0', readyAtSec: 8, stealthPoints: 1 },
     ])
   })
 })

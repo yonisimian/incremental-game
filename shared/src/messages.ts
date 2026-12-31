@@ -289,9 +289,9 @@ export interface MissedAttackEvent extends AttackEventBase {
 }
 
 /**
- * An enemy active strike due to land on the receiving player within their
- * `attackAlert` lead. Present only while the viewer owns a lead and
- * at least one pending enemy strike is inside it — the *full current list*
+ * An enemy active strike close enough for the receiving player's alert to see:
+ * due within `alertPoints / stealthPoints` seconds. Present only while the
+ * viewer owns alert points and at least one pending enemy strike is that close — the *full current list*
  * every broadcast, not a delta: a countdown is re-derived from state, never
  * accumulated, so the client replaces its list from each snapshot.
  */
@@ -346,9 +346,9 @@ export interface OpponentView {
    */
   purchases?: PurchaseEvent[]
   /**
-   * The opponent's pending strikes due to land on the viewer within the viewer's
-   * `attackAlert` lead (see {@link IncomingAttack}). Absent when the viewer has
-   * no alert or nothing is inside the lead. The one deliberate leak of the
+   * The opponent's pending strikes close enough for the viewer's alert to see
+   * (see {@link IncomingAttack}). Absent when the viewer has no alert points or
+   * no strike is that close. The one deliberate leak of the
    * opponent's `pendingAttacks`, gated by an upgrade the *victim* buys.
    */
   incomingAttacks?: IncomingAttack[]
