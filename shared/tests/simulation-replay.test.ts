@@ -257,6 +257,19 @@ describe('simulate — incoming', () => {
     expect(at(run(s), 10).score).toBeCloseTo(50, 9)
   })
 
+  it("credits the player's own auto-clicker beside gifted clicks", () => {
+    const auto: ModeDefinition = {
+      ...mode,
+      effects: [...(mode.effects ?? []), { type: 'autoClick', clicksPerSec: 3 }],
+    }
+    const s = strat([], {
+      incoming: { strikes: [], inbound: [{ t: 0, autoClicksPerSec: 2 }] },
+    })
+    // 2 base + (3 own + 2 gifted) clicks of 1 = 7/s.
+    const result = run(s, 'timestamps', auto)
+    expect(at(result, 10).score).toBeCloseTo(70, 9)
+  })
+
   it("rewinds this run's own stockpile for an incoming rewind, at the logged power", () => {
     const REWIND = 'rewind'
     const withRewind: ModeDefinition = {

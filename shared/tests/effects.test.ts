@@ -76,6 +76,7 @@ describe('effect registry', () => {
       'attackAlert',
       'attackSlots',
       'attackStat',
+      'autoClick',
       'balancedGenerators',
       'baseModifier',
       'batteryBand',

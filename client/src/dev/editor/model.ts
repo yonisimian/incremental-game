@@ -1043,6 +1043,7 @@ const GENERATOR_PARAM_EFFECTS: ReadonlySet<string> = new Set([
   'generatorRefund',
   'sellSurge',
   'stealGenerator',
+  'autoClick',
 ])
 
 /**

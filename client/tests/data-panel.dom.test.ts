@@ -130,6 +130,27 @@ describe('data panel — per-click income display', () => {
   })
 })
 
+describe('data panel — auto-clicks', () => {
+  it('shows the own auto-click rate only to a player who has one', () => {
+    const stat = (): HTMLElement =>
+      render(makeTestModeState()).querySelector<HTMLElement>('#data-click-auto-stat')!
+    expect(stat().hidden).toBe(true)
+
+    const base = getModeDefinition('test')
+    registerMode('test', {
+      ...base,
+      effects: [...(base.effects ?? []), { type: 'autoClick', clicksPerSec: 2.5 }],
+    })
+    try {
+      const el = stat()
+      expect(el.hidden).toBe(false)
+      expect(el.querySelector('#data-click-auto')!.textContent).toBe('2.5/s')
+    } finally {
+      registerMode('test', base)
+    }
+  })
+})
+
 describe('data panel — highlight on clicks', () => {
   const HIGHLIGHT = { 'sh-unlock': 1 }
   const HAND = { 'sh-unlock': 1, 'sh-clicks': 1 }

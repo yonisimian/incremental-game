@@ -13,6 +13,28 @@ import type {
   UpgradeDefinition,
 } from '../src/types.js'
 
+describe('previewPurchase — automatic clicks', () => {
+  it('shows the clicks per second an auto-clicker adds, and what a copy of its generator adds', () => {
+    const mode = makeMode({
+      clicksEnabled: true,
+      generators: [makeGen('g0', 'r0', 1)],
+      upgrades: [
+        makeUpgrade('flat', [{ type: 'autoClick', clicksPerSec: 2 }], 5),
+        makeUpgrade('per-gen', [{ type: 'autoClick', clicksPerSec: 0.5, generator: 'g0' }]),
+      ],
+    })
+    const state = makeState({ upgrades: { flat: 1, 'per-gen': 1 }, generators: { g0: 2 } })
+    expect(previewPurchase(state, mode, { kind: 'upgrade', id: 'flat' }).autoClicks).toEqual({
+      before: 3,
+      after: 5,
+    })
+    const copy = previewPurchase(state, mode, { kind: 'generator', id: 'g0' })
+    expect(copy.autoClicks).toEqual({ before: 3, after: 3.5 })
+    // An auto-clicker alone is something to show.
+    expect(isEmptyPreview({ resources: {}, autoClicks: { before: 0, after: 1 } })).toBe(false)
+  })
+})
+
 // ─── Helpers ─────────────────────────────────────────────────────────
 
 function makeGen(id: string, resource: string, rate: number): GeneratorDefinition {

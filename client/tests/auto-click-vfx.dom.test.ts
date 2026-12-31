@@ -9,6 +9,7 @@
 // the VFX layer.
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getModeDefinition, registerMode } from '@game/shared'
 import type { GameState } from '../src/game.js'
 import type { Panel } from '../src/ui/panels.js'
 import { installAnimateShim, resetDom } from './dom-harness.js'
@@ -116,6 +117,22 @@ describe('auto-click effects', () => {
     show(makeState(0))
     vi.advanceTimersByTime(2000)
     expect(getLayer().children).toHaveLength(0)
+  })
+
+  it("plays the player's own auto-clicker's clicks, added to a gift", () => {
+    const base = getModeDefinition('test')
+    registerMode('test', {
+      ...base,
+      effects: [...(base.effects ?? []), { type: 'autoClick', clicksPerSec: 2 }],
+    })
+    try {
+      show(makeState(0))
+      expect(spawnedDuring(2000)).toBe(4)
+      update(makeState(2))
+      expect(spawnedDuring(2000)).toBe(8)
+    } finally {
+      registerMode('test', base)
+    }
   })
 
   it('keeps an even cadence across snapshots at the same rate', () => {

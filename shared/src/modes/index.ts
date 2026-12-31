@@ -425,7 +425,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   // Referential integrity for generator-targeting effects: `generatorCost`,
-  // `generatorUnlock`, `generatorLimit`, `generatorRefund` and `sellSurge` all name a generator by id (the
+  // `generatorUnlock`, `generatorLimit`, `generatorRefund`, `sellSurge` and `autoClick` all name a generator by id (the
   // generic effect schema only checks it's a string), so a typo would otherwise
   // be silently ignored at runtime. These are the effects that point at another
   // mechanic, so the check is targeted by type.
@@ -442,9 +442,14 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         ref.type !== 'generatorUnlock' &&
         ref.type !== 'generatorLimit' &&
         ref.type !== 'generatorRefund' &&
-        ref.type !== 'sellSurge'
+        ref.type !== 'sellSurge' &&
+        ref.type !== 'autoClick'
       )
         continue
+      if (ref.type === 'autoClick' && !def.clicksEnabled)
+        throw new Error(
+          `[${id}] ${where} carries autoClick, but the mode has clicks disabled — there is no click income to credit`,
+        )
       // A refund raise with no room under the cap would be bought and do
       // nothing, the `generatorLimit` reasoning below.
       if (

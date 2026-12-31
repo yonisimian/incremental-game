@@ -13,6 +13,7 @@
  * preview a drop that has nothing to do with the upgrade itself.
  */
 
+import { collectAutoClicks } from './auto-clicks.js'
 import { recordPurchaseTime } from './game-clock.js'
 import { getGeneratorBulkCost, resolveGeneratorDef } from './generators.js'
 import { generatorCostCurrency } from './generator-sales.js'
@@ -73,6 +74,8 @@ export interface PurchasePreview {
   readonly resources: Readonly<Record<string, ResourceChange>>
   /** Per-click income, when clicks are enabled and it moved. */
   readonly click?: StatChange
+  /** The player's own automatic clicks per second, when they moved. */
+  readonly autoClicks?: StatChange
   /**
    * The price of the next {@link PREVIEW_COST_COPIES} copies, per generator
    * whose price moved, in mode order.
@@ -98,6 +101,7 @@ function changed(before: number, after: number): boolean {
 export function isEmptyPreview(preview: PurchasePreview): boolean {
   return (
     preview.click === undefined &&
+    preview.autoClicks === undefined &&
     preview.generatorCosts === undefined &&
     Object.keys(preview.resources).length === 0
   )
@@ -213,9 +217,17 @@ export function previewPurchase(
   if (!mode.clicksEnabled) return preview
   const clickBefore = computeClickIncome([...collectModifiers(state, mode), ...external(state)])
   const clickAfter = computeClickIncome([...collectModifiers(after, mode), ...external(after)])
-  return changed(clickBefore, clickAfter)
-    ? { ...preview, click: { before: clickBefore, after: clickAfter } }
-    : preview
+  const autoBefore = collectAutoClicks(state, mode)
+  const autoAfter = collectAutoClicks(after, mode)
+  return {
+    ...preview,
+    ...(changed(clickBefore, clickAfter)
+      ? { click: { before: clickBefore, after: clickAfter } }
+      : {}),
+    ...(changed(autoBefore, autoAfter)
+      ? { autoClicks: { before: autoBefore, after: autoAfter } }
+      : {}),
+  }
 }
 
 /**
