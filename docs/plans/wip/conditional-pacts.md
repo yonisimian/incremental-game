@@ -1,6 +1,6 @@
 # Conditional pacts
 
-## Status: WIP · `feat/conditional-pacts` · [#N](https://github.com/yonisimian/incremental-game/pull/N)
+## Status: WIP · `feat/conditional-pacts` · [#274](https://github.com/yonisimian/incremental-game/pull/274)
 
 From the board card "Conditional Pacts": "Like active pacts but with condition like: if the enemy in 10 seconds spent 10,000 wood, get boost." Every decision below was made without review, at the user's request.
 
