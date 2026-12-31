@@ -147,6 +147,8 @@ function actionSummaryUntimed(
           getModeFlavor(mode).pacts.find((p) => p.id === action.pactId)?.name ?? action.pactId,
         params: '',
       }
+    case 'send_spy':
+      return { kind: 'spy', target: 'enemy', params: '' }
   }
 }
 

@@ -4,7 +4,8 @@
  * display (icon + name + optional CSS class), its starting amount, and which
  * resource is the score resource. Add/remove maintain the cross-flavor key
  * invariants; remove is blocked (with a reason) while anything references the
- * key.
+ * key. Below it, whether opponent data is always live or brought by spies the
+ * player pays for.
  */
 
 import {
@@ -16,10 +17,13 @@ import {
   setInitialResource,
   setResourceFlavor,
   setScoreResource,
+  setSpyCost,
+  setSpyingEnabled,
+  setSpyTravelSec,
   type ResourceRow,
 } from '../model.js'
 import { addButton, numberInput, removeButton, renameInput } from './controls.js'
-import { el, labeledInput } from './dom.js'
+import { el, labeled, labeledInput } from './dom.js'
 import type { EditorContext, EditorView } from './types.js'
 
 /** The score-resource radio group name (one selection across all rows). */
@@ -51,7 +55,7 @@ export function createResourcesView(): EditorView {
     const table = el('div', 'ed-form-table ed-res-table')
     table.append(headerRow(['Score', 'Key', 'Icon', 'Name', 'CSS class', 'Initial', '']))
     for (const row of listResources(c.tree)) table.append(buildRow(c, row, render))
-    root.append(table)
+    root.append(table, buildSpying(c, render))
 
     host.append(root)
   }
@@ -69,6 +73,55 @@ export function createResourcesView(): EditorView {
       ctx = null
     },
   }
+}
+
+/** The spy settings: the on/off switch, then the trip and the cost per resource. */
+function buildSpying(ctx: EditorContext, render: () => void): HTMLElement {
+  const { tree } = ctx
+  const section = el('div', 'ed-form-toolbar ed-spying')
+
+  const toggle = el('input')
+  toggle.type = 'checkbox'
+  toggle.checked = tree.spying !== undefined
+  toggle.addEventListener('change', () => {
+    setSpyingEnabled(tree, toggle.checked)
+    ctx.markDirty()
+    ctx.setStatus(toggle.checked ? 'Espionage → spies' : 'Espionage → always on')
+    render()
+  })
+  section.append(labeled('Espionage needs spies', toggle))
+  if (!tree.spying) return section
+
+  /** Commit through `set`, putting the field back and saying why when it refuses. */
+  const commit = (set: (n: number) => boolean, refusal: string) => (n: number) => {
+    const ok = set(n)
+    if (ok) ctx.setStatus('Spy settings updated')
+    else ctx.setStatus(refusal, true)
+    return ok
+  }
+  section.append(
+    labeled(
+      'Trip (s)',
+      numberInput(
+        ctx,
+        tree.spying.travelSec,
+        commit((n) => setSpyTravelSec(tree, n), "A spy's trip must be above 0 seconds"),
+        { min: '0', allowBlank: false, onDone: render },
+      ),
+    ),
+    ...listResources(tree).map((row) =>
+      labeled(
+        `Cost ${row.icon} ${row.key}`,
+        numberInput(
+          ctx,
+          tree.spying?.cost[row.key] ?? 0,
+          commit((n) => setSpyCost(tree, row.key, n), "A spy's cost can't be negative"),
+          { min: '0', onDone: render },
+        ),
+      ),
+    ),
+  )
+  return section
 }
 
 function headerRow(labels: readonly string[]): HTMLElement {

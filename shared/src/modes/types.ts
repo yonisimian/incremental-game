@@ -140,6 +140,14 @@ interface SellRefundSettings {
   readonly max: number
 }
 
+/** How a mode's spies work (see `spying.ts`). */
+export interface SpySettings {
+  /** What sending one spy costs, by resource. Empty = free. */
+  readonly cost: Readonly<Record<string, number>>
+  /** Seconds until the spy returns with its report. */
+  readonly travelSec: number
+}
+
 /** Full definition of a game mode — replaces ModeConfig. */
 export interface ModeDefinition {
   /** Resource keys this mode uses (e.g., ['r0'] or ['r0', 'r1']). */
@@ -171,6 +179,11 @@ export interface ModeDefinition {
    * Absent = `GENERATOR_SELL_REFUND_RATE`, with nothing able to raise it.
    */
   readonly sellRefund?: SellRefundSettings
+  /**
+   * Opponent data arrives as a report each time a paid spy returns. Absent =
+   * espionage is always on: unlocked data is live on every broadcast.
+   */
+  readonly spying?: SpySettings
   /** Attacks available in this mode (may be empty). Unlock-gated; see `attacks.ts`. */
   readonly attacks: readonly AttackDefinition[]
   /** Pacts available in this mode (may be empty). Unlock-gated; see `pacts.ts`. */

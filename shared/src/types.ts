@@ -345,6 +345,12 @@ export interface PlayerState {
   /** Active attacks that have been paid for and are waiting out their preparation. */
   pendingAttacks: PendingAttack[]
   /**
+   * `meta.gameSec` value at which this player's spy returns, stamped by
+   * `applySpySend`. The server clears it when it writes the report; a value in
+   * the past reads the same as absent (see `isSpyOut`).
+   */
+  spyReturnsAtSec?: number
+  /**
    * The perks this player picked before the round (see `PerkDefinition`),
    * fixed for the whole round. Absent = none.
    */
@@ -569,6 +575,7 @@ export type ActionType =
   | 'set_highlight'
   | 'activate_attack'
   | 'activate_pact'
+  | 'send_spy'
 
 /** A single player action with a timestamp. */
 export interface PlayerAction {

@@ -93,6 +93,7 @@ const ACTION_KINDS: { value: SimAction['kind']; label: string }[] = [
   { value: 'wait', label: 'Wait' },
   { value: 'activate_attack', label: 'Activate attack' },
   { value: 'activate_pact', label: 'Activate pact' },
+  { value: 'send_spy', label: 'Send spy' },
 ]
 
 /** Mount the Queue tab into `pane` for mode `modeId` (the dev panel's selected tree). */
@@ -401,6 +402,8 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
       case 'activate_pact':
         set('#q-pact', action.pactId)
         break
+      case 'send_spy':
+        break
     }
   }
 
@@ -461,6 +464,9 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
         if (!pactId) return fail('This mode has no active pact.')
         return { kind, pactId }
       }
+      case 'send_spy':
+        if (!mode.spying) return fail('This mode has no spies.')
+        return { kind }
     }
   }
 
@@ -993,6 +999,8 @@ function paramsHtml(kind: SimAction['kind'], mode: ModeDefinition): string {
       return `<label>Attack <select id="q-attack">${optionsHtml(attackOptions(mode))}</select></label>`
     case 'activate_pact':
       return `<label>Pact <select id="q-pact">${optionsHtml(pactOptions(mode))}</select></label>`
+    case 'send_spy':
+      return ''
   }
 }
 

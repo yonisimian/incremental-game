@@ -817,6 +817,7 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
   for (const p of tree.pacts) {
     if (p.activationCost && key in p.activationCost) refs.push(`pact '${p.id}' activation cost`)
   }
+  if (tree.spying && key in tree.spying.cost) refs.push('the spy cost')
   for (const p of tree.perks) {
     if (p.start?.resources && key in p.start.resources) refs.push(`perk '${p.id}' start`)
   }
@@ -906,6 +907,11 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
       )
     }
   }
+  if (tree.spying && oldKey in tree.spying.cost) {
+    tree.spying.cost = Object.fromEntries(
+      Object.entries(tree.spying.cost).map(([k, v]) => [k === oldKey ? newKey : k, v]),
+    )
+  }
   for (const ref of allEffectRefs(tree)) {
     if (ref.type === 'relativeModifier') {
       if (ref.source === `${RESOURCE_SOURCE_PREFIX}${oldKey}`)
@@ -983,6 +989,32 @@ export function setInitialResource(tree: TreeFile, key: string, amount: number):
 /** Point `scoreResource` at `key` (must be a live resource). */
 export function setScoreResource(tree: TreeFile, key: string): void {
   if (tree.resources.includes(key)) tree.scoreResource = key
+}
+
+// ─── Spying ──────────────────────────────────────────────────────────
+
+/** The trip a mode's spies start with when the editor turns them on. */
+const DEFAULT_SPY_TRAVEL_SEC = 10
+
+/** Switch between spies the player sends (free until priced) and always-on espionage. */
+export function setSpyingEnabled(tree: TreeFile, enabled: boolean): void {
+  if (!enabled) delete tree.spying
+  else tree.spying ??= { cost: {}, travelSec: DEFAULT_SPY_TRAVEL_SEC }
+}
+
+/** Set what a spy costs in `key`; `0` drops the currency. Refuses a negative amount. */
+export function setSpyCost(tree: TreeFile, key: string, amount: number): boolean {
+  if (!tree.spying || !tree.resources.includes(key) || amount < 0) return false
+  if (amount === 0) Reflect.deleteProperty(tree.spying.cost, key)
+  else tree.spying.cost[key] = amount
+  return true
+}
+
+/** Set a spy's trip in seconds. Refuses anything not above 0. */
+export function setSpyTravelSec(tree: TreeFile, sec: number): boolean {
+  if (!tree.spying || !(sec > 0)) return false
+  tree.spying.travelSec = sec
+  return true
 }
 
 // ─── Generators ──────────────────────────────────────────────────────

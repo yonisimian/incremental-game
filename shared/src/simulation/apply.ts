@@ -29,6 +29,7 @@ import {
 } from '../purchase-validation.js'
 import { applyPactActivation, pactBlockReason } from '../pacts.js'
 import { prerequisiteUnlockSec } from '../prerequisites.js'
+import { applySpySend, spyBlockReason } from '../spying.js'
 import type { PlayerState, UpgradeDefinition } from '../types.js'
 import { pickUpgradeCost } from '../upgrade-costs.js'
 import type {
@@ -37,6 +38,7 @@ import type {
   BuyAction,
   BuyGeneratorAction,
   SellGeneratorAction,
+  SendSpyAction,
   SetHighlightAction,
 } from './strategy.js'
 
@@ -48,6 +50,7 @@ export type GameAction =
   | SetHighlightAction
   | ActivateAttackAction
   | ActivatePactAction
+  | SendSpyAction
 
 export type SimApplyResult =
   | { status: 'applied' }
@@ -57,7 +60,8 @@ export type SimApplyResult =
 /**
  * The block reasons more game time can lift: `unaffordable` (income),
  * `locked-by-attack` (the enemy's embargo window closes, replayed from a match
- * log), an attack or pact still preparing, open or cooling down, and
+ * log), an attack or pact still preparing, open or cooling down, a spy still
+ * out, and
  * `time-gated`: an upgrade whose prerequisites only wait on the game clock (an
  * unmet upgrade prerequisite stays a permanent `prerequisite`).
  */
@@ -68,6 +72,7 @@ type TransientBlockReason =
   | 'already-preparing'
   | 'already-active'
   | 'cooling-down'
+  | 'spy-out'
 
 const TRANSIENT_REASONS: ReadonlySet<string> = new Set<TransientBlockReason>([
   'unaffordable',
@@ -75,6 +80,7 @@ const TRANSIENT_REASONS: ReadonlySet<string> = new Set<TransientBlockReason>([
   'already-preparing',
   'already-active',
   'cooling-down',
+  'spy-out',
 ])
 
 /** Transient blocks wait; every other reason is permanent. */
@@ -155,6 +161,14 @@ export function applySimAction(
       const reason = pactBlockReason(state, action.pactId, mode)
       if (reason === null) {
         applyPactActivation(state, action.pactId, mode)
+        return { status: 'applied' }
+      }
+      return classify(reason)
+    }
+    case 'send_spy': {
+      const reason = spyBlockReason(state, mode)
+      if (reason === null) {
+        applySpySend(state, mode)
         return { status: 'applied' }
       }
       return classify(reason)

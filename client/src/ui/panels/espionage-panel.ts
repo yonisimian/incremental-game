@@ -1,8 +1,16 @@
 import type { Panel } from '../panels.js'
+import { doSendSpy } from '../../game.js'
 import type { GameState } from '../../game.js'
 import { formatNumber } from '../format-number.js'
-import { describePurchaseTarget, escapeAttr, formatPercentChange, formatTime } from '../helpers.js'
-import { countdownSpan, counterAttr } from '../counters.js'
+import {
+  describePurchaseTarget,
+  escapeAttr,
+  formatCostSum,
+  formatPercentChange,
+  formatTime,
+} from '../helpers.js'
+import { countdownSpan, counterAttr, coversAttr } from '../counters.js'
+import { patchChildren } from '../patch-dom.js'
 import {
   enemyDataKeysFor,
   ENEMY_DATA_CPS_KEY,
@@ -22,9 +30,10 @@ import {
   HIGHLIGHT_FACTOR_TARGET,
   incomingRefundFactor,
   readGameSec,
+  spyBlockReason,
 } from '@game/shared'
 import { getAttackIcon, getAttackName } from '@game/shared'
-import type { ModeFlavor, PurchaseEvent } from '@game/shared'
+import type { ModeFlavor, PurchaseEvent, SpySettings } from '@game/shared'
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
@@ -34,6 +43,9 @@ let prevHtml = ''
 /** Masks a cell whose specific intel the viewer hasn't unlocked yet. */
 const LOCKED_CELL = '🔒'
 
+/** A cell unlocked after the last spy report was written, so the report lacks it. */
+const UNREPORTED_CELL = '—'
+
 /** One resource row's unlock state: which of its metrics the viewer can see. */
 interface ResourceIntel {
   readonly key: string
@@ -41,6 +53,47 @@ interface ResourceIntel {
   readonly amount: boolean
   /** Per-second rate unlocked via `accessEnemyData: <key>:rate`. */
   readonly rate: boolean
+}
+
+/**
+ * The spy section of a mode with spies: when the data below was gathered, and
+ * the button that sends the next spy. Short on resources, the button shows each
+ * currency as `held/needed`, as an attack card does.
+ */
+function renderSpy(state: Readonly<GameState>, flavor: ModeFlavor, spying: SpySettings): string {
+  const modeDef = getModeDefinition(state.mode!)
+  const reason = spyBlockReason(state.player, modeDef)
+  const away = reason === 'spy-out'
+  const { reportAtSec } = state.opponent
+  const cost = formatCostSum(spying.cost, flavor)
+  let status = `<span class="attack-cost">${cost === '' ? 'Free' : cost}</span>`
+  if (away) {
+    const untilSec = state.player.spyReturnsAtSec ?? 0
+    const gameSec = readGameSec(state.player)
+    status = `<span class="attack-status">${countdownSpan({ template: 'Back in {}s', untilSec }, gameSec)}</span>`
+  } else if (reason === 'unaffordable') {
+    const parts = Object.entries(spying.cost).map(([res, amount]) => {
+      const held = state.player.resources[res] ?? 0
+      return `<span class="attack-cost-part"${coversAttr(res, amount, held)}><span${counterAttr('own', res)}>${formatNumber(held)}</span>/${formatNumber(amount)} ${getResourceIcon(flavor, res)}</span>`
+    })
+    status = `<span class="attack-status attack-status--blocked">${parts.join(' + ')}</span>`
+  }
+  const report =
+    reportAtSec === undefined
+      ? 'No report yet. Send a spy to learn about the enemy.'
+      : `Last report from ${formatTime(reportAtSec)}. The enemy may have changed since.`
+  return `
+    <section class="espionage-section" data-section="spy">
+      <h3 class="espionage-heading">Spy</h3>
+      <p class="espionage-report">${report}</p>
+      <button class="attack-btn spy-btn${away ? ' preparing' : ''}" type="button" ${reason === null ? '' : 'disabled'}>
+        <span class="attack-icon">🕵️</span>
+        <span class="attack-name">Send a spy</span>
+        ${status}
+        <span class="attack-desc">Returns with a report after ${formatNumber(spying.travelSec, 1)}s.</span>
+      </button>
+    </section>
+  `
 }
 
 /** Locked teaser shown until the viewer owns an `accessEnemyData` upgrade. */
@@ -180,12 +233,20 @@ function renderResources(
   flavor: ModeFlavor,
   rows: readonly ResourceIntel[],
   rates: Record<string, number>,
+  spying: boolean,
 ): string {
   const body = rows
     .map(({ key, amount, rate }) => {
-      const amountCell = amount ? formatNumber(state.opponent.resources[key] ?? 0) : LOCKED_CELL
-      const amountAttr = amount ? counterAttr('theirs', key) : ''
-      const rateCell = rate ? `${formatNumber(rates[key] ?? 0, 1)}/s` : LOCKED_CELL
+      // Live, a missing value is one the server hasn't answered an optimistic
+      // unlock with yet; from a spy, it is one the last report didn't cover.
+      const amountKnown = amount && !(spying && !(key in state.opponent.resources))
+      const rateKnown = rate && !(spying && !(key in rates))
+      const unknown = (unlocked: boolean): string => (unlocked ? UNREPORTED_CELL : LOCKED_CELL)
+      const amountCell = amountKnown
+        ? formatNumber(state.opponent.resources[key] ?? 0)
+        : unknown(amount)
+      const amountAttr = amountKnown ? counterAttr('theirs', key) : ''
+      const rateCell = rateKnown ? `${formatNumber(rates[key] ?? 0, 1)}/s` : unknown(rate)
       return `
         <tr>
           <td class="espionage-res-name">${getResourceIcon(flavor, key)} ${getResourceName(flavor, key)}</td>
@@ -217,7 +278,9 @@ function renderResources(
  * hardcoded (not flavor-derived) because CPS is a real, flavor-independent
  * metric — unlike resources, it carries no themed name/icon.
  */
-function renderActivity(state: Readonly<GameState>): string {
+function renderActivity(state: Readonly<GameState>, spying: boolean): string {
+  const { peakCps } = state.opponent
+  const cell = spying && peakCps === undefined ? UNREPORTED_CELL : formatNumber(peakCps ?? 0)
   return `
     <section class="espionage-section">
       <h3 class="espionage-heading">Enemy Activity</h3>
@@ -225,7 +288,7 @@ function renderActivity(state: Readonly<GameState>): string {
         <tbody>
           <tr>
             <td class="espionage-res-name">🖱️ Max CPS</td>
-            <td class="espionage-res-value">${formatNumber(state.opponent.peakCps ?? 0)}</td>
+            <td class="espionage-res-value">${cell}</td>
           </tr>
         </tbody>
       </table>
@@ -238,11 +301,11 @@ function renderActivity(state: Readonly<GameState>): string {
  * `accessEnemyData: perks` — the only way to learn them, since the pick screen
  * shows that the opponent is ready but never what they chose.
  */
-function renderPerks(state: Readonly<GameState>, flavor: ModeFlavor): string {
+function renderPerks(state: Readonly<GameState>, flavor: ModeFlavor, spying: boolean): string {
   const perks = state.opponent.perks ?? []
   const body =
     perks.length === 0
-      ? `<p class="espionage-feed-empty">No perks.</p>`
+      ? `<p class="espionage-feed-empty">${spying && !state.opponent.perks ? 'Not in the last report.' : 'No perks.'}</p>`
       : `<table class="espionage-table"><tbody>${perks
           .map((id) => {
             const perk = getPerkFlavor(flavor, id)
@@ -337,18 +400,20 @@ function renderEspionage(state: Readonly<GameState>): string {
   // espionage is researched, so they lead, and they survive the locked state.
   const incoming = renderIncomingDebuffs(state, flavor)
   if (rows.length === 0 && !cps && !purchases && !perks) return `${incoming}${renderLocked()}`
+  const spying = modeDef.spying !== undefined
+  const spy = modeDef.spying ? renderSpy(state, flavor, modeDef.spying) : ''
+  if (spying && state.opponent.reportAtSec === undefined) return `${incoming}${spy}`
   const resources =
-    rows.length > 0 ? renderResources(state, flavor, rows, state.opponent.rates) : ''
-  return `${incoming}${resources}${cps ? renderActivity(state) : ''}${perks ? renderPerks(state, flavor) : ''}${purchases ? renderPurchases(state, flavor) : ''}`
+    rows.length > 0 ? renderResources(state, flavor, rows, state.opponent.rates, spying) : ''
+  return `${incoming}${spy}${resources}${cps ? renderActivity(state, spying) : ''}${perks ? renderPerks(state, flavor, spying) : ''}${purchases ? renderPurchases(state, flavor) : ''}`
 }
 
 // ─── Espionage Panel ─────────────────────────────────────────────────
 
 /**
  * Espionage panel — surfaces opponent intel the viewer has unlocked via
- * `accessEnemyData` effects. The opponent's full state is already broadcast
- * each tick, so access here is a UI-level gate (`hasEnemyDataAccess`), not a
- * data fetch. Panel visibility itself is still gated by a `panelUnlock`
+ * `accessEnemyData` effects. The server sends only what is unlocked: live, or in
+ * a mode with spies as the last report, with a button to send the next. Panel visibility itself is still gated by a `panelUnlock`
  * upgrade targeting `'espionage'`; see `getModeUI`.
  */
 export const espionagePanel: Panel = {
@@ -362,11 +427,21 @@ export const espionagePanel: Panel = {
     container.innerHTML = `<div class="espionage-list" id="espionage-list">${html}</div>`
   },
 
+  bind() {
+    const list = document.getElementById('espionage-list')
+    if (!list || list.dataset.delegated) return
+    list.dataset.delegated = 'true'
+    list.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.spy-btn')
+      if (btn && !btn.disabled) doSendSpy()
+    })
+  },
+
   update(state) {
     const html = renderEspionage(state)
     if (html === prevHtml) return
     prevHtml = html
     const list = document.getElementById('espionage-list')
-    if (list) list.innerHTML = html
+    if (list) patchChildren(list, html, 'data-section')
   },
 }

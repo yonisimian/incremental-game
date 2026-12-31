@@ -289,6 +289,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
         return `attack:${action.attackId}`
       case 'activate_pact':
         return `pact:${action.pactId}`
+      case 'send_spy':
+        return 'spy'
     }
   }
 
@@ -361,7 +363,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
           }
           return // predicate not met yet — block
         case 'activate_attack':
-        case 'activate_pact': {
+        case 'activate_pact':
+        case 'send_spy': {
           const result = applySimAction(state, action, modeDef, upgradeMap)
           if (result.status === 'transient') {
             lastBlock = result.reason

@@ -119,6 +119,7 @@ const LoggedActionSchema = z.discriminatedUnion('kind', [
     attackId: z.string(),
   }),
   z.strictObject({ t: z.number().min(0), kind: z.literal('activate_pact'), pactId: z.string() }),
+  z.strictObject({ t: z.number().min(0), kind: z.literal('send_spy') }),
 ])
 
 /** Score at a whole round second, rounded to 6 significant digits (the round's last sample is exact). */
