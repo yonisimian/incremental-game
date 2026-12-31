@@ -114,6 +114,22 @@ body {
   color: var(--accent);
 }
 
+/* A screen's title row: its Back / Cancel / Leave button sits on the title's
+   line at the left edge, so it reads as part of the header. The side columns
+   share the space, so the title stays centered; where the screen is too narrow
+   for that, the button keeps its width and the title moves over, never under it. */
+.screen-head {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.5rem;
+}
+
+.screen-head .quit-btn {
+  justify-self: start;
+}
+
 /* ─── Waking / Waiting / Lobby ─────────────────────────────────────── */
 
 .waking-screen h1,
@@ -340,10 +356,6 @@ body {
   font-size: 2rem;
 }
 
-.browse-screen .quit-btn {
-  align-self: flex-start;
-}
-
 .browse-error-slot:empty {
   display: none;
 }
@@ -449,10 +461,6 @@ body {
 
 .room-screen h1 {
   font-size: 2rem;
-}
-
-.room-screen .quit-btn {
-  align-self: flex-start;
 }
 
 .room-code-display {
@@ -908,7 +916,6 @@ body {
   position: relative;
 }
 
-.waiting-screen .quit-btn,
 .countdown-screen .quit-btn {
   position: absolute;
   top: 0;

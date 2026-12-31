@@ -26,8 +26,10 @@ const CREATE_FULL_DESC = 'The server is full — try again soon'
 export function renderBrowseScreen(state: Readonly<GameState>): void {
   app.innerHTML = `
     <div class="screen browse-screen">
-      <button class="quit-btn" id="browse-back-btn">← Back</button>
-      <h1>incremen<span class="brand-t">T</span>al</h1>
+      <div class="screen-head">
+        <button class="quit-btn" id="browse-back-btn">← Back</button>
+        <h1>incremen<span class="brand-t">T</span>al</h1>
+      </div>
       <div class="lobby-actions">
         <button class="lobby-btn side-icon" id="create-room-btn">
           <span class="btn-icon">➕</span>
