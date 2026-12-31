@@ -282,8 +282,8 @@ export function renameNode(tree: TreeFile, oldId: string, newId: string): boolea
     if (isTimeEffectType(ref.type) && ref.clock === oldId) ref.clock = newId
     renameEntityKey(ref, 'upgrade', oldId, newId)
   }
-  renamePerkGrantKey(tree, 'upgrades', oldId, newId)
-  renameMilestoneConditionKey(tree, 'upgrades', oldId, newId)
+  renameGrantKey(tree, 'upgrades', oldId, newId)
+  renameMilestoneConditionKey(tree, 'upgrade', oldId, newId)
   return true
 }
 
@@ -404,11 +404,13 @@ export function removeNode(tree: TreeFile, id: string): string[] {
     pruneFlavors(tree, removedSet)
     pruneReferences(tree, removedSet)
     for (const perk of tree.perks)
-      for (const id of removed) setPerkGrant(tree, perk.id, 'upgrades', id, 0)
+      for (const id of removed) setGrant(tree, 'perk', perk.id, 'upgrades', id, 0)
+    for (const m of tree.milestones)
+      for (const id of removed) setGrant(tree, 'milestone', m.id, 'upgrades', id, 0)
     // A milestone on a removed upgrade falls back to counting every upgrade's levels.
     for (const m of tree.milestones) {
       if (
-        m.condition.type === 'upgrades' &&
+        (m.condition.type === 'upgrades' || m.condition.type === 'upgradesBought') &&
         m.condition.upgrade &&
         removedSet.has(m.condition.upgrade)
       )
@@ -837,6 +839,8 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
     if (p.start?.resources && key in p.start.resources) refs.push(`perk '${p.id}' start`)
   }
   for (const m of tree.milestones) {
+    if (m.reward.grant?.resources && key in m.reward.grant.resources)
+      refs.push(`milestone '${m.id}' grant`)
     if (m.condition.type === 'earned' && m.condition.resource === key)
       refs.push(`milestone '${m.id}' condition`)
   }
@@ -957,8 +961,8 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
       ref.field = newKey
     }
   }
-  renamePerkGrantKey(tree, 'resources', oldKey, newKey)
-  renameMilestoneConditionKey(tree, 'earned', oldKey, newKey)
+  renameGrantKey(tree, 'resources', oldKey, newKey)
+  renameMilestoneConditionKey(tree, 'resource', oldKey, newKey)
   for (const f of tree.flavors) {
     for (const r of f.resources) if (r.key === oldKey) r.key = newKey
   }
@@ -1096,7 +1100,12 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
     if (p.start?.generators && id in p.start.generators) refs.push(`perk '${p.id}' start`)
   }
   for (const m of tree.milestones) {
-    if (m.condition.type === 'generators' && m.condition.generator === id)
+    if (m.reward.grant?.generators && id in m.reward.grant.generators)
+      refs.push(`milestone '${m.id}' grant`)
+    if (
+      (m.condition.type === 'generators' || m.condition.type === 'generatorsBought') &&
+      m.condition.generator === id
+    )
       refs.push(`milestone '${m.id}' condition`)
   }
   return refs
@@ -1143,8 +1152,8 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
       renameEntityKey(ref, 'generator', oldId, newId)
     }
   }
-  renamePerkGrantKey(tree, 'generators', oldId, newId)
-  renameMilestoneConditionKey(tree, 'generators', oldId, newId)
+  renameGrantKey(tree, 'generators', oldId, newId)
+  renameMilestoneConditionKey(tree, 'generator', oldId, newId)
   return true
 }
 
@@ -1860,13 +1869,61 @@ export function setPactFlavor(
 /** Default icon for a new perk, before the author picks one. */
 const DEFAULT_PERK_ICON = '✨'
 
-/** What a perk can hand out at round start: resources, generators or upgrade levels. */
-export type PerkGrantKind = 'resources' | 'generators' | 'upgrades'
+/**
+ * What a grant can hand out: resources, generators or upgrade levels. A perk
+ * grants them at round start, a milestone at its claim.
+ */
+export type GrantKind = 'resources' | 'generators' | 'upgrades'
 
-/** One start grant: a resource amount, a generator count or an upgrade level. */
-export interface PerkGrantRow {
+/** One grant: a resource amount, a generator count or an upgrade level. */
+export interface GrantRow {
   readonly key: string
   readonly count: number
+}
+
+/** Who holds a grant: a perk (its `start`) or a milestone (its `reward.grant`). */
+export type GrantOwner = 'perk' | 'milestone'
+
+/** A grant as the tree file holds it. */
+type GrantMut = NonNullable<TreeFile['perks'][number]['start']>
+
+/** A grant's rows, one list per kind, in the file's order. */
+function grantRows(grant: GrantMut | undefined): Record<GrantKind, GrantRow[]> {
+  const rows = (counts: Readonly<Record<string, number>> | undefined): GrantRow[] =>
+    Object.entries(counts ?? {}).map(([key, count]) => ({ key, count }))
+  return {
+    resources: rows(grant?.resources),
+    generators: rows(grant?.generators),
+    upgrades: rows(grant?.upgrades),
+  }
+}
+
+/** Read and write the grant `owner` `id` holds, or `null` when there is no such owner. */
+function grantSlot(
+  tree: TreeFile,
+  owner: GrantOwner,
+  id: string,
+): { get: () => GrantMut | undefined; set: (grant: GrantMut | undefined) => void } | null {
+  if (owner === 'perk') {
+    const perk = tree.perks.find((p) => p.id === id)
+    if (!perk) return null
+    return {
+      get: () => perk.start,
+      set: (grant) => {
+        if (grant) perk.start = grant
+        else delete perk.start
+      },
+    }
+  }
+  const milestone = tree.milestones.find((m) => m.id === id)
+  if (!milestone) return null
+  return {
+    get: () => milestone.reward.grant,
+    set: (grant) => {
+      if (grant) milestone.reward.grant = grant
+      else delete milestone.reward.grant
+    },
+  }
 }
 
 /** An editable perk row: id, start grants, and primary-flavor display. */
@@ -1875,7 +1932,7 @@ export interface PerkRow {
   readonly name: string
   readonly icon: string
   readonly description: string
-  readonly grants: Readonly<Record<PerkGrantKind, readonly PerkGrantRow[]>>
+  readonly grants: Readonly<Record<GrantKind, readonly GrantRow[]>>
 }
 
 /** The next free `perkN` id. */
@@ -1889,8 +1946,6 @@ function uniquePerkId(tree: TreeFile): string {
 /** Perk rows for the editor (primary flavor joined, in declaration order). */
 export function listPerks(tree: TreeFile): PerkRow[] {
   const flavor = new Map((tree.flavors[0]?.perks ?? []).map((p) => [p.id, p]))
-  const rows = (counts: Readonly<Record<string, number>> | undefined): PerkGrantRow[] =>
-    Object.entries(counts ?? {}).map(([key, count]) => ({ key, count }))
   return tree.perks.map((p) => {
     const f = flavor.get(p.id)
     return {
@@ -1898,11 +1953,7 @@ export function listPerks(tree: TreeFile): PerkRow[] {
       name: f?.name ?? p.id,
       icon: f?.icon ?? DEFAULT_PERK_ICON,
       description: f?.description ?? '',
-      grants: {
-        resources: rows(p.start?.resources),
-        generators: rows(p.start?.generators),
-        upgrades: rows(p.start?.upgrades),
-      },
+      grants: grantRows(p.start),
     }
   })
 }
@@ -1977,80 +2028,86 @@ export function setPerkEffects(tree: TreeFile, id: string, effects: EffectRefMut
 }
 
 /**
- * Set how much of `key` perk `id` grants at round start. Zero or less drops the
- * grant, and an emptied record (and then an emptied `start`) goes with it, so
- * the file never carries a grant of nothing. Unknown perk is a no-op.
+ * Set how much of `key` the grant of `owner` `id` gives. Zero or less drops it,
+ * and an emptied record (and then an emptied grant) goes with it, so the file
+ * never carries a grant of nothing. Unknown owner is a no-op.
  */
-export function setPerkGrant(
+export function setGrant(
   tree: TreeFile,
+  owner: GrantOwner,
   id: string,
-  kind: PerkGrantKind,
+  kind: GrantKind,
   key: string,
   count: number,
 ): void {
-  const perk = tree.perks.find((p) => p.id === id)
-  if (!perk) return
-  const counts = { ...perk.start?.[kind] }
+  const slot = grantSlot(tree, owner, id)
+  if (!slot) return
+  const counts = { ...slot.get()?.[kind] }
   if (count > 0) counts[key] = count
   else Reflect.deleteProperty(counts, key)
-  const start = { ...perk.start }
-  if (Object.keys(counts).length > 0) start[kind] = counts
-  else Reflect.deleteProperty(start, kind)
-  if (Object.keys(start).length > 0) perk.start = start
-  else delete perk.start
+  const grant = { ...slot.get() }
+  if (Object.keys(counts).length > 0) grant[kind] = counts
+  else Reflect.deleteProperty(grant, kind)
+  slot.set(Object.keys(grant).length > 0 ? grant : undefined)
 }
 
 /** What a grant of `kind` may name in this tree, in authoring order. */
-export function perkGrantKeys(tree: TreeFile, kind: PerkGrantKind): string[] {
+export function grantKeys(tree: TreeFile, kind: GrantKind): string[] {
   if (kind === 'resources') return [...tree.resources]
   if (kind === 'generators') return tree.generators.map((g) => g.id)
   return collectIds(tree)
 }
 
 /**
- * Grant one more thing of `kind` on perk `id`: the first key it doesn't grant
- * yet, at 1. Returns that key, or `null` when everything is already granted.
+ * Grant one more thing of `kind` on `owner` `id`: the first key it doesn't
+ * grant yet, at 1. Returns that key, or `null` when everything is already granted.
  */
-export function addPerkGrant(tree: TreeFile, id: string, kind: PerkGrantKind): string | null {
-  const perk = tree.perks.find((p) => p.id === id)
-  if (!perk) return null
-  const held = perk.start?.[kind] ?? {}
-  const key = perkGrantKeys(tree, kind).find((k) => !(k in held))
+export function addGrant(
+  tree: TreeFile,
+  owner: GrantOwner,
+  id: string,
+  kind: GrantKind,
+): string | null {
+  const slot = grantSlot(tree, owner, id)
+  if (!slot) return null
+  const held = slot.get()?.[kind] ?? {}
+  const key = grantKeys(tree, kind).find((k) => !(k in held))
   if (key === undefined) return null
-  setPerkGrant(tree, id, kind, key, 1)
+  setGrant(tree, owner, id, kind, key, 1)
   return key
 }
 
 /**
- * Point perk `id`'s grant of `oldKey` at `newKey`, keeping the amount and its
- * place. Fails when the perk already grants `newKey`.
+ * Point the grant of `oldKey` on `owner` `id` at `newKey`, keeping the amount
+ * and its place. Fails when it already grants `newKey`.
  */
-export function setPerkGrantKey(
+export function setGrantKey(
   tree: TreeFile,
+  owner: GrantOwner,
   id: string,
-  kind: PerkGrantKind,
+  kind: GrantKind,
   oldKey: string,
   newKey: string,
 ): boolean {
-  const perk = tree.perks.find((p) => p.id === id)
-  const counts = perk?.start?.[kind]
-  if (!perk?.start || !counts || !(oldKey in counts)) return false
+  const slot = grantSlot(tree, owner, id)
+  const grant = slot?.get()
+  const counts = grant?.[kind]
+  if (!slot || !grant || !counts || !(oldKey in counts)) return false
   if (oldKey === newKey) return true
   if (newKey in counts) return false
-  perk.start[kind] = Object.fromEntries(
-    Object.entries(counts).map(([k, v]) => [k === oldKey ? newKey : k, v]),
-  )
+  slot.set({
+    ...grant,
+    [kind]: Object.fromEntries(
+      Object.entries(counts).map(([k, v]) => [k === oldKey ? newKey : k, v]),
+    ),
+  })
   return true
 }
 
-/** Follow a resource / generator / upgrade rename into every perk's start grants. */
-function renamePerkGrantKey(
-  tree: TreeFile,
-  kind: PerkGrantKind,
-  oldKey: string,
-  newKey: string,
-): void {
-  for (const perk of tree.perks) setPerkGrantKey(tree, perk.id, kind, oldKey, newKey)
+/** Follow a resource / generator / upgrade rename into every perk's and milestone's grants. */
+function renameGrantKey(tree: TreeFile, kind: GrantKind, oldKey: string, newKey: string): void {
+  for (const perk of tree.perks) setGrantKey(tree, 'perk', perk.id, kind, oldKey, newKey)
+  for (const m of tree.milestones) setGrantKey(tree, 'milestone', m.id, kind, oldKey, newKey)
 }
 
 // ─── Milestones ──────────────────────────────────────────────────────
@@ -2064,13 +2121,20 @@ export type MilestoneConditionMut = TreeFile['milestones'][number]['condition']
 /** The kinds of condition a milestone can ask for. */
 export type MilestoneConditionType = MilestoneConditionMut['type']
 
-/** An editable milestone row: id, condition, and primary-flavor display. */
+/** How a milestone is won: by anyone (`regular`), the first to meet it (`race`), or before a deadline (`timed`). */
+export type MilestoneTypeMut = NonNullable<TreeFile['milestones'][number]['type']>
+
+/** An editable milestone row: id, type, condition, grants, and primary-flavor display. */
 export interface MilestoneRow {
   readonly id: string
   readonly name: string
   readonly icon: string
   readonly description: string
+  readonly type: MilestoneTypeMut
+  /** A timed milestone's deadline in round seconds; absent on the other types. */
+  readonly untilSec?: number
   readonly condition: MilestoneConditionMut
+  readonly grants: Readonly<Record<GrantKind, readonly GrantRow[]>>
 }
 
 /** The next free `milestoneN` id. */
@@ -2091,7 +2155,10 @@ export function listMilestones(tree: TreeFile): MilestoneRow[] {
       name: f?.name ?? m.id,
       icon: f?.icon ?? DEFAULT_MILESTONE_ICON,
       description: f?.description ?? '',
+      type: m.type ?? 'regular',
+      ...(m.untilSec !== undefined ? { untilSec: m.untilSec } : {}),
       condition: m.condition,
+      grants: grantRows(m.reward.grant),
     }
   })
 }
@@ -2174,6 +2241,29 @@ export function setMilestoneCondition(
   if (milestone) milestone.condition = condition
 }
 
+/** A new timed milestone's deadline, in round seconds, until the author sets one. */
+const DEFAULT_MILESTONE_DEADLINE_SEC = 60
+
+/**
+ * Set milestone `id`'s type. `regular` drops the field (the default); `timed`
+ * gets a default deadline, and any other type loses it, since boot refuses a
+ * timed milestone without one and a deadline anywhere else. Unknown id is a no-op.
+ */
+export function setMilestoneType(tree: TreeFile, id: string, type: MilestoneTypeMut): void {
+  const milestone = tree.milestones.find((m) => m.id === id)
+  if (!milestone) return
+  if (type === 'regular') delete milestone.type
+  else milestone.type = type
+  if (type === 'timed') milestone.untilSec ??= DEFAULT_MILESTONE_DEADLINE_SEC
+  else delete milestone.untilSec
+}
+
+/** Set a timed milestone's deadline. Not timed, or unknown id, is a no-op. */
+export function setMilestoneDeadline(tree: TreeFile, id: string, untilSec: number): void {
+  const milestone = tree.milestones.find((m) => m.id === id)
+  if (milestone?.type === 'timed') milestone.untilSec = untilSec
+}
+
 /** Milestone `id`'s reward effects (empty when none or unknown). */
 export function milestoneEffects(tree: TreeFile, id: string): EffectRefMut[] {
   return tree.milestones.find((m) => m.id === id)?.reward.effects ?? []
@@ -2188,15 +2278,24 @@ export function setMilestoneEffects(tree: TreeFile, id: string, effects: EffectR
 /** Follow a resource / generator / upgrade rename into every milestone's condition. */
 function renameMilestoneConditionKey(
   tree: TreeFile,
-  type: MilestoneConditionType,
+  kind: 'resource' | 'generator' | 'upgrade',
   oldKey: string,
   newKey: string,
 ): void {
   for (const { condition } of tree.milestones) {
-    if (condition.type !== type) continue
-    if (condition.type === 'earned' && condition.resource === oldKey) condition.resource = newKey
-    if (condition.type === 'generators' && condition.generator === oldKey)
+    if (kind === 'resource' && condition.type === 'earned' && condition.resource === oldKey)
+      condition.resource = newKey
+    if (
+      kind === 'generator' &&
+      (condition.type === 'generators' || condition.type === 'generatorsBought') &&
+      condition.generator === oldKey
+    )
       condition.generator = newKey
-    if (condition.type === 'upgrades' && condition.upgrade === oldKey) condition.upgrade = newKey
+    if (
+      kind === 'upgrade' &&
+      (condition.type === 'upgrades' || condition.type === 'upgradesBought') &&
+      condition.upgrade === oldKey
+    )
+      condition.upgrade = newKey
   }
 }

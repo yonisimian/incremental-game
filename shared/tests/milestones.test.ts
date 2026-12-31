@@ -2,8 +2,11 @@
 // reward held through the held-effect walk, the boot checks, and the
 // simulator's claims. Mechanics run on the `test` tree's milestones:
 // `earn-r0` (earn 100 r0 → clicks ×2), `own-g0` (own 2 g0 → g0 ×2),
-// `own-generators` (own 3 generators → all generators ×1.5) and
-// `own-upgrades` (own 2 upgrade levels → b0 ×2).
+// `own-generators` (own 3 generators → all generators ×1.5),
+// `own-upgrades` (own 2 upgrade levels → b0 ×2), `click-grant` (3 clicks →
+// grants 40 r0, a g0 and a level of `be-mr-bank`), the counted `attack-once`,
+// `buy-g0` and `buy-upgrade`, the race `race-clicks` (5 clicks) and the timed
+// `timed-r0` (earn 50 r0 before 30s → grants 10 r1).
 
 import { describe, expect, it } from 'vitest'
 import type { ModeDefinition } from '../src/modes/types.js'
@@ -26,7 +29,12 @@ import {
   isValidMilestoneClaim,
   milestoneBlockReason,
   milestoneProgress,
+  settleRaces,
 } from '../src/milestones.js'
+import { applyGeneratorPurchase } from '../src/generators.js'
+import { applyAttackActivation } from '../src/attacks.js'
+import { applyPurchase } from '../src/modes/index.js'
+import { countClicks } from '../src/counts.js'
 import { parseStrategy, serializeStrategy, simulate } from '../src/simulation/index.js'
 import type { QueueStrategy } from '../src/simulation/index.js'
 
@@ -106,7 +114,7 @@ describe('claiming a milestone', () => {
     const state = fresh()
     creditResource(state, 'r0', 100, mode.scoreResource)
     expect(isValidMilestoneClaim(state, 'earn-r0', mode)).toBe(true)
-    applyMilestoneClaim(state, 'earn-r0')
+    applyMilestoneClaim(state, 'earn-r0', mode)
     expect(state.milestones).toEqual(['earn-r0'])
     expect(milestoneBlockReason(state, 'earn-r0', mode)).toBe('claimed')
   })
@@ -116,14 +124,14 @@ describe('claiming a milestone', () => {
     const base = click(state)
     creditResource(state, 'r0', 100, mode.scoreResource)
     expect(click(state)).toBe(base)
-    applyMilestoneClaim(state, 'earn-r0')
+    applyMilestoneClaim(state, 'earn-r0', mode)
     expect(click(state)).toBe(base * 2)
   })
 
   it('reaches production through the held-effect walk', () => {
     const state = fresh()
     const base = rates(state).r0
-    applyMilestoneClaim(state, 'own-upgrades')
+    applyMilestoneClaim(state, 'own-upgrades', mode)
     expect(rates(state).r0).toBe(base * 2)
   })
 
@@ -135,7 +143,7 @@ describe('claiming a milestone', () => {
     expect(isMilestoneClaimable(state, milestone('own-g0'))).toBe(false)
 
     state.generators.g0 = 3
-    applyMilestoneClaim(state, 'own-g0')
+    applyMilestoneClaim(state, 'own-g0', mode)
     state.generators.g0 = 1
     // The one copy left still produces at the doubled rate.
     const unclaimed = fresh()
@@ -148,8 +156,129 @@ describe('claiming a milestone', () => {
     state.generators.g0 = 2
     state.generators.g1 = 1
     expect(claimableMilestones(state, mode).map((m) => m.id)).toEqual(['own-g0', 'own-generators'])
-    applyMilestoneClaim(state, 'own-g0')
+    applyMilestoneClaim(state, 'own-g0', mode)
     expect(claimableMilestones(state, mode).map((m) => m.id)).toEqual(['own-generators'])
+  })
+})
+
+// ─── Counted conditions ──────────────────────────────────────────────
+
+describe('counted conditions', () => {
+  it('counts clicks', () => {
+    const state = fresh()
+    countClicks(state, 2)
+    expect(milestoneProgress(state, milestone('click-grant'))).toEqual({ current: 2, target: 3 })
+    countClicks(state)
+    expect(isMilestoneClaimable(state, milestone('click-grant'))).toBe(true)
+  })
+
+  it('counts attacks launched', () => {
+    const state = fresh()
+    state.resources.r0 = 10_000
+    applyAttackActivation(state, 'a0', mode)
+    expect(milestoneProgress(state, milestone('attack-once')).current).toBe(1)
+  })
+
+  it('counts generators bought, which selling does not undo', () => {
+    const state = fresh()
+    state.resources.r1 = 1_000
+    applyGeneratorPurchase(state, 'g0', mode)
+    applyGeneratorPurchase(state, 'g0', mode)
+    state.generators.g0 = 0
+    expect(milestoneProgress(state, milestone('buy-g0'))).toEqual({ current: 2, target: 2 })
+    // Owning without buying doesn't count.
+    const granted = fresh()
+    granted.generators.g0 = 5
+    expect(milestoneProgress(granted, milestone('buy-g0')).current).toBe(0)
+  })
+
+  it('counts upgrade levels bought, summed over every upgrade', () => {
+    const state = fresh()
+    state.resources.r0 = 1e9
+    state.resources.r1 = 1e9
+    const upgrade = mode.upgrades.find((u) => u.id === 'be-af-mr')!
+    applyPurchase(state, upgrade.id, mode, 0)
+    expect(milestoneProgress(state, milestone('buy-upgrade'))).toEqual({ current: 1, target: 1 })
+  })
+})
+
+// ─── Grants ──────────────────────────────────────────────────────────
+
+describe('a milestone grant', () => {
+  it('credits resources as earned score, and gives generators and upgrade levels', () => {
+    const state = fresh()
+    countClicks(state, 3)
+    const r0 = state.resources.r0
+    applyMilestoneClaim(state, 'click-grant', mode)
+    expect(state.resources.r0).toBe(r0 + 40)
+    expect(state.score).toBe(40)
+    expect(state.earned?.r0).toBe(40)
+    expect(state.generators.g0).toBe(1)
+    expect(state.upgrades['be-mr-bank']).toBe(1)
+  })
+
+  it('stops an upgrade grant at its limit', () => {
+    const state = fresh()
+    state.upgrades['be-mr-bank'] = 1
+    applyMilestoneClaim(state, 'click-grant', mode)
+    expect(state.upgrades['be-mr-bank']).toBe(1)
+  })
+})
+
+// ─── Races ───────────────────────────────────────────────────────────
+
+describe('race milestones', () => {
+  const race = milestone('race-clicks')
+
+  it('cannot be claimed until settled, even when met', () => {
+    const state = fresh()
+    expect(milestoneBlockReason(state, 'race-clicks', mode)).toBe('unmet')
+    countClicks(state, 5)
+    expect(milestoneBlockReason(state, 'race-clicks', mode)).toBe('not-reserved')
+    expect(claimableMilestones(state, mode)).not.toContain(race)
+  })
+
+  it('goes to the first player to meet it; the other loses it', () => {
+    const [a, b] = [fresh(), fresh()]
+    expect(settleRaces([a, b], mode)).toBe(false)
+    countClicks(a, 5)
+    expect(settleRaces([a, b], mode)).toBe(true)
+    expect(a.races).toEqual({ won: ['race-clicks'], lost: [] })
+    expect(b.races).toEqual({ won: [], lost: ['race-clicks'] })
+    expect(isValidMilestoneClaim(a, 'race-clicks', mode)).toBe(true)
+    countClicks(b, 5)
+    expect(settleRaces([a, b], mode)).toBe(false)
+    expect(milestoneBlockReason(b, 'race-clicks', mode)).toBe('lost')
+  })
+
+  it('goes to both players on a tie', () => {
+    const [a, b] = [fresh(), fresh()]
+    countClicks(a, 5)
+    countClicks(b, 6)
+    settleRaces([a, b], mode)
+    expect(a.races?.won).toEqual(['race-clicks'])
+    expect(b.races?.won).toEqual(['race-clicks'])
+  })
+
+  it('stays claimable once won, even if the condition stops holding', () => {
+    const state = fresh()
+    countClicks(state, 5)
+    settleRaces([state], mode)
+    state.counts = {}
+    expect(isValidMilestoneClaim(state, 'race-clicks', mode)).toBe(true)
+  })
+})
+
+// ─── Timed ───────────────────────────────────────────────────────────
+
+describe('timed milestones', () => {
+  it('is claimable only before its deadline', () => {
+    const state = fresh()
+    creditResource(state, 'r0', 50, mode.scoreResource)
+    state.meta.gameSec = 29.5
+    expect(isValidMilestoneClaim(state, 'timed-r0', mode)).toBe(true)
+    state.meta.gameSec = 30
+    expect(milestoneBlockReason(state, 'timed-r0', mode)).toBe('expired')
   })
 })
 
@@ -187,6 +316,54 @@ describe('validateModeDefinition — milestones', () => {
     [{ type: 'generators', count: 0 }, /must be positive/u],
     [{ type: 'upgrades', count: 1.5 }, /whole number/u],
   ] as const)('rejects the condition %j', (condition, error) => {
+    expect(() => {
+      validateModeDefinition('test', withMilestones([{ id: 'm', condition, reward }]))
+    }).toThrow(error)
+  })
+
+  it('accepts a reward of grants alone', () => {
+    const condition = milestone('earn-r0').condition
+    const grant = { resources: { r1: 5 } }
+    expect(() => {
+      validateModeDefinition(
+        'test',
+        withMilestones([{ id: 'm', condition, reward: { effects: [], grant } }]),
+      )
+    }).not.toThrow()
+  })
+
+  it.each([
+    [{ resources: { nope: 1 } }, /grants unknown resource 'nope'/u],
+    [{ generators: { nope: 1 } }, /grants unknown generator 'nope'/u],
+    [{ upgrades: { goal: 1 } }, /a goal or coming-soon upgrade/u],
+    [{ generators: { g0: 1.5 } }, /positive whole number/u],
+  ] as const)('rejects the grant %j', (grant, error) => {
+    const condition = milestone('earn-r0').condition
+    expect(() => {
+      validateModeDefinition(
+        'test',
+        withMilestones([{ id: 'm', condition, reward: { effects: [], grant } }]),
+      )
+    }).toThrow(error)
+  })
+
+  it.each([
+    [{ type: 'timed' }, /timed but has no untilSec/u],
+    [{ type: 'race', untilSec: 10 }, /isn't timed/u],
+    [{ untilSec: 10 }, /isn't timed/u],
+    [{ type: 'timed', untilSec: -1 }, /must be positive/u],
+  ] as const)('rejects the deadline %j', (over, error) => {
+    const condition = milestone('earn-r0').condition
+    expect(() => {
+      validateModeDefinition('test', withMilestones([{ id: 'm', condition, reward, ...over }]))
+    }).toThrow(error)
+  })
+
+  it.each([
+    [{ type: 'generatorsBought', generator: 'nope', count: 1 }, /unknown generator 'nope'/u],
+    [{ type: 'upgradesBought', upgrade: 'nope', count: 1 }, /unknown upgrade 'nope'/u],
+    [{ type: 'clicks', count: 0.5 }, /whole number/u],
+  ] as const)('rejects the counted condition %j', (condition, error) => {
     expect(() => {
       validateModeDefinition('test', withMilestones([{ id: 'm', condition, reward }]))
     }).toThrow(error)
@@ -255,6 +432,33 @@ describe('milestones in the simulator', () => {
         roundDurationSec: 300,
       }).finalScore
     expect(run(true)).toBeGreaterThan(run())
+  })
+
+  it('wins every race it meets when there is no opponent', () => {
+    const result = simulate(
+      strategy({
+        actions: [
+          { kind: 'set_click_rate', cps: 5 },
+          { kind: 'claim_milestone', milestoneId: 'race-clicks' },
+        ],
+      }),
+      { roundDurationSec: 300 },
+    )
+    expect(result.events.some((e) => e.kind === 'claim_milestone')).toBe(true)
+  })
+
+  it('takes the race results of a replay from the log', () => {
+    const result = simulate(
+      strategy({
+        actions: [
+          { kind: 'set_click_rate', cps: 5 },
+          { kind: 'claim_milestone', milestoneId: 'race-clicks' },
+        ],
+        incoming: { strikes: [], inbound: [{ t: 0, races: { won: [], lost: ['race-clicks'] } }] },
+      }),
+      { roundDurationSec: 300 },
+    )
+    expect(result.events.some((e) => e.kind === 'claim_milestone')).toBe(false)
   })
 
   it('round-trips autoClaimMilestones and a claim through save files', () => {

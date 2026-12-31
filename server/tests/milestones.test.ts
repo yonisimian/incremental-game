@@ -1,6 +1,8 @@
 // Claiming a milestone on the server: refused until its condition is met,
-// accepted once, logged, and never shown to the opponent. Runs on the test
-// mode's `earn-r0` milestone (earn 100 r0).
+// accepted once, logged, and shown to the opponent only with milestone intel;
+// a race settled for the first player to meet it, and logged for the replay.
+// Runs on the test mode's `earn-r0` (earn 100 r0) and `race-clicks` (5 clicks)
+// milestones.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
@@ -33,17 +35,17 @@ describe('claiming a milestone', () => {
     return m
   }
 
-  const claim = (m: Match, milestoneId: unknown): void => {
-    m.handleMessage(
-      'p1',
-      JSON.stringify({
-        type: 'ACTION_BATCH',
-        seq: ++seq,
-        actions: [{ type: 'claim_milestone', timestamp: Date.now(), milestoneId }],
-      }),
-    )
+  const send = (m: Match, actions: object[], who = 'p1'): void => {
+    m.handleMessage(who, JSON.stringify({ type: 'ACTION_BATCH', seq: ++seq, actions }))
     vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
   }
+
+  const claim = (m: Match, milestoneId: unknown, who = 'p1'): void => {
+    send(m, [{ type: 'claim_milestone', timestamp: Date.now(), milestoneId }], who)
+  }
+
+  const clicks = (n: number) =>
+    Array.from({ length: n }, () => ({ type: 'click', timestamp: Date.now(), resource: 'r0' }))
 
   /** Run the clock until player 1 has earned `amount` r0. */
   const earn = (amount: number): void => {
@@ -72,10 +74,37 @@ describe('claiming a milestone', () => {
     expect(claims).toEqual([expect.objectContaining({ milestoneId: 'earn-r0' })])
   })
 
-  it("keeps the opponent's milestones hidden", () => {
+  it('settles a race for the first player to meet it, and logs it for both', () => {
+    const m = startMatch()
+    send(m, clicks(5))
+    expect(latestUpdate(ws1).player.races).toEqual({ won: ['race-clicks'], lost: [] })
+    expect(latestUpdate(ws2).player.races).toEqual({ won: [], lost: ['race-clicks'] })
+
+    send(m, clicks(5), 'p2')
+    claim(m, 'race-clicks', 'p2')
+    claim(m, 'race-clicks')
+    expect(latestUpdate(ws1).player.milestones).toEqual(['race-clicks'])
+    expect(latestUpdate(ws2).player.milestones).toBeUndefined()
+
+    m.handleMessage('p1', JSON.stringify({ type: 'QUIT' }))
+    const log = sentOfType(ws2, 'ROUND_END')[0]?.log ?? sentOfType(ws1, 'ROUND_END')[0]?.log
+    expect(log?.players[0].inbound).toContainEqual(
+      expect.objectContaining({ races: { won: ['race-clicks'], lost: [] } }),
+    )
+    expect(log?.players[1].inbound).toContainEqual(
+      expect.objectContaining({ races: { won: [], lost: ['race-clicks'] } }),
+    )
+  })
+
+  it("shows the opponent's claims only with milestone intel", () => {
     const m = startMatch()
     earn(100)
     claim(m, 'earn-r0')
-    expect(JSON.stringify(latestUpdate(ws2).opponent)).not.toContain('earn-r0')
+    expect(latestUpdate(ws2).opponent.milestones).toBeUndefined()
+    // The espionage chain to the ledger: e-se-mr → e-se-pk → e-se-ml.
+    m.grantResourcesForTest('p2', { r0: 1_000 })
+    const buy = (upgradeId: string) => ({ type: 'buy', timestamp: Date.now(), upgradeId })
+    send(m, [buy('e-se-mr'), buy('e-se-pk'), buy('e-se-ml')], 'p2')
+    expect(latestUpdate(ws2).opponent.milestones).toEqual(['earn-r0'])
   })
 })

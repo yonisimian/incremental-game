@@ -12,6 +12,7 @@ import { readGameSec } from './game-clock.js'
 import { cooldownUntilSec, startCooldown } from './cooldowns.js'
 import { isCostAffordable } from './upgrade-costs.js'
 import { creditResource } from './modifiers/pipeline.js'
+import { countAttack } from './counts.js'
 import { applyHighlightSelection, isAttackUnlocked, unlockedAttacks } from './modes/index.js'
 import { readHighlight } from './highlight.js'
 import { applyEffect, forEachHeldEffectOutput, normalizeEffectOutputs } from './effects/registry.js'
@@ -439,6 +440,7 @@ export function applyAttackActivation(
     attack: attackId,
     readyAtSec: gameSec + getAttackPrepareTimeSec(def, params),
   })
+  countAttack(state)
 }
 
 /**

@@ -622,6 +622,113 @@
           }
         ]
       }
+    },
+    {
+      "id": "click-grant",
+      "condition": {
+        "type": "clicks",
+        "count": 3
+      },
+      "reward": {
+        "grant": {
+          "resources": {
+            "r0": 40
+          },
+          "generators": {
+            "g0": 1
+          },
+          "upgrades": {
+            "be-mr-bank": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "attack-once",
+      "condition": {
+        "type": "attacks",
+        "count": 1
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "g1",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "buy-g0",
+      "condition": {
+        "type": "generatorsBought",
+        "generator": "g0",
+        "count": 2
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "g0",
+            "value": 1.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "buy-upgrade",
+      "condition": {
+        "type": "upgradesBought",
+        "count": 1
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "b1",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "race-clicks",
+      "type": "race",
+      "condition": {
+        "type": "clicks",
+        "count": 5
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "clickIncome",
+            "value": 1.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "timed-r0",
+      "type": "timed",
+      "untilSec": 30,
+      "condition": {
+        "type": "earned",
+        "resource": "r0",
+        "amount": 50
+      },
+      "reward": {
+        "grant": {
+          "resources": {
+            "r1": 10
+          }
+        }
+      }
     }
   ],
   "goals": [
@@ -1093,6 +1200,12 @@
           "name": "Any Way",
           "icon": "🪙",
           "description": "Three ways to pay: test fixture for cost options."
+        },
+        {
+          "id": "e-se-ml",
+          "name": "🏆 Trophy Ledger",
+          "icon": "🏆",
+          "description": "See which milestones the enemy claimed."
         }
       ],
       "generators": [
@@ -1381,6 +1494,42 @@
         {
           "id": "own-upgrades",
           "name": "own-upgrades",
+          "icon": "🏆",
+          "description": ""
+        },
+        {
+          "id": "click-grant",
+          "name": "click-grant",
+          "icon": "🏆",
+          "description": ""
+        },
+        {
+          "id": "attack-once",
+          "name": "attack-once",
+          "icon": "🏆",
+          "description": ""
+        },
+        {
+          "id": "buy-g0",
+          "name": "buy-g0",
+          "icon": "🏆",
+          "description": ""
+        },
+        {
+          "id": "buy-upgrade",
+          "name": "buy-upgrade",
+          "icon": "🏆",
+          "description": ""
+        },
+        {
+          "id": "race-clicks",
+          "name": "race-clicks",
+          "icon": "🏆",
+          "description": ""
+        },
+        {
+          "id": "timed-r0",
+          "name": "timed-r0",
           "icon": "🏆",
           "description": ""
         }
@@ -3165,7 +3314,34 @@
               "offset": {
                 "x": -96,
                 "y": 96
-              }
+              },
+              "children": [
+                {
+                  "id": "e-se-ml",
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 30
+                      }
+                    }
+                  ],
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "e-se-pk"
+                  },
+                  "effects": [
+                    {
+                      "type": "accessEnemyData",
+                      "data": "milestones"
+                    }
+                  ],
+                  "offset": {
+                    "x": -96,
+                    "y": 0
+                  }
+                }
+              ]
             },
             {
               "id": "e-se-sr",

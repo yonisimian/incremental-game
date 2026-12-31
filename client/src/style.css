@@ -2598,7 +2598,7 @@ kbd {
 }
 
 .milestone-icon {
-  grid-row: 1 / span 4;
+  grid-row: 1 / span 5;
   font-size: 1.4rem;
 }
 
@@ -2610,6 +2610,10 @@ kbd {
 .milestone-progress,
 .milestone-reward {
   grid-column: 2;
+}
+
+.milestone-grant {
+  color: var(--gold);
 }
 
 .milestone-condition {
@@ -2656,7 +2660,7 @@ kbd {
 .milestone-claim,
 .milestone-claimed {
   grid-column: 3;
-  grid-row: 1 / span 4;
+  grid-row: 1 / span 5;
 }
 
 .milestone-claim {
@@ -2690,6 +2694,32 @@ kbd {
 .milestone-claimed {
   font-size: 1.2rem;
   color: var(--success);
+}
+
+.milestone-item.lost,
+.milestone-item.expired {
+  opacity: 0.5;
+}
+
+.milestone-missed {
+  grid-column: 3;
+  grid-row: 1 / span 5;
+  font-size: 1.2rem;
+  color: var(--text-dim);
+}
+
+.milestone-tag {
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.milestone-item.ready .milestone-tag {
+  border-color: var(--gold);
 }
 
 /* ─── Notification toasts ─── */

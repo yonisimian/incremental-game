@@ -338,6 +338,12 @@ export interface OpponentView {
    */
   perks?: string[]
   /**
+   * The milestones the opponent has claimed, in claim order (abstract ids);
+   * present only if the viewer unlocked milestone intel
+   * (`accessEnemyData: milestones`). Empty when they have claimed none.
+   */
+  milestones?: string[]
+  /**
    * Opponent purchases observed since the *previous* update — a delta, not the
    * full log (oldest first). Present only if the viewer unlocked purchase intel
    * (`accessEnemyData: purchases`) and at least one new purchase occurred; each

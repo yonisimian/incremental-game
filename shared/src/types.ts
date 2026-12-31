@@ -120,11 +120,12 @@ export interface UpgradeDefinition {
 }
 
 /**
- * What a perk grants once, on top of the mode's starting state: extra
- * resources, generator copies and owned upgrade levels. Applied by
- * `createInitialState`; after that they are ordinary holdings.
+ * Holdings given once: extra resources, generator copies and owned upgrade
+ * levels. A perk's `start` is applied by `createInitialState`, on top of the
+ * mode's starting state; a milestone's `reward.grant` by `applyMilestoneClaim`.
+ * After that they are ordinary holdings.
  */
-export interface PerkStart {
+export interface Grant {
   readonly resources?: Readonly<Record<string, number>>
   readonly generators?: Readonly<Record<string, number>>
   readonly upgrades?: Readonly<Record<string, number>>
@@ -139,7 +140,7 @@ export interface PerkStart {
  */
 export interface PerkDefinition {
   readonly id: string
-  readonly start?: PerkStart
+  readonly start?: Grant
   readonly effects?: readonly EffectRef[]
 }
 
@@ -151,16 +152,42 @@ export interface PerkDefinition {
  * - `earned`: total of `resource` earned this round (`PlayerState.earned`).
  * - `generators`: copies owned now of `generator`, or of every generator.
  * - `upgrades`: levels owned now of `upgrade`, or of every upgrade.
+ * - `clicks`: clicks made this round.
+ * - `attacks`: attacks launched this round.
+ * - `generatorsBought`: copies of `generator` (or of any) bought this round;
+ *   unlike `generators`, selling doesn't undo it.
+ * - `upgradesBought`: levels of `upgrade` (or of any) bought this round.
+ *
+ * The last four read `PlayerState.counts` (see `counts.ts`).
  */
 export type MilestoneCondition =
   | { readonly type: 'earned'; readonly resource: string; readonly amount: number }
   | { readonly type: 'generators'; readonly generator?: string; readonly count: number }
   | { readonly type: 'upgrades'; readonly upgrade?: string; readonly count: number }
+  | { readonly type: 'clicks'; readonly count: number }
+  | { readonly type: 'attacks'; readonly count: number }
+  | { readonly type: 'generatorsBought'; readonly generator?: string; readonly count: number }
+  | { readonly type: 'upgradesBought'; readonly upgrade?: string; readonly count: number }
 
-/** What claiming a milestone gives: `effects` held from the claim to the end of the round. */
+/**
+ * What claiming a milestone gives: `effects` held from the claim to the end of
+ * the round, and `grant`, holdings given once at the claim. At least one of
+ * the two.
+ */
 export interface MilestoneReward {
   readonly effects: readonly EffectRef[]
+  readonly grant?: Grant
 }
+
+/**
+ * How a milestone is won:
+ *
+ * - `regular`: every player may claim it once its condition holds.
+ * - `race`: only the first player to meet the condition may claim it (both,
+ *   on a tie). The server decides who met it first (`PlayerState.races`).
+ * - `timed`: the claim must happen before round second `untilSec`.
+ */
+export type MilestoneType = 'regular' | 'race' | 'timed'
 
 /**
  * A milestone: a reward a player claims by hand once its condition is met.
@@ -170,8 +197,22 @@ export interface MilestoneReward {
  */
 export interface MilestoneDefinition {
   readonly id: string
+  /** Absent = `regular`. */
+  readonly type?: MilestoneType
+  /** A `timed` milestone's deadline, in round seconds (`meta.gameSec`). Only on `timed`. */
+  readonly untilSec?: number
   readonly condition: MilestoneCondition
   readonly reward: MilestoneReward
+}
+
+/**
+ * The race milestones the server has settled for a player (see
+ * `MilestoneType`): `won` ones they may claim, `lost` ones the opponent met
+ * first. Stamped by the server; the client and the simulator only read it.
+ */
+export interface MilestoneRaces {
+  readonly won: readonly string[]
+  readonly lost: readonly string[]
 }
 
 /** Static definition of a generator building (repeatable, scaling cost). */
@@ -381,6 +422,14 @@ export interface PlayerState {
    * grants and refunds don't. Never drops. Absent until the first credit.
    */
   earned?: Record<string, number>
+  /**
+   * Things done this round, which never drop: clicks, attacks launched,
+   * generator copies and upgrade levels bought, one key each (see `counts.ts`).
+   * Kept by the shared functions that apply each action. Absent until the first.
+   */
+  counts?: Record<string, number>
+  /** The race milestones settled for this player, stamped by the server. Absent = none yet. */
+  races?: MilestoneRaces
   /**
    * Cost inflation the opponent's unlocked passive attacks currently inflict on
    * this player, stamped by the server (see `collectEnemyCostFactors`). Absent

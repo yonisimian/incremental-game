@@ -62,8 +62,9 @@ export type SimApplyResult =
  * `locked-by-attack` (the enemy's embargo window closes, replayed from a match
  * log), an attack or pact still preparing, open or cooling down, and
  * `time-gated`: an upgrade whose prerequisites only wait on the game clock (an
- * unmet upgrade prerequisite stays a permanent `prerequisite`), and `unmet`: a
- * milestone whose condition doesn't hold yet.
+ * unmet upgrade prerequisite stays a permanent `prerequisite`), `unmet`: a
+ * milestone whose condition doesn't hold yet, and `not-reserved`: a race met
+ * but not yet settled. A lost race and a passed deadline are permanent.
  */
 type TransientBlockReason =
   | 'time-gated'
@@ -73,6 +74,7 @@ type TransientBlockReason =
   | 'already-active'
   | 'cooling-down'
   | 'unmet'
+  | 'not-reserved'
 
 const TRANSIENT_REASONS: ReadonlySet<string> = new Set<TransientBlockReason>([
   'unaffordable',
@@ -81,6 +83,7 @@ const TRANSIENT_REASONS: ReadonlySet<string> = new Set<TransientBlockReason>([
   'already-active',
   'cooling-down',
   'unmet',
+  'not-reserved',
 ])
 
 /** Transient blocks wait; every other reason is permanent. */
@@ -168,7 +171,7 @@ export function applySimAction(
     case 'claim_milestone': {
       const reason = milestoneBlockReason(state, action.milestoneId, mode)
       if (reason === null) {
-        applyMilestoneClaim(state, action.milestoneId)
+        applyMilestoneClaim(state, action.milestoneId, mode)
         return { status: 'applied' }
       }
       return classify(reason)

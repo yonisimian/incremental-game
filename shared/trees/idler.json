@@ -579,6 +579,40 @@
       }
     },
     {
+      "id": "quick-start",
+      "type": "timed",
+      "untilSec": 30,
+      "condition": {
+        "type": "earned",
+        "resource": "r1",
+        "amount": 100
+      },
+      "reward": {
+        "grant": {
+          "resources": {
+            "r0": 150
+          }
+        }
+      }
+    },
+    {
+      "id": "busy-hands",
+      "condition": {
+        "type": "clicks",
+        "count": 1000
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "clickIncome",
+            "value": 1.15
+          }
+        ]
+      }
+    },
+    {
       "id": "brewer",
       "condition": {
         "type": "earned",
@@ -611,6 +645,53 @@
             "value": 1.1
           }
         ]
+      }
+    },
+    {
+      "id": "land-grab",
+      "type": "race",
+      "condition": {
+        "type": "generators",
+        "count": 15
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "allGenerators",
+            "value": 1.15
+          }
+        ]
+      }
+    },
+    {
+      "id": "bulk-buyer",
+      "condition": {
+        "type": "generatorsBought",
+        "generator": "g1",
+        "count": 15
+      },
+      "reward": {
+        "grant": {
+          "generators": {
+            "g1": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "warmonger",
+      "condition": {
+        "type": "attacks",
+        "count": 3
+      },
+      "reward": {
+        "grant": {
+          "resources": {
+            "r0": 300
+          }
+        }
       }
     },
     {
@@ -1254,6 +1335,12 @@
           "name": "⏪ Rewind",
           "icon": "⏪",
           "description": "Unlock Rewind: the enemy's stockpile goes back to what it held 10s earlier."
+        },
+        {
+          "id": "e-se-ml",
+          "name": "🏆 Trophy Ledger",
+          "icon": "🏆",
+          "description": "See which milestones the enemy claimed."
         }
       ],
       "generators": [
@@ -1528,6 +1615,18 @@
           "description": "Clicks give 25% more."
         },
         {
+          "id": "quick-start",
+          "name": "Quick start",
+          "icon": "⏱️",
+          "description": "Brew early, and the camp sends wood."
+        },
+        {
+          "id": "busy-hands",
+          "name": "Busy hands",
+          "icon": "🖐️",
+          "description": "Clicks give 15% more."
+        },
+        {
           "id": "brewer",
           "name": "Brewer",
           "icon": "🍻",
@@ -1538,6 +1637,24 @@
           "name": "Crew",
           "icon": "👷",
           "description": "All generators produce 10% more."
+        },
+        {
+          "id": "land-grab",
+          "name": "Land grab",
+          "icon": "🏁",
+          "description": "All generators produce 15% more."
+        },
+        {
+          "id": "bulk-buyer",
+          "name": "Bulk buyer",
+          "icon": "🛒",
+          "description": "Two Brewers on the house."
+        },
+        {
+          "id": "warmonger",
+          "name": "Warmonger",
+          "icon": "⚔️",
+          "description": "Spoils of war."
         },
         {
           "id": "lumber-camp",
@@ -3969,7 +4086,34 @@
               "offset": {
                 "x": -96,
                 "y": 96
-              }
+              },
+              "children": [
+                {
+                  "id": "e-se-ml",
+                  "cost": [
+                    {
+                      "r0": {
+                        "baseCost": 30
+                      }
+                    }
+                  ],
+                  "purchaseLimit": 1,
+                  "prerequisites": {
+                    "type": "upgrade",
+                    "id": "e-se-pk"
+                  },
+                  "effects": [
+                    {
+                      "type": "accessEnemyData",
+                      "data": "milestones"
+                    }
+                  ],
+                  "offset": {
+                    "x": -96,
+                    "y": 0
+                  }
+                }
+              ]
             },
             {
               "id": "e-se-sr",

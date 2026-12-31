@@ -22,6 +22,7 @@ import { GENERATOR_SELL_REFUND_RATE } from './game-config.js'
 import { recordSellTime } from './game-clock.js'
 import { sellTimesRetention } from './sell-surge.js'
 import { generatorCostCurrency } from './generator-sales.js'
+import { countGeneratorBought } from './counts.js'
 
 /** The generator's single {@link CostEntry} (its cost curve). */
 function generatorCostEntry(def: GeneratorDefinition): CostEntry {
@@ -412,4 +413,5 @@ export function applyGeneratorPurchase(
   const cost = getGeneratorCost(effectiveDef, owned)
   state.resources[generatorCostCurrency(def)] -= cost
   state.generators[def.id] = owned + 1
+  countGeneratorBought(state, def.id)
 }

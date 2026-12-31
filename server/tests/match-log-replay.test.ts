@@ -99,6 +99,15 @@ describe('match log replay', () => {
     )
     for (const player of log.players)
       expect(player.actions).toContainEqual(expect.objectContaining({ kind: 'claim_milestone' }))
+    const claimed = log.players.flatMap((p) =>
+      p.actions.flatMap((a) => (a.kind === 'claim_milestone' ? [a.milestoneId] : [])),
+    )
+    // A grant, a counted condition, a race and a deadline: each has its own
+    // way to drift (credits, counters, the logged race result, the clock).
+    expect(claimed).toEqual(
+      expect.arrayContaining(['click-grant', 'buy-upgrade', 'race-clicks', 'timed-r0']),
+    )
+    for (const player of log.players) expect(player.inbound.some((c) => c.races)).toBe(true)
 
     for (const seat of [0, 1] as const) {
       const result = simulate(matchLogToStrategy(log, seat), {

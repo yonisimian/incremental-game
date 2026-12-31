@@ -740,6 +740,55 @@ describe('game.ts', () => {
       expect(game.getState().player.earned).toEqual({ r0: 120 })
       expect(next.player.milestones).toBeUndefined()
     })
+
+    /** A snapshot of a player with `patch` on a bare test-mode state. */
+    function snapshot(patch: Record<string, unknown>): StateUpdateMessage {
+      return makeStateUpdate({
+        player: {
+          score: 0,
+          resources: { r0: 0 },
+          upgrades: { ...defaultUpgrades },
+          generators: {},
+          pendingAttacks: [],
+          meta: { gameSec: 5 },
+          ...patch,
+        },
+      })
+    }
+
+    it('predicts a grant with the claim', () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(snapshot({ counts: { clicks: 3 } }))
+      game.doClaimMilestone('click-grant')
+      const { player } = game.getState()
+      expect(player.resources.r0).toBe(40)
+      expect(player.earned?.r0).toBe(40)
+      expect(player.generators.g0).toBe(1)
+    })
+
+    it('counts predicted clicks, and replays them on top of the snapshot', () => {
+      enterTestPlaying(game)
+      // Clicking unlocked (`sc-unlock`).
+      const unlocked = { upgrades: { ...defaultUpgrades, 'sc-unlock': 1 }, counts: { clicks: 1 } }
+      game.handleServerMessage(snapshot(unlocked))
+      game.doClick()
+      game.doClick()
+      expect(game.getState().player.counts?.clicks).toBe(3)
+      game.handleServerMessage(snapshot(unlocked))
+      expect(game.getState().player.counts?.clicks).toBe(3)
+    })
+
+    it('claims a race only once the server has settled it for the player', () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(snapshot({ counts: { clicks: 5 } }))
+      game.doClaimMilestone('race-clicks')
+      expect(game.getState().player.milestones).toBeUndefined()
+      game.handleServerMessage(
+        snapshot({ counts: { clicks: 5 }, races: { won: ['race-clicks'], lost: [] } }),
+      )
+      game.doClaimMilestone('race-clicks')
+      expect(game.getState().player.milestones).toEqual(['race-clicks'])
+    })
   })
 
   describe('STATE_UPDATE', () => {

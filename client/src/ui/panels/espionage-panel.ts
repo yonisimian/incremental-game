@@ -8,7 +8,9 @@ import {
   ENEMY_DATA_CPS_KEY,
   ENEMY_DATA_PURCHASES_KEY,
   ENEMY_DATA_PERKS_KEY,
+  ENEMY_DATA_MILESTONES_KEY,
   getModeDefinition,
+  getMilestoneFlavor,
   getPerkFlavor,
   getModeFlavor,
   getGeneratorIcon,
@@ -261,6 +263,32 @@ function renderPerks(state: Readonly<GameState>, flavor: ModeFlavor): string {
 }
 
 /**
+ * The milestones the opponent has claimed, in claim order, unlocked via
+ * `accessEnemyData: milestones`.
+ */
+function renderMilestones(state: Readonly<GameState>, flavor: ModeFlavor): string {
+  const claimed = state.opponent.milestones ?? []
+  const body =
+    claimed.length === 0
+      ? `<p class="espionage-feed-empty">No milestones claimed yet.</p>`
+      : `<table class="espionage-table"><tbody>${claimed
+          .map((id) => {
+            const milestone = getMilestoneFlavor(flavor, id)
+            return `
+              <tr>
+                <td class="espionage-res-name">${escapeAttr(milestone.icon)} ${escapeAttr(milestone.name)}</td>
+              </tr>`
+          })
+          .join('')}</tbody></table>`
+  return `
+    <section class="espionage-section">
+      <h3 class="espionage-heading">Enemy Milestones</h3>
+      ${body}
+    </section>
+  `
+}
+
+/**
  * The feed row's text for one purchase, gated by how much intel the viewer has
  * unlocked. The server only sends the fields each tier permits, so we render the
  * most specific form the event carries:
@@ -329,6 +357,7 @@ function renderEspionage(state: Readonly<GameState>): string {
   const cps = hasEnemyDataAccess(state.player, modeDef, ENEMY_DATA_CPS_KEY)
   const purchases = hasEnemyDataAccess(state.player, modeDef, ENEMY_DATA_PURCHASES_KEY)
   const perks = hasEnemyDataAccess(state.player, modeDef, ENEMY_DATA_PERKS_KEY)
+  const milestones = hasEnemyDataAccess(state.player, modeDef, ENEMY_DATA_MILESTONES_KEY)
   // Stockpiles and per-second rates are projected by the server into the
   // redacted opponent view — only the keys this viewer has unlocked are present
   // (the opponent's full state is never sent), so we read them directly.
@@ -336,10 +365,11 @@ function renderEspionage(state: Readonly<GameState>): string {
   // Incoming attacks are not intel — they're reported whether or not any
   // espionage is researched, so they lead, and they survive the locked state.
   const incoming = renderIncomingDebuffs(state, flavor)
-  if (rows.length === 0 && !cps && !purchases && !perks) return `${incoming}${renderLocked()}`
+  if (rows.length === 0 && !cps && !purchases && !perks && !milestones)
+    return `${incoming}${renderLocked()}`
   const resources =
     rows.length > 0 ? renderResources(state, flavor, rows, state.opponent.rates) : ''
-  return `${incoming}${resources}${cps ? renderActivity(state) : ''}${perks ? renderPerks(state, flavor) : ''}${purchases ? renderPurchases(state, flavor) : ''}`
+  return `${incoming}${resources}${cps ? renderActivity(state) : ''}${perks ? renderPerks(state, flavor) : ''}${milestones ? renderMilestones(state, flavor) : ''}${purchases ? renderPurchases(state, flavor) : ''}`
 }
 
 // ─── Espionage Panel ─────────────────────────────────────────────────

@@ -46,12 +46,9 @@ import {
   generatorBlockReason,
   generatorRoom,
   resolveGeneratorDef,
-  getUpgradeNextCost,
-  upgradeCostFactors,
   applyPurchase,
   purchaseBlockReason,
   upgradeLimit,
-  grantUpgradeLevel,
   isClickUnlocked,
   isHighlightActive,
   readHighlight,
@@ -62,6 +59,7 @@ import {
   attackSteals,
   applyPactActivation,
   applyMilestoneClaim,
+  countClicks,
   getMilestoneFlavor,
   isValidMilestoneClaim,
   getPactPrepareTimeSec,
@@ -707,6 +705,7 @@ export function doClick(target?: string): void {
   // Optimistic local update
   const income = computeClickIncome(state.player)
   creditResource(state.player, resource, income, modeDef.scoreResource)
+  countClicks(state.player)
   lastClickResource = resource
 
   // Local click telemetry (data panel) — counted once per real click, never in
@@ -954,7 +953,7 @@ export function doClaimMilestone(milestoneId: string): void {
   if (!canAct() || !state.mode) return
   const modeDef = getModeDefinition(state.mode)
   if (!isValidMilestoneClaim(state.player, milestoneId, modeDef)) return
-  applyMilestoneClaim(state.player, milestoneId)
+  applyMilestoneClaim(state.player, milestoneId, modeDef)
   const flavor = getMilestoneFlavor(getModeFlavor(modeDef), milestoneId)
   spawnToast(`${flavor.name} claimed`, 'success', { icon: flavor.icon })
   queueAction({ type: 'claim_milestone', timestamp: Date.now(), milestoneId })
@@ -1357,6 +1356,7 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           const target = modeDef.resources.includes(action.resource) ? action.resource : undefined
           if (!target) break
           creditResource(reconciled, target, income, modeDef.scoreResource)
+          countClicks(reconciled)
           break
         }
         case 'buy': {
@@ -1366,18 +1366,7 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           // snapshot.
           const { upgradeId, costOption } = action
           if (upgradeBlockReason(state, upgradeId, reconciled, costOption) !== null) break
-          const def = state.upgrades.find((u) => u.id === upgradeId)!
-          const owned = reconciled.upgrades[upgradeId] ?? 0
-          const cost = getUpgradeNextCost(
-            def,
-            owned,
-            upgradeCostFactors(reconciled, modeDef, upgradeId),
-            costOption,
-          )
-          for (const [currency, amount] of Object.entries(cost)) {
-            reconciled.resources[currency] = (reconciled.resources[currency] ?? 0) - amount
-          }
-          grantUpgradeLevel(reconciled, action.upgradeId, modeDef)
+          applyPurchase(reconciled, upgradeId, modeDef, costOption)
           break
         }
         case 'sell_generator': {
@@ -1416,7 +1405,7 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
         case 'claim_milestone': {
           if (!modeDef) break
           if (!isValidMilestoneClaim(reconciled, action.milestoneId, modeDef)) break
-          applyMilestoneClaim(reconciled, action.milestoneId)
+          applyMilestoneClaim(reconciled, action.milestoneId, modeDef)
           break
         }
       }
@@ -1778,6 +1767,11 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
     ...(s.milestones ? { milestones: [...s.milestones] } : {}),
     // Replayed clicks add to it, and milestone progress reads it.
     ...(s.earned ? { earned: { ...s.earned } } : {}),
+    // Replayed clicks, buys and attacks add to it, and milestone progress reads it.
+    ...(s.counts ? { counts: { ...s.counts } } : {}),
+    // Never predicted, only carried: the server settles races, and a replayed
+    // claim of a race must be judged against what it settled.
+    ...(s.races ? { races: { won: [...s.races.won], lost: [...s.races.lost] } } : {}),
     meta: structuredClone(s.meta),
   }
 }

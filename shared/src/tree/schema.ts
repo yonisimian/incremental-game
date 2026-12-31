@@ -269,19 +269,20 @@ const CategorySchema = z.strictObject({
 
 // ─── Perk ────────────────────────────────────────────────────────────
 
-/** Counts a perk grants at round start: positive whole numbers. */
+/** Counts a grant gives: positive whole numbers. */
 const GrantCountsSchema = z.record(z.string(), z.number().int().positive())
+
+/** Holdings given once (see `Grant`): a perk's start, a milestone's reward. */
+const GrantSchema = z.strictObject({
+  resources: z.record(z.string(), z.number().positive()).optional(),
+  generators: GrantCountsSchema.optional(),
+  upgrades: GrantCountsSchema.optional(),
+})
 
 /** A perk: what it grants once at round start, and the effects it holds all round. */
 const PerkSchema = z.strictObject({
   id: z.string().min(1),
-  start: z
-    .strictObject({
-      resources: z.record(z.string(), z.number().positive()).optional(),
-      generators: GrantCountsSchema.optional(),
-      upgrades: GrantCountsSchema.optional(),
-    })
-    .optional(),
+  start: GrantSchema.optional(),
   effects: z.array(EffectRefSchema).optional(),
 })
 
@@ -304,13 +305,30 @@ const MilestoneConditionSchema = z.discriminatedUnion('type', [
     upgrade: z.string().optional(),
     count: z.number().int().positive(),
   }),
+  z.strictObject({ type: z.literal('clicks'), count: z.number().int().positive() }),
+  z.strictObject({ type: z.literal('attacks'), count: z.number().int().positive() }),
+  z.strictObject({
+    type: z.literal('generatorsBought'),
+    generator: z.string().optional(),
+    count: z.number().int().positive(),
+  }),
+  z.strictObject({
+    type: z.literal('upgradesBought'),
+    upgrade: z.string().optional(),
+    count: z.number().int().positive(),
+  }),
 ])
 
 /** A milestone: its condition, and the reward a player claims once it is met. */
 const MilestoneSchema = z.strictObject({
   id: z.string().min(1),
+  type: z.enum(['regular', 'race', 'timed']).optional(),
+  untilSec: z.number().positive().optional(),
   condition: MilestoneConditionSchema,
-  reward: z.strictObject({ effects: z.array(EffectRefSchema) }),
+  reward: z.strictObject({
+    effects: z.array(EffectRefSchema).default([]),
+    grant: GrantSchema.optional(),
+  }),
 })
 
 // ─── Top-level tree file ─────────────────────────────────────────────

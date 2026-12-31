@@ -2,7 +2,7 @@
 
 ## Status: WIP · `feat/milestones` · no PR yet · implemented, awaiting review
 
-Grown from the board card _Milestones_ (`gameplay/tree-design/`), which this plan replaces. The card pictured milestones as a tree; this plan makes them a flat list. What the card had that this plan doesn't build is in [Milestones, later](../future/milestones-later.md).
+Grown from the board card _Milestones_ (`gameplay/tree-design/`), which this plan replaces. The card pictured milestones as a tree; this plan makes them a flat list. What the card had that this plan doesn't build is in [Milestones, later](milestones-later.md).
 
 ## Goal
 
