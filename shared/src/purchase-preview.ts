@@ -14,7 +14,8 @@
  */
 
 import { recordPurchaseTime } from './game-clock.js'
-import { getGeneratorBulkCost, resolveGeneratorDef } from './generators.js'
+import { boughtGeneratorCount, getGeneratorBulkCost, resolveGeneratorDef } from './generators.js'
+import { producedResource } from './generator-production.js'
 import { generatorCostCurrency } from './generator-sales.js'
 import { computeClickIncome, computeIncome, computePassiveRates } from './modifiers/pipeline.js'
 import type { Modifier } from './modifiers/types.js'
@@ -163,7 +164,7 @@ function resourceChange(
   const baseMoved = changed(before.baseLayer[r], after.baseLayer[r])
   const byGenerator: Record<string, StatChange> = {}
   for (const gen of mode.generators) {
-    if (gen.production.resource !== r) continue
+    if (producedResource(gen) !== r) continue
     if (!changed(before.generatorOutput[gen.id], after.generatorOutput[gen.id])) continue
     // `byGenerator` lists only generators that produce something.
     const x = (b.byGenerator[gen.id] as number | undefined) ?? 0
@@ -230,7 +231,7 @@ function costChanges(
 ): Record<string, GeneratorCostChange> | undefined {
   const result: Record<string, GeneratorCostChange> = {}
   for (const gen of mode.generators) {
-    const owned = before.generators[gen.id] ?? 0
+    const owned = boughtGeneratorCount(before, gen.id)
     const price = (s: Readonly<PlayerState>): number =>
       getGeneratorBulkCost(resolveGeneratorDef(gen, s, mode, 'buy'), owned, PREVIEW_COST_COPIES)
     const x = price(before)
@@ -252,6 +253,7 @@ export interface GeneratorGainQuery {
  * add to the rate of the resource it produces — the same total-rate delta a
  * {@link previewPurchase} generator buy implies, so synergies (a copy boosting
  * other tiers) and resource-wide stages (highlight, debuffs) are included.
+ * For a meta generator, the copies per second of its target it would add.
  * Results are in query order.
  *
  * The batch form for the generators panel, which prices every card's Buy 1
@@ -269,8 +271,14 @@ export function generatorGains(
   return queries.map(({ id, count }) => {
     const gen = mode.generators.find((g) => g.id === id)
     if (!gen || count <= 0) return 0
-    const r = gen.production.resource
-    const after = rates(withPurchase(state, mode, { kind: 'generator', id, count }))
+    const next = withPurchase(state, mode, { kind: 'generator', id, count })
+    const r = producedResource(gen)
+    if (r === null) {
+      const copies = (s: Readonly<PlayerState>): number =>
+        collectGeneratorOutputs(s, mode)[id].effective
+      return copies(next) - copies(state)
+    }
+    const after = rates(next)
     return after[r] - before[r]
   })
 }

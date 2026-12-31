@@ -35,6 +35,7 @@ import {
   computePassiveRates,
   computeClickIncome,
   applyPassiveTick,
+  applyGeneratorYieldTick,
   advanceHighlightBattery,
   applyPurchase,
   applyGeneratorPurchase,
@@ -1099,6 +1100,9 @@ export class Match {
       modifiers,
       tickSec,
     )
+    // Copies the meta generators produce land after the income, so a new copy
+    // starts producing next tick.
+    applyGeneratorYieldTick(player.state, this.modeDef, tickSec)
     this.applyAutoClicks(player, modifiers, tickSec)
   }
 

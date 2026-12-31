@@ -24,6 +24,7 @@ import {
 } from './upgrade-costs.js'
 import {
   canAffordGenerator,
+  canSellGenerator,
   generatorRoom,
   isGeneratorUnlocked,
   resolveGeneratorDef,
@@ -190,13 +191,15 @@ export function isValidGeneratorPurchase(
 }
 
 /**
- * Why a generator sale is disallowed. Both reasons are permanent. An enemy
- * purchase lock is deliberately *not* one of them: the lock is on spending, and
- * barring a sale would let an attack strand a victim who needs to liquidate.
+ * Why a generator sale is disallowed. None lifts on its own: a produced-only
+ * stock turns sellable only once a copy is bought. An enemy purchase lock is
+ * deliberately *not* one of them: the lock is on spending, and barring a sale
+ * would let an attack strand a victim who needs to liquidate.
  */
 export type GeneratorSellBlockReason =
   | 'unknown' // no such generator
   | 'not-owned' // owns zero copies
+  | 'produced-only' // every copy held was produced by a meta generator (see `canSellGenerator`)
 
 export function generatorSellBlockReason(
   state: PlayerState,
@@ -206,6 +209,7 @@ export function generatorSellBlockReason(
   const def = mode.generators.find((g) => g.id === generatorId)
   if (!def) return 'unknown'
   if ((state.generators[generatorId] ?? 0) <= 0) return 'not-owned'
+  if (!canSellGenerator(state, def)) return 'produced-only'
   return null
 }
 

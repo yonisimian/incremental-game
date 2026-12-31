@@ -3008,6 +3008,12 @@ kbd {
   flex-shrink: 0;
 }
 
+/* Copies a meta generator produced: free, unsellable, off the price curve. */
+.generator-produced {
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
 .generator-actions {
   display: flex;
   gap: 0.5rem;

@@ -34,7 +34,12 @@ import {
   getGeneratorIcon,
   readGameSec,
   computeRateBreakdown,
+  collectGeneratorOutputs,
   generatorGains,
+  boughtGeneratorCount,
+  producedGeneratorCount,
+  producedGenerator,
+  producedResource,
   type ModeDefinition,
 } from '@game/shared'
 
@@ -45,7 +50,14 @@ let prevHtml = ''
 
 /** Per-card display numbers, computed by the caller from game/preview state. */
 export interface GeneratorCardNums {
+  /** Copies held, bought and produced alike. */
   readonly owned: number
+  /**
+   * How many of the held copies a meta generator produced. Shown beside the
+   * count (`×12 (3 free)`): they don't raise the price and can't be sold, so a
+   * price or a dead Sell button reads right. Defaults to none.
+   */
+  readonly produced?: number
   readonly nextCost: number
   readonly affordable: boolean
   readonly maxAffordable: number
@@ -130,7 +142,7 @@ export function renderGeneratorCardView(
   const maxed = nums.limit !== undefined && owned >= nums.limit
   const marker = nums.costMarker ? ` ${nums.costMarker}` : ''
   const refundMarker = nums.refundMarker ? ` ${nums.refundMarker}` : ''
-  const prodIcon = getResourceIcon(flavor, def.production.resource)
+  const prodIcon = productionIcon(flavor, def)
   const live = nums.live ?? {
     rate: formatGeneratorRate(def.production.rate * owned, prodIcon),
     gain: '',
@@ -167,7 +179,7 @@ export function renderGeneratorCardView(
           <span class="generator-name">${getGeneratorName(flavor, def.id)}</span>
           <span class="generator-rate" data-rate-for="${def.id}">${live.rate}</span>
         </span>
-        <span class="generator-count">×${owned}${nums.limit !== undefined ? `/${nums.limit}` : ''}</span>
+        <span class="generator-count">×${owned}${nums.limit !== undefined ? `/${nums.limit}` : ''}${producedNote(nums.produced)}</span>
       </div>
       <div class="generator-actions">
         <button class="generator-buy-btn" data-action="buy" ${!affordable ? 'disabled' : ''}>
@@ -186,6 +198,24 @@ export function renderGeneratorCardView(
       </div>
     </article>
   `
+}
+
+/**
+ * What a generator's rate line counts in: its resource's icon, or for a meta
+ * generator the icon of the generator whose copies it produces (`+0.2 🪓/s`).
+ */
+function productionIcon(flavor: ModeFlavor, def: GeneratorDefinition): string {
+  const resource = producedResource(def)
+  return resource !== null
+    ? getResourceIcon(flavor, resource)
+    : getGeneratorIcon(flavor, producedGenerator(def)!)
+}
+
+/** The produced-copies note beside a card's count, or nothing when none are held. */
+function producedNote(produced = 0): string {
+  return produced > 0
+    ? ` <span class="generator-produced">(${formatNumber(produced)} free)</span>`
+    : ''
 }
 
 /** A generator's rate line: `+38 🪵/s`. */
@@ -212,6 +242,7 @@ function liveRates(
   const flavor = getModeFlavor(modeDef)
   const external = (p: Readonly<GameState['player']>) => externalModifiers(p, modeDef)
   const breakdown = computeRateBreakdown(state.player, modeDef, external(state.player))
+  const outputs = collectGeneratorOutputs(state.player, modeDef)
   const queries = entries.flatMap(({ def, nums }) => [
     { id: def.id, count: 1 },
     { id: def.id, count: nums.maxAffordable > 1 ? nums.maxAffordable : 0 },
@@ -219,9 +250,14 @@ function liveRates(
   const gains = generatorGains(state.player, modeDef, queries, external)
   const result: Record<string, LiveRate> = {}
   entries.forEach(({ def }, i) => {
-    const icon = getResourceIcon(flavor, def.production.resource)
-    // `byGenerator` lists only generators that produce something.
-    const rate = (breakdown[def.production.resource].byGenerator[def.id] as number | undefined) ?? 0
+    const icon = productionIcon(flavor, def)
+    const resource = producedResource(def)
+    // `byGenerator` lists only generators that produce something. A meta
+    // generator's figure is its own output: copies, which no resource-wide stage touches.
+    const rate =
+      resource === null
+        ? outputs[def.id].effective
+        : ((breakdown[resource].byGenerator[def.id] as number | undefined) ?? 0)
     const gain = (n: number): string => (n > 0 ? formatGeneratorRate(n, icon) : '')
     result[def.id] = {
       rate: formatGeneratorRate(rate, icon),
@@ -271,7 +307,10 @@ function cardEntries(state: Readonly<GameState>, modeDef: ModeDefinition): CardE
     )
     .map((def) => {
       const effectiveDef = resolveGeneratorDef(def, state.player, modeDef, 'buy')
-      const owned = state.player.generators[def.id] ?? 0
+      const held = state.player.generators[def.id] ?? 0
+      const produced = producedGeneratorCount(state.player, def.id)
+      // Prices and refunds sit at the bought copies' place on the curve.
+      const owned = boughtGeneratorCount(state.player, def.id)
       const unlocked = isGeneratorUnlocked(state.player, def, modeDef)
       const nextCost = getGeneratorCost(effectiveDef, owned)
       // Buying is gated exactly as `generatorBlockReason` gates it: unlocked,
@@ -311,7 +350,8 @@ function cardEntries(state: Readonly<GameState>, modeDef: ModeDefinition): CardE
       const ownDef = resolveGeneratorDef(def, state.player, modeDef, 'own')
       const costMarker = costChangeMarker(nextCost, getGeneratorCost(ownDef, owned))
       const nums: GeneratorCardNums = {
-        owned,
+        owned: held,
+        ...(produced > 0 ? { produced } : {}),
         nextCost,
         affordable,
         maxAffordable,

@@ -40,6 +40,7 @@ import { validateUpgradeChoiceGroups } from '../upgrade-groups.js'
 import { getUpgradeNextCost, upgradeCostFactors } from '../upgrade-costs.js'
 import { isMaxed, validateUpgradeLimits } from '../upgrade-limit.js'
 import { anchorGeneratorCurves, collectGeneratorCostFactors } from '../generators.js'
+import { producedGenerator, producedResource, resourceGenerators } from '../generator-production.js'
 import {
   MIN_TARGET_SCORE,
   MAX_TARGET_SCORE,
@@ -369,6 +370,44 @@ function checkStartingSlotBudget(
   }
 }
 
+/**
+ * Check what every generator produces. A resource generator names a declared
+ * resource. A meta generator (`production.generator`) names another declared
+ * generator, at a positive rate, and following meta generators from any
+ * generator must end at a resource generator: a loop (`g4 → g5 → g4`, or a
+ * generator producing itself) would compound without bound.
+ */
+function validateGeneratorProduction(id: string, def: ModeDefinition): void {
+  const byId = new Map(def.generators.map((g) => [g.id, g]))
+  for (const g of def.generators) {
+    const resource = producedResource(g)
+    if (resource !== null) {
+      if (!def.resources.includes(resource))
+        throw new Error(`[${id}] generator '${g.id}' produces unknown resource '${resource}'`)
+      continue
+    }
+    const target = producedGenerator(g)!
+    if (!byId.has(target))
+      throw new Error(`[${id}] generator '${g.id}' produces unknown generator '${target}'`)
+    if (!(Number.isFinite(g.production.rate) && g.production.rate > 0))
+      throw new Error(
+        `[${id}] generator '${g.id}' produces generator copies at rate ${g.production.rate} — it must be a positive number`,
+      )
+    // Walk the chain: each step names a known generator, so it ends at a
+    // resource generator unless it revisits one.
+    const seen = new Set([g.id])
+    let next: string | null = target
+    while (next !== null) {
+      if (seen.has(next))
+        throw new Error(
+          `[${id}] generator '${g.id}' is part of a production loop through '${next}' — a meta generator's chain must end at a resource generator`,
+        )
+      seen.add(next)
+      next = producedGenerator(byId.get(next)!)
+    }
+  }
+}
+
 /** Validate a mode's mechanics and flavor. Called once per mode at startup. */
 export function validateModeDefinition(id: string, def: ModeDefinition): void {
   // At least one flavor (also enforced by the schema), with unique ids so a
@@ -514,6 +553,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         `[${id}] generator '${g.id}' has limit ${g.limit} — it must be a positive whole number of copies`,
       )
   }
+
+  validateGeneratorProduction(id, def)
 
   // A generator id equal to a resource key would make `sales:refunded:<x>`
   // ambiguous (one resource's refunds, or one generator's), and the target
@@ -1832,7 +1873,8 @@ interface CollectedModifiers {
 /**
  * Expand a sentinel `field` into the concrete targets it stands for
  * ({@link ALL_RESOURCES_FIELD} → every resource, {@link ALL_GENERATORS_FIELD} →
- * every generator id, {@link HIGHLIGHTED_FIELD} → wherever the highlight lands
+ * every resource-producing generator id (a meta generator is boosted only by
+ * name, see `resourceGenerators`), {@link HIGHLIGHTED_FIELD} → wherever the highlight lands
  * per {@link getHighlightTarget}, possibly nowhere), or `null` if `field` isn't
  * a sentinel. The single source of truth for what each sentinel means, shared by
  * the pipeline routing (which *applies* each target) and the dynamic-bonus
@@ -1844,7 +1886,8 @@ function expandSentinelField(
   mode: ModeDefinition,
 ): readonly string[] | null {
   if (field === ALL_RESOURCES_FIELD) return mode.resources
-  if (field === ALL_GENERATORS_FIELD) return mode.generators.map((g) => g.id)
+  // Resource generators only: see `resourceGenerators`.
+  if (field === ALL_GENERATORS_FIELD) return resourceGenerators(mode).map((g) => g.id)
   if (field === HIGHLIGHTED_FIELD) {
     const target = getHighlightTarget(state, mode)
     return target === null ? [] : [target]
@@ -2001,9 +2044,11 @@ export function collectModifiers(state: Readonly<PlayerState>, mode: ModeDefinit
 
   for (const gen of mode.generators) {
     const owned = state.generators[gen.id] ?? 0
-    if (owned <= 0) continue
+    // A meta generator's output is copies, credited by `applyGeneratorYieldTick`.
+    const resource = producedResource(gen)
+    if (owned <= 0 || resource === null) continue
     const { effective } = generatorOutput(gen, owned, generatorModifiers.get(gen.id)!)
-    modifiers.push({ stage: 'additive', field: gen.production.resource, value: effective })
+    modifiers.push({ stage: 'additive', field: resource, value: effective })
   }
 
   return modifiers
@@ -2105,11 +2150,12 @@ export function computeRateBreakdown(
   const genOutByResource = new Map<string, { total: number; byId: Record<string, number> }>()
   for (const gen of mode.generators) {
     const { effective } = outputs[gen.id]
-    if (effective <= 0) continue
-    const entry = genOutByResource.get(gen.production.resource) ?? { total: 0, byId: {} }
+    const resource = producedResource(gen)
+    if (effective <= 0 || resource === null) continue
+    const entry = genOutByResource.get(resource) ?? { total: 0, byId: {} }
     entry.total += effective
     entry.byId[gen.id] = (entry.byId[gen.id] ?? 0) + effective
-    genOutByResource.set(gen.production.resource, entry)
+    genOutByResource.set(resource, entry)
   }
 
   const result: Record<string, ResourceRateBreakdown> = {}

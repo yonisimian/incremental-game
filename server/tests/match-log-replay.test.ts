@@ -18,7 +18,8 @@ import { createBot } from '../src/bot.js'
 import { Match } from '../src/match.js'
 import { createMockWs, sentOfType } from './_helpers.js'
 
-const ROUND_SEC = 120
+// Long enough for the bot to save up for its raid beside its generator buys.
+const ROUND_SEC = 180
 const GOAL: Goal = { type: 'timed', label: '⏱ Timed', durationSec: ROUND_SEC }
 const BATCH_MS = 500
 
@@ -89,6 +90,12 @@ describe('match log replay', () => {
     expect(log.players[0].inbound.length).toBeGreaterThan(0)
     expect(log.players[0].actions).toContainEqual(
       expect.objectContaining({ kind: 'buy', upgradeId: 'pay-any-way', costOption: 1 }),
+    )
+
+    // A meta generator's produced copies are not in the log: the replay has to
+    // produce them itself, on the same ticks.
+    expect(log.players[1].actions).toContainEqual(
+      expect.objectContaining({ kind: 'buy_generator', generatorId: 'g4' }),
     )
 
     for (const seat of [0, 1] as const) {

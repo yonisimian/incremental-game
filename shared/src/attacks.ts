@@ -29,7 +29,7 @@ import type {
 import { resourcesAt } from './resource-history.js'
 import type { ResourceSample } from './resource-history.js'
 import { makeSlotBudget } from './slots.js'
-import { generatorRoom } from './generators.js'
+import { generatorRoom, removeGeneratorCopies } from './generators.js'
 import type { ModeDefinition } from './modes/types.js'
 import type {
   ActiveDebuff,
@@ -844,7 +844,9 @@ export function resolveAttackStrike(
             results.push({ kind: 'no-room', generator: out.generator })
           continue
         }
-        victim.generators[out.generator] = owned - count
+        // The victim loses bought copies first (`removeGeneratorCopies`); the
+        // attacker's are bought copies too, so they raise its price as before.
+        removeGeneratorCopies(victim, out.generator, count)
         attacker.generators[out.generator] = (attacker.generators[out.generator] ?? 0) + count
         results.push({ kind: 'generator', generator: out.generator, count })
       } else if (out.kind === 'resourceRevert') {

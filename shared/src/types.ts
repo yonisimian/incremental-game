@@ -143,6 +143,19 @@ export interface PerkDefinition {
   readonly effects?: readonly EffectRef[]
 }
 
+/**
+ * What a generator produces, per copy per second:
+ *  - `{ resource, rate }`: `rate` units of a resource, through the modifier pipeline.
+ *  - `{ generator, rate }`: `rate` copies of another generator — a *meta
+ *    generator*. Produced copies are credited whole once their fraction fills
+ *    (`PlayerState.generatorProgress`), never cost anything, and are tracked in
+ *    `PlayerState.producedGenerators` so they don't raise the target's price
+ *    (see `applyGeneratorYieldTick` in `generator-yield.ts`).
+ */
+export type GeneratorProduction =
+  | { readonly resource: string; readonly rate: number }
+  | { readonly generator: string; readonly rate: number }
+
 /** Static definition of a generator building (repeatable, scaling cost). */
 export interface GeneratorDefinition {
   readonly id: string
@@ -151,11 +164,11 @@ export interface GeneratorDefinition {
    * (enforced by `validateModeDefinition`), so this holds exactly one entry.
    */
   readonly cost: Readonly<Record<string, CostEntry>>
-  /** What this generator produces. */
-  readonly production: {
-    readonly resource: string
-    readonly rate: number
-  }
+  /**
+   * What this generator produces: a resource, or copies of another generator
+   * (a *meta generator*, see {@link GeneratorProduction}).
+   */
+  readonly production: GeneratorProduction
   /**
    * The most copies a player may hold, before `generatorLimit` raises (see
    * `generatorLimit` in `generators.ts`). A positive integer; absent means
@@ -340,6 +353,20 @@ export interface PlayerState {
    * repricing copies already bought. Absent (the default) = the authored base.
    */
   generatorCostBases?: Record<string, number>
+  /**
+   * How many of the copies in {@link generators} were produced by a meta
+   * generator rather than bought, keyed by generator ID — always at most the
+   * held count. The price of the next copy is set by the *bought* copies
+   * alone (`boughtGeneratorCount`), only bought copies can be sold, and a lost
+   * copy comes off the bought ones first. Absent (the default) = none produced.
+   */
+  producedGenerators?: Record<string, number>
+  /**
+   * The partial copy each generator a meta generator produces has built up,
+   * in `[0, 1)`, keyed by generator ID; a whole copy moves into
+   * {@link generators} (see `applyGeneratorYieldTick`). Absent = no progress.
+   */
+  generatorProgress?: Record<string, number>
   /** This round's sells by generator ID, written by `applyGeneratorSell`. Absent until the first sell. */
   generatorSales?: Record<string, GeneratorSales>
   /** Active attacks that have been paid for and are waiting out their preparation. */

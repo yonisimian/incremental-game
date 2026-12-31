@@ -54,6 +54,8 @@ import {
   creditResource,
 } from '../modifiers/pipeline.js'
 import { advanceHighlightBattery } from '../highlight-battery.js'
+import { removeGeneratorCopies } from '../generators.js'
+import { applyGeneratorYieldTick } from '../generator-yield.js'
 import type { GameMode, UpgradeDefinition } from '../types.js'
 import { applySimAction } from './apply.js'
 import type { QueueStrategy, SimAction, WaitCondition } from './strategy.js'
@@ -467,8 +469,11 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
         } else {
           const owned = state.generators[steal.generator] ?? 0
           const room = strike.room?.[steal.generator] ?? Infinity
-          state.generators[steal.generator] =
-            owned - generatorStealCount(steal, owned, strike.power, room)
+          removeGeneratorCopies(
+            state,
+            steal.generator,
+            generatorStealCount(steal, owned, strike.power, room),
+          )
         }
       }
       // A highlight shift is a rule on this player's own highlight, so it
@@ -570,6 +575,9 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     advanceHighlightBattery(state, modeDef, tickSec)
     const modifiers = incomeModifiers()
     applyPassiveTick(state, modeDef.resources, modeDef.scoreResource, modifiers, tickSec)
+    // 1a) copies the meta generators produce, after the income they don't share
+    // in (`Match.applyPassiveIncome`).
+    applyGeneratorYieldTick(state, modeDef, tickSec)
 
     // 1b) clicks gifted by the opponent's pacts, priced with the same modifiers
     // and landing where the player last clicked (`Match.applyAutoClicks`).

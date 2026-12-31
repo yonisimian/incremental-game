@@ -23,6 +23,45 @@ import { recordSellTime } from './game-clock.js'
 import { sellTimesRetention } from './sell-surge.js'
 import { generatorCostCurrency } from './generator-sales.js'
 
+// ─── Held, bought and produced copies ────────────────────────────────
+
+/**
+ * How many copies of `generatorId` the player holds that a meta generator
+ * produced ({@link PlayerState.producedGenerators}), never above the held count.
+ */
+export function producedGeneratorCount(state: Readonly<PlayerState>, generatorId: string): number {
+  const held = state.generators[generatorId] ?? 0
+  return Math.min(held, state.producedGenerators?.[generatorId] ?? 0)
+}
+
+/**
+ * How many copies of `generatorId` the player holds that they bought (or
+ * stole, or started with): the held count minus the produced copies. The
+ * index of the next copy on the cost curve, so produced copies never raise
+ * the price; also the copies a sale can take back.
+ */
+export function boughtGeneratorCount(state: Readonly<PlayerState>, generatorId: string): number {
+  return (state.generators[generatorId] ?? 0) - producedGeneratorCount(state, generatorId)
+}
+
+/**
+ * Take `count` held copies of `generatorId` away (a sale, a steal), bought
+ * copies first: a produced copy goes only once no bought one is left. Never
+ * takes more than is held.
+ */
+export function removeGeneratorCopies(
+  state: PlayerState,
+  generatorId: string,
+  count: number,
+): void {
+  const held = state.generators[generatorId] ?? 0
+  const left = Math.max(0, held - count)
+  state.generators[generatorId] = left
+  const produced = state.producedGenerators?.[generatorId]
+  if (produced !== undefined && produced > left)
+    state.producedGenerators = { ...state.producedGenerators, [generatorId]: left }
+}
+
 /** The generator's single {@link CostEntry} (its cost curve). */
 function generatorCostEntry(def: GeneratorDefinition): CostEntry {
   return Object.values(def.cost)[0] ?? { baseCost: 0 }
@@ -134,7 +173,8 @@ export function anchorGeneratorCurves(
   for (const def of mode.generators) {
     const was = before.get(def.id)?.scalingFactor ?? 1
     const now = after.get(def.id)?.scalingFactor ?? 1
-    const owned = state.generators[def.id] ?? 0
+    // Anchored at the next copy's place on the curve: the bought copies.
+    const owned = boughtGeneratorCount(state, def.id)
     if (was === now || owned === 0) continue
     const entry = anchoredCostEntry(def, state)
     if (entry.scaleType === undefined || entry.scaleFactor === undefined) continue
@@ -172,7 +212,10 @@ export function resolveGeneratorDef(
   return applyGeneratorCostFactors(anchored, factors)
 }
 
-/** Compute the cost of the next copy of a generator. */
+/**
+ * Compute the cost of the next copy of a generator. `owned` is the copy's
+ * index on the curve: the *bought* copies ({@link boughtGeneratorCount}).
+ */
 export function getGeneratorCost(def: GeneratorDefinition, owned: number): number {
   return Math.floor(scaledCost(generatorCostEntry(def), owned))
 }
@@ -262,9 +305,13 @@ export function incomingRefundFactor(state: Readonly<PlayerState>): number {
   return state.incomingRefundFactor ?? 1
 }
 
-/** Can the player sell a copy of this generator right now? */
+/**
+ * Can the player sell a copy of this generator right now? Only a bought copy
+ * sells: a produced one cost nothing, so it has nothing to refund, and selling
+ * it would farm sell-surge bonuses for free.
+ */
 export function canSellGenerator(state: Readonly<PlayerState>, def: GeneratorDefinition): boolean {
-  return (state.generators[def.id] ?? 0) > 0
+  return boughtGeneratorCount(state, def.id) > 0
 }
 
 /**
@@ -284,7 +331,8 @@ export function applyGeneratorSell(
   const def = mode.generators.find((g) => g.id === generatorId)
   if (!def) return
   const effectiveDef = resolveGeneratorDef(def, state, mode, 'sell')
-  const owned = state.generators[def.id] ?? 0
+  // A sale takes back a bought copy, priced at its place on the curve.
+  const owned = boughtGeneratorCount(state, def.id)
   if (owned <= 0) return
   const refund = getGeneratorSellRefund(
     effectiveDef,
@@ -294,7 +342,7 @@ export function applyGeneratorSell(
   )
   const currency = generatorCostCurrency(def)
   state.resources[currency] = (state.resources[currency] ?? 0) + refund
-  state.generators[def.id] = owned - 1
+  removeGeneratorCopies(state, def.id, 1)
   recordGeneratorSale(state, def.id, refund)
   const retention = sellTimesRetention(mode)
   if (retention) recordSellTime(state, def.id, retention.keepSec, retention.keepCount)
@@ -321,7 +369,7 @@ export function getMaxAffordableGeneratorCount(
   const budget = state.resources[generatorCostCurrency(def)] ?? 0
   if (budget <= 0 || room <= 0) return 0
 
-  const owned = state.generators[def.id] ?? 0
+  const owned = boughtGeneratorCount(state, def.id)
   if (isFlatCost(generatorCostEntry(def))) {
     // Divide by the floored per-unit cost so the fast path matches
     // `getGeneratorCost` (cost reductions can make `base` fractional).
@@ -350,7 +398,7 @@ export function canAffordGenerator(
   state: Readonly<PlayerState>,
   def: GeneratorDefinition,
 ): boolean {
-  const cost = getGeneratorCost(def, state.generators[def.id] ?? 0)
+  const cost = getGeneratorCost(def, boughtGeneratorCount(state, def.id))
   return (state.resources[generatorCostCurrency(def)] ?? 0) >= cost
 }
 
@@ -388,7 +436,7 @@ export function generatorLimit(
 
 /**
  * How many more copies of `def` the player may hold: {@link generatorLimit}
- * minus what they own, never below 0. Buying, Buy max and the attacker's side
+ * minus what they own (bought and produced alike), never below 0. Buying, Buy max and the attacker's side
  * of a steal all stop here; losing copies is never limited.
  */
 export function generatorRoom(
@@ -408,8 +456,7 @@ export function applyGeneratorPurchase(
   const def = mode.generators.find((g) => g.id === generatorId)
   if (!def) return
   const effectiveDef = resolveGeneratorDef(def, state, mode, 'buy')
-  const owned = state.generators[def.id] ?? 0
-  const cost = getGeneratorCost(effectiveDef, owned)
+  const cost = getGeneratorCost(effectiveDef, boughtGeneratorCount(state, def.id))
   state.resources[generatorCostCurrency(def)] -= cost
-  state.generators[def.id] = owned + 1
+  state.generators[def.id] = (state.generators[def.id] ?? 0) + 1
 }

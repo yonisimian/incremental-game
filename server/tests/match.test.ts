@@ -832,6 +832,40 @@ describe('Match', () => {
 
   // ── Race-to-buy score hiding ─────────────────────────────────────
 
+  describe('meta generators', () => {
+    it('produce copies each tick, off the price curve and unsellable', () => {
+      const m = enterPlaying()
+      // p2 unlocks every generator (g3-g4 unlocks the test tree's g4, the
+      // Guild Hall, which produces 0.2 Woodcutters (g0) per second) and buys one.
+      m.grantResourcesForTest('p2', { r0: 5000, r1: 100 })
+      m.handleMessage('p2', buyMsg('g1-g2', 1))
+      m.handleMessage('p2', buyMsg('g3-g4', 2))
+      m.handleMessage('p2', buyGenMsg('g4', 3))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      expect(latestUpdate(ws2).player.generators.g4).toBe(1)
+
+      // 0.2 copies a second: a whole Woodcutter after 5 s.
+      vi.advanceTimersByTime(5000 + BROADCAST_INTERVAL_MS)
+      const player = latestUpdate(ws2).player
+      expect(player.generators.g0).toBe(1)
+      expect(player.producedGenerators?.g0).toBe(1)
+
+      // The free copy can't be sold, and the next one bought is the first on the curve.
+      m.handleMessage('p2', sellGenMsg('g0', 4))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      expect(latestUpdate(ws2).player.generators.g0).toBeGreaterThanOrEqual(1)
+      expect(latestUpdate(ws2).player.generatorSales).toBeUndefined()
+      const r1 = latestUpdate(ws2).player.resources.r1
+      m.handleMessage('p2', buyGenMsg('g0', 5))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      const after = latestUpdate(ws2).player
+      // Paid the base price (10 r1), less the r1 earned in that interval.
+      expect(r1 - after.resources.r1).toBeLessThanOrEqual(10)
+      expect(r1 - after.resources.r1).toBeGreaterThan(5)
+      expect(after.generators.g0 - (after.producedGenerators?.g0 ?? 0)).toBe(1)
+    })
+  })
+
   describe('race-to-buy score hiding', () => {
     function enterPlayingWithGoal(goal: Goal) {
       const m = new Match({ id: 'p1', ws: ws1 }, { id: 'p2', ws: ws2 }, 'test', goal)

@@ -76,6 +76,7 @@ import {
   getResourceIcon,
   getResourceName,
   getUpgradeName,
+  producedResource,
 } from '@game/shared'
 
 // ─── Helpers ─────────────────────────────────────────────────────────
@@ -112,9 +113,9 @@ function share(part: number, total: number): number {
   return Math.max(0, Math.min(100, (part / total) * 100))
 }
 
-/** Generators that produce the given resource, in mode order. */
+/** Generators that produce the given resource, in mode order (never a meta generator). */
 function generatorsFor(modeDef: ModeDefinition, resource: string) {
-  return modeDef.generators.filter((g) => g.production.resource === resource)
+  return modeDef.generators.filter((g) => producedResource(g) === resource)
 }
 
 // ─── Collapsible sections ────────────────────────────────────────────
