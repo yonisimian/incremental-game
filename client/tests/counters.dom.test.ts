@@ -113,4 +113,60 @@ describe('paintCounters', () => {
     paintCounters()
     expect({ r0: text('own-r0'), timer: text('timer') }).toEqual(held)
   })
+
+  describe('the round timer', () => {
+    let now = 0
+    const modeDef = getModeDefinition('test')
+    const timer = (): string => {
+      paintCounters()
+      return document.getElementById('timer')!.textContent
+    }
+
+    /** Mount the timer and return how to deliver a snapshot saying `timeLeft`. */
+    async function mountTimer(matchId: string) {
+      const game = await import('../src/game.js')
+      let count = game.getSnapshotCount()
+      vi.spyOn(game, 'getSnapshotCount').mockImplementation(() => count)
+      now = 1_000
+      vi.spyOn(performance, 'now').mockImplementation(() => now)
+      document.body.innerHTML = `<span id="timer"${TIME_LEFT_ATTR}>?</span>`
+      return (timeLeft: number, paused = false): void => {
+        count++
+        syncCounters({ ...makeState(), matchId, paused, timeLeft }, modeDef, {})
+      }
+    }
+
+    // Below the last seconds the timer shows hundredths, so a stall is visible.
+    it('keeps its pace through a late snapshot', async () => {
+      const snapshot = await mountTimer('timer-late')
+      snapshot(5)
+      now += 895 // the 4.5 snapshot, due at 500, lands 395ms late
+      expect(timer()).toBe('4:10')
+      snapshot(4.5)
+      expect(timer()).toBe('4:10')
+      now += 100
+      expect(timer()).toBe('4:00')
+    })
+
+    it('stands still while paused, and never ticks up when play resumes', async () => {
+      const snapshot = await mountTimer('timer-pause')
+      snapshot(5)
+      now += 500
+      expect(timer()).toBe('4:50')
+      snapshot(4.6, true)
+      now += 5000
+      expect(timer()).toBe('4:50')
+      snapshot(4.6)
+      now += 600
+      expect(timer()).toBe('4:00')
+    })
+
+    it('follows the server up when its clock really was held', async () => {
+      const snapshot = await mountTimer('timer-held')
+      snapshot(5)
+      now += 3000
+      snapshot(4.5)
+      expect(timer()).toBe('4:50')
+    })
+  })
 })
