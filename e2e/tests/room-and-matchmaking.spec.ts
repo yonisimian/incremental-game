@@ -229,6 +229,30 @@ test('QUEUE-03 quick match pairs on the picked goal; switching to random widens 
   }
 })
 
+test('QUEUE-04 the random-goal offer follows players joining and leaving other goals @chromium-only', async ({
+  players,
+}) => {
+  const score = await players.create('Offer-Score')
+  const timed = await players.create('Offer-Timed')
+  await score.page.clock.install()
+  await Promise.all([score.open(), timed.open()])
+
+  await score.page.getByLabel('Goal').selectOption('target-score')
+  await score.page.getByRole('button', { name: /Quick Match/u }).click()
+  await expect(score.page.locator('.waiting-screen')).toBeVisible()
+  await score.page.clock.fastForward(3_000)
+  const anyGoal = score.page.locator('#any-goal-btn')
+  await expect(anyGoal).toBeHidden()
+
+  // Pushed on each queue change, so well inside the periodic status interval.
+  const pushed = { timeout: 2_000 }
+  await timed.page.getByLabel('Goal').selectOption('timed')
+  await timed.page.getByRole('button', { name: /Quick Match/u }).click()
+  await expect(anyGoal).toBeVisible(pushed)
+  await timed.page.locator('#cancel-queue-btn').click()
+  await expect(anyGoal).toBeHidden(pushed)
+})
+
 test('BOT-01 bot request works from quick-match waiting', async ({ players }) => {
   const player = await players.create('QueueBot')
   const wire = new WireObserver(player.page)
