@@ -1,6 +1,6 @@
 # Key map
 
-## Status: WIP · `feat/key-map` · PR not opened yet · both steps built
+## Status: WIP · `feat/key-map` · [#261](https://github.com/yonisimian/incremental-game/pull/261) · both steps built
 
 Grew from the board card _Panel hotkeys on macOS_ (`bugs/`), which this plan replaces.
 
