@@ -139,6 +139,21 @@ cost = total_accumulated_at_target × spend_fraction
 
 The chain trace is essential here because the production rate changes with each earlier purchase. A player earning 1/s, then 4/s, then 8/s across different intervals does not accumulate `8 × 29 = 232` — they accumulate ~121. Always trace the full sequence.
 
+### Cost Curves for Repeatable Purchases
+
+A repeatable upgrade or a generator prices each level (each copy) off a curve on its cost entry. `baseCost` is always the level-0 price; level `n` counts from 0:
+
+| `scaleType` | Price at level `n` | Shape | Use it for |
+| --- | --- | --- | --- |
+| _(none)_ | `base` | flat | one-shot upgrades, steady sinks |
+| `linear` | `base + f·n` | constant step | cheap repeatables that should stay buyable |
+| `exponential` | `base · fⁿ` | constant ratio (1.15 is the idle-game classic) | generators: a hard wall that forces a move to the next tier |
+| `power` | `base · (1 + n)^f` | polynomial (`f = 2` quadratic) | between linear and exponential: the ratio falls as `n` grows, so no hard wall |
+| `logarithmic` | `base · (1 + f·log₂(1 + n))` | each doubling of `n` adds `f × base` | near-flat late game, for something a player should keep buying |
+| `table` | `base`, then `table[n − 1]`, then the last price held | hand-set | short ladders where each price is chosen, not derived |
+
+Reshaping effects (`generatorCost`, `upgradeCost`, enemy inflation, pact discounts) work on every curve: `costFactor` scales every price, `scalingFactor` scales the growth (the exponential's `f − 1`, the linear step, the power's exponent, the log weight, a table's rise above its base). Generator scaling changes are forward-only on every curve too. The one evaluator is `scaledCost` in [shared/src/cost.ts](../shared/src/cost.ts).
+
 ### Step 3: Compute Benefit to Ensure Payback
 
 For **additive rate upgrades**, given the cost and the time window, the upgrade's benefit must satisfy:

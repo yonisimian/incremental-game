@@ -26,6 +26,7 @@ import {
   setGeneratorFlavor,
   type GeneratorRow,
 } from '../model.js'
+import { buildCostScalingControls } from '../cost-scaling.js'
 import { addButton, numberInput, removeButton, renameInput, resourceSelect } from './controls.js'
 import { el, labeled, labeledInput } from './dom.js'
 import type { EditorContext, EditorView } from './types.js'
@@ -165,52 +166,19 @@ function buildRow(
   nameInput.addEventListener('input', commitFlavor)
 
   // ── Mechanics ──
-  const baseCost = numberInput(
-    ctx,
-    row.baseCost,
-    (n) => {
-      setGeneratorField(tree, row.id, { baseCost: n })
+  // The base and the scaling commit together: the scaling controls rebuild the
+  // whole entry and refuse a malformed one (a falling table, a zero factor).
+  const baseCost = labeledInput('number', String(row.cost.baseCost), 'ed-input ed-input-num')
+  const scaling = buildCostScalingControls({
+    entry: row.cost,
+    baseCost: () => Number(baseCost.value) || 0,
+    write: (entry) => {
+      setGeneratorField(tree, row.id, { cost: entry })
+      ctx.markDirty()
+      renderPreview()
     },
-    { onDone: renderPreview },
-  )
-
-  const scaleFactor = numberInput(
-    ctx,
-    row.scaleFactor,
-    (n) => {
-      setGeneratorField(tree, row.id, { scaleFactor: n })
-    },
-    { step: '0.01', onDone: renderPreview },
-  )
-  scaleFactor.disabled = row.scaleType === 'flat'
-
-  const scaleType = el('select', 'ed-input')
-  const scaleOptions = [
-    ['flat', 'Flat'],
-    ['linear', 'Linear'],
-    ['exponential', 'Exponential'],
-  ] as const
-  for (const [value, label] of scaleOptions) {
-    const opt = el('option', undefined, label)
-    opt.value = value
-    if (value === row.scaleType) opt.selected = true
-    scaleType.append(opt)
-  }
-  scaleType.addEventListener('change', () => {
-    const value = scaleType.value as 'flat' | 'linear' | 'exponential'
-    const enabled = value !== 'flat'
-    scaleFactor.disabled = !enabled
-    // Give a sensible default when switching on from a flat/zeroed factor.
-    if (enabled && Number(scaleFactor.value) === 0)
-      scaleFactor.value = value === 'exponential' ? '1.15' : '1'
-    else if (!enabled) scaleFactor.value = '0'
-    setGeneratorField(tree, row.id, {
-      scaleType: value,
-      scaleFactor: Number(scaleFactor.value) || 0,
-    })
-    ctx.markDirty()
-    renderPreview()
   })
+  baseCost.addEventListener('change', scaling.commit)
 
   const currency = resourceSelect(tree, row.costCurrency, (value) => {
     setGeneratorField(tree, row.id, { costCurrency: value })
@@ -256,13 +224,16 @@ function buildRow(
     renderPreview()
   })
 
+  const scalingValue = labeled('Factor / prices', scaling.value)
+  scalingValue.append(scaling.error)
+
   const fields = el('div', 'ed-gen-card-fields')
   fields.append(
     labeled('Icon', iconInput),
     labeled('Name', nameInput),
     labeled('Base cost', baseCost),
-    labeled('Scaling', scaleType),
-    labeled('Factor', scaleFactor),
+    labeled('Scaling', scaling.type),
+    scalingValue,
     labeled('Cost currency', currency),
     labeled('Produces', prodResource),
     labeled('Rate /s', rate),

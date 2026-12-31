@@ -12,13 +12,20 @@ import {
   ATTACKS_SUFFERED_META_KEY,
   formatGameDuration,
   GAME_SEC_KEY,
-  type CostEntry,
   type TreeFile,
   type TreeUpgradeNode,
 } from '@game/shared'
 
+import { buildCostScalingControls } from './cost-scaling.js'
 import { buildEffectsSection } from './effects-editor.js'
-import { findNode, nodeFlavor, renameNode, setNodeFlavor, type CategoryRow } from './model.js'
+import {
+  findNode,
+  nodeFlavor,
+  renameNode,
+  setNodeFlavor,
+  type CategoryRow,
+  type FileCostEntry,
+} from './model.js'
 import { el, field } from './views/dom.js'
 
 export interface InspectorContext {
@@ -276,7 +283,7 @@ function buildCostSection(ctx: InspectorContext): { element: HTMLElement; refres
 function setCostOption(
   ctx: InspectorContext,
   option: number,
-  next: Record<string, CostEntry>,
+  next: Record<string, FileCostEntry>,
 ): void {
   ctx.node.cost = ctx.node.cost.map((o, i) => (i === option ? next : o))
 }
@@ -317,7 +324,7 @@ function buildCostOptionBlock(
       el('span', 'ed-cost-th', 'Currency'),
       el('span', 'ed-cost-th', 'Cost'),
       el('span', 'ed-cost-th', 'Scaling'),
-      el('span', 'ed-cost-th', 'Factor'),
+      el('span', 'ed-cost-th', 'Factor / prices'),
       el('span', 'ed-cost-th'),
     )
     block.append(header)
@@ -345,12 +352,13 @@ function buildCostOptionBlock(
 
 /**
  * A single cost row: currency dropdown + level-0 base + per-currency scaling
- * (Flat/Linear/Exponential) + growth factor. Writes the currency's
- * {@link CostEntry} into cost option `option` of `ctx.node.cost`; structural
+ * (Flat, Linear, Exponential, Power, Logarithmic or a price Table) + its value
+ * (the formula's factor, or the table's prices). Writes the currency's
+ * {@link FileCostEntry} into cost option `option` of `ctx.node.cost`; structural
  * edits (currency change, removal) call `rerender` so sibling rows refresh
- * available currencies.
+ * available currencies. The scaling controls (see `cost-scaling.ts`) refuse a
+ * malformed entry and say why under the row.
  *
- * "Flat" writes an entry with no scaling; its factor box is disabled.
  * A one-shot upgrade (`purchaseLimit === 1`) is only ever bought at level 0, so
  * its scaling controls are disabled; the purchase-limit control normalizes such
  * entries to flat, so a one-shot row never renders stale scaling.
@@ -359,7 +367,7 @@ function buildCostRow(
   ctx: InspectorContext,
   option: number,
   key: string,
-  entry: CostEntry,
+  entry: FileCostEntry,
   available: readonly Currency[],
   rerender: () => void,
 ): HTMLDivElement {
@@ -372,67 +380,33 @@ function buildCostRow(
   amountInput.type = 'number'
   amountInput.value = String(entry.baseCost)
 
-  const typeSelect = el('select', 'ed-input ed-cost-scaling')
-  const scalingOptions: readonly (readonly [string, string])[] = [
-    ['flat', 'Flat'],
-    ['linear', 'Linear'],
-    ['exponential', 'Exponential'],
-  ]
-  for (const [value, label] of scalingOptions) {
-    const opt = el('option', undefined, label)
-    opt.value = value
-    if (value === (entry.scaleType ?? 'flat')) opt.selected = true
-    typeSelect.append(opt)
-  }
-  typeSelect.disabled = oneShot
-  typeSelect.title = oneShot
-    ? 'One-shot upgrades (purchase limit 1) are only ever bought once, so scaling has no effect'
-    : 'Per-level cost growth for this currency'
+  const current = (): Record<string, FileCostEntry> => ctx.node.cost[option]
 
-  const factorInput = el('input', 'ed-input ed-cost-factor')
-  factorInput.type = 'number'
-  factorInput.step = '0.01'
-  factorInput.title = 'Per-level growth factor'
-  factorInput.value = String(entry.scaleFactor ?? 0)
-  factorInput.disabled = oneShot || entry.scaleType === undefined
+  const scaling = buildCostScalingControls({
+    entry,
+    baseCost: () => Number(amountInput.value) || 0,
+    disabled: oneShot,
+    disabledTitle:
+      'One-shot upgrades (purchase limit 1) are only ever bought once, so scaling has no effect',
+    write: (next) => {
+      setCostOption(ctx, option, { ...current(), [key]: next })
+      ctx.onChange()
+    },
+  })
 
   const remove = el('button', 'ed-btn ed-btn-remove', '✕')
   remove.type = 'button'
 
-  const current = (): Record<string, CostEntry> => ctx.node.cost[option]
-
-  // Write this currency's entry from the current controls (Flat = no scaling).
-  const commit = (): void => {
-    const scaleType = typeSelect.value as 'flat' | 'linear' | 'exponential'
-    const baseCost = Number(amountInput.value) || 0
-    const next: CostEntry =
-      scaleType === 'flat'
-        ? { baseCost }
-        : { baseCost, scaleType, scaleFactor: Number(factorInput.value) || 0 }
-    setCostOption(ctx, option, { ...current(), [key]: next })
-    ctx.onChange()
-  }
-
   // Renaming a currency: move its entry to the new key (preserving order).
   keySelect.addEventListener('change', () => {
     const nextKey = keySelect.value
-    const next: Record<string, CostEntry> = {}
+    const next: Record<string, FileCostEntry> = {}
     for (const [k, v] of Object.entries(current())) next[k === key ? nextKey : k] = v
     setCostOption(ctx, option, next)
     ctx.onChange()
     rerender()
   })
-  amountInput.addEventListener('change', commit)
-  typeSelect.addEventListener('change', () => {
-    const enabled = typeSelect.value !== 'flat'
-    factorInput.disabled = !enabled
-    if (!enabled) factorInput.value = '0'
-    // Give a sensible default when switching on from a zeroed/flat factor.
-    else if (Number(factorInput.value) === 0)
-      factorInput.value = typeSelect.value === 'exponential' ? '1.15' : '1'
-    commit()
-  })
-  factorInput.addEventListener('change', commit)
+  amountInput.addEventListener('change', scaling.commit)
   remove.addEventListener('click', () => {
     setCostOption(
       ctx,
@@ -443,7 +417,7 @@ function buildCostRow(
     rerender()
   })
 
-  row.append(keySelect, amountInput, typeSelect, factorInput, remove)
+  row.append(keySelect, amountInput, scaling.type, scaling.value, remove, scaling.error)
   return row
 }
 

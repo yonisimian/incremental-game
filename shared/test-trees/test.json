@@ -1031,6 +1031,24 @@
           "name": "Any Way",
           "icon": "🪙",
           "description": "Three ways to pay: test fixture for cost options."
+        },
+        {
+          "id": "curve-power",
+          "name": "Square Steps",
+          "icon": "📐",
+          "description": "Costs grow as a power of the level: test fixture for the power curve."
+        },
+        {
+          "id": "curve-log",
+          "name": "Slow Climb",
+          "icon": "🐌",
+          "description": "Costs grow logarithmically: test fixture for the logarithmic curve."
+        },
+        {
+          "id": "curve-table",
+          "name": "Price List",
+          "icon": "🧾",
+          "description": "Hand-set prices per level: test fixture for the cost table."
         }
       ],
       "generators": [
@@ -3409,6 +3427,57 @@
           "offset": {
             "x": 1560,
             "y": 2160
+          }
+        },
+        {
+          "id": "curve-power",
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 10,
+                "scaleType": "power",
+                "scaleFactor": 2
+              }
+            }
+          ],
+          "purchaseLimit": null,
+          "offset": {
+            "x": 1368,
+            "y": 2568
+          }
+        },
+        {
+          "id": "curve-log",
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 100,
+                "scaleType": "logarithmic",
+                "scaleFactor": 1
+              }
+            }
+          ],
+          "purchaseLimit": null,
+          "offset": {
+            "x": 1464,
+            "y": 2568
+          }
+        },
+        {
+          "id": "curve-table",
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 10,
+                "scaleType": "table",
+                "table": [25, 60, 150]
+              }
+            }
+          ],
+          "purchaseLimit": 6,
+          "offset": {
+            "x": 1560,
+            "y": 2568
           }
         }
       ]

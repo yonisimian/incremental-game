@@ -2,24 +2,127 @@ import type { CostEntry, CostScope, EnemyCostFactor, PlayerState } from './types
 
 /**
  * Scaled price of a single {@link CostEntry} at `level` (`baseCost` is the
- * level-0 price). A flat entry (no `scaleType`/`scaleFactor`) returns `baseCost`
- * unchanged; `linear` grows additively (`baseCost + scaleFactor*level`) and
- * `exponential` compounds (`baseCost * scaleFactor**level`). Shared by upgrade
- * and generator costs.
+ * level-0 price): flat, one of the four formulas, or a hand-set `table` (see
+ * {@link CostEntry} for each). The one evaluator every price goes through —
+ * upgrades, generators, buy max, previews, the bot and the simulator. Shared by
+ * upgrade and generator costs.
  */
 export function scaledCost(entry: CostEntry, level: number): number {
-  const { baseCost, scaleType, scaleFactor } = entry
-  if (scaleType === undefined || scaleFactor === undefined) return baseCost
-  if (scaleType === 'linear') return baseCost + scaleFactor * level
-  return baseCost * scaleFactor ** level
+  const { baseCost, scaleType, scaleFactor: f } = entry
+  if (scaleType === 'table') return tablePrice(entry, level)
+  if (scaleType === undefined || f === undefined) return baseCost
+  switch (scaleType) {
+    case 'linear':
+      return baseCost + f * level
+    case 'exponential':
+      return baseCost * f ** level
+    case 'power':
+      return baseCost * (1 + level) ** f
+    case 'logarithmic':
+      return baseCost * (1 + f * Math.log2(1 + level))
+  }
+}
+
+/**
+ * A `table` entry's price at `level`: `baseCost` at 0, `table[level - 1]` up to
+ * the table's end, and its last price from there on (a missing table, which
+ * validation refuses, reads as flat).
+ */
+function tablePrice(entry: CostEntry, level: number): number {
+  const table = entry.table
+  if (level <= 0 || table === undefined || table.length === 0) return entry.baseCost
+  return table[Math.min(level, table.length) - 1]
 }
 
 /** Whether a cost entry's price is constant across levels (no effective growth). */
 export function isFlatCost(entry: CostEntry): boolean {
   const { scaleType, scaleFactor } = entry
+  if (scaleType === 'table') return (entry.table ?? []).every((p) => p === entry.baseCost)
   if (scaleType === undefined || scaleFactor === undefined) return true
-  if (scaleType === 'linear') return scaleFactor === 0
-  return scaleFactor === 1
+  if (scaleType === 'exponential') return scaleFactor === 1
+  return scaleFactor === 0
+}
+
+/**
+ * Why a {@link CostEntry} is malformed, or `null` when it is sound. The one rule
+ * the tree schema (files) and `validateModeDefinition` (modes built in code)
+ * share:
+ *
+ * - a formula needs a `scaleFactor` and no `table`;
+ * - a `table` needs a non-empty `table` and no `scaleFactor`, and its prices
+ *   must be positive and never fall (each at least the one before, the first at
+ *   least `baseCost`), so a price never drops as a player buys;
+ * - a flat entry carries neither.
+ *
+ * The prices and the factor being positive is the schema's job on the file path.
+ */
+export function costEntryProblem(entry: CostEntry): string | null {
+  const { scaleType, scaleFactor, table } = entry
+  if (scaleType === undefined) {
+    if (scaleFactor !== undefined || table !== undefined)
+      return 'a flat cost (no scaleType) must not set scaleFactor or table'
+    return null
+  }
+  if (scaleType !== 'table') {
+    if (scaleFactor === undefined) return `a ${scaleType} cost needs a scaleFactor`
+    if (table !== undefined)
+      return `a ${scaleType} cost must not set a table (only scaleType table does)`
+    return null
+  }
+  if (scaleFactor !== undefined) return 'a table cost must not set scaleFactor'
+  if (table === undefined || table.length === 0)
+    return 'a table cost needs at least one price in table (levels 1, 2, …)'
+  let previous = entry.baseCost
+  for (const [index, price] of table.entries()) {
+    if (!(Number.isFinite(price) && price > 0))
+      return `table price ${index + 1} (level ${index + 1}) must be a positive number; got ${price}`
+    if (price < previous)
+      return `table price ${index + 1} (level ${index + 1}) is ${price}, below ${index === 0 ? `baseCost ${previous}` : `level ${index}'s ${previous}`}: a price must never fall`
+    previous = price
+  }
+  return null
+}
+
+/**
+ * The entry with its level-0 price moved to `baseCost`, keeping the growth: a
+ * formula's factor is untouched, and a table's prices shift by the same amount,
+ * so each level still costs the same *above* the base. Used to swap a
+ * generator's forward-only anchor in for its authored base.
+ */
+export function rebaseCost(entry: CostEntry, baseCost: number): CostEntry {
+  if (entry.scaleType !== 'table' || entry.table === undefined) return { ...entry, baseCost }
+  const shift = baseCost - entry.baseCost
+  return { ...entry, baseCost, table: entry.table.map((p) => p + shift) }
+}
+
+/**
+ * The level-0 price that puts `entry`'s curve, its growth bent by
+ * `scalingFactor`, through `price` at `level` — the forward-only anchor
+ * (`anchorGeneratorCurves`). Every curve is affine in its base, so this solves
+ * `price = base·slope + offset` for the base: the multiplicative curves divide,
+ * the additive ones (linear, table) subtract. A flat entry has no growth to bend
+ * and returns `price`.
+ */
+export function anchoredBaseCost(
+  entry: CostEntry,
+  scalingFactor: number,
+  level: number,
+  price: number,
+): number {
+  const { scaleType, scaleFactor: f } = entry
+  if (scaleType === 'table')
+    return price - (tablePrice(entry, level) - entry.baseCost) * scalingFactor
+  if (scaleType === undefined || f === undefined) return price
+  switch (scaleType) {
+    case 'linear':
+      return price - f * scalingFactor * level
+    case 'exponential':
+      return price / (1 + (f - 1) * scalingFactor) ** level
+    case 'power':
+      return price / (1 + level) ** (f * scalingFactor)
+    case 'logarithmic':
+      return price / (1 + f * scalingFactor * Math.log2(1 + level))
+  }
 }
 
 // ─── Cost factors ────────────────────────────────────────────────────
@@ -35,10 +138,13 @@ export function isFlatCost(entry: CostEntry): boolean {
 export interface CostFactors {
   /**
    * Multiplies the price at every level (e.g. `0.95` = 5% cheaper, `1.25` = 25%
-   * dearer), on both exponential and linear curves.
+   * dearer), on every curve.
    */
   readonly costFactor: number
-  /** Multiplies the growth portion (`scaleFactor - 1`) of the cost curve. */
+  /**
+   * Multiplies the growth portion of the cost curve (`scaleFactor - 1` on an
+   * exponential one; see {@link applyCostFactors} for each curve).
+   */
   readonly scalingFactor: number
 }
 
@@ -67,10 +173,13 @@ export function combineCostFactors(a: CostFactors, b: CostFactors): CostFactors 
 /**
  * Apply cost factors to a single {@link CostEntry}, returning a reshaped copy
  * (the entry itself when the factors are neutral). `costFactor` scales the price
- * at every level — `baseCost` alone for exponential (the multiplier carries
- * through `base · rⁿ`), `baseCost` and the per-level increment for linear. The
- * *growth* is scaled by `scalingFactor` (exponential: `1 + (scaleFactor-1)*sf`,
- * so a neutral 1.0 curve stays flat; linear: the increment `× sf`).
+ * at every level. `scalingFactor` scales the curve's *growth*, so `1` keeps the
+ * authored curve and a flat entry stays flat:
+ *
+ * - `exponential`: the step `1 + (scaleFactor − 1)·sf`.
+ * - `linear`: the per-level increment `× sf` (and `× cf`, being a price).
+ * - `power` / `logarithmic`: the factor `× sf` (the exponent, the log weight).
+ * - `table`: each price's rise above the base `× sf` (and `× cf`).
  *
  * Callers apply this to the curve **before** rounding the scaled price, so the
  * factor is folded in once and both sides of the network land on the same
@@ -78,16 +187,27 @@ export function combineCostFactors(a: CostFactors, b: CostFactors): CostFactors 
  */
 export function applyCostFactors(entry: CostEntry, factors: CostFactors): CostEntry {
   if (isNeutralCostFactors(factors)) return entry
-  const scaledBase = entry.baseCost * factors.costFactor
+  const { costFactor: cf, scalingFactor: sf } = factors
+  const base = entry.baseCost
+  const scaledBase = base * cf
+  if (entry.scaleType === 'table' && entry.table !== undefined)
+    return {
+      ...entry,
+      baseCost: scaledBase,
+      table: entry.table.map((p) => (sf === 1 ? p * cf : scaledBase + (p - base) * cf * sf)),
+    }
   if (entry.scaleType === undefined || entry.scaleFactor === undefined)
     return { ...entry, baseCost: scaledBase }
+  const f = entry.scaleFactor
   return {
     ...entry,
     baseCost: scaledBase,
     scaleFactor:
       entry.scaleType === 'exponential'
-        ? 1 + (entry.scaleFactor - 1) * factors.scalingFactor
-        : entry.scaleFactor * factors.costFactor * factors.scalingFactor,
+        ? 1 + (f - 1) * sf
+        : entry.scaleType === 'linear'
+          ? f * cf * sf
+          : f * sf,
   }
 }
 

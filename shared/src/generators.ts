@@ -7,12 +7,14 @@ import { forEachHeldEffectOutput } from './effects/index.js'
 import { ALL_GENERATORS_FIELD } from './modifiers/types.js'
 import type { CostFactors } from './cost.js'
 import {
+  anchoredBaseCost,
   applyCostFactors,
   combineCostFactors,
   isFlatCost,
   isNeutralCostFactors,
   NEUTRAL_COST_FACTORS,
   pactCostFactors,
+  rebaseCost,
   scaledCost,
   stampedCostFactors,
 } from './cost.js'
@@ -32,7 +34,7 @@ function generatorCostEntry(def: GeneratorDefinition): CostEntry {
 function anchoredCostEntry(def: GeneratorDefinition, state: Readonly<PlayerState>): CostEntry {
   const entry = generatorCostEntry(def)
   const baseCost = state.generatorCostBases?.[def.id]
-  return baseCost === undefined ? entry : { ...entry, baseCost }
+  return baseCost === undefined ? entry : rebaseCost(entry, baseCost)
 }
 
 /**
@@ -101,10 +103,9 @@ export function collectGeneratorCostFactors(
 }
 
 /**
- * Apply cost factors to a generator definition, returning a cost-adjusted copy.
- * The cost entry's `base` is scaled by `costFactor`; the growth portion of its
- * scaling is scaled by `scalingFactor` (exponential: `1 + (scaleFactor-1)*sf`;
- * linear: `scaleFactor*sf`). With neutral factors the definition is unchanged.
+ * Apply cost factors to a generator definition, returning a cost-adjusted copy:
+ * its curve reshaped by `applyCostFactors` (the price `× costFactor`, the growth
+ * `× scalingFactor`). With neutral factors the definition is unchanged.
  */
 export function applyGeneratorCostFactors(
   def: GeneratorDefinition,
@@ -137,13 +138,9 @@ export function anchorGeneratorCurves(
     const owned = state.generators[def.id] ?? 0
     if (was === now || owned === 0) continue
     const entry = anchoredCostEntry(def, state)
-    if (entry.scaleType === undefined || entry.scaleFactor === undefined) continue
+    if (isFlatCost(entry)) continue
     const price = scaledCost(applyCostFactors(entry, { costFactor: 1, scalingFactor: was }), owned)
-    const step = 1 + (entry.scaleFactor - 1) * now
-    const baseCost =
-      entry.scaleType === 'exponential'
-        ? price / step ** owned
-        : price - entry.scaleFactor * now * owned
+    const baseCost = anchoredBaseCost(entry, now, owned, price)
     state.generatorCostBases = { ...state.generatorCostBases, [def.id]: baseCost }
   }
 }

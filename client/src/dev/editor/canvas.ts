@@ -54,9 +54,25 @@ function costSummary(options: readonly Record<string, CostEntry>[]): string {
 function optionSummary(cost: Record<string, CostEntry>): string {
   const entries = Object.entries(cost)
   if (entries.length === 0) return 'free'
-  return entries
-    .map(([k, v]) => `${k}:${v.baseCost}${v.scaleType ? `×${v.scaleFactor}` : ''}`)
-    .join(' · ')
+  return entries.map(([k, v]) => `${k}:${v.baseCost}${scalingSummary(v)}`).join(' · ')
+}
+
+/** A cost entry's growth in a few characters: `+5`, `×1.15`, `^2`, `log1`, `→25/60`; flat is empty. */
+function scalingSummary(entry: CostEntry): string {
+  switch (entry.scaleType) {
+    case undefined:
+      return ''
+    case 'linear':
+      return `+${entry.scaleFactor}`
+    case 'exponential':
+      return `×${entry.scaleFactor}`
+    case 'power':
+      return `^${entry.scaleFactor}`
+    case 'logarithmic':
+      return `log${entry.scaleFactor}`
+    case 'table':
+      return `→${(entry.table ?? []).join('/')}`
+  }
 }
 
 function computeBounds(positioned: readonly PositionedNode[]): CanvasBounds {

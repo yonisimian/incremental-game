@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { costEntryProblem } from '../cost.js'
 import { MIN_STEALTH_POINTS } from '../game-config.js'
 import { PREREQUISITE_META_KEYS } from '../prerequisites.js'
 import type { PrerequisiteExpression } from '../types.js'
@@ -17,21 +18,26 @@ const PositionSchema = z.strictObject({ x: z.number(), y: z.number() })
 
 /**
  * A single currency's cost: `base` (level-0 price) plus optional per-level
- * scaling. Absent `scaleType`/`scaleFactor` = flat. Shared by upgrades and
- * generators (see the runtime `CostEntry`).
+ * scaling — a formula (`scaleType` + `scaleFactor`) or a hand-set price list
+ * (`scaleType: 'table'` + `table`, the prices of levels 1, 2, …). Absent
+ * `scaleType` = flat. Shared by upgrades and generators (see the runtime
+ * `CostEntry`).
  *
- * `scaleType` and `scaleFactor` must co-occur: a scaled entry needs both, and a
- * flat entry carries neither. Refusing the half-specified states keeps the file
- * the single source of truth (rather than silently degrading to flat at runtime).
+ * The half-specified and mixed states (a formula without its factor, a table
+ * with one, a falling table) are refused by `costEntryProblem`, the rule
+ * `validateModeDefinition` also runs, so the file stays the single source of
+ * truth rather than silently degrading to flat at runtime.
  */
 const CostEntrySchema = z
   .strictObject({
     baseCost: z.number().positive(),
-    scaleType: z.enum(['linear', 'exponential']).optional(),
+    scaleType: z.enum(['linear', 'exponential', 'power', 'logarithmic', 'table']).optional(),
     scaleFactor: z.number().positive().optional(),
+    table: z.array(z.number().positive()).optional(),
   })
-  .refine((e) => (e.scaleType === undefined) === (e.scaleFactor === undefined), {
-    error: 'scaleType and scaleFactor must be set together (or both omitted for a flat cost)',
+  .check((ctx) => {
+    const problem = costEntryProblem(ctx.value)
+    if (problem !== null) ctx.issues.push({ code: 'custom', input: ctx.value, message: problem })
   })
 
 /** Cost as a `currency → CostEntry` map (e.g. `{ r0: { baseCost: 15 } }`). */
@@ -237,12 +243,16 @@ const UpgradeNodeSchema = z
     if (node.purchaseLimit !== 1) return
     node.cost.forEach((option, index) => {
       for (const [currency, entry] of Object.entries(option)) {
-        if (entry.scaleType !== undefined || entry.scaleFactor !== undefined) {
+        if (
+          entry.scaleType !== undefined ||
+          entry.scaleFactor !== undefined ||
+          entry.table !== undefined
+        ) {
           ctx.issues.push({
             code: 'custom',
             input: entry,
             path: ['cost', index, currency],
-            message: `one-shot upgrade '${node.id}' (purchaseLimit 1) must not scale cost; remove scaleType/scaleFactor from '${currency}'`,
+            message: `one-shot upgrade '${node.id}' (purchaseLimit 1) must not scale cost; remove scaleType/scaleFactor/table from '${currency}'`,
           })
         }
       }
