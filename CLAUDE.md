@@ -78,6 +78,7 @@ Vanilla DOM, no framework. [client/src/game.ts](client/src/game.ts) = local stat
 
 - [docs/DESIGN.md](docs/DESIGN.md) — full architecture, game flow, deployment (Render), and the systems roadmap.
 - [docs/BALANCE.md](docs/BALANCE.md) — balancing framework and formulas.
+- [docs/UNUSED-MECHANICS.md](docs/UNUSED-MECHANICS.md) — mechanics that are built and tested but no shipped tree uses yet. Add a row when you build one; delete it when a tree starts using it.
 - [docs/board/](docs/board/README.md) — the task board: one folder per area, one file per card. Delete a card in the PR that finishes it.
 - `docs/plans/` — feature plans: `future/` (unscheduled), `wip/` (open branch), `done/` (numbered, with merge date, branch and PR). Rules in [.github/prompts/plan.prompt.md](.github/prompts/plan.prompt.md).
 
