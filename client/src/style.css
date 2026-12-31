@@ -925,11 +925,14 @@ body {
   gap: 0.75rem;
 }
 
-/* Hidden, not removed, until revealed, so its arrival doesn't shift the screen. */
 .any-goal-offer {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+}
+
+/* Hide the children, not the live region, so the reveal is announced and shifts nothing. */
+.any-goal-offer > * {
   visibility: hidden;
   opacity: 0;
   transition:
@@ -937,7 +940,7 @@ body {
     visibility 0.4s;
 }
 
-.any-goal-offer.revealed {
+.any-goal-offer.revealed > * {
   visibility: visible;
   opacity: 1;
 }

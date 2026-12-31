@@ -122,7 +122,7 @@ function drawWaitingScreen(state: WaitingState): void {
     ? `<p class="status-text waiting-goal" id="waiting-goal">Goal: ${escapeAttr(goal.label)}</p>`
     : ''
   const anyGoalHtml = goal
-    ? `<div class="any-goal-offer${anyGoalOffered(state) ? ' revealed' : ''}" id="any-goal-offer">
+    ? `<div class="any-goal-offer${anyGoalOffered(state) ? ' revealed' : ''}" id="any-goal-offer" aria-live="polite">
         <p class="any-goal-hint">Someone is waiting on a different goal.</p>
         <button class="bot-btn" id="any-goal-btn">🎲 Switch to random goal</button>
       </div>`

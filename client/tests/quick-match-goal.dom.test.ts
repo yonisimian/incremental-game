@@ -109,6 +109,7 @@ describe('quick match waiting screen (DOM)', () => {
 
     vi.advanceTimersByTime(delay())
     expect(revealed()).toBe(true)
+    expect(offer()!.getAttribute('aria-live')).toBe('polite')
     document.getElementById('any-goal-btn')!.click()
     expect(game.queueForAnyGoal).toHaveBeenCalledOnce()
   })
