@@ -113,7 +113,7 @@ describe('quick match waiting screen (DOM)', () => {
     expect(game.queueForAnyGoal).toHaveBeenCalledOnce()
   })
 
-  it('with nobody on another goal, waits for a status that has one, then stays', () => {
+  it('with nobody on another goal, waits for a status that has one, and hides when they leave', () => {
     wait('timed', ['timed'])
     vi.advanceTimersByTime(delay())
     expect(revealed()).toBe(false)
@@ -121,7 +121,7 @@ describe('quick match waiting screen (DOM)', () => {
     status(['timed', 'buy-upgrade'])
     expect(revealed()).toBe(true)
     status(['timed'])
-    expect(revealed()).toBe(true)
+    expect(revealed()).toBe(false)
   })
 
   it('a status before the delay is up does not reveal it early', () => {

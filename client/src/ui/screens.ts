@@ -82,7 +82,6 @@ export const ANY_GOAL_OFFER_DELAY_MS = 3_000
 type WaitingState = Pick<GameState, 'queuedGoal' | 'queuedGoals'>
 
 let anyGoalOfferAt = 0
-let anyGoalOffered = false
 let anyGoalOfferTimer: ReturnType<typeof setTimeout> | undefined
 
 /**
@@ -91,7 +90,6 @@ let anyGoalOfferTimer: ReturnType<typeof setTimeout> | undefined
  */
 export function renderWaitingScreen(state: WaitingState): void {
   anyGoalOfferAt = Date.now() + ANY_GOAL_OFFER_DELAY_MS
-  anyGoalOffered = false
   clearTimeout(anyGoalOfferTimer)
   anyGoalOfferTimer = setTimeout(() => {
     syncAnyGoalOffer(getState())
@@ -104,19 +102,18 @@ export function updateWaitingScreen(state: WaitingState): void {
   drawWaitingScreen(state)
 }
 
-/**
- * Reveal the any-goal offer once the delay is up, but only while someone waits
- * on another goal, so switching can actually pair. Once shown, it stays.
- */
-export function syncAnyGoalOffer({ queuedGoal, queuedGoals }: WaitingState): void {
-  const offer = document.getElementById('any-goal-offer')
-  if (!offer || anyGoalOffered || Date.now() < anyGoalOfferAt) return
-  if (!queuedGoals.some((g) => g !== queuedGoal)) return
-  anyGoalOffered = true
-  offer.classList.add('revealed')
+/** Once the delay is up, offer any goal only while someone waits on another goal. */
+function anyGoalOffered({ queuedGoal, queuedGoals }: WaitingState): boolean {
+  return Date.now() >= anyGoalOfferAt && queuedGoals.some((g) => g !== queuedGoal)
 }
 
-function drawWaitingScreen({ queuedGoal }: WaitingState): void {
+/** Show or hide the any-goal offer to match the latest queue status. */
+export function syncAnyGoalOffer(state: WaitingState): void {
+  document.getElementById('any-goal-offer')?.classList.toggle('revealed', anyGoalOffered(state))
+}
+
+function drawWaitingScreen(state: WaitingState): void {
+  const { queuedGoal } = state
   const goal =
     queuedGoal && queuedGoal !== 'random'
       ? getQuickGoals().find((g) => g.type === queuedGoal)
@@ -125,7 +122,7 @@ function drawWaitingScreen({ queuedGoal }: WaitingState): void {
     ? `<p class="status-text waiting-goal" id="waiting-goal">Goal: ${escapeAttr(goal.label)}</p>`
     : ''
   const anyGoalHtml = goal
-    ? `<div class="any-goal-offer${anyGoalOffered ? ' revealed' : ''}" id="any-goal-offer">
+    ? `<div class="any-goal-offer${anyGoalOffered(state) ? ' revealed' : ''}" id="any-goal-offer">
         <p class="any-goal-hint">Someone is waiting on a different goal.</p>
         <button class="bot-btn" id="any-goal-btn">🎲 Switch to random goal</button>
       </div>`
