@@ -30,7 +30,8 @@ vi.mock('../src/ui/panels.js', async (importOriginal) => ({
   },
 }))
 
-const { initHotkeys } = await import('../src/ui/hotkeys.js')
+const { initHotkeys, hotkeyHelp } = await import('../src/ui/hotkeys.js')
+const { resetBindings, setBinding } = await import('../src/ui/key-map.js')
 const { SETTINGS_PANEL_INDEX } = await import('../src/ui/mode-ui.js')
 const { resetDom } = await import('./dom-harness.js')
 const { openModal } = await import('../src/ui/modal.js')
@@ -42,7 +43,9 @@ function press(
   target: EventTarget = document.body,
   init: KeyboardEventInit = {},
 ): KeyboardEvent {
-  const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+  // A named key's code is its name (Backspace, Escape); give a character's.
+  const code = key.length > 1 ? key : ''
+  const e = new KeyboardEvent('keydown', { key, code, bubbles: true, cancelable: true, ...init })
   target.dispatchEvent(e)
   return e
 }
@@ -55,6 +58,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  resetBindings()
   resetDom()
 })
 
@@ -167,6 +171,57 @@ describe('Tab hotkeys', () => {
     document.body.appendChild(grid)
     press('ArrowRight', tab, { code: 'ArrowRight' })
     expect(switchToPanelRelative).not.toHaveBeenCalled()
+  })
+})
+
+describe('rebound keys', () => {
+  it('opens a tab with its new key, and not the old one', () => {
+    setBinding('tab3', { code: 'KeyQ' })
+    press('q', document.body, { code: 'KeyQ' })
+    expect(switchToPanel).toHaveBeenCalledWith(3)
+    switchToPanel.mockClear()
+    press('4', document.body, { code: 'Digit4' })
+    expect(switchToPanel).not.toHaveBeenCalled()
+  })
+
+  it('takes a key with the modifiers it was bound with', () => {
+    setBinding('nextTab', { code: 'KeyE', ctrl: true })
+    press('e', document.body, { code: 'KeyE' })
+    expect(switchToPanelRelative).not.toHaveBeenCalled()
+    press('e', document.body, { code: 'KeyE', ctrlKey: true })
+    expect(switchToPanelRelative).toHaveBeenCalledWith(1)
+  })
+
+  it('does nothing for an unbound action', () => {
+    setBinding('prevTab', null)
+    const e = press('ArrowLeft')
+    expect(switchToPanelRelative).not.toHaveBeenCalled()
+    expect(e.defaultPrevented).toBe(false)
+  })
+})
+
+describe('Keys rail rows', () => {
+  const row = (does: string, vsBot = false) => hotkeyHelp(vsBot).find((r) => r.does === does)?.keys
+
+  it('lists the default keys, tabs as one row', () => {
+    expect(row('Click')).toEqual(['Space'])
+    expect(row('Open a tab')).toEqual(['1…0'])
+    expect(row('Previous / next tab')).toEqual(['←', '→'])
+    expect(row('Pause')).toBeUndefined()
+    expect(row('Pause', true)).toEqual(['P'])
+    expect(row('Settings, then Resign')).toEqual(['Esc'])
+  })
+
+  it("shows the player's own keys, and leaves unbound ones out", () => {
+    setBinding('click', { code: 'KeyX', ctrl: true })
+    setBinding('tab3', { code: 'KeyQ' })
+    setBinding('prevTab', null)
+    expect(row('Click')).toEqual(['Ctrl', 'X'])
+    expect(row('Open a tab')).toBeUndefined()
+    expect(row('Open tab 4')).toEqual(['Q'])
+    expect(row('Open tab 1')).toEqual(['1'])
+    expect(row('Previous tab')).toBeUndefined()
+    expect(row('Next tab')).toEqual(['→'])
   })
 })
 

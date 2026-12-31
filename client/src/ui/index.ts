@@ -20,6 +20,7 @@ import { renderPerksScreen, updatePerksScreen } from './perks.js'
 import { renderPlayingScreen, updatePlaying } from './playing.js'
 import { renderEndScreen } from './end.js'
 import { initHotkeys } from './hotkeys.js'
+import { loadKeyboardLayout } from './key-map.js'
 import { markRender, initPerfOverlay } from './perf-overlay.js'
 
 // ─── State ───────────────────────────────────────────────────────────
@@ -169,4 +170,5 @@ export function handleConnectionChange(state: ConnectionState): void {
 // ─── Init ────────────────────────────────────────────────────────────
 
 initHotkeys()
+loadKeyboardLayout()
 initPerfOverlay()

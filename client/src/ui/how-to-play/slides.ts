@@ -16,6 +16,7 @@ import {
 } from '@game/shared'
 import { formatNumber } from '../format-number.js'
 import { escapeAttr, formatDuration } from '../helpers.js'
+import { boundKeyLabel } from '../key-map.js'
 import { attackPanel } from '../panels/attack-panel.js'
 import { espionagePanel } from '../panels/espionage-panel.js'
 import { generatorsPanel } from '../panels/generators-panel.js'
@@ -116,7 +117,7 @@ export const SLIDES: readonly Slide[] = [
           : `Clicking isn't free: buy ${unlockedBy(ctx, systemUnlock('click'))} first.`
       return `
       <p>Click a resource's card to earn it. ${when}</p>
-      <p><kbd>Space</kbd> clicks too, and <kbd>Z</kbd> switches which resource it clicks.</p>`
+      ${clickKeysLine()}`
     },
   },
   {
@@ -187,3 +188,16 @@ export const SLIDES: readonly Slide[] = [
       <button class="about-tree-btn" id="how-to-play-tree-btn">🌳 Browse the upgrade tree</button>`,
   },
 ]
+
+/** The click keys, as the player bound them; nothing for an unbound one. */
+function clickKeysLine(): string {
+  const click = boundKeyLabel('click')
+  const cycle = boundKeyLabel('clickTarget')
+  const kbd = (k: string) => `<kbd>${escapeAttr(k)}</kbd>`
+  if (click && cycle) {
+    return `<p>${kbd(click)} clicks too, and ${kbd(cycle)} switches which resource it clicks.</p>`
+  }
+  if (click) return `<p>${kbd(click)} clicks too.</p>`
+  if (cycle) return `<p>${kbd(cycle)} switches which resource you click.</p>`
+  return ''
+}

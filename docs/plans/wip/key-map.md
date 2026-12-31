@@ -1,6 +1,6 @@
 # Key map
 
-## Status: WIP · `feat/key-map` · PR not opened yet
+## Status: WIP · `feat/key-map` · PR not opened yet · both steps built
 
 Grew from the board card _Panel hotkeys on macOS_ (`bugs/`), which this plan replaces.
 
@@ -93,32 +93,43 @@ export function keyLabel(key: KeyBinding): string // 'Ctrl+Z', '1', '←'
 
 ### Storage
 
-Stored in localStorage under `key-map`, read synchronously at load like [click-layout.ts](../../../client/src/ui/click-layout.ts). Only the player's changes are stored, `{ [id]: KeyBinding | null }`, so a later change to a default reaches every player who never rebound that action. Load drops unknown ids and malformed bindings, and resolves any key two stored actions share (stale data) by keeping the first. Bad JSON or no localStorage means defaults.
+Stored in localStorage under `key-map`, read synchronously at load like [click-layout.ts](../../../client/src/ui/click-layout.ts). Only the player's changes are stored, `{ [id]: KeyBinding | null }`, so a later change to a default reaches every player who never rebound that action. Load drops unknown ids and malformed bindings, and resolves any key two actions would share (stale data): the player's changes win over defaults, and among changes the first action in the list wins. Bad JSON or no localStorage means defaults.
 
 ### Labels
 
-`keyLabel` turns a code into what to print: `KeyZ` → `Z`, `Digit1` → `1`, `ArrowLeft` → `←`, `Space` → `Space`, the rest as their code. A layout that moves letters (AZERTY's `KeyZ` is the key printed W) would show the US letter. Where the browser offers `navigator.keyboard.getLayoutMap()` (Chromium), it's read once at startup and its characters are used instead; elsewhere the US label stays. A key the player binds themselves is labelled from that keydown's `e.key`, stored alongside as `label?: string`, so their own keys always read right.
+`keyLabel` turns a code into what to print: `KeyZ` → `Z`, `Digit1` → `1`, `ArrowLeft` → `←`, `Space` → `Space`, the rest as their code. A layout that moves letters (AZERTY's `KeyZ` is the key printed W) would show the US letter. Where the browser offers `navigator.keyboard.getLayoutMap()` (Chromium), it's read once at startup and its characters are used instead; elsewhere the US label stays. A key the player binds themselves is labelled from that keydown's `e.key`, stored alongside as `label?: string`, so their own keys always read right. Not with Shift or Alt held, which change the character (Option+Z types Ω on a Mac). Binding an action back to its default key keeps the change stored when its label differs from the US one, so an AZERTY player who binds Z sees W.
 
 ### Settings
 
-A **Keys** section in [settings-sections.ts](../../../client/src/ui/settings-sections.ts), so both the lobby's settings modal and the in-match Settings panel get it. Not rendered on a coarse pointer, where hotkeys are off.
+A **Keys** section, built in its own `settings-keys.ts` and placed by [settings-sections.ts](../../../client/src/ui/settings-sections.ts), so both the lobby's settings modal and the in-match Settings panel get it. Not rendered on a coarse pointer, where hotkeys are off.
 
 - A `<details>` closed by default: 18 rows would push every other setting down.
-- One row per action: its label, a key button showing `keyLabel`, and a clear (×) button. The bot-only Pause row is listed too, marked "Bot matches".
-- **Rebind:** clicking the key button arms it ("Press a key…"). The next keydown, caught by a `window` capture-phase listener that stops it from reaching any other handler, becomes the binding. Esc cancels. A lone modifier keydown waits for the key it modifies. Meta combinations are refused with a short note under the row. Clicking elsewhere cancels.
+- One row per action: its label, a key button showing `keyLabel`, and a clear (×) button. The bot-only Pause row is listed too, marked "(bot matches)".
+- **Rebind:** clicking the key button arms it ("Press a key…"). The next keydown, caught by a `window` capture-phase listener that stops it from reaching any other handler, becomes the binding. Esc cancels. A lone modifier keydown waits for the key it modifies. Meta combinations are refused with a short note under the row. Clicking elsewhere cancels. Armed from the keyboard, focus comes back to the row's button once bound; armed by a pointer the button is blurred, so a later Space meant for the click hotkey can't re-arm it.
 - **Reset to defaults** under the list.
 - `onKeyMapChange` refreshes the rows in every open host, like `onDiagnosticsChange` does today.
 
 ### Keys rail
 
-`HOTKEY_HELP` is replaced by rows built from the map, so the play screen's Keys rail ([playing.ts](../../../client/src/ui/playing.ts)) shows the player's own keys. The ten tab actions collapse into one row, `1…0 Open a tab`, while they are bound to a run of consecutive digits; otherwise each bound tab gets its own row. Unbound actions are left out. Esc keeps its fixed row. The rail redraws on `onKeyMapChange`, since keys can change mid-match from the Settings panel.
+`HOTKEY_HELP` is replaced by rows built from the map, so the play screen's Keys rail ([playing.ts](../../../client/src/ui/playing.ts)) shows the player's own keys. The ten tab actions collapse into one row, `1…0 Open a tab`, while they are on their default digits; otherwise each bound tab gets its own row. Unbound actions are left out. Esc keeps its fixed row. The rail redraws on `onKeyMapChange`, since keys can change mid-match from the Settings panel.
+
+### Other key hints
+
+The click cards' `Space` badge, the `Z to switch` hint, the click picker's `Z`, and the how-to-play slide on clicking all show the bound keys, and drop a hint whose action is unbound.
+
+### Behaviour changes
+
+- Modifiers match exactly: Shift+Space no longer clicks, and Shift+Tab no longer moves the highlight.
+- F6 goes through the shared handler, so it no longer works in a text input or on a coarse pointer. The settings toggle covers both.
+- Holding P no longer toggles pause on every repeat.
 
 ### Tests (step 2)
 
 - `key-map.test.ts` (unit tier, a stubbed `localStorage`): defaults with nothing stored; stored changes load and only changes are written; binding a held key unbinds the other action; reset clears storage; bad JSON and unknown ids fall back; `actionFor` matches modifiers exactly and never matches with Meta held; `keyLabel` for letters, digits, arrows and modifiers.
-- `hotkeys.dom.test.ts`: a rebound click key clicks and Space no longer does; an unbound action's old key does nothing; F6 toggles diagnostics through the map.
-- `settings-keys.dom.test.ts`: arming a row and pressing a key rebinds it and the key doesn't also fire its old action; Esc cancels without opening Settings; × unbinds; a conflict shows _Unbound_ on the other row; reset restores defaults; the section is absent on a coarse pointer.
-- The Keys rail re-renders with a rebound key (extend the existing play-screen DOM test).
+- `hotkeys.dom.test.ts`: a rebound tab key opens its tab and the old one doesn't; modifiers must match; an unbound action's old key does nothing; the Keys rail rows follow the map.
+- `settings-keys.dom.test.ts`: arming a row and pressing a key rebinds it and the key doesn't also fire its old action; modifiers and a lone modifier; the layout's label; Esc cancels without closing the dialog; a press elsewhere cancels; Cmd is refused; focus after keyboard and pointer arming; × unbinds; a conflict shows _Unbound_ on the other row; reset restores defaults; the diagnostics hint follows; the section is absent on a coarse pointer; the Keys rail redraws.
+- `settings-modal.dom.test.ts`: the diagnostics chips follow F6, now through the map.
+- `play-panel.dom.test.ts`: the click badges show the bound keys and drop unbound ones.
 
 ---
 
@@ -128,12 +139,16 @@ A **Keys** section in [settings-sections.ts](../../../client/src/ui/settings-sec
 | --- | --- | --- |
 | `client/src/ui/hotkeys.ts` | 1, 2 | Plain digits and arrows by `e.code`; then a `switch` on `actionFor` |
 | `client/src/ui/key-map.ts` | 2 | New: actions, bindings, storage, labels |
-| `client/src/ui/settings-sections.ts` | 2 | Keys section, rebind capture, Diagnostics label from the map |
+| `client/src/ui/settings-keys.ts` | 2 | New: the Keys section and rebind capture |
+| `client/src/ui/settings-sections.ts` | 2 | Places the Keys section; Diagnostics label from the map |
+| `client/src/ui/panels/play-panel.ts` | 2 | Click badges from the map |
+| `client/src/ui/how-to-play/slides.ts` | 2 | Clicking slide from the map |
+| `client/src/ui/index.ts` | 2 | Read the keyboard layout at startup |
 | `client/src/ui/playing.ts` | 1, 2 | Keys rail rows; redraw on change |
 | `client/src/ui/perf-overlay.ts` | 2 | Drop the F6 listener |
 | `client/src/ui/mode-ui.ts` | 1 | Comment |
 | `client/src/style.css` | 2 | Key rows, armed state |
-| `docs/DESIGN.md` | 1 | "number keys for tabs" |
+| `docs/DESIGN.md` | 1, 2 | "number keys for tabs"; the new modules in the file tree |
 | tests and e2e as above | 1, 2 |  |
 
 ## Complexity check

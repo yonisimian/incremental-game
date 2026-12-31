@@ -1,5 +1,5 @@
 /**
- * Diagnostics overlay (F6).
+ * Diagnostics overlay.
  *
  * Shows metrics in a small fixed badge:
  *  - **FPS** — browser paint rate (via requestAnimationFrame)
@@ -7,8 +7,9 @@
  *  - **Render time** — average duration of each render() call (ms)
  *  - **Active rooms** — from periodic SERVER_STATUS messages
  *
- * Turned on and off by a toggle in the settings, or by **F6**: both drive one
- * setting, persisted to localStorage, so the overlay comes back on reload.
+ * Turned on and off by a toggle in the settings, or by its key in the key map
+ * (**F6** by default): both drive one setting, persisted to localStorage, so
+ * the overlay comes back on reload.
  * Available in both dev and production builds.
  */
 
@@ -154,12 +155,7 @@ function loadSetting(): boolean {
 
 // ─── Init ────────────────────────────────────────────────────────────
 
+/** Show the overlay if the player left it on. Its key (F6 by default) is in the key map. */
 export function initPerfOverlay(): void {
   if (loadSetting()) show()
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'F6') {
-      e.preventDefault()
-      setDiagnosticsOn(!visible)
-    }
-  })
 }

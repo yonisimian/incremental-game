@@ -5,6 +5,7 @@ import { CLICK_BUTTON_ID, getClickLayout } from '../click-layout.js'
 import { countdownSpan } from '../counters.js'
 import { formatMultiplier } from '../format-number.js'
 import { escapeAttr } from '../helpers.js'
+import { boundKeyLabel } from '../key-map.js'
 import { formatModifierValue, modifierTargetLabel } from '../modifier-label.js'
 import {
   activeHighlightSurges,
@@ -55,34 +56,44 @@ function renderClickControls(state: Readonly<GameState>): string {
   return getClickLayout() === 'button' ? renderClickRow(modeDef) : renderClickCards(modeDef)
 }
 
-/** One card per resource; the Space badge sits on the one Space clicks. */
+/** The click key's badge (Space by default), or nothing when it's unbound. */
+function clickKeyBadge(hidden = false): string {
+  const key = boundKeyLabel('click')
+  return key
+    ? `<kbd class="click-card-hotkey" aria-hidden="true"${hidden ? ' hidden' : ''}>${escapeAttr(key)}</kbd>`
+    : ''
+}
+
+/** One card per resource; the click key's badge sits on the one it clicks. */
 function renderClickCards(modeDef: ModeDefinition): string {
   const flavor = getModeFlavor(modeDef)
 
   const clickTarget = getClickTarget(modeDef)
-  // The Space hotkey clicks one resource at a time; Z cycles which one. Show the
-  // Space badge on the active target, and a Z hint only when there's a choice.
-  const showCycleHint = modeDef.resources.length > 1
+  // The click hotkey clicks one resource at a time; another key cycles which
+  // one. Show the click badge on the active target, and the cycle hint only
+  // when there's a choice.
+  const cycleKey = modeDef.resources.length > 1 ? boundKeyLabel('clickTarget') : null
 
   const cards = modeDef.resources
     .map((key) => {
       const isTarget = key === clickTarget
       return `
       <button class="click-card" id="click-btn-${key}">
-        <kbd class="click-card-hotkey" aria-hidden="true"${isTarget ? '' : ' hidden'}>Space</kbd>
+        ${clickKeyBadge(!isTarget)}
         <span class="click-card-emoji" aria-hidden="true">${getResourceIcon(flavor, key)}</span>
         <span class="sr-only">Click for </span><span class="click-card-name">${getResourceName(flavor, key)}</span>
       </button>`
     })
     .join('')
 
-  return `<h3 class="play-slot-title">Clicking</h3><div class="click-cards">${showCycleHint ? '<kbd class="click-cards-hotkey" aria-hidden="true">Z to switch</kbd>' : ''}${cards}</div>`
+  return `<h3 class="play-slot-title">Clicking</h3><div class="click-cards">${cycleKey ? `<kbd class="click-cards-hotkey" aria-hidden="true">${escapeAttr(cycleKey)} to switch</kbd>` : ''}${cards}</div>`
 }
 
 /**
  * One click button for the chosen resource, and to its left a small button per
- * resource that chooses it. Space clicks and Z cycles the choice; with one
- * resource there is nothing to choose, so the small buttons are left out.
+ * resource that chooses it. The click key clicks and the cycle key cycles the
+ * choice; with one resource there is nothing to choose, so the small buttons
+ * are left out.
  */
 function renderClickRow(modeDef: ModeDefinition): string {
   const flavor = getModeFlavor(modeDef)
@@ -95,17 +106,21 @@ function renderClickRow(modeDef: ModeDefinition): string {
       return `<button type="button" class="click-pick${selected ? ' selected' : ''}" id="click-pick-${key}" aria-pressed="${selected}" aria-label="${escapeAttr(name)}" title="${escapeAttr(`Choose ${name}`)}">${getResourceIcon(flavor, key)}</button>`
     })
     .join('')
+  const cycleKey = boundKeyLabel('clickTarget')
+  const cycleBadge = cycleKey
+    ? `<kbd class="click-picker-hotkey" aria-hidden="true">${escapeAttr(cycleKey)}</kbd>`
+    : ''
   const picker =
     modeDef.resources.length > 1
-      ? `<div class="click-picker" role="group" aria-label="Resource to click">${picks}<kbd class="click-picker-hotkey" aria-hidden="true">Z</kbd></div>`
+      ? `<div class="click-picker" role="group" aria-label="Resource to click">${picks}${cycleBadge}</div>`
       : ''
 
-  return `<h3 class="play-slot-title">Clicking</h3><div class="click-row" id="${CLICK_ROW_ID}">${picker}<button type="button" class="click-card" id="${CLICK_BUTTON_ID}"><kbd class="click-card-hotkey" aria-hidden="true">Space</kbd><span class="click-card-emoji" id="click-btn-icon" aria-hidden="true">${getResourceIcon(flavor, target)}</span><span class="sr-only">Click for </span><span class="click-card-name" id="click-btn-name">${getResourceName(flavor, target)}</span></button></div>`
+  return `<h3 class="play-slot-title">Clicking</h3><div class="click-row" id="${CLICK_ROW_ID}">${picker}<button type="button" class="click-card" id="${CLICK_BUTTON_ID}">${clickKeyBadge()}<span class="click-card-emoji" id="click-btn-icon" aria-hidden="true">${getResourceIcon(flavor, target)}</span><span class="sr-only">Click for </span><span class="click-card-name" id="click-btn-name">${getResourceName(flavor, target)}</span></button></div>`
 }
 
 /**
  * Paint the click controls for the current target: in the cards layout, which
- * card carries the Space badge; in the button layout, the button's icon and
+ * card carries the click key's badge; in the button layout, the button's icon and
  * name and which small button is on.
  */
 function syncClickControls(modeDef: ModeDefinition): void {

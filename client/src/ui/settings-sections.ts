@@ -2,8 +2,8 @@
 //
 // The player preferences shared by the lobby's settings modal and the in-match
 // Settings panel: audio volumes, number display (notation + decimal separator)
-// how much of the upgrade tree is shown, the click layout and the diagnostics
-// overlay. Markup is scoped to its root — no
+// how much of the upgrade tree is shown, the click layout, the diagnostics
+// overlay and the key map. Markup is scoped to its root — no
 // ids — so the two hosts can never collide.
 
 import {
@@ -19,6 +19,9 @@ import { getAudioSettings, setMusicVolume, setSfxVolume } from './audio-settings
 import { type TreeVisibility, getTreeVisibility, setTreeVisibility } from './tree-visibility.js'
 import { type ClickLayout, getClickLayout, setClickLayout } from './click-layout.js'
 import { isDiagnosticsOn, onDiagnosticsChange, setDiagnosticsOn } from './perf-overlay.js'
+import { bindingOf, keyLabel, onKeyMapChange } from './key-map.js'
+import { bindKeysSection, renderKeysSection } from './settings-keys.js'
+import { escapeAttr } from './helpers.js'
 
 // ─── Options ─────────────────────────────────────────────────────────
 
@@ -150,7 +153,7 @@ export function renderSettingsSections(): string {
           </section>
 
           <section class="settings-section">
-            <h3 class="settings-section-title">Diagnostics <kbd>F6</kbd></h3>
+            <h3 class="settings-section-title">Diagnostics <span data-diagnostics-key>${renderDiagnosticsKey()}</span></h3>
             <div class="settings-chips">
               ${DIAGNOSTICS_OPTIONS.map(
                 (opt) => `
@@ -162,11 +165,19 @@ export function renderSettingsSections(): string {
               ).join('')}
             </div>
           </section>
+          ${renderKeysSection()}
   `
+}
+
+/** The diagnostics key, as a hint beside its section title; nothing when unbound. */
+function renderDiagnosticsKey(): string {
+  const key = bindingOf('diagnostics')
+  return key ? `<kbd>${escapeAttr(keyLabel(key))}</kbd>` : ''
 }
 
 /** Wire the sections rendered inside `root` to the stored settings. */
 export function bindSettingsSections(root: HTMLElement): void {
+  bindKeysSection(root)
   root.addEventListener('click', (e) => {
     const target = e.target as HTMLElement
     const notation = target.closest<HTMLButtonElement>('[data-notation]')
@@ -198,9 +209,17 @@ export function bindSettingsSections(root: HTMLElement): void {
 
 // ─── Internals ───────────────────────────────────────────────────────
 
-// F6 can flip diagnostics while the settings are open; one listener serves every host.
+// The diagnostics key can flip diagnostics while the settings are open; one
+// listener serves every host.
 onDiagnosticsChange(() => {
   refreshSections(document.body)
+})
+
+// The diagnostics hint follows a rebind of its key.
+onKeyMapChange(() => {
+  for (const hint of document.querySelectorAll('[data-diagnostics-key]')) {
+    hint.innerHTML = renderDiagnosticsKey()
+  }
 })
 
 function refreshSections(root: HTMLElement): void {

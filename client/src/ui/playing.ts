@@ -1,5 +1,5 @@
 import type { GameState } from '../game.js'
-import { externalModifiers, togglePause } from '../game.js'
+import { externalModifiers, getState, togglePause } from '../game.js'
 import {
   collectModifiers,
   computePassiveRates,
@@ -36,7 +36,8 @@ import {
   refreshTabHints,
 } from './panels.js'
 import { getModeUI, type ModeUI } from './mode-ui.js'
-import { HOTKEY_HELP } from './hotkeys.js'
+import { hotkeyHelp } from './hotkeys.js'
+import { onKeyMapChange } from './key-map.js'
 
 // ─── Render ──────────────────────────────────────────────────────────
 
@@ -163,11 +164,18 @@ export function renderPlayingScreen(state: Readonly<GameState>): void {
   renderActivePanel(state)
 }
 
+// Keys can be rebound mid-match from the Settings panel: the rail follows.
+onKeyMapChange(() => {
+  const rail = document.querySelector('.keys-rail')
+  if (rail) rail.outerHTML = renderKeysRail(getState().vsBot)
+})
+
 /** The shortcut list beside the play column; CSS shows it only on wide keyboard-and-mouse screens. */
 function renderKeysRail(vsBot: boolean): string {
-  const rows = HOTKEY_HELP.filter((h) => vsBot || !h.botOnly)
+  const rows = hotkeyHelp(vsBot)
     .map(
-      ({ keys, does }) => `<dt>${keys.map((k) => `<kbd>${k}</kbd>`).join('')}</dt><dd>${does}</dd>`,
+      ({ keys, does }) =>
+        `<dt>${keys.map((k) => `<kbd>${escapeAttr(k)}</kbd>`).join('')}</dt><dd>${does}</dd>`,
     )
     .join('')
   return `
