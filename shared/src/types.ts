@@ -204,6 +204,16 @@ export interface AttackDefinition {
    */
   readonly prepareTimeSec?: number
   /**
+   * How hard the strike is to see coming. An enemy holding `perception` (from
+   * `attackAlert` effects) is warned `perception / stealthPoints` game seconds
+   * before the strike lands. At least 1. Required alongside `prepareCost` on an
+   * active attack with effects; forbidden on a passive one, which has no strike
+   * to warn about. Scaled by the attacker's `attackStat` `stealth` and stamped
+   * on the pending strike at activation. It never moves the strike itself:
+   * `prepareTimeSec` alone decides when it lands.
+   */
+  readonly stealthPoints?: number
+  /**
    * Seconds the strike's debuff effects stay in force, in *game* seconds (so it
    * freezes with the round, like `prepareTimeSec`). Active attacks only, and
    * required when the attack carries a window-consuming effect
@@ -541,6 +551,13 @@ export interface PendingAttack {
   readonly attack: string
   /** `meta.gameSec` value at which it strikes. */
   readonly readyAtSec: number
+  /**
+   * The strike's stealth points, with the attacker's `attackStat` upgrades
+   * applied, frozen at activation like `readyAtSec` — so a stealth upgrade
+   * bought while the strike is in flight cannot make a warning already on the
+   * victim's screen vanish early.
+   */
+  readonly stealthPoints: number
 }
 
 /** Possible action types a client can send. */

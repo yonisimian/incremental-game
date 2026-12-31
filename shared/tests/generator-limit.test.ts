@@ -60,6 +60,7 @@ const RAID: AttackDefinition = {
   kind: 'active',
   prepareCost: { r0: { baseCost: 4 } },
   prepareTimeSec: 1,
+  stealthPoints: 1,
   effects: [{ type: 'stealGenerator', generator: 'g0', count: 2 }],
 }
 

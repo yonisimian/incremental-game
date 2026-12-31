@@ -562,7 +562,7 @@ describe('collectEnemyDebuffs', () => {
   it('does not gather a duration attack that is merely unlocked or preparing', () => {
     const def = withWindowAttack()
     const state = createInitialState(def)
-    state.pendingAttacks.push({ attack: 'a-window', readyAtSec: 5 })
+    state.pendingAttacks.push({ attack: 'a-window', readyAtSec: 5, stealthPoints: 1 })
     expect(collectEnemyDebuffs(state, def)).toEqual([])
   })
 })

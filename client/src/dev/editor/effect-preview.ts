@@ -8,7 +8,8 @@
  * `add: 5` on `prepareTime` from reading as "+5 seconds".
  *
  * Every number here comes from the shared resolvers (`collectAttackParams`,
- * `getAttackPrepareCost`, `getAttackPrepareTimeSec`) run over a synthetic
+ * `getAttackPrepareCost`, `getAttackPrepareTimeSec`, `getAttackStealthPoints`)
+ * run over a synthetic
  * one-upgrade mode — never from a formula restated locally, which would be free
  * to drift from what the game actually does.
  *
@@ -22,6 +23,7 @@ import {
   getAttackDurationSec,
   getAttackPrepareCost,
   getAttackPrepareTimeSec,
+  getAttackStealthPoints,
   NEUTRAL_ATTACK_PARAMS,
 } from '@game/shared'
 import type {
@@ -47,6 +49,7 @@ const STAT_LABELS: Readonly<Record<AttackStat, string>> = {
   prepareTime: 'prepare time',
   duration: 'debuff duration',
   cooldown: 'cooldown',
+  stealth: 'stealth',
 }
 
 /** Trim a resolved number to something readable (2 decimals, no trailing zeros). */
@@ -95,6 +98,7 @@ function hasAbsolute(stat: AttackStat, def: AttackDefinition): boolean {
   if (stat === 'duration') return def.durationSec !== undefined
   if (stat === 'cooldown') return def.cooldownSec !== undefined
   if (stat === 'prepareCost') return Object.keys(def.prepareCost ?? {}).length > 0
+  if (stat === 'stealth') return def.stealthPoints !== undefined
   return false
 }
 
@@ -104,20 +108,22 @@ function describeLevel(stat: AttackStat, params: AttackParams, def: AttackDefini
     if (stat === 'prepareTime') return `${num(getAttackPrepareTimeSec(def, params))}s`
     if (stat === 'duration') return `${num(getAttackDurationSec(def, params))}s`
     if (stat === 'cooldown') return `${num(getAttackCooldownSec(def, params))}s`
+    if (stat === 'stealth') return `${num(getAttackStealthPoints(def, params))} stealth`
     return formatCost(getAttackPrepareCost(def, params))
   }
   if (stat === 'power') return `×${num(params.power)}`
   if (stat === 'prepareCost') return `×${num(params.prepareCost)}`
-  // A time stat with no authored seconds to resolve against: report the shape of
+  // An offset stat with no authored value to resolve against: report the shape of
   // the change, factor and offset alike, since one ref can carry either.
-  const [scale, offsetSec] =
-    stat === 'duration'
-      ? [params.duration, params.durationOffsetSec]
-      : stat === 'cooldown'
-        ? [params.cooldown, params.cooldownOffsetSec]
-        : [params.prepareTime, params.prepareTimeOffsetSec]
+  const shapes = {
+    prepareTime: [params.prepareTime, params.prepareTimeOffsetSec, 's'],
+    duration: [params.duration, params.durationOffsetSec, 's'],
+    cooldown: [params.cooldown, params.cooldownOffsetSec, 's'],
+    stealth: [params.stealth, params.stealthOffset, ''],
+  } as const
+  const [scale, shift, unit] = shapes[stat]
   const factor = scale === 1 ? '' : `×${num(scale)}`
-  const offset = offsetSec === 0 ? '' : `${offsetSec > 0 ? '+' : ''}${num(offsetSec)}s`
+  const offset = shift === 0 ? '' : `${shift > 0 ? '+' : ''}${num(shift)}${unit}`
   return [factor, offset].filter(Boolean).join(' ') || 'no change'
 }
 

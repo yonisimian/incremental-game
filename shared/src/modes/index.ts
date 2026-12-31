@@ -45,6 +45,7 @@ import {
   MAX_TARGET_SCORE,
   MIN_ROUND_DURATION_SEC,
   MAX_ROUND_DURATION_SEC,
+  MIN_STEALTH_POINTS,
 } from '../game-config.js'
 // Importing from the effects barrel ensures seed effects are registered
 // whenever `collectModifiers` is reachable (incl. tests that import this module).
@@ -593,7 +594,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     if (!known.includes(ref.stat)) return
     if (!legal.includes(ref.stat))
       throw new Error(
-        `[${id}] ${where} attackStat effect moves '${ref.stat}' on passive attack '${target}', which is never activated (only an active attack has a prepare cost, delay, window or cooldown)`,
+        `[${id}] ${where} attackStat effect moves '${ref.stat}' on passive attack '${target}', which is never activated (only an active attack has a prepare cost, delay, window, cooldown or stealth)`,
       )
 
     // A stat must have something to move. Both fields are optional on an active
@@ -645,6 +646,22 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] ${where} attackStat 'offset' of ${value}s already floors attack '${target}'s ${offsetTarget[1]}s ${offsetTarget[0]} to 0 at one copy, leaving every later copy inert`,
       )
+    // Stealth's twin of that check, against its floor of MIN_STEALTH_POINTS
+    // rather than 0 — a floor an authored value can sit on, so a scaling
+    // drawback (`add`/`mult`) can reach it too, which no time stat's can.
+    const stealthPoints = attack.stealthPoints ?? MIN_STEALTH_POINTS
+    if (ref.stat === 'stealth' && typeof value === 'number') {
+      const oneCopy =
+        ref.op === 'offset'
+          ? stealthPoints + value
+          : ref.op === 'add'
+            ? stealthPoints * (1 + value)
+            : stealthPoints * value
+      if (oneCopy <= MIN_STEALTH_POINTS)
+        throw new Error(
+          `[${id}] ${where} attackStat '${String(ref.op)}' of ${value} already floors attack '${target}'s ${stealthPoints} stealth points to ${MIN_STEALTH_POINTS} at one copy, leaving every later copy inert`,
+        )
+    }
   }
   for (const ref of def.effects ?? []) checkAttackStat('mode-level', ref, 1)
   for (const u of def.upgrades) {
@@ -729,22 +746,22 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   })
 
   // `attackAlert`: a reveal grant shows the *name* on a warning, so a
-  // mode whose grants reveal but never grant a lead has a node that is bought
-  // and does nothing — there is no warning to put the name on. Judged by ref
-  // fields; a lead on the mode or on any upgrade (owned or not) is enough.
+  // mode whose grants reveal but never grant perception has a node that is
+  // bought and does nothing — there is no warning to put the name on. Judged by
+  // ref fields; perception on the mode or on any upgrade (owned or not) is enough.
   {
-    const alerts = { grantsLead: false, revealOnly: [] as string[] }
+    const alerts = { grantsPerception: false, revealOnly: [] as string[] }
     const noteAlert = (where: string, ref: EffectRef): void => {
       if (ref.type !== 'attackAlert') return
-      if (typeof ref.leadSec === 'number' && ref.leadSec > 0) alerts.grantsLead = true
+      if (typeof ref.perception === 'number' && ref.perception > 0) alerts.grantsPerception = true
       else if (ref.revealAttack === true) alerts.revealOnly.push(where)
     }
     for (const ref of def.effects ?? []) noteAlert('the mode', ref)
     for (const u of def.upgrades)
       for (const ref of u.effects ?? []) noteAlert(`upgrade '${u.id}'`, ref)
-    if (alerts.revealOnly.length > 0 && !alerts.grantsLead)
+    if (alerts.revealOnly.length > 0 && !alerts.grantsPerception)
       throw new Error(
-        `[${id}] ${alerts.revealOnly[0]} has an attackAlert reveal but no attackAlert in the mode grants a lead (leadSec) — there is no warning to put the name on`,
+        `[${id}] ${alerts.revealOnly[0]} has an attackAlert reveal but no attackAlert in the mode grants perception — there is no warning to put the name on`,
       )
   }
 
@@ -1107,6 +1124,10 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         throw new Error(
           `[${id}] passive attack '${attack.id}' declares prepareCost/prepareTimeSec, but passive attacks are always-on and never activated`,
         )
+      if (attack.stealthPoints !== undefined)
+        throw new Error(
+          `[${id}] passive attack '${attack.id}' declares stealthPoints, but a passive attack never strikes — there is nothing for an alert to see coming`,
+        )
       if (attack.durationSec !== undefined)
         throw new Error(
           `[${id}] passive attack '${attack.id}' declares durationSec, but a passive attack is always-on — a window is meaningless`,
@@ -1126,7 +1147,17 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
           throw new Error(
             `[${id}] active attack '${attack.id}' carries effects but has no prepareTimeSec`,
           )
+        if (attack.stealthPoints === undefined)
+          throw new Error(
+            `[${id}] active attack '${attack.id}' carries effects but has no stealthPoints`,
+          )
       }
+      // The schema's `.min(MIN_STEALTH_POINTS)` covers the file path; this
+      // covers a programmatically built mode.
+      if (attack.stealthPoints !== undefined && !(attack.stealthPoints >= MIN_STEALTH_POINTS))
+        throw new Error(
+          `[${id}] active attack '${attack.id}' has stealthPoints ${attack.stealthPoints}, below the minimum of ${MIN_STEALTH_POINTS}`,
+        )
       if (attack.prepareTimeSec !== undefined && attack.prepareTimeSec < 0)
         throw new Error(`[${id}] active attack '${attack.id}' has a negative prepareTimeSec`)
       // A debuff window is consumed only by the debuff effects, and only they

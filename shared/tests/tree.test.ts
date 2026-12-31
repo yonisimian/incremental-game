@@ -457,6 +457,7 @@ function treeWithSteal(params: Record<string, unknown>): TreeFile {
       kind: 'active',
       prepareCost: { r0: { baseCost: 10 } },
       prepareTimeSec: 1,
+      stealthPoints: 1,
       effects: [{ type: 'stealResource', resource: 'r0', ...params }],
     },
   ]
@@ -551,6 +552,7 @@ function treeWithGenSteal(params: Record<string, unknown>, generator = 'g0'): Tr
       kind: 'active',
       prepareCost: { r0: { baseCost: 10 } },
       prepareTimeSec: 1,
+      stealthPoints: 1,
       effects: [{ type: 'stealGenerator', generator, ...params }],
     },
   ]

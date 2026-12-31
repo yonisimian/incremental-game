@@ -58,6 +58,7 @@ import {
   setAttackCooldown,
   setAttackDuration,
   setAttackPrepareCost,
+  setAttackStealth,
   setAttackPrepareCurrency,
   addAttackPrepareCurrency,
   removeAttackPrepareCurrency,
@@ -1090,6 +1091,46 @@ describe('attacks', () => {
     setAttackCooldown(tree, ACTIVE_ATTACK, 12)
     setAttackKind(tree, ACTIVE_ATTACK, 'passive')
     expect(tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.cooldownSec).toBeUndefined()
+  })
+
+  // ── Stealth ───────────────────────────────────────────────────────
+
+  it('surfaces and sets an active attack stealth, keeping the tree loadable', () => {
+    const tree = testTree()
+    const authored = tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.stealthPoints
+    expect(authored).toBeGreaterThanOrEqual(1)
+    expect(listAttacks(tree).find((a) => a.id === ACTIVE_ATTACK)!.stealthPoints).toBe(authored)
+    setAttackStealth(tree, ACTIVE_ATTACK, 7)
+    expect(listAttacks(tree).find((a) => a.id === ACTIVE_ATTACK)!.stealthPoints).toBe(7)
+    expect(toModeDefinition(tree).attacks.find((a) => a.id === ACTIVE_ATTACK)!.stealthPoints).toBe(
+      7,
+    )
+  })
+
+  it('setAttackStealth keeps a value below the minimum so export reports it', () => {
+    const tree = testTree()
+    setAttackStealth(tree, ACTIVE_ATTACK, 0.5)
+    expect(tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.stealthPoints).toBe(0.5)
+    expect(() => toModeDefinition(tree)).toThrow()
+  })
+
+  it('switching to passive strips the stealth', () => {
+    const tree = testTree()
+    setAttackKind(tree, ACTIVE_ATTACK, 'passive')
+    expect(tree.attacks.find((a) => a.id === ACTIVE_ATTACK)!.stealthPoints).toBeUndefined()
+  })
+
+  it('a first prepare cost defaults the stealth to the minimum, so the attack loads', () => {
+    const tree = testTree()
+    const id = addAttack(tree)
+    setAttackKind(tree, id, 'active')
+    setAttackPrepareCost(tree, id, 'r0', 10)
+    expect(tree.attacks.find((a) => a.id === id)!.stealthPoints).toBe(1)
+    // A stealth already set is kept.
+    setAttackStealth(tree, id, 4)
+    setAttackPrepareCost(tree, id, 'r0', 20)
+    expect(tree.attacks.find((a) => a.id === id)!.stealthPoints).toBe(4)
+    expect(() => toModeDefinition(tree)).not.toThrow()
   })
 
   it('charges several currencies at once and keeps the tree loadable', () => {

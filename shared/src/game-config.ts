@@ -84,3 +84,13 @@ export const ROOM_TTL_MS = 10 * 60 * 1000
 
 /** How often the server broadcasts SERVER_STATUS to all clients (ms). */
 export const SERVER_STATUS_INTERVAL_MS = 5_000
+
+// ─── Attacks ─────────────────────────────────────────────────────────
+
+/**
+ * The least stealth an active strike can have — authored or after the
+ * attacker's `attackStat` upgrades. With one stealth point a point of
+ * perception buys one second of warning; nothing is easier to see than that,
+ * and a floor above zero keeps `perception / stealthPoints` finite.
+ */
+export const MIN_STEALTH_POINTS = 1

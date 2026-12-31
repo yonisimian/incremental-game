@@ -2036,6 +2036,7 @@ describe('Match', () => {
         kind: 'active',
         prepareCost: { r0: { baseCost: 10 } },
         prepareTimeSec: 1,
+        stealthPoints: 1,
         durationSec: WINDOW_SEC,
         effects: [
           {
@@ -2351,6 +2352,7 @@ describe('Match', () => {
         kind: 'active',
         prepareCost: { r0: { baseCost: 10 } },
         prepareTimeSec: 1,
+        stealthPoints: 1,
         cooldownSec: REST_SEC,
         effects: [{ type: 'stealResource', resource: 'r0', fraction: 0.1 }],
       })
@@ -2384,6 +2386,7 @@ describe('Match', () => {
         kind: 'active',
         prepareCost: { r0: { baseCost: 10 } },
         prepareTimeSec: 1,
+        stealthPoints: 1,
         durationSec: WINDOW_SEC,
         effects: [{ type: 'enemyPurchaseLock', target: 'purchases' }],
       })
@@ -2456,11 +2459,12 @@ describe('Match', () => {
 
     describe('attack alert', () => {
       /**
-       * The test mode plus three free alert nodes for the *victim* (p2): a 4s lead,
-       * a +1s level, and a reveal. Nothing in the tree carries `attackAlert`
-       * yet, so the mode is patched here; the tree gets its own authoring pass.
+       * The test mode plus three free alert nodes for the *victim* (p2): 12
+       * perception (a 4s lead on a0's 3 stealth), a +3 level (+1s on a0), and a
+       * reveal. Patched here rather than read from the tree's own alert nodes so
+       * the numbers stay this test's. `a0Stealth` overrides a0's stealth.
        */
-      function withAlertNodes(): ModeDefinition {
+      function withAlertNodes(a0Stealth?: number): ModeDefinition {
         const base = getModeDefinition('test')
         const node = (id: string, effects: ModeDefinition['upgrades'][number]['effects']) => ({
           id,
@@ -2471,14 +2475,19 @@ describe('Match', () => {
         })
         const upgrades = [
           ...base.upgrades,
-          node('t-alert', [{ type: 'attackAlert', leadSec: 4 }]),
-          node('t-longer', [{ type: 'attackAlert', leadSec: 1 }]),
+          node('t-alert', [{ type: 'attackAlert', perception: 12 }]),
+          node('t-longer', [{ type: 'attackAlert', perception: 3 }]),
           node('t-reveal', [{ type: 'attackAlert', revealAttack: true }]),
         ]
         const flavor = base.flavors[0]
+        expect(base.attacks.find((a) => a.id === 'a0')?.stealthPoints).toBe(3)
         const patched: ModeDefinition = {
           ...base,
           upgrades,
+          attacks:
+            a0Stealth === undefined
+              ? base.attacks
+              : base.attacks.map((a) => (a.id === 'a0' ? { ...a, stealthPoints: a0Stealth } : a)),
           flavors: [
             {
               ...flavor,
@@ -2521,7 +2530,7 @@ describe('Match', () => {
         try {
           const m = enterPlaying()
           armAttacker(m)
-          m.handleMessage('p2', buyMsg('t-alert', 1)) // 4s lead vs a 6s prepare
+          m.handleMessage('p2', buyMsg('t-alert', 1)) // 12 ÷ 3 = 4s lead vs a 6s prepare
           const readyAtSec = fireA0(m, 3)
 
           // Just after activation: ~5.5s remain, outside the 4s lead.
@@ -2551,7 +2560,7 @@ describe('Match', () => {
           const m = enterPlaying()
           armAttacker(m)
           m.handleMessage('p2', buyMsg('t-alert', 1))
-          m.handleMessage('p2', buyMsg('t-longer', 2)) // 5s lead
+          m.handleMessage('p2', buyMsg('t-longer', 2)) // 15 ÷ 3 = 5s lead
           m.handleMessage('p2', buyMsg('t-reveal', 3))
           const readyAtSec = fireA0(m, 3)
 
@@ -2561,6 +2570,29 @@ describe('Match', () => {
           // a tick and a broadcast due together fire in no guaranteed order.
           vi.advanceTimersByTime(BROADCAST_INTERVAL_MS * 2)
           expect(latestUpdate(ws2).opponent.incomingAttacks).toEqual([{ readyAtSec, attack: 'a0' }])
+        } finally {
+          registerMode('test', base)
+        }
+      })
+
+      it('shortens the lead for a stealthier attack, without moving the strike', () => {
+        const base = getModeDefinition('test')
+        registerMode('test', withAlertNodes(6))
+        try {
+          const m = enterPlaying()
+          armAttacker(m)
+          m.handleMessage('p2', buyMsg('t-alert', 1)) // 12 ÷ 6 = 2s lead
+          const readyAtSec = fireA0(m, 3)
+
+          // Two seconds in (~3.5s left): a 3-stealth a0 would be warned by now, this one is not.
+          vi.advanceTimersByTime(2000)
+          expect(latestUpdate(ws2).opponent.incomingAttacks).toBeUndefined()
+          // Two more (~1.5s left): inside the 2s lead.
+          vi.advanceTimersByTime(2000)
+          expect(latestUpdate(ws2).opponent.incomingAttacks).toEqual([{ readyAtSec }])
+          // Stealth never moves the strike: it lands on a0's own prepare time (~1.5s on).
+          vi.advanceTimersByTime(2000)
+          expect(latestUpdate(ws1).player.pendingAttacks).toHaveLength(0)
         } finally {
           registerMode('test', base)
         }
@@ -3636,6 +3668,7 @@ describe('Match', () => {
         kind: 'active',
         prepareCost: { r0: { baseCost: 10 } },
         prepareTimeSec: 1,
+        stealthPoints: 1,
         effects: [{ type: 'stealGenerator', generator: 'g0', count: 1 }],
       })
       const limited: ModeDefinition = {

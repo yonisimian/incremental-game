@@ -1534,9 +1534,10 @@ export class Match {
   }
 
   /**
-   * Warn `viewer` of the opponent's pending strikes due within the viewer's
-   * `attackAlert` lead. Unlike the purchase feed this is *state*, not
-   * a delta: the full list of strikes inside the lead goes out every broadcast
+   * Warn `viewer` of the opponent's pending strikes their alert can see: each
+   * one due within `perception / stealthPoints` seconds.
+   * Unlike the purchase feed this is *state*, not
+   * a delta: the full list of strikes in view goes out every broadcast
    * and the client replaces, never accumulates — so no watermark, no per-viewer
    * bookkeeping. `readyAtSec` is on the attacker's clock, which advances in
    * lockstep with the viewer's (one tick loop), so the viewer counts down
@@ -1549,7 +1550,7 @@ export class Match {
     view: OpponentView,
   ): void {
     const alert = collectAttackAlert(viewer.state, this.modeDef)
-    if (alert.leadSec <= 0) return
+    if (alert.perception <= 0) return
     const gameSec = (opponent.state.meta.gameSec as number | undefined) ?? 0
     const soon = incomingAttacksWithin(opponent.state, gameSec, alert)
     if (soon.length === 0) return

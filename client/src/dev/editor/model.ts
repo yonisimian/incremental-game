@@ -16,6 +16,7 @@ import {
   entityCostTargetKey,
   isEffectAllowedOn,
   isTimeEffectType,
+  MIN_STEALTH_POINTS,
   parsePurchaseTarget,
   renameSalesSourceEntity,
   salesSourceEntity,
@@ -1211,6 +1212,8 @@ export interface AttackRow {
   readonly prepareCost: readonly AttackCostRow[]
   /** Seconds between activation and the strike landing (0 when unset). */
   readonly prepareTimeSec: number
+  /** How hard the strike is to see coming (the minimum, 1, when unset). */
+  readonly stealthPoints: number
   /**
    * Seconds the strike's debuff effects stay in force, or `null` when unset —
    * distinct from `prepareTimeSec`'s `0` default because the validator treats
@@ -1266,6 +1269,7 @@ export function listAttacks(tree: TreeFile): AttackRow[] {
         baseCost: entry.baseCost,
       })),
       prepareTimeSec: a.prepareTimeSec ?? 0,
+      stealthPoints: a.stealthPoints ?? MIN_STEALTH_POINTS,
       durationSec: a.durationSec ?? null,
       cooldownSec: a.cooldownSec ?? null,
       slotCost: a.slotCost ?? 1,
@@ -1335,9 +1339,9 @@ export function removeAttack(tree: TreeFile, id: string): MutationResult {
 
 /**
  * Set attack `id`'s kind. Unknown id is a no-op. Switching to `passive` strips
- * any preparation cost/time, window and cooldown — the boot-time validator
- * rejects those on passive attacks, so leaving them would make the tree
- * unloadable.
+ * any preparation cost/time, stealth, window and cooldown — the boot-time
+ * validator rejects those on passive attacks, so leaving them would make the
+ * tree unloadable.
  */
 export function setAttackKind(tree: TreeFile, id: string, kind: 'active' | 'passive'): void {
   const attack = tree.attacks.find((a) => a.id === id)
@@ -1346,6 +1350,7 @@ export function setAttackKind(tree: TreeFile, id: string, kind: 'active' | 'pass
   if (kind === 'passive') {
     delete attack.prepareCost
     delete attack.prepareTimeSec
+    delete attack.stealthPoints
     delete attack.durationSec
     delete attack.cooldownSec
   }
@@ -1360,6 +1365,18 @@ export function setAttackPrepareTime(tree: TreeFile, id: string, timeSec: number
   const attack = tree.attacks.find((a) => a.id === id)
   if (!attack) return
   attack.prepareTimeSec = timeSec
+}
+
+/**
+ * Set attack `id`'s stealth points: how hard its strike is to see coming. Unknown
+ * id is a no-op. Written as typed, so a value below the minimum of 1 stays in the
+ * tree and export reports it, as with {@link setAttackPrepareTime}. Only
+ * meaningful on an `active` attack (see {@link setAttackKind}).
+ */
+export function setAttackStealth(tree: TreeFile, id: string, stealthPoints: number): void {
+  const attack = tree.attacks.find((a) => a.id === id)
+  if (!attack) return
+  attack.stealthPoints = stealthPoints
 }
 
 /**
@@ -1413,7 +1430,8 @@ export function setAttackSlotCost(tree: TreeFile, id: string, slotCost: number):
  * other currencies untouched — a prepare cost may charge several resources at
  * once. Unknown id is a no-op. Attack costs are always evaluated at level 0, so
  * every entry is a flat `{ baseCost }` — no scaling. A prepare cost without a
- * prepare time fails validation at boot, so the time defaults to 0 here.
+ * prepare time or stealth fails validation at boot, so the time defaults to 0
+ * and the stealth to the minimum here.
  */
 export function setAttackPrepareCost(
   tree: TreeFile,
@@ -1425,6 +1443,7 @@ export function setAttackPrepareCost(
   if (!attack) return
   attack.prepareCost = { ...attack.prepareCost, [currency]: { baseCost } }
   attack.prepareTimeSec ??= 0
+  attack.stealthPoints ??= MIN_STEALTH_POINTS
 }
 
 /**
