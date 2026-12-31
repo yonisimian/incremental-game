@@ -259,10 +259,10 @@ export function collectAttackParams(
   }
   return {
     ...resolved,
-    prepareTimeOffsetSec: clampOffsetSec(offsets.prepareTime),
-    durationOffsetSec: clampOffsetSec(offsets.duration),
-    cooldownOffsetSec: clampOffsetSec(offsets.cooldown),
-    stealthOffset: clampOffsetSec(offsets.stealth),
+    prepareTimeOffsetSec: clampOffset(offsets.prepareTime),
+    durationOffsetSec: clampOffset(offsets.duration),
+    cooldownOffsetSec: clampOffset(offsets.cooldown),
+    stealthOffset: clampOffset(offsets.stealth),
   }
 }
 
@@ -271,9 +271,9 @@ export function collectAttackParams(
  * stealth points), not a multiplier, so it is bounded on both sides and its
  * corrupted reading is `0` (shift nothing) rather than `1`.
  */
-function clampOffsetSec(offsetSec: number): number {
-  if (Number.isNaN(offsetSec)) return 0
-  return Math.min(MAX_ATTACK_PARAM, Math.max(-MAX_ATTACK_PARAM, offsetSec))
+function clampOffset(offset: number): number {
+  if (Number.isNaN(offset)) return 0
+  return Math.min(MAX_ATTACK_PARAM, Math.max(-MAX_ATTACK_PARAM, offset))
 }
 
 /**

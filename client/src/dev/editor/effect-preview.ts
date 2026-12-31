@@ -113,26 +113,17 @@ function describeLevel(stat: AttackStat, params: AttackParams, def: AttackDefini
   }
   if (stat === 'power') return `×${num(params.power)}`
   if (stat === 'prepareCost') return `×${num(params.prepareCost)}`
-  if (stat === 'stealth') {
-    // No authored stealth to resolve against (a placeholder attack): the shape
-    // of the change, as the time stats below report theirs.
-    const factor = params.stealth === 1 ? '' : `×${num(params.stealth)}`
-    const offset =
-      params.stealthOffset === 0
-        ? ''
-        : `${params.stealthOffset > 0 ? '+' : ''}${num(params.stealthOffset)}`
-    return [factor, offset].filter(Boolean).join(' ') || 'no change'
-  }
-  // A time stat with no authored seconds to resolve against: report the shape of
+  // An offset stat with no authored value to resolve against: report the shape of
   // the change, factor and offset alike, since one ref can carry either.
-  const [scale, offsetSec] =
-    stat === 'duration'
-      ? [params.duration, params.durationOffsetSec]
-      : stat === 'cooldown'
-        ? [params.cooldown, params.cooldownOffsetSec]
-        : [params.prepareTime, params.prepareTimeOffsetSec]
+  const shapes = {
+    prepareTime: [params.prepareTime, params.prepareTimeOffsetSec, 's'],
+    duration: [params.duration, params.durationOffsetSec, 's'],
+    cooldown: [params.cooldown, params.cooldownOffsetSec, 's'],
+    stealth: [params.stealth, params.stealthOffset, ''],
+  } as const
+  const [scale, shift, unit] = shapes[stat]
   const factor = scale === 1 ? '' : `×${num(scale)}`
-  const offset = offsetSec === 0 ? '' : `${offsetSec > 0 ? '+' : ''}${num(offsetSec)}s`
+  const offset = shift === 0 ? '' : `${shift > 0 ? '+' : ''}${num(shift)}${unit}`
   return [factor, offset].filter(Boolean).join(' ') || 'no change'
 }
 

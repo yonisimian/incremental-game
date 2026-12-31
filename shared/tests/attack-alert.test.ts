@@ -357,6 +357,32 @@ describe('validateModeDefinition — stealthPoints', () => {
     }).toThrow(/already floors attack 'a0's 3 stealth points to 1/)
   })
 
+  it.each([
+    ['mult', 0.3],
+    ['add', -0.7],
+  ])(
+    'rejects a stealth %s drawback that floors the attack to the minimum at one copy',
+    (op, value) => {
+      const floored = upgrade('floored', [
+        { type: 'attackStat', attack: 'a0', stat: 'stealth', op, value, drawback: true },
+      ])
+      expect(() => {
+        validateModeDefinition('test', withAttack(STEAL, [...UPGRADES, floored]))
+      }).toThrow(
+        new RegExp(`'${op}' of ${value} already floors attack 'a0's 3 stealth points to 1`),
+      )
+    },
+  )
+
+  it('accepts a stealth drawback that stays above the minimum at one copy', () => {
+    const louder = upgrade('louder', [
+      { type: 'attackStat', attack: 'a0', stat: 'stealth', op: 'mult', value: 0.5, drawback: true },
+    ])
+    expect(() => {
+      validateModeDefinition('test', withAttack(STEAL, [...UPGRADES, louder]))
+    }).not.toThrow()
+  })
+
   it('accepts a stealth stat on an active attack', () => {
     const quieter = upgrade('quieter', [
       { type: 'attackStat', attack: 'a0', stat: 'stealth', op: 'mult', value: 2 },

@@ -647,17 +647,21 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         `[${id}] ${where} attackStat 'offset' of ${value}s already floors attack '${target}'s ${offsetTarget[1]}s ${offsetTarget[0]} to 0 at one copy, leaving every later copy inert`,
       )
     // Stealth's twin of that check, against its floor of MIN_STEALTH_POINTS
-    // rather than 0. A negative stealth offset is always a `drawback`.
+    // rather than 0 — a floor an authored value can sit on, so a scaling
+    // drawback (`add`/`mult`) can reach it too, which no time stat's can.
     const stealthPoints = attack.stealthPoints ?? MIN_STEALTH_POINTS
-    if (
-      ref.stat === 'stealth' &&
-      ref.op === 'offset' &&
-      typeof value === 'number' &&
-      stealthPoints + value <= MIN_STEALTH_POINTS
-    )
-      throw new Error(
-        `[${id}] ${where} attackStat 'offset' of ${value} already floors attack '${target}'s ${stealthPoints} stealth points to ${MIN_STEALTH_POINTS} at one copy, leaving every later copy inert`,
-      )
+    if (ref.stat === 'stealth' && typeof value === 'number') {
+      const oneCopy =
+        ref.op === 'offset'
+          ? stealthPoints + value
+          : ref.op === 'add'
+            ? stealthPoints * (1 + value)
+            : stealthPoints * value
+      if (oneCopy <= MIN_STEALTH_POINTS)
+        throw new Error(
+          `[${id}] ${where} attackStat '${String(ref.op)}' of ${value} already floors attack '${target}'s ${stealthPoints} stealth points to ${MIN_STEALTH_POINTS} at one copy, leaving every later copy inert`,
+        )
+    }
   }
   for (const ref of def.effects ?? []) checkAttackStat('mode-level', ref, 1)
   for (const u of def.upgrades) {
