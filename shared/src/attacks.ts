@@ -1015,21 +1015,13 @@ export function collectAttackAlert(
 }
 
 /**
- * How many game seconds before `strike` lands an alert of `alert` sees it:
- * `perception / stealthPoints`, with the stealth stamped on the strike at
- * activation. Not clamped to the strike's prepare time — a lead longer than the
- * delay simply means the warning appears as soon as the attack is fired.
- */
-export function alertLeadSec(alert: AttackAlert, strike: PendingAttack): number {
-  return alert.perception / strike.stealthPoints
-}
-
-/**
  * The opponent's pending strikes that fall inside `alert`'s lead at `gameSec`,
  * in activation order — what the server shows the warned player. Pure. Each
- * strike has its own lead ({@link alertLeadSec}). Empty when the alert has no
- * perception, so a caller never needs to test that first. Inclusive at exactly the
- * lead remaining, as `dueAttacks` is at zero.
+ * strike has its own lead, `perception / stealthPoints` (the stealth stamped on
+ * the strike at activation), not clamped to its prepare time: a lead longer
+ * than the delay means the warning appears as soon as the attack is fired.
+ * Empty when the alert has no perception, so a caller never needs to test that
+ * first. Inclusive at exactly the lead remaining, as `dueAttacks` is at zero.
  */
 export function incomingAttacksWithin(
   attacker: Readonly<PlayerState>,
@@ -1037,5 +1029,7 @@ export function incomingAttacksWithin(
   alert: AttackAlert,
 ): PendingAttack[] {
   if (alert.perception <= 0) return []
-  return attacker.pendingAttacks.filter((p) => p.readyAtSec - gameSec <= alertLeadSec(alert, p))
+  return attacker.pendingAttacks.filter(
+    (p) => p.readyAtSec - gameSec <= alert.perception / p.stealthPoints,
+  )
 }

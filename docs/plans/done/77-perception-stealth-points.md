@@ -50,7 +50,7 @@ The reveal (`d-aa`, `revealAttack`) is unchanged: it still only adds the attack'
 
 The `attackAlert` param and output field `leadSec` are renamed to `perception`. Everything else stays: `perception × owned`, `revealAttack` is a flag, a ref must grant at least one of the two, and the effect keeps its name. `AttackAlert` (the collected grant) is `{ perception, revealAttack }`.
 
-`alertLeadSec(alert, strike)` is `alert.perception / strike.stealthPoints`, and `incomingAttacksWithin` filters each pending strike by its own lead. The server's `projectIncomingAttacks` ([match.ts](../../../server/src/match.ts)) changed one line. The wire message `IncomingAttack` is unchanged (`readyAtSec`, plus `attack` with a reveal), so the game client needed no change.
+`incomingAttacksWithin` filters each pending strike by its own lead, `alert.perception / strike.stealthPoints`. The server's `projectIncomingAttacks` ([match.ts](../../../server/src/match.ts)) changed one line. The wire message `IncomingAttack` is unchanged (`readyAtSec`, plus `attack` with a reveal), so the game client needed no change.
 
 ### 5. Idler authoring
 

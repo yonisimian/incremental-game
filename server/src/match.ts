@@ -1535,7 +1535,7 @@ export class Match {
 
   /**
    * Warn `viewer` of the opponent's pending strikes their alert can see: each
-   * one due within `perception / stealthPoints` seconds (`alertLeadSec`).
+   * one due within `perception / stealthPoints` seconds.
    * Unlike the purchase feed this is *state*, not
    * a delta: the full list of strikes in view goes out every broadcast
    * and the client replaces, never accumulates — so no watermark, no per-viewer

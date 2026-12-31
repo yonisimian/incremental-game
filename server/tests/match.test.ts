@@ -2459,8 +2459,8 @@ describe('Match', () => {
 
     describe('attack alert', () => {
       /**
-       * The test mode plus three free alert nodes for the *victim* (p2): 12 alert
-       * points (a 4s lead on a0's 3 stealth), a +3 level (+1s on a0), and a
+       * The test mode plus three free alert nodes for the *victim* (p2): 12
+       * perception (a 4s lead on a0's 3 stealth), a +3 level (+1s on a0), and a
        * reveal. Patched here rather than read from the tree's own alert nodes so
        * the numbers stay this test's. `a0Stealth` overrides a0's stealth.
        */

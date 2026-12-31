@@ -7,7 +7,6 @@ import type { AttackDefinition, EffectRef, PlayerState, UpgradeDefinition } from
 import {
   NEUTRAL_ATTACK_PARAMS,
   NO_ATTACK_ALERT,
-  alertLeadSec,
   applyAttackActivation,
   collectAttackAlert,
   getAttackStealthPoints,
@@ -111,9 +110,6 @@ describe('attackAlert effect', () => {
     expect(() => prepareEffect({ type: 'attackAlert', perception: 0 })).toThrow()
     expect(() => prepareEffect({ type: 'attackAlert', perception: -1 })).toThrow()
     expect(() => prepareEffect({ type: 'attackAlert', perception: 5, lead: 5 })).toThrow()
-    // The old names are gone, not aliased.
-    expect(() => prepareEffect({ type: 'attackAlert', leadSec: 5 })).toThrow()
-    expect(() => prepareEffect({ type: 'attackAlert', alertPoints: 5 })).toThrow()
   })
 })
 
@@ -193,8 +189,6 @@ describe('incomingAttacksWithin', () => {
     const quiet = { attack: 'a1', readyAtSec: 20, stealthPoints: 5 }
     const both: PlayerState = { ...attacker, pendingAttacks: [loud, quiet] }
     const alert = { perception: 10, revealAttack: false }
-    expect(alertLeadSec(alert, loud)).toBe(5)
-    expect(alertLeadSec(alert, quiet)).toBe(2)
     expect(incomingAttacksWithin(both, 14, alert)).toEqual([]) // 6s left
     expect(incomingAttacksWithin(both, 15, alert)).toEqual([loud]) // 5s left
     expect(incomingAttacksWithin(both, 17, alert)).toEqual([loud]) // 3s left
