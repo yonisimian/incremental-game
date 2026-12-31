@@ -31,7 +31,7 @@ export const ALL_PANELS = [
 
 /**
  * The Settings panel's fixed slot: the bottom-right tab of the 5×2 grid, so it
- * sits in the same place in every mode (and Ctrl+0 / Escape reach it).
+ * sits in the same place in every mode (and 0 / Escape reach it).
  */
 export const SETTINGS_PANEL_INDEX = 9
 

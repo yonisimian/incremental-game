@@ -83,10 +83,10 @@ test('MOB-04 desktop hotkeys are disabled on coarse pointer', async ({ players }
 
   // Coarse pointer disables desktop hotkeys. Proving that via the score is
   // unreliable (base production climbs it every tick regardless of input), so
-  // assert the panel-switch hotkey was ignored: pressing Control+2 must not move
+  // assert the panel-switch hotkey was ignored: pressing 2 must not move
   // the active tab off Play.
   await player.page.keyboard.press('Space')
-  await player.page.keyboard.press('Control+2')
+  await player.page.keyboard.press('2')
   await expect(player.page.locator('#tab-0')).toHaveAttribute('aria-selected', 'true')
 })
 

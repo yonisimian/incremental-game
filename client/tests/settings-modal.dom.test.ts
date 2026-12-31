@@ -9,9 +9,11 @@ import { openSettings } from '../src/ui/settings-modal.js'
 import { getTreeVisibility, setTreeVisibility } from '../src/ui/tree-visibility.js'
 import { getClickLayout, setClickLayout } from '../src/ui/click-layout.js'
 import { initPerfOverlay, isDiagnosticsOn, setDiagnosticsOn } from '../src/ui/perf-overlay.js'
+import { initHotkeys } from '../src/ui/hotkeys.js'
 import { resetDom } from './dom-harness.js'
 
 initPerfOverlay()
+initHotkeys()
 
 const chip = (mode: string) =>
   document.querySelector<HTMLButtonElement>(`[data-tree-visibility="${mode}"]`)!
@@ -92,7 +94,7 @@ describe('settings modal — diagnostics', () => {
 
   it('follows F6 while the settings are open', () => {
     openSettings()
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6' }))
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'F6', code: 'F6' }))
 
     expect(isDiagnosticsOn()).toBe(true)
     expect(diagChip('on').classList.contains('selected')).toBe(true)

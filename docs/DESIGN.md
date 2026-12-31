@@ -202,7 +202,7 @@ The simplest version that proves the concept:
 - [x] Idler game mode with two-resource economy and highlight mechanic
 - [x] Bot opponent support
 - [x] Visual effects (click popups, ripples)
-- [x] Keyboard hotkeys (Space to click, Tab to cycle highlight, number keys for upgrades)
+- [x] Keyboard hotkeys (Space to click, Tab to cycle highlight, number keys for tabs)
 - [x] Flavor abstraction: abstract IDs for mechanics, display data (names, icons, descriptions) in separate `ModeFlavor` objects
 
 ### What's OUT (future)
@@ -543,7 +543,8 @@ incremental-game/
 │           ├── index.ts         ← screen router + render dispatch
 │           ├── components.ts    ← reusable UI components (timer, progress bars, upgrades)
 │           ├── helpers.ts       ← DOM utilities (setText, formatScore, canBuy, etc.)
-│           ├── hotkeys.ts       ← keyboard shortcuts (Space, Tab, number keys)
+│           ├── hotkeys.ts       ← keyboard shortcuts: Esc, then the key map's actions
+│           ├── key-map.ts       ← rebindable actions, their keys (Space, Tab, 1…0 …), storage + labels
 │           ├── mode-ui.ts       ← derives panel configuration from ModeDefinition
 │           ├── panels.ts        ← panel registry + tab-grid management
 │           ├── panels/          ← per-panel implementations
@@ -554,6 +555,7 @@ incremental-game/
 │           ├── lobby.ts         ← lobby: Quick Match / Rooms
 │           ├── browse.ts        ← Rooms: create, join by code, the public rooms list
 │           ├── perf-overlay.ts  ← performance + server-status overlay (Settings → Diagnostics, or F6)
+│           ├── settings-keys.ts ← the settings' Keys section: rebind, unbind, reset
 │           ├── playing.ts       ← playing screen render + in-place updates
 │           ├── screens.ts       ← waking, waiting, countdown, room screens
 │           ├── end.ts           ← end-of-round results screen

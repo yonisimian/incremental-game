@@ -3863,6 +3863,110 @@ kbd {
   text-align: right;
 }
 
+/* ─── Settings: Keys ──────────────────────────────────────────────── */
+
+/* Closed by default: eighteen rows would push every other setting down. */
+.settings-keys summary {
+  cursor: pointer;
+  margin-bottom: 0;
+}
+
+.settings-keys[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.key-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.key-row {
+  display: grid;
+  grid-template-columns: 1fr 7.5rem 2rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.key-row-label {
+  font-size: 0.85rem;
+}
+
+.key-row-note {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+}
+
+.key-btn,
+.key-clear,
+.key-reset {
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.key-btn {
+  padding: 0.35rem 0.5rem;
+  font-family: monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.key-btn:hover,
+.key-clear:hover:not(:disabled),
+.key-reset:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.key-btn.unbound {
+  color: var(--text-dim);
+  font-family: inherit;
+  font-weight: 400;
+  border-style: dashed;
+}
+
+/* Waiting for the key to bind. */
+.key-btn.armed {
+  border-color: var(--accent);
+  background: rgba(56, 189, 248, 0.1);
+  color: var(--accent);
+  font-family: inherit;
+}
+
+.key-clear {
+  padding: 0.35rem 0;
+  font-size: 0.8rem;
+  color: var(--text-dim);
+}
+
+.key-clear:disabled,
+.key-reset:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.key-row-error {
+  grid-column: 1 / -1;
+  font-size: 0.75rem;
+  color: var(--danger);
+}
+
+.key-row-error:empty {
+  display: none;
+}
+
+.key-reset {
+  margin-top: 0.75rem;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.8rem;
+}
+
 /* ─── Settings Panel (in-match) ────────────────────────────────────── */
 
 .settings-panel {

@@ -501,3 +501,52 @@ describe('click layout', () => {
     expect(clickButton()).toBeNull()
   })
 })
+
+describe('click key badges', () => {
+  let keyMap: typeof import('../src/ui/key-map.js')
+
+  beforeAll(async () => {
+    keyMap = await import('../src/ui/key-map.js')
+  })
+
+  afterEach(() => {
+    keyMap.resetBindings()
+  })
+
+  const badges = () =>
+    [...container.querySelectorAll<HTMLElement>('.click-card-hotkey')].filter((el) => !el.hidden)
+  const cycleHint = () =>
+    container.querySelector('.click-cards-hotkey, .click-picker-hotkey')?.textContent
+
+  it('shows the default keys', () => {
+    render(makeState([CLICK]))
+    expect(badges().map((el) => el.textContent)).toEqual(['Space'])
+    expect(cycleHint()).toBe('Z to switch')
+  })
+
+  it("shows the player's own keys", () => {
+    keyMap.setBinding('click', { code: 'KeyX', ctrl: true })
+    keyMap.setBinding('clickTarget', { code: 'KeyQ' })
+    render(makeState([CLICK]))
+    expect(badges().map((el) => el.textContent)).toEqual(['Ctrl+X'])
+    expect(cycleHint()).toBe('Q to switch')
+
+    clickLayout.setClickLayout('button')
+    render(makeState([CLICK]))
+    expect(badges().map((el) => el.textContent)).toEqual(['Ctrl+X'])
+    expect(cycleHint()).toBe('Q')
+  })
+
+  it('drops the badge of an unbound key', () => {
+    keyMap.setBinding('click', null)
+    keyMap.setBinding('clickTarget', null)
+    render(makeState([CLICK]))
+    expect(badges()).toEqual([])
+    expect(cycleHint()).toBeUndefined()
+
+    clickLayout.setClickLayout('button')
+    render(makeState([CLICK]))
+    expect(badges()).toEqual([])
+    expect(cycleHint()).toBeUndefined()
+  })
+})
