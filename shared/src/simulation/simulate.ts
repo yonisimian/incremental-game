@@ -42,6 +42,7 @@ import {
   resolveEnemyDebuffs,
 } from '../modes/index.js'
 import { pactModifiers, sweepPactWindows } from '../pacts.js'
+import { applyMilestoneClaim, claimableMilestones } from '../milestones.js'
 import type { PactBonus } from '../pacts.js'
 import { ATTACKS_SUFFERED_META_KEY } from '../prerequisites.js'
 import { isClickUnlocked } from '../unlock-gates.js'
@@ -289,6 +290,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
         return `attack:${action.attackId}`
       case 'activate_pact':
         return `pact:${action.pactId}`
+      case 'claim_milestone':
+        return `milestone:${action.milestoneId}`
     }
   }
 
@@ -361,7 +364,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
           }
           return // predicate not met yet — block
         case 'activate_attack':
-        case 'activate_pact': {
+        case 'activate_pact':
+        case 'claim_milestone': {
           const result = applySimAction(state, action, modeDef, upgradeMap)
           if (result.status === 'transient') {
             lastBlock = result.reason
@@ -548,6 +552,10 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     landIncomingStrikes(timeSec)
     applyInbound(timeSec)
     creditRecordedClicks(timeSec)
+    if (strategy.autoClaimMilestones) {
+      for (const milestone of claimableMilestones(state, modeDef))
+        applyMilestoneClaim(state, milestone.id)
+    }
     processCursor(timeSec)
   }
 

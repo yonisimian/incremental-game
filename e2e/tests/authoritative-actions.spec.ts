@@ -290,7 +290,7 @@ test('ACT-08 Data telemetry records actions and resets for a rematch', async ({ 
   await actor.page.locator('#click-btn-r0').evaluate((button) => {
     for (let i = 0; i < 3; i += 1) (button as HTMLButtonElement).click()
   })
-  await openPanel(actor.page, 6)
+  await openPanel(actor.page, 7)
   await expect(actor.page.locator('#data-click-total')).toHaveText('3')
   await expect(actor.page.locator('#data-click-earned-r0')).toHaveText('3')
   await openPanel(actor.page, 0)
@@ -303,7 +303,7 @@ test('ACT-08 Data telemetry records actions and resets for a rematch', async ({ 
   ])
 
   await rematchRoomMatch(actor, observer)
-  await openPanel(actor.page, 6)
+  await openPanel(actor.page, 7)
   await expect(actor.page.locator('#data-click-total')).toHaveText('0')
   await expect(actor.page.locator('#data-inv-generators')).toHaveText('0')
 })

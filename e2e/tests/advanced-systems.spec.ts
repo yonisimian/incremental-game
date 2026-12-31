@@ -215,7 +215,7 @@ test('SYS-05 @extended passive attack debuff reaches victim header and Data pane
     .toBeGreaterThanOrEqual(DRY_ROT_GATE_SEC)
   await buyUpgrade(attacker.page, 'node-3')
   await expect(victim.page.locator('#rate-r0')).toHaveText('+0.9/s')
-  await openPanel(victim.page, 6)
+  await openPanel(victim.page, 7)
   await expect(victim.page.locator('#data-total-rate-r0')).toHaveText('+0.9/s')
 })
 

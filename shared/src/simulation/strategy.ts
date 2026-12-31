@@ -74,6 +74,8 @@ const SimActionSchema = z.discriminatedUnion('kind', [
   // Blocks like a buy until the attack (pact) can be activated, then pays for it.
   z.strictObject({ kind: z.literal('activate_attack'), attackId: z.string(), ...at }),
   z.strictObject({ kind: z.literal('activate_pact'), pactId: z.string(), ...at }),
+  // Blocks until the milestone's condition is met, then claims it.
+  z.strictObject({ kind: z.literal('claim_milestone'), milestoneId: z.string(), ...at }),
 ])
 
 /**
@@ -96,6 +98,12 @@ export const QueueStrategySchema = z.strictObject({
   mode: z.string().refine(isAvailableMode, { error: 'unknown or unloaded mode' }),
   /** The perks the run starts with, as picked before a round (none when absent). */
   perks: z.array(z.string()).optional(),
+  /**
+   * Claim every milestone the moment its condition is met, outside the action
+   * queue, so a balance run needn't list each claim. Absent = only the queued
+   * `claim_milestone` actions claim.
+   */
+  autoClaimMilestones: z.boolean().optional(),
   /** Processed strictly in order; timed only by their optional `at`. */
   actions: z.array(SimActionSchema),
   /**
@@ -125,6 +133,7 @@ export type SetClickRateAction = Extract<SimAction, { kind: 'set_click_rate' }>
 export type WaitAction = Extract<SimAction, { kind: 'wait' }>
 export type ActivateAttackAction = Extract<SimAction, { kind: 'activate_attack' }>
 export type ActivatePactAction = Extract<SimAction, { kind: 'activate_pact' }>
+export type ClaimMilestoneAction = Extract<SimAction, { kind: 'claim_milestone' }>
 
 /**
  * Parse and structurally validate raw strategy data (the save/load trust
@@ -183,12 +192,15 @@ function canonicalActionBody(action: SimAction): Record<string, unknown> {
       return { kind: 'activate_attack', attackId: action.attackId }
     case 'activate_pact':
       return { kind: 'activate_pact', pactId: action.pactId }
+    case 'claim_milestone':
+      return { kind: 'claim_milestone', milestoneId: action.milestoneId }
   }
 }
 
 /**
  * Serialize a strategy to canonical, pretty-printed JSON (trailing newline).
- * Key order is fixed (`version, name, mode`, the optional `perks`, `actions`,
+ * Key order is fixed (`version, name, mode`, the optional `perks` and
+ * `autoClaimMilestones`, `actions`,
  * then the optional recorded sections; `kind` first and `at` last per action)
  * so repeated save round-trips are byte-stable and git diffs stay minimal.
  */
@@ -198,6 +210,9 @@ export function serializeStrategy(strategy: QueueStrategy): string {
     name: strategy.name,
     mode: strategy.mode,
     ...(strategy.perks && { perks: strategy.perks }),
+    ...(strategy.autoClaimMilestones !== undefined && {
+      autoClaimMilestones: strategy.autoClaimMilestones,
+    }),
     actions: strategy.actions.map(canonicalAction),
     ...(strategy.clicks && { clicks: strategy.clicks }),
     ...(strategy.outcomes && { outcomes: strategy.outcomes }),
@@ -219,6 +234,7 @@ export function validateStrategyForMode(strategy: QueueStrategy, mode: ModeDefin
   const attackIds = new Set(mode.attacks.map((a) => a.id))
   const pactIds = new Set(mode.pacts.map((p) => p.id))
   const perkIds = new Set(mode.perks?.map((p) => p.id))
+  const milestoneIds = new Set(mode.milestones?.map((m) => m.id))
 
   const seenPerks = new Set<string>()
   for (const perk of strategy.perks ?? []) {
@@ -261,6 +277,10 @@ export function validateStrategyForMode(strategy: QueueStrategy, mode: ModeDefin
         break
       case 'activate_pact':
         if (!pactIds.has(action.pactId)) problems.push(`${at}: unknown pact "${action.pactId}"`)
+        break
+      case 'claim_milestone':
+        if (!milestoneIds.has(action.milestoneId))
+          problems.push(`${at}: unknown milestone "${action.milestoneId}"`)
         break
     }
   })

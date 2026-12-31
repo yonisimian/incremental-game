@@ -552,6 +552,78 @@
       ]
     }
   ],
+  "milestones": [
+    {
+      "id": "earn-r0",
+      "condition": {
+        "type": "earned",
+        "resource": "r0",
+        "amount": 100
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "clickIncome",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "own-g0",
+      "condition": {
+        "type": "generators",
+        "generator": "g0",
+        "count": 2
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "g0",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "own-generators",
+      "condition": {
+        "type": "generators",
+        "count": 3
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "allGenerators",
+            "value": 1.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "own-upgrades",
+      "condition": {
+        "type": "upgrades",
+        "count": 2
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "b0",
+            "value": 2
+          }
+        ]
+      }
+    }
+  ],
   "goals": [
     {
       "type": "buy-upgrade",
@@ -1285,6 +1357,32 @@
           "name": "Click specialist",
           "icon": "🖱️",
           "description": "Click upgrades cost 25% less."
+        }
+      ],
+      "milestones": [
+        {
+          "id": "earn-r0",
+          "name": "earn-r0",
+          "icon": "🏆",
+          "description": ""
+        },
+        {
+          "id": "own-g0",
+          "name": "own-g0",
+          "icon": "🏆",
+          "description": ""
+        },
+        {
+          "id": "own-generators",
+          "name": "own-generators",
+          "icon": "🏆",
+          "description": ""
+        },
+        {
+          "id": "own-upgrades",
+          "name": "own-upgrades",
+          "icon": "🏆",
+          "description": ""
         }
       ]
     }

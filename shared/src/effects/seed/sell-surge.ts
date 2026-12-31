@@ -53,5 +53,5 @@ export const sellSurge: EffectDef<SellSurgeParams> = {
   schema,
   apply,
   dynamic: true,
-  hosts: ['upgrade', 'perk'],
+  hosts: ['upgrade', 'perk', 'milestone'],
 }

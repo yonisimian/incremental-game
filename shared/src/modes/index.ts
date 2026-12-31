@@ -96,6 +96,7 @@ const HOST_LABELS: Record<EffectHost, string> = {
   passivePact: 'a passive pact',
   activePact: 'an active pact',
   perk: 'a perk',
+  milestone: 'a milestone',
 }
 
 /**
@@ -189,6 +190,17 @@ function validateFlavor(id: string, def: ModeDefinition, f: ModeFlavor): void {
   for (const fp of flavorPerks) {
     if (!(def.perks ?? []).some((p) => p.id === fp.id))
       throw new Error(`[${id}] ${where}: references unknown perk '${fp.id}'`)
+  }
+
+  // Milestones: a flavor entry for each, none for an unknown one
+  const flavorMilestones = f.milestones ?? []
+  for (const m of def.milestones ?? []) {
+    if (!flavorMilestones.some((fm) => fm.id === m.id))
+      throw new Error(`[${id}] ${where}: missing flavor for milestone '${m.id}'`)
+  }
+  for (const fm of flavorMilestones) {
+    if (!(def.milestones ?? []).some((m) => m.id === fm.id))
+      throw new Error(`[${id}] ${where}: references unknown milestone '${fm.id}'`)
   }
 
   // Categories: a name for each, none for an unknown one
@@ -432,7 +444,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   const generatorHosts = [
     { where: 'mode', refs: def.effects },
     ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects })),
-    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects })),
+    ...levelOneSources(def),
   ]
   for (const { where, refs } of generatorHosts) {
     for (const ref of refs ?? []) {
@@ -677,8 +689,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     for (const ref of u.effects ?? [])
       checkBatteryStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
   }
-  for (const p of def.perks ?? []) {
-    for (const ref of p.effects ?? []) checkBatteryStat(`perk '${p.id}'`, ref, 1)
+  for (const { where, refs } of levelOneSources(def)) {
+    for (const ref of refs) checkBatteryStat(where, ref, 1)
   }
 
   // A `drawback` `increased` `baseModifier` subtracts from its target's
@@ -838,8 +850,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   for (const a of def.attacks) {
     for (const ref of a.effects ?? []) checkBaseModifier(`attack '${a.id}'`, ref)
   }
-  for (const p of def.perks ?? []) {
-    for (const ref of p.effects ?? []) checkBaseModifier(`perk '${p.id}'`, ref)
+  for (const { where, refs } of levelOneSources(def)) {
+    for (const ref of refs) checkBaseModifier(where, ref)
   }
 
   // Time-clock effects (`timeScaledModifier` / `timeFactorBoost` /
@@ -1251,6 +1263,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   validatePerks(id, def)
+  validateMilestones(id, def)
   validateTradeOffs(id, def)
 }
 
@@ -1275,6 +1288,70 @@ function effectLevers(ref: EffectRef): string[] {
 }
 
 /**
+ * The effect sources held at level 1 besides the mode itself — each perk, and
+ * each milestone's reward — labelled for boot errors. The checks that run over
+ * every held source read these beside the mode and the upgrades.
+ */
+function levelOneSources(def: ModeDefinition): { where: string; refs: readonly EffectRef[] }[] {
+  return [
+    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+    ...(def.milestones ?? []).map((m) => ({
+      where: `milestone '${m.id}'`,
+      refs: m.reward.effects,
+    })),
+  ]
+}
+
+/**
+ * Milestones: unique ids; a condition names a known resource, generator or
+ * upgrade (the schema already holds its number positive); and the reward holds
+ * at least one effect, each one a milestone may carry.
+ */
+function validateMilestones(id: string, def: ModeDefinition): void {
+  const resources = new Set(def.resources)
+  const generators = new Set(def.generators.map((g) => g.id))
+  const upgrades = new Set(def.upgrades.map((u) => u.id))
+  const seen = new Set<string>()
+  for (const milestone of def.milestones ?? []) {
+    const where = `[${id}] milestone '${milestone.id}'`
+    if (seen.has(milestone.id)) throw new Error(`[${id}] duplicate milestone id '${milestone.id}'`)
+    seen.add(milestone.id)
+    const { condition, reward } = milestone
+    const target = condition.type === 'earned' ? condition.amount : condition.count
+    if (!(Number.isFinite(target) && target > 0))
+      throw new Error(`${where} asks for ${target} — it must be positive`)
+    if (condition.type !== 'earned' && !Number.isInteger(target))
+      throw new Error(`${where} asks for ${target} — a count must be a whole number`)
+    if (condition.type === 'earned' && !resources.has(condition.resource))
+      throw new Error(`${where} names unknown resource '${condition.resource}'`)
+    if (
+      condition.type === 'generators' &&
+      condition.generator !== undefined &&
+      !generators.has(condition.generator)
+    )
+      throw new Error(`${where} names unknown generator '${condition.generator}'`)
+    if (
+      condition.type === 'upgrades' &&
+      condition.upgrade !== undefined &&
+      !upgrades.has(condition.upgrade)
+    )
+      throw new Error(`${where} names unknown upgrade '${condition.upgrade}'`)
+    if (reward.effects.length === 0) throw new Error(`${where} rewards nothing`)
+    for (const ref of reward.effects) {
+      if (isEffectAllowedOn(ref.type, 'milestone')) {
+        prepareEffect(ref)
+        continue
+      }
+      throw new Error(
+        `${where} carries a '${ref.type}' effect, which only applies on ${effectHosts(ref.type)
+          .map((h) => HOST_LABELS[h])
+          .join(' / ')} — here it would silently do nothing`,
+      )
+    }
+  }
+}
+
+/**
  * A bonus and a `drawback` on the same lever of one upgrade or perk net to a
  * single change — a smaller bonus, a disguised nerf, or nothing at all — so the
  * trade-off is empty. A real one pulls a different lever (a cheaper generator
@@ -1283,7 +1360,7 @@ function effectLevers(ref: EffectRef): string[] {
 function validateTradeOffs(id: string, def: ModeDefinition): void {
   const hosts = [
     ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects ?? [] })),
-    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+    ...levelOneSources(def),
   ]
   for (const { where, refs } of hosts) {
     const bonusLevers = new Set(refs.filter((r) => r.drawback !== true).flatMap(effectLevers))
@@ -1383,7 +1460,7 @@ function validatePerks(id: string, def: ModeDefinition): void {
   const hosts = [
     { where: 'the mode', refs: def.effects ?? [] },
     ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects ?? [] })),
-    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+    ...levelOneSources(def),
   ]
   for (const { where, refs } of hosts) {
     for (const ref of refs) {

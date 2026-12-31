@@ -61,6 +61,9 @@ import {
   applyAttackActivation,
   attackSteals,
   applyPactActivation,
+  applyMilestoneClaim,
+  getMilestoneFlavor,
+  isValidMilestoneClaim,
   getPactPrepareTimeSec,
   isValidPactActivation,
   getModeFlavor,
@@ -257,6 +260,7 @@ type PredictedAction =
   | { kind: 'set_highlight'; highlight: string | null }
   | { kind: 'activate_attack'; attackId: string }
   | { kind: 'activate_pact'; pactId: string }
+  | { kind: 'claim_milestone'; milestoneId: string }
 
 /** Pending actions whose seq > ackSeq (for optimistic reconciliation). */
 interface PendingBatch {
@@ -943,6 +947,22 @@ export function doActivatePact(pactId: string): void {
 }
 
 /**
+ * Claim a milestone (optimistic): its reward is held at once, exactly as the
+ * server will apply it, since a claim reads only the player's own state.
+ */
+export function doClaimMilestone(milestoneId: string): void {
+  if (!canAct() || !state.mode) return
+  const modeDef = getModeDefinition(state.mode)
+  if (!isValidMilestoneClaim(state.player, milestoneId, modeDef)) return
+  applyMilestoneClaim(state.player, milestoneId)
+  const flavor = getMilestoneFlavor(getModeFlavor(modeDef), milestoneId)
+  spawnToast(`${flavor.name} claimed`, 'success', { icon: flavor.icon })
+  queueAction({ type: 'claim_milestone', timestamp: Date.now(), milestoneId })
+  trackPredicted({ kind: 'claim_milestone', milestoneId })
+  notify()
+}
+
+/**
  * On a fresh connection: if this tab was in a match (a reload, or the old
  * connection dropped), ask the server for the seat back and wait on the
  * resuming screen. Returns whether it asked. Whatever was queued for the dead
@@ -1393,6 +1413,12 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           applyPactActivation(reconciled, action.pactId, modeDef)
           break
         }
+        case 'claim_milestone': {
+          if (!modeDef) break
+          if (!isValidMilestoneClaim(reconciled, action.milestoneId, modeDef)) break
+          applyMilestoneClaim(reconciled, action.milestoneId)
+          break
+        }
       }
     }
   }
@@ -1748,6 +1774,10 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
     // Fixed for the round, and every held effect reads them: without them a
     // prediction would price and produce as if the player had no perks.
     ...(s.perks ? { perks: [...s.perks] } : {}),
+    // Predicted and replayed (a claim appends), and held like perks.
+    ...(s.milestones ? { milestones: [...s.milestones] } : {}),
+    // Replayed clicks add to it, and milestone progress reads it.
+    ...(s.earned ? { earned: { ...s.earned } } : {}),
     meta: structuredClone(s.meta),
   }
 }

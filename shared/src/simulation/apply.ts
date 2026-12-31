@@ -28,6 +28,7 @@ import {
   purchaseBlockReason,
 } from '../purchase-validation.js'
 import { applyPactActivation, pactBlockReason } from '../pacts.js'
+import { applyMilestoneClaim, milestoneBlockReason } from '../milestones.js'
 import { prerequisiteUnlockSec } from '../prerequisites.js'
 import type { PlayerState, UpgradeDefinition } from '../types.js'
 import { pickUpgradeCost } from '../upgrade-costs.js'
@@ -35,6 +36,7 @@ import type {
   ActivateAttackAction,
   ActivatePactAction,
   BuyAction,
+  ClaimMilestoneAction,
   BuyGeneratorAction,
   SellGeneratorAction,
   SetHighlightAction,
@@ -48,6 +50,7 @@ export type GameAction =
   | SetHighlightAction
   | ActivateAttackAction
   | ActivatePactAction
+  | ClaimMilestoneAction
 
 export type SimApplyResult =
   | { status: 'applied' }
@@ -59,7 +62,8 @@ export type SimApplyResult =
  * `locked-by-attack` (the enemy's embargo window closes, replayed from a match
  * log), an attack or pact still preparing, open or cooling down, and
  * `time-gated`: an upgrade whose prerequisites only wait on the game clock (an
- * unmet upgrade prerequisite stays a permanent `prerequisite`).
+ * unmet upgrade prerequisite stays a permanent `prerequisite`), and `unmet`: a
+ * milestone whose condition doesn't hold yet.
  */
 type TransientBlockReason =
   | 'time-gated'
@@ -68,6 +72,7 @@ type TransientBlockReason =
   | 'already-preparing'
   | 'already-active'
   | 'cooling-down'
+  | 'unmet'
 
 const TRANSIENT_REASONS: ReadonlySet<string> = new Set<TransientBlockReason>([
   'unaffordable',
@@ -75,6 +80,7 @@ const TRANSIENT_REASONS: ReadonlySet<string> = new Set<TransientBlockReason>([
   'already-preparing',
   'already-active',
   'cooling-down',
+  'unmet',
 ])
 
 /** Transient blocks wait; every other reason is permanent. */
@@ -155,6 +161,14 @@ export function applySimAction(
       const reason = pactBlockReason(state, action.pactId, mode)
       if (reason === null) {
         applyPactActivation(state, action.pactId, mode)
+        return { status: 'applied' }
+      }
+      return classify(reason)
+    }
+    case 'claim_milestone': {
+      const reason = milestoneBlockReason(state, action.milestoneId, mode)
+      if (reason === null) {
+        applyMilestoneClaim(state, action.milestoneId)
         return { status: 'applied' }
       }
       return classify(reason)

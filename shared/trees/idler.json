@@ -559,6 +559,112 @@
       ]
     }
   ],
+  "milestones": [
+    {
+      "id": "woodpile",
+      "condition": {
+        "type": "earned",
+        "resource": "r0",
+        "amount": 250
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "clickIncome",
+            "value": 1.25
+          }
+        ]
+      }
+    },
+    {
+      "id": "brewer",
+      "condition": {
+        "type": "earned",
+        "resource": "r1",
+        "amount": 200
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "b1",
+            "value": 1.25
+          }
+        ]
+      }
+    },
+    {
+      "id": "crew",
+      "condition": {
+        "type": "generators",
+        "count": 10
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "allGenerators",
+            "value": 1.1
+          }
+        ]
+      }
+    },
+    {
+      "id": "lumber-camp",
+      "condition": {
+        "type": "generators",
+        "generator": "g0",
+        "count": 25
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "g0",
+            "value": 1.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "industry",
+      "condition": {
+        "type": "generators",
+        "count": 50
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "baseModifier",
+            "stage": "multiplicative",
+            "field": "allGenerators",
+            "value": 1.25
+          }
+        ]
+      }
+    },
+    {
+      "id": "scholar",
+      "condition": {
+        "type": "upgrades",
+        "count": 10
+      },
+      "reward": {
+        "effects": [
+          {
+            "type": "generatorCost",
+            "generator": "g0",
+            "costFactor": 0.9
+          }
+        ]
+      }
+    }
+  ],
   "goals": [
     {
       "type": "buy-upgrade",
@@ -1412,6 +1518,44 @@
           "name": "Click specialist",
           "icon": "🖱️",
           "description": "Click upgrades cost 25% less."
+        }
+      ],
+      "milestones": [
+        {
+          "id": "woodpile",
+          "name": "Woodpile",
+          "icon": "🪵",
+          "description": "Clicks give 25% more."
+        },
+        {
+          "id": "brewer",
+          "name": "Brewer",
+          "icon": "🍻",
+          "description": "Base 🍺 production is 25% higher."
+        },
+        {
+          "id": "crew",
+          "name": "Crew",
+          "icon": "👷",
+          "description": "All generators produce 10% more."
+        },
+        {
+          "id": "lumber-camp",
+          "name": "Lumber camp",
+          "icon": "🏕️",
+          "description": "Woodcutters produce 50% more."
+        },
+        {
+          "id": "industry",
+          "name": "Industry",
+          "icon": "🏭",
+          "description": "All generators produce 25% more."
+        },
+        {
+          "id": "scholar",
+          "name": "Scholar",
+          "icon": "📚",
+          "description": "Woodcutters cost 10% less."
         }
       ]
     }

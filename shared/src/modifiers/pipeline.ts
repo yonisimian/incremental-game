@@ -135,8 +135,9 @@ function finalizeRate(layers: ResourceLayers | undefined): number {
 
 /**
  * Credit `amount` of `resource` to `state`, saturating at {@link MAX_RESOURCE},
- * and mirror it into `score` when it's the score resource. A non-finite amount
- * credits nothing except `Infinity`, which saturates to the cap.
+ * add it to the round's `earned` total, and mirror it into `score` when it's
+ * the score resource. A non-finite amount credits nothing except `Infinity`,
+ * which saturates to the cap.
  */
 export function creditResource(
   state: PlayerState,
@@ -147,6 +148,9 @@ export function creditResource(
   if (Number.isNaN(amount) || amount <= 0) return
   const gain = amount === Infinity ? MAX_RESOURCE : amount
   state.resources[resource] = Math.min(MAX_RESOURCE, (state.resources[resource] ?? 0) + gain)
+  // The round's earned total, which milestones read: like `score`, it never drops.
+  state.earned ??= {}
+  state.earned[resource] = Math.min(MAX_RESOURCE, (state.earned[resource] ?? 0) + gain)
   if (resource === scoreResource) {
     state.score = Math.min(MAX_RESOURCE, state.score + gain)
   }

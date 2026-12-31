@@ -283,6 +283,7 @@ export function renameNode(tree: TreeFile, oldId: string, newId: string): boolea
     renameEntityKey(ref, 'upgrade', oldId, newId)
   }
   renamePerkGrantKey(tree, 'upgrades', oldId, newId)
+  renameMilestoneConditionKey(tree, 'upgrades', oldId, newId)
   return true
 }
 
@@ -367,6 +368,9 @@ function pruneDanglingUpgradeRefs(tree: TreeFile, removed: ReadonlySet<string>):
   for (const perk of tree.perks) {
     if (perk.effects) perk.effects = perk.effects.filter((ref) => !dangling(ref))
   }
+  for (const milestone of tree.milestones) {
+    milestone.reward.effects = milestone.reward.effects.filter((ref) => !dangling(ref))
+  }
 }
 
 /**
@@ -401,6 +405,15 @@ export function removeNode(tree: TreeFile, id: string): string[] {
     pruneReferences(tree, removedSet)
     for (const perk of tree.perks)
       for (const id of removed) setPerkGrant(tree, perk.id, 'upgrades', id, 0)
+    // A milestone on a removed upgrade falls back to counting every upgrade's levels.
+    for (const m of tree.milestones) {
+      if (
+        m.condition.type === 'upgrades' &&
+        m.condition.upgrade &&
+        removedSet.has(m.condition.upgrade)
+      )
+        delete m.condition.upgrade
+    }
   }
   return removed
 }
@@ -657,7 +670,8 @@ type EffectRefMut = { type: string } & Record<string, unknown>
 /**
  * Every effect ref in the tree, mutable in place: the mode-level
  * `tree.startingEffects`, every upgrade's `effects`, every attack's `effects`,
- * every pact's `effects` **and** every perk's `effects`. All five are validated by the runtime, so a
+ * every pact's `effects`, every perk's `effects` **and** every milestone's
+ * reward `effects`. All six are validated by the runtime, so a
  * cascade that misses any location would let an export fail (e.g. an attack's
  * `enemyProductionModifier.field` or a pact's `mirrorStatModifier.source` left
  * dangling after a resource rename).
@@ -675,6 +689,9 @@ function* allEffectRefs(tree: TreeFile): Generator<EffectRefMut> {
   }
   for (const perk of tree.perks) {
     for (const ref of perk.effects ?? []) yield ref
+  }
+  for (const milestone of tree.milestones) {
+    for (const ref of milestone.reward.effects) yield ref
   }
 }
 
@@ -819,6 +836,10 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
   for (const p of tree.perks) {
     if (p.start?.resources && key in p.start.resources) refs.push(`perk '${p.id}' start`)
   }
+  for (const m of tree.milestones) {
+    if (m.condition.type === 'earned' && m.condition.resource === key)
+      refs.push(`milestone '${m.id}' condition`)
+  }
   for (const ref of allEffectRefs(tree)) {
     if (ref.type === 'relativeModifier') {
       if (
@@ -937,6 +958,7 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
     }
   }
   renamePerkGrantKey(tree, 'resources', oldKey, newKey)
+  renameMilestoneConditionKey(tree, 'earned', oldKey, newKey)
   for (const f of tree.flavors) {
     for (const r of f.resources) if (r.key === oldKey) r.key = newKey
   }
@@ -1073,6 +1095,10 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
   for (const p of tree.perks) {
     if (p.start?.generators && id in p.start.generators) refs.push(`perk '${p.id}' start`)
   }
+  for (const m of tree.milestones) {
+    if (m.condition.type === 'generators' && m.condition.generator === id)
+      refs.push(`milestone '${m.id}' condition`)
+  }
   return refs
 }
 
@@ -1118,6 +1144,7 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
     }
   }
   renamePerkGrantKey(tree, 'generators', oldId, newId)
+  renameMilestoneConditionKey(tree, 'generators', oldId, newId)
   return true
 }
 
@@ -2024,4 +2051,152 @@ function renamePerkGrantKey(
   newKey: string,
 ): void {
   for (const perk of tree.perks) setPerkGrantKey(tree, perk.id, kind, oldKey, newKey)
+}
+
+// ─── Milestones ──────────────────────────────────────────────────────
+
+/** Default icon for a new milestone, before the author picks one. */
+const DEFAULT_MILESTONE_ICON = '🏆'
+
+/** A milestone's condition, as the tree file holds it. */
+export type MilestoneConditionMut = TreeFile['milestones'][number]['condition']
+
+/** The kinds of condition a milestone can ask for. */
+export type MilestoneConditionType = MilestoneConditionMut['type']
+
+/** An editable milestone row: id, condition, and primary-flavor display. */
+export interface MilestoneRow {
+  readonly id: string
+  readonly name: string
+  readonly icon: string
+  readonly description: string
+  readonly condition: MilestoneConditionMut
+}
+
+/** The next free `milestoneN` id. */
+function uniqueMilestoneId(tree: TreeFile): string {
+  const used = new Set(tree.milestones.map((m) => m.id))
+  let n = 0
+  while (used.has(`milestone${n}`)) n++
+  return `milestone${n}`
+}
+
+/** Milestone rows for the editor (primary flavor joined, in declaration order). */
+export function listMilestones(tree: TreeFile): MilestoneRow[] {
+  const flavor = new Map((tree.flavors[0]?.milestones ?? []).map((m) => [m.id, m]))
+  return tree.milestones.map((m) => {
+    const f = flavor.get(m.id)
+    return {
+      id: m.id,
+      name: f?.name ?? m.id,
+      icon: f?.icon ?? DEFAULT_MILESTONE_ICON,
+      description: f?.description ?? '',
+      condition: m.condition,
+    }
+  })
+}
+
+/** A fresh condition of `type`: the first thing it can name (or every one), at a target of 1. */
+export function defaultMilestoneCondition(
+  tree: TreeFile,
+  type: MilestoneConditionType,
+): MilestoneConditionMut {
+  if (type === 'earned') return { type, resource: tree.scoreResource, amount: 1 }
+  return { type, count: 1 }
+}
+
+/**
+ * Append a new milestone with a unique id, a default condition and a default
+ * flavor entry in every flavor. Its reward starts empty, which the runtime
+ * refuses, so the author gives it an effect next.
+ */
+export function addMilestone(tree: TreeFile): string {
+  const id = uniqueMilestoneId(tree)
+  tree.milestones.push({
+    id,
+    condition: defaultMilestoneCondition(tree, 'earned'),
+    reward: { effects: [] },
+  })
+  for (const f of tree.flavors) {
+    f.milestones.push({ id, name: id, icon: DEFAULT_MILESTONE_ICON, description: '' })
+  }
+  return id
+}
+
+/**
+ * Rename milestone `oldId → newId` and each flavor's entry. Nothing in the tree
+ * names a milestone. Fails (no mutation) when the new id is blank, in use, or
+ * the old id is absent.
+ */
+export function renameMilestone(tree: TreeFile, oldId: string, newId: string): boolean {
+  if (oldId === newId) return true
+  if (newId === '' || tree.milestones.some((m) => m.id === newId)) return false
+  const milestone = tree.milestones.find((m) => m.id === oldId)
+  if (!milestone) return false
+  milestone.id = newId
+  for (const f of tree.flavors) {
+    for (const fm of f.milestones) if (fm.id === oldId) fm.id = newId
+  }
+  return true
+}
+
+/** Remove milestone `id` and its flavor entries. Never blocked: nothing names a milestone. */
+export function removeMilestone(tree: TreeFile, id: string): MutationResult {
+  if (!tree.milestones.some((m) => m.id === id))
+    return { ok: false, reason: `unknown milestone '${id}'` }
+  tree.milestones = tree.milestones.filter((m) => m.id !== id)
+  for (const f of tree.flavors) {
+    f.milestones = f.milestones.filter((fm) => fm.id !== id)
+  }
+  return { ok: true }
+}
+
+/** Upsert the primary flavor's display data for milestone `id`. No-op if absent. */
+export function setMilestoneFlavor(
+  tree: TreeFile,
+  id: string,
+  values: { name: string; icon: string; description: string },
+): void {
+  const entry = tree.flavors[0]?.milestones.find((m) => m.id === id)
+  if (!entry) return
+  entry.name = values.name
+  entry.icon = values.icon
+  entry.description = values.description
+}
+
+/** Replace milestone `id`'s condition. Unknown id is a no-op. */
+export function setMilestoneCondition(
+  tree: TreeFile,
+  id: string,
+  condition: MilestoneConditionMut,
+): void {
+  const milestone = tree.milestones.find((m) => m.id === id)
+  if (milestone) milestone.condition = condition
+}
+
+/** Milestone `id`'s reward effects (empty when none or unknown). */
+export function milestoneEffects(tree: TreeFile, id: string): EffectRefMut[] {
+  return tree.milestones.find((m) => m.id === id)?.reward.effects ?? []
+}
+
+/** Replace milestone `id`'s reward effects. Unknown id is a no-op. */
+export function setMilestoneEffects(tree: TreeFile, id: string, effects: EffectRefMut[]): void {
+  const milestone = tree.milestones.find((m) => m.id === id)
+  if (milestone) milestone.reward.effects = effects
+}
+
+/** Follow a resource / generator / upgrade rename into every milestone's condition. */
+function renameMilestoneConditionKey(
+  tree: TreeFile,
+  type: MilestoneConditionType,
+  oldKey: string,
+  newKey: string,
+): void {
+  for (const { condition } of tree.milestones) {
+    if (condition.type !== type) continue
+    if (condition.type === 'earned' && condition.resource === oldKey) condition.resource = newKey
+    if (condition.type === 'generators' && condition.generator === oldKey)
+      condition.generator = newKey
+    if (condition.type === 'upgrades' && condition.upgrade === oldKey) condition.upgrade = newKey
+  }
 }

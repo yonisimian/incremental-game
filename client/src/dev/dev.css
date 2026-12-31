@@ -1442,3 +1442,9 @@ body {
 .q-perks > span {
   color: var(--dev-muted);
 }
+
+.q-auto-claim {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+}

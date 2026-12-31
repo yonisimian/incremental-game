@@ -143,6 +143,37 @@ export interface PerkDefinition {
   readonly effects?: readonly EffectRef[]
 }
 
+/**
+ * What a milestone asks for, judged on the player's live state when they claim
+ * it (see `milestoneProgress`). Each kind measures something that only drops
+ * when the player chooses to (selling), never through ordinary spending.
+ *
+ * - `earned`: total of `resource` earned this round (`PlayerState.earned`).
+ * - `generators`: copies owned now of `generator`, or of every generator.
+ * - `upgrades`: levels owned now of `upgrade`, or of every upgrade.
+ */
+export type MilestoneCondition =
+  | { readonly type: 'earned'; readonly resource: string; readonly amount: number }
+  | { readonly type: 'generators'; readonly generator?: string; readonly count: number }
+  | { readonly type: 'upgrades'; readonly upgrade?: string; readonly count: number }
+
+/** What claiming a milestone gives: `effects` held from the claim to the end of the round. */
+export interface MilestoneReward {
+  readonly effects: readonly EffectRef[]
+}
+
+/**
+ * A milestone: a reward a player claims by hand once its condition is met.
+ * Every player may claim each one once. A claimed milestone's reward effects
+ * are held at level 1, like a perk's (only effects allowed on the
+ * `'milestone'` host). Display data lives in `MilestoneFlavor`.
+ */
+export interface MilestoneDefinition {
+  readonly id: string
+  readonly condition: MilestoneCondition
+  readonly reward: MilestoneReward
+}
+
 /** Static definition of a generator building (repeatable, scaling cost). */
 export interface GeneratorDefinition {
   readonly id: string
@@ -339,6 +370,17 @@ export interface PlayerState {
    * fixed for the whole round. Absent = none.
    */
   perks?: readonly string[]
+  /**
+   * The milestones this player has claimed, in claim order (see
+   * `MilestoneDefinition`). Absent = none.
+   */
+  milestones?: readonly string[]
+  /**
+   * Total of each resource earned this round, kept by `creditResource`: every
+   * credit counts (clicks, production, steals), while starting resources, perk
+   * grants and refunds don't. Never drops. Absent until the first credit.
+   */
+  earned?: Record<string, number>
   /**
    * Cost inflation the opponent's unlocked passive attacks currently inflict on
    * this player, stamped by the server (see `collectEnemyCostFactors`). Absent
@@ -552,6 +594,7 @@ export type ActionType =
   | 'set_highlight'
   | 'activate_attack'
   | 'activate_pact'
+  | 'claim_milestone'
 
 /** A single player action with a timestamp. */
 export interface PlayerAction {
@@ -579,6 +622,8 @@ export interface PlayerAction {
   attackId?: string
   /** For 'activate_pact' actions: which pact to activate. */
   pactId?: string
+  /** For 'claim_milestone' actions: which milestone to claim. */
+  milestoneId?: string
 }
 
 // ─── Goal / Win Condition ────────────────────────────────────────────

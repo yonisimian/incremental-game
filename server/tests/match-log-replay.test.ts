@@ -35,8 +35,9 @@ describe('match log replay', () => {
   })
 
   /**
-   * Play a full round: a scripted player clicking and buying every batch
-   * against the idler bot, which builds an economy, attacks and signs pacts.
+   * Play a full round: a scripted player clicking, buying and claiming
+   * milestones every batch against the idler bot, which builds an economy,
+   * attacks, signs pacts and claims milestones.
    */
   function playRound(): MatchLog {
     const mode = getModeDefinition('test')
@@ -68,6 +69,12 @@ describe('match log replay', () => {
               timestamp: now,
               generatorId: g.id,
             })),
+            // Refused until each milestone's condition is met, then claimed once.
+            ...(mode.milestones ?? []).map((ms) => ({
+              type: 'claim_milestone',
+              timestamp: now,
+              milestoneId: ms.id,
+            })),
           ],
         }),
       )
@@ -90,6 +97,8 @@ describe('match log replay', () => {
     expect(log.players[0].actions).toContainEqual(
       expect.objectContaining({ kind: 'buy', upgradeId: 'pay-any-way', costOption: 1 }),
     )
+    for (const player of log.players)
+      expect(player.actions).toContainEqual(expect.objectContaining({ kind: 'claim_milestone' }))
 
     for (const seat of [0, 1] as const) {
       const result = simulate(matchLogToStrategy(log, seat), {

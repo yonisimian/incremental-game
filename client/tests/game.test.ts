@@ -687,6 +687,61 @@ describe('game.ts', () => {
     })
   })
 
+  describe('doClaimMilestone', () => {
+    /** A snapshot of a player who has earned `earned` r0. */
+    function earnerSnapshot(earned: number): StateUpdateMessage {
+      return makeStateUpdate({
+        player: {
+          score: earned,
+          resources: { r0: 0 },
+          upgrades: { ...defaultUpgrades },
+          generators: {},
+          pendingAttacks: [],
+          meta: { gameSec: 5 },
+          earned: { r0: earned },
+        },
+      })
+    }
+
+    it('predicts a met claim and queues it', async () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(earnerSnapshot(100))
+      const { queueAction } = await import('../src/network.js')
+      vi.mocked(queueAction).mockClear()
+
+      game.doClaimMilestone('earn-r0')
+
+      expect(game.getState().player.milestones).toEqual(['earn-r0'])
+      expect(vi.mocked(queueAction)).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'claim_milestone', milestoneId: 'earn-r0' }),
+      )
+    })
+
+    it('refuses a claim whose condition is not met', async () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(earnerSnapshot(99))
+      const { queueAction } = await import('../src/network.js')
+      vi.mocked(queueAction).mockClear()
+
+      game.doClaimMilestone('earn-r0')
+
+      expect(game.getState().player.milestones).toBeUndefined()
+      expect(vi.mocked(queueAction)).not.toHaveBeenCalled()
+    })
+
+    it('replays an unacked claim on the next snapshot, without touching the snapshot', () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(earnerSnapshot(100))
+      game.doClaimMilestone('earn-r0')
+
+      const next = earnerSnapshot(120)
+      game.handleServerMessage(next)
+      expect(game.getState().player.milestones).toEqual(['earn-r0'])
+      expect(game.getState().player.earned).toEqual({ r0: 120 })
+      expect(next.player.milestones).toBeUndefined()
+    })
+  })
+
   describe('STATE_UPDATE', () => {
     it('adopts server state when no pending actions', () => {
       enterPlaying(game)

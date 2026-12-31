@@ -44,6 +44,8 @@ import {
   dueAttacks,
   applyPactActivation,
   isValidPactActivation,
+  applyMilestoneClaim,
+  isValidMilestoneClaim,
   sweepDebuffWindows,
   sweepPactWindows,
   resolveAttackStrike,
@@ -958,6 +960,9 @@ export class Match {
         // tick's — when the window opens at once. A window still preparing is in force
         // from the first tick that reaches its `opensAtSec`, like every bonus change.
         this.syncPactBonuses()
+      } else if (action.type === 'claim_milestone' && action.milestoneId) {
+        if (!isValidMilestoneClaim(player.state, action.milestoneId, this.modeDef)) continue
+        this.applyMilestoneClaim(player, action.milestoneId)
       }
     }
     player.ackSeq = seq
@@ -1007,6 +1012,9 @@ export class Match {
         // The same gate a human's activation passes — the bot gets no shortcut.
         if (!isValidAttackActivation(botPlayer.state, action.attackId, this.modeDef)) continue
         this.applyAttackActivation(botPlayer, action.attackId)
+      } else if (action.type === 'claim_milestone') {
+        if (!isValidMilestoneClaim(botPlayer.state, action.milestoneId, this.modeDef)) continue
+        this.applyMilestoneClaim(botPlayer, action.milestoneId)
       } else {
         // set_highlight — same validator as processActions, by construction now.
         this.applyHighlight(botPlayer, action.highlight)
@@ -1348,6 +1356,11 @@ export class Match {
   private applyAttackActivation(player: MatchPlayer, attackId: string): void {
     applyAttackActivation(player.state, attackId, this.modeDef)
     this.logAction(player, { kind: 'activate_attack', attackId })
+  }
+
+  private applyMilestoneClaim(player: MatchPlayer, milestoneId: string): void {
+    applyMilestoneClaim(player.state, milestoneId)
+    this.logAction(player, { kind: 'claim_milestone', milestoneId })
   }
 
   /** Apply a highlight selection, logging it only when the game took it. */

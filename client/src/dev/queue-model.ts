@@ -4,7 +4,7 @@
  * creating/mutating session strategies. No DOM here — this is unit-testable.
  */
 
-import { getModeDefinition, getModeFlavor, getPerkFlavor } from '@game/shared'
+import { getMilestoneFlavor, getModeDefinition, getModeFlavor, getPerkFlavor } from '@game/shared'
 import type { GameMode, ModeDefinition, QueueStrategy, SimAction } from '@game/shared'
 
 import type { Strategy } from './strategies.js'
@@ -48,6 +48,15 @@ export function pactOptions(mode: ModeDefinition): Option[] {
   return mode.pacts
     .filter((p) => p.kind === 'active')
     .map((p) => ({ value: p.id, label: names.get(p.id) ?? p.id }))
+}
+
+/** Milestone options, in the tree's order (empty when the mode has none). */
+export function milestoneOptions(mode: ModeDefinition): Option[] {
+  const flavor = getModeFlavor(mode)
+  return (mode.milestones ?? []).map((m) => {
+    const milestone = getMilestoneFlavor(flavor, m.id)
+    return { value: m.id, label: `${milestone.icon} ${milestone.name}` }
+  })
 }
 
 /** Perk checkbox options, in the tree's order (empty when the mode has none), each hinted with what the perk does. */
@@ -145,6 +154,12 @@ function actionSummaryUntimed(
         kind: 'pact',
         target:
           getModeFlavor(mode).pacts.find((p) => p.id === action.pactId)?.name ?? action.pactId,
+        params: '',
+      }
+    case 'claim_milestone':
+      return {
+        kind: 'milestone',
+        target: getMilestoneFlavor(getModeFlavor(mode), action.milestoneId).name,
         params: '',
       }
   }

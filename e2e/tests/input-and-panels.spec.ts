@@ -170,7 +170,7 @@ test('INPUT-07 tree wheel/pan transform survives tab switches', async ({ players
   await expect(canvas).not.toHaveAttribute('style', zoomed!)
   const panned = await canvas.getAttribute('style')
 
-  await openPanel(actor.page, 6)
+  await openPanel(actor.page, 7)
   await openPanel(actor.page, 1)
   await expect(actor.page.locator('#tree-canvas')).toHaveAttribute('style', panned!)
 })
@@ -211,7 +211,7 @@ test('INPUT-08 the whole map shows only a menu of the islands until zoomed in', 
   await expect(entry).toBeHidden()
 
   // A restored zoomed-in view keeps its trees.
-  await openPanel(player.page, 6)
+  await openPanel(player.page, 7)
   await openPanel(player.page, 1)
   await expect(node).toBeVisible()
 

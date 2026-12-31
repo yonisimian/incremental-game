@@ -732,6 +732,7 @@ Every ability that affects currency falls into exactly one **effect type**:
 | **Tiers** | Direct | During match | Passive auto-generators bought with currency. Each tier produces more than the last. Always generate-type. |
 | **Ability cards** | Direct | Pre-match + match | Chosen before the match from a limited hand. Activatable during the round. Can be any effect type. |
 | **Perks** | Meta | Pre-match | Picked before the match from one offer shared by both players. A perk grants something once at the start (resources, generators, upgrade levels) and/or holds effects all round, like an upgrade owned at level 1. The opponent's perks stay hidden unless spied on. |
+| **Milestones** | Direct | During match | A list of cards in their own tab, each a condition (earn a resource, own generators, own upgrade levels), the progress toward it and a reward. The player claims a reached milestone by hand; its reward effects are then held for the rest of the round, like a perk's. Every player may claim each one once. |
 | **Prestige** | Meta | Mid-match | Voluntary currency reset in exchange for permanent multipliers for the rest of the round. |
 
 **Direct** systems produce, convert, or destroy currency. **Meta** systems amplify direct systems.
@@ -773,6 +774,8 @@ base income
   ├─► ability cards (varies)     generate / transmute / sabotage
   │
   ├─► perks (varies)             held like an upgrade owned at level 1
+  │
+  ├─► milestones (varies)        held from the claim on, at level 1
   │
   ├─► prestige (multiplicative)  ×P global multiplier
   │

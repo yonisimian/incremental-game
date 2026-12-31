@@ -2566,6 +2566,132 @@ kbd {
   color: var(--text-muted, var(--text));
 }
 
+/* ─── Milestones panel ─── */
+.milestone-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.milestone-item {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.15rem 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  transition: border-color 0.15s ease;
+}
+
+.milestone-item.ready {
+  border-color: var(--gold);
+}
+
+.milestone-item.claimed {
+  opacity: 0.6;
+}
+
+.milestone-icon {
+  grid-row: 1 / span 4;
+  font-size: 1.4rem;
+}
+
+.milestone-name {
+  font-weight: 600;
+}
+
+.milestone-condition,
+.milestone-progress,
+.milestone-reward {
+  grid-column: 2;
+}
+
+.milestone-condition {
+  font-size: 0.85rem;
+}
+
+.milestone-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.milestone-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.milestone-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease;
+}
+
+.milestone-item.ready .milestone-bar-fill,
+.milestone-item.claimed .milestone-bar-fill {
+  background: var(--success);
+}
+
+.milestone-count {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted, var(--text));
+}
+
+.milestone-reward {
+  font-size: 0.8rem;
+  color: var(--text-muted, var(--text));
+}
+
+.milestone-claim,
+.milestone-claimed {
+  grid-column: 3;
+  grid-row: 1 / span 4;
+}
+
+.milestone-claim {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--gold);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--gold) 15%, transparent);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    transform 0.1s ease;
+}
+
+.milestone-claim:not(:disabled):hover {
+  background: color-mix(in srgb, var(--gold) 30%, transparent);
+}
+
+.milestone-claim:not(:disabled):active {
+  transform: scale(0.95);
+}
+
+.milestone-claim:disabled {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  cursor: not-allowed;
+}
+
+.milestone-claimed {
+  font-size: 1.2rem;
+  color: var(--success);
+}
+
 /* ─── Notification toasts ─── */
 .toast-layer {
   position: absolute;

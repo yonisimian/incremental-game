@@ -33,6 +33,7 @@ export * from './pacts.js'
 export { slotCostOf } from './slots.js'
 export * from './simulation/index.js'
 export * from './perk-pick.js'
+export * from './milestones.js'
 export * from './tree/index.js'
 export type {
   ModeDefinition,
@@ -43,6 +44,7 @@ export type {
   AttackFlavor,
   PactFlavor,
   PerkFlavor,
+  MilestoneFlavor,
   CategoryDefinition,
   CategoryFlavor,
 } from './modes/types.js'
