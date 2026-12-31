@@ -35,6 +35,8 @@ import {
   unlockedAttacks,
   unlockedPacts,
   validateModeDefinition,
+  producedResource,
+  resourceGenerators,
 } from '../src/index.js'
 import type {
   EffectRef,
@@ -462,7 +464,7 @@ describe('collectModifiers effect wiring', () => {
     const def: ModeDefinition = { ...base, upgrades: [...base.upgrades, up] }
     const sumAdditive = (mods: readonly { field: string; stage: string; value: number }[]) =>
       mods
-        .filter((m) => m.field === gen.production.resource && m.stage === 'additive')
+        .filter((m) => m.field === producedResource(gen) && m.stage === 'additive')
         .reduce((s, m) => s + m.value, 0)
 
     const withUp = createInitialState(def)
@@ -514,7 +516,7 @@ describe('collectModifiers effect wiring', () => {
     const def: ModeDefinition = { ...base, upgrades: [...base.upgrades, up] }
     const sumAdditive = (mods: readonly { field: string; stage: string; value: number }[]) =>
       mods
-        .filter((m) => m.field === gen.production.resource && m.stage === 'additive')
+        .filter((m) => m.field === producedResource(gen) && m.stage === 'additive')
         .reduce((s, m) => s + m.value, 0)
 
     const withUp = createInitialState(def)
@@ -1076,9 +1078,10 @@ describe('balancedGenerators effect', () => {
   it('scales the bonus when generator ownership is partially balanced', () => {
     const mode = getModeDefinition('test')
     const state = createInitialState(mode)
-    // All generators equal except one unowned. Derive the expected value from
-    // the generator count so the test survives adding/removing generators.
-    const ids = mode.generators.map((gen) => gen.id)
+    // All resource generators equal except one unowned (meta generators take
+    // no part). Derive the expected value from the generator count so the test
+    // survives adding/removing generators.
+    const ids = resourceGenerators(mode).map((gen) => gen.id)
     for (const id of ids) state.generators[id] = 2
     state.generators[ids[ids.length - 1]] = 0
 
@@ -1854,7 +1857,7 @@ describe('collectModifiers routes multi-modifier effects', () => {
   it('folds a synergy effect that returns several modifiers into generator output', () => {
     const base = getModeDefinition('test')
     const [g0, g1] = base.generators.map((g) => g.id)
-    const g1Resource = base.generators[1].production.resource
+    const g1Resource = producedResource(base.generators[1])!
 
     const withEffect: ModeDefinition = {
       ...base,

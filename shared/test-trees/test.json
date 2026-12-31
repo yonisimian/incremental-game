@@ -96,6 +96,20 @@
         "resource": "r1",
         "rate": 10
       }
+    },
+    {
+      "id": "g4",
+      "cost": {
+        "r0": {
+          "baseCost": 300,
+          "scaleType": "exponential",
+          "scaleFactor": 1.5
+        }
+      },
+      "production": {
+        "generator": "g0",
+        "rate": 0.2
+      }
     }
   ],
   "attacks": [
@@ -1053,6 +1067,11 @@
           "id": "g3",
           "name": "Tavern",
           "icon": "🍻"
+        },
+        {
+          "id": "g4",
+          "name": "Guild Hall",
+          "icon": "🏛️"
         }
       ],
       "attacks": [
@@ -1788,6 +1807,10 @@
                 {
                   "type": "generatorUnlock",
                   "generator": "g3"
+                },
+                {
+                  "type": "generatorUnlock",
+                  "generator": "g4"
                 }
               ],
               "offset": {

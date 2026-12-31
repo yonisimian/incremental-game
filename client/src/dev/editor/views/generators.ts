@@ -20,10 +20,12 @@ import {
   addGenerator,
   generatorReferences,
   listGenerators,
+  listResources,
   removeGenerator,
   renameGenerator,
   setGeneratorField,
   setGeneratorFlavor,
+  type GeneratorProducesRow,
   type GeneratorRow,
 } from '../model.js'
 import { addButton, numberInput, removeButton, renameInput, resourceSelect } from './controls.js'
@@ -218,10 +220,10 @@ function buildRow(
     renderPreview()
   })
 
-  const prodResource = resourceSelect(tree, row.productionResource, (value) => {
-    setGeneratorField(tree, row.id, { productionResource: value })
+  const produces = productionSelect(ctx, row, (value) => {
+    setGeneratorField(tree, row.id, { produces: value })
     ctx.markDirty()
-    renderPreview()
+    render() // the rate's label follows the kind
   })
 
   const rate = numberInput(
@@ -264,10 +266,39 @@ function buildRow(
     labeled('Scaling', scaleType),
     labeled('Factor', scaleFactor),
     labeled('Cost currency', currency),
-    labeled('Produces', prodResource),
-    labeled('Rate /s', rate),
+    labeled('Produces', produces),
+    labeled(row.produces.kind === 'generator' ? 'Copies /s' : 'Rate /s', rate),
     labeled('Limit', limit),
   )
   card.append(fields)
   return card
+}
+
+/**
+ * The "Produces" select: every resource, then every other generator — picking
+ * one makes this a meta generator that produces its copies. Boot validation
+ * (shown in the preview) rejects a loop of meta generators.
+ */
+function productionSelect(
+  ctx: EditorContext,
+  row: GeneratorRow,
+  onChange: (value: GeneratorProducesRow) => void,
+): HTMLSelectElement {
+  const sel = el('select', 'ed-input')
+  const add = (kind: GeneratorProducesRow['kind'], id: string, label: string): void => {
+    const opt = el('option', undefined, label)
+    opt.value = `${kind}:${id}`
+    if (row.produces.kind === kind && row.produces.id === id) opt.selected = true
+    sel.append(opt)
+  }
+  for (const r of listResources(ctx.tree))
+    add('resource', r.key, `${r.icon} ${r.displayName} (${r.key})`)
+  for (const g of listGenerators(ctx.tree)) {
+    if (g.id !== row.id) add('generator', g.id, `${g.icon} ${g.name} copies (${g.id})`)
+  }
+  sel.addEventListener('change', () => {
+    const [kind, ...rest] = sel.value.split(':')
+    onChange({ kind: kind === 'generator' ? 'generator' : 'resource', id: rest.join(':') })
+  })
+  return sel
 }

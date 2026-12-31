@@ -5,6 +5,7 @@ import {
   isEmptyPreview,
   previewPurchase,
 } from '../src/purchase-preview.js'
+import { producedResource } from '../src/generator-production.js'
 import type { ModeDefinition } from '../src/modes/types.js'
 import type {
   EffectRef,
@@ -366,7 +367,7 @@ describe('generatorGains', () => {
     queries.forEach((q, i) => {
       const gen = mode.generators.find((g) => g.id === q.id)!
       const p = previewPurchase(state, mode, { kind: 'generator', ...q })
-      const { before, after } = p.resources[gen.production.resource].generators!
+      const { before, after } = p.resources[producedResource(gen)!].generators!
       expect(gains[i]).toBeCloseTo(after - before)
     })
   })

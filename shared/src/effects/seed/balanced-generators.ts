@@ -4,6 +4,7 @@ import type { ModeDefinition } from '../../modes/types.js'
 import type { Modifier } from '../../modifiers/types.js'
 import type { PlayerState } from '../../types.js'
 import type { EffectDef } from '../types.js'
+import { resourceGenerators } from '../../generator-production.js'
 
 /**
  * Schema for the `balancedGenerators` effect's params.
@@ -22,14 +23,14 @@ export type BalancedGeneratorsParams = z.infer<typeof schema>
 /**
  * Returns a multiplicative multiplier that scales with how evenly generators are
  * owned. The bonus is `null` when there are no generators or when the average
- * ownership is zero.
+ * ownership is zero. Only resource generators count (see `resourceGenerators`).
  */
 function apply(
   p: BalancedGeneratorsParams,
   state: Readonly<PlayerState>,
   mode: ModeDefinition,
 ): readonly Modifier[] | null {
-  const gens = mode.generators
+  const gens = resourceGenerators(mode)
   if (gens.length === 0) return null
 
   const counts = gens.map((gen) => state.generators[gen.id] ?? 0)

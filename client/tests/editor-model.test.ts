@@ -735,7 +735,7 @@ describe('generators', () => {
     for (const g of rows) {
       expect(g.icon).toBeTruthy()
       expect(g.costCurrency).toBeTruthy()
-      expect(g.productionResource).toBeTruthy()
+      expect(g.produces.id).toBeTruthy()
     }
   })
 
@@ -815,6 +815,23 @@ describe('generators', () => {
     expect(tree.startingEffects).toContainEqual({ ...owned, source: 'generator:gX' })
     expect(tree.startingEffects).toContainEqual(total)
     expect(() => toModeDefinition(tree)).not.toThrow()
+  })
+
+  it('follows a meta generator’s target through a switch, a rename and a removal check', () => {
+    const tree = testTree()
+    const [target, other] = tree.generators.map((g) => g.id)
+    setGeneratorField(tree, other, { produces: { kind: 'generator', id: target } })
+    const row = () => listGenerators(tree).find((g) => g.id === other)!
+    expect(row().produces).toEqual({ kind: 'generator', id: target })
+    expect(generatorReferences(tree, target)).toContain(`generator '${other}' production`)
+
+    expect(renameGenerator(tree, target, 'gX')).toBe(true)
+    expect(row().produces).toEqual({ kind: 'generator', id: 'gX' })
+
+    const resource = tree.resources[0]
+    setGeneratorField(tree, other, { produces: { kind: 'resource', id: resource } })
+    expect(row().produces).toEqual({ kind: 'resource', id: resource })
+    expect(generatorReferences(tree, 'gX')).not.toContain(`generator '${other}' production`)
   })
 
   it('setGeneratorField patches mechanics in place', () => {

@@ -637,6 +637,12 @@ export interface ResourceRow {
   readonly isScore: boolean
 }
 
+/** A generator's production target, for the editor's "Produces" select. */
+export interface GeneratorProducesRow {
+  readonly kind: 'resource' | 'generator'
+  readonly id: string
+}
+
 /** An editable generator row: mechanics + primary-flavor display, flattened. */
 export interface GeneratorRow {
   readonly id: string
@@ -646,7 +652,11 @@ export interface GeneratorRow {
   readonly scaleType: 'flat' | 'linear' | 'exponential'
   readonly scaleFactor: number
   readonly costCurrency: string
-  readonly productionResource: string
+  /**
+   * What the generator produces: a resource, or copies of another generator
+   * (a meta generator, see `GeneratorProduction`).
+   */
+  readonly produces: GeneratorProducesRow
   readonly productionRate: number
   /** The most copies a player may hold; absent = unlimited. */
   readonly limit?: number
@@ -805,7 +815,8 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
   if (tree.scoreResource === key) refs.push('the score resource')
   for (const g of tree.generators) {
     if (key in g.cost) refs.push(`generator '${g.id}' cost`)
-    if (g.production.resource === key) refs.push(`generator '${g.id}' production`)
+    if ('resource' in g.production && g.production.resource === key)
+      refs.push(`generator '${g.id}' production`)
   }
   if (highlightKey(tree) === key) refs.push('the highlight meta')
   for (const { node } of walkPositioned(tree)) {
@@ -883,7 +894,8 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
         Object.entries(g.cost).map(([k, v]) => [k === oldKey ? newKey : k, v]),
       )
     }
-    if (g.production.resource === oldKey) g.production.resource = newKey
+    if ('resource' in g.production && g.production.resource === oldKey)
+      g.production = { ...g.production, resource: newKey }
   }
   for (const { node } of walkPositioned(tree)) {
     for (const option of node.cost) {
@@ -1009,7 +1021,10 @@ export function listGenerators(tree: TreeFile): GeneratorRow[] {
       scaleType: entry.scaleType ?? 'flat',
       scaleFactor: entry.scaleFactor ?? 0,
       costCurrency: currency,
-      productionResource: g.production.resource,
+      produces:
+        'resource' in g.production
+          ? { kind: 'resource', id: g.production.resource }
+          : { kind: 'generator', id: g.production.generator },
       productionRate: g.production.rate,
       ...(g.limit !== undefined ? { limit: g.limit } : {}),
     }
@@ -1050,10 +1065,15 @@ const GENERATOR_PARAM_EFFECTS: ReadonlySet<string> = new Set([
  * {@link GENERATOR_PARAM_EFFECTS} naming it, `relativeModifier` /
  * `baseModifier` / `timeScaledModifier` fields targeting its output, and the
  * `generator:<id>` keys of a cost effect's `target` or the `source` of a pact
- * mirror or a `relativeModifier` — across every effect location.
+ * mirror or a `relativeModifier` — across every effect location — plus every
+ * meta generator producing its copies.
  */
 export function generatorReferences(tree: TreeFile, id: string): string[] {
   const refs: string[] = []
+  for (const g of tree.generators) {
+    if ('generator' in g.production && g.production.generator === id && g.id !== id)
+      refs.push(`generator '${g.id}' production`)
+  }
   for (const ref of allEffectRefs(tree)) {
     if (GENERATOR_PARAM_EFFECTS.has(ref.type) && ref.generator === id) {
       refs.push(`a ${ref.type} effect`)
@@ -1083,7 +1103,8 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
  * `relativeModifier`/`baseModifier`/`timeScaledModifier` field targets, a
  * `relativeModifier`'s sales or owned-copies source (`sales:sold:<id>`,
  * `generator:<id>`), across every effect
- * location, and every flavor's generator entry). Fails (no mutation) when the
+ * location, every meta generator's production target, and every flavor's
+ * generator entry). Fails (no mutation) when the
  * new id is blank, in use, an id boot would reject, or the old id is
  * absent.
  */
@@ -1101,6 +1122,10 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
   if (!gen) return false
 
   gen.id = newId
+  for (const g of tree.generators) {
+    if ('generator' in g.production && g.production.generator === oldId)
+      g.production = { ...g.production, generator: newId }
+  }
   for (const f of tree.flavors) {
     for (const fg of f.generators) if (fg.id === oldId) fg.id = newId
   }
@@ -1147,7 +1172,8 @@ export function setGeneratorField(
     scaleType: 'flat' | 'linear' | 'exponential'
     scaleFactor: number
     costCurrency: string
-    productionResource: string
+    /** Switches the generator to producing this resource or generator's copies. */
+    produces: GeneratorProducesRow
     productionRate: number
     /** `null` clears the limit (unlimited). */
     limit: number | null
@@ -1171,8 +1197,15 @@ export function setGeneratorField(
         ? { [nextCurrency]: { baseCost } }
         : { [nextCurrency]: { baseCost, scaleType, scaleFactor } }
   }
-  if (patch.productionResource !== undefined) gen.production.resource = patch.productionResource
-  if (patch.productionRate !== undefined) gen.production.rate = patch.productionRate
+  if (patch.produces !== undefined) {
+    const { rate } = gen.production
+    gen.production =
+      patch.produces.kind === 'resource'
+        ? { resource: patch.produces.id, rate }
+        : { generator: patch.produces.id, rate }
+  }
+  if (patch.productionRate !== undefined)
+    gen.production = { ...gen.production, rate: patch.productionRate }
   if (patch.limit === null) delete gen.limit
   else if (patch.limit !== undefined) gen.limit = patch.limit
 }

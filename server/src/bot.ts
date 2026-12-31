@@ -16,6 +16,7 @@ import {
   getCostCurrency,
   generatorCostCurrency,
   getGeneratorCost,
+  boughtGeneratorCount,
   getUpgradeNextCost,
   isCostAffordable,
   pickUpgradeCost,
@@ -416,7 +417,11 @@ export class IdlerBot implements BotStrategy {
     const resolved = new Map(
       unlocked.map((g) => [g.id, resolveGeneratorDef(g, state, this.modeDef, 'buy')]),
     )
-    const owned: Record<string, number> = { ...state.generators }
+    // Priced at the bought copies: produced ones never raise the price. A meta
+    // generator is bought like any other, cheapest first.
+    const owned: Record<string, number> = Object.fromEntries(
+      unlocked.map((g) => [g.id, boughtGeneratorCount(state, g.id)]),
+    )
 
     for (let buys = 0; buys < MAX_GENERATOR_BUYS_PER_TICK; buys += 1) {
       let pick: { gen: GeneratorDefinition; cost: number } | null = null

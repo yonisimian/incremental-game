@@ -86,7 +86,15 @@ const GoalSchema = z.discriminatedUnion('type', [
 const GeneratorSchema = z.strictObject({
   id: z.string(),
   cost: CostSchema,
-  production: z.strictObject({ resource: z.string(), rate: z.number() }),
+  /**
+   * A resource and a rate per copy per second, or another generator and the
+   * copies of it each copy produces per second (a meta generator). Boot
+   * validation checks the target and rejects loops (`validateModeDefinition`).
+   */
+  production: z.union([
+    z.strictObject({ resource: z.string(), rate: z.number() }),
+    z.strictObject({ generator: z.string(), rate: z.number().positive() }),
+  ]),
   /** Most copies a player may hold before raises; absent = unlimited. */
   limit: z.number().int().positive().optional(),
 })

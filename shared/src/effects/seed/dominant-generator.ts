@@ -4,6 +4,7 @@ import type { ModeDefinition } from '../../modes/types.js'
 import type { Modifier } from '../../modifiers/types.js'
 import type { PlayerState } from '../../types.js'
 import type { EffectDef } from '../types.js'
+import { resourceGenerators } from '../../generator-production.js'
 
 /**
  * Schema for the `dominantGenerator` effect's params.
@@ -24,7 +25,8 @@ export type DominantGeneratorParams = z.infer<typeof schema>
  * Emits a single multiplicative modifier for the generator holding the maximum
  * owned count; `null` when no generators are owned. This function is stateless,
  * so ties are resolved deterministically by definition order: the earliest
- * generator in `mode.generators` among those at the maximum wins the bonus.
+ * resource generator in `mode.generators` among those at the maximum wins the
+ * bonus (meta generators take no part, see `resourceGenerators`).
  */
 function apply(
   p: DominantGeneratorParams,
@@ -34,7 +36,7 @@ function apply(
   let max = 0
   let leaderId: string | null = null
 
-  for (const gen of mode.generators) {
+  for (const gen of resourceGenerators(mode)) {
     const owned = state.generators[gen.id] ?? 0
     if (owned > max) {
       max = owned

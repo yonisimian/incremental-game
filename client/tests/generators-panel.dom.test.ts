@@ -16,6 +16,7 @@ import {
   getModeDefinition,
   registerMode,
   type PlayerState,
+  producedResource,
 } from '@game/shared'
 import type { GameState } from '../src/game.js'
 import { DISCOUNTED_COST_MARKER, INFLATED_COST_MARKER } from '../src/ui/helpers.js'
@@ -47,7 +48,7 @@ function makeState(player: Partial<PlayerState>): GameState {
       upgrades: { [G0_UNLOCK]: 1 },
       generators: {},
       pendingAttacks: [],
-      meta: { highlight: G0.production.resource },
+      meta: { highlight: producedResource(G0)! },
       ...player,
     },
     opponent: { score: 0, resources: {}, rates: {} },
@@ -94,12 +95,39 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
+describe('generators panel — meta generators', () => {
+  const META = mode.generators.find((g) => producedResource(g) === null)!
+  const card = (el: HTMLElement, id: string) => el.querySelector(`[data-generator="${id}"]`)!
+
+  it('shows a meta generator’s output as copies of its target', () => {
+    const el = render(makeState({ generators: { [META.id]: 2 } }))
+    const icon = mode.flavors[0].generators.find((g) => g.id === G0.id)!.icon
+    expect(el.querySelector(`[data-rate-for="${META.id}"]`)!.textContent).toBe(
+      `+${META.production.rate * 2} ${icon}/s`,
+    )
+  })
+
+  it('marks produced copies, prices the next one off the bought ones, and sells only those', () => {
+    const held = { generators: { [G0.id]: 5 } }
+    const mixed = render(makeState({ ...held, producedGenerators: { [G0.id]: 3 } }))
+    expect(card(mixed, G0.id).querySelector('.generator-count')!.textContent).toBe('×5 (3 free)')
+    expect(card(mixed, G0.id).querySelector('[data-action="buy"]')!.textContent).toContain(
+      formatNumber(getGeneratorCost(G0, 2)),
+    )
+
+    const free = render(makeState({ ...held, producedGenerators: { [G0.id]: 5 } }))
+    expect(
+      card(free, G0.id).querySelector<HTMLButtonElement>('[data-action="sell"]')!.disabled,
+    ).toBe(true)
+  })
+})
+
 describe('generators panel — live rates', () => {
   it('shows the delivered rate, bonuses included, not the authored one', () => {
     const state = makeState({ generators: { [G0.id]: 3 } })
     state.player.upgrades[G0_BOOST] = 5
     const el = render(state)
-    const live = computeRateBreakdown(state.player, mode)[G0.production.resource].byGenerator[G0.id]
+    const live = computeRateBreakdown(state.player, mode)[producedResource(G0)!].byGenerator[G0.id]
     expect(live).toBeGreaterThan(G0.production.rate * 3)
     expect(rateText(el)).toContain(`+${Number(live.toFixed(1))} `)
   })
