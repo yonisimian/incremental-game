@@ -1,6 +1,6 @@
 # Alert points and stealth points
 
-## Status: WIP · `feat/alert-stealth-points` · PR not opened yet
+## Status: WIP · `feat/alert-stealth-points` · [#258](https://github.com/yonisimian/incremental-game/pull/258)
 
 Grows from the board card "Alert weight", deleted in this branch.
 
