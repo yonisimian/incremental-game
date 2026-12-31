@@ -35,6 +35,8 @@ const IGNORED_UNUSED = new Set([
   // Slot badge classes passed by name to `renderSlotsBadge` in ui/components.ts
   'attack-slots',
   'pact-slots',
+  // Tree-node state class read from `NODE_STATE_CLASS` in ui/components.ts
+  'partner-signed',
 ])
 
 const IGNORED_PHANTOM = new Set([

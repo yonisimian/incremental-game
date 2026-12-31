@@ -2050,6 +2050,13 @@ kbd {
   box-shadow: 0 0 0 2px var(--danger);
 }
 
+/* A mutual pact the opponent signed: unbuyable, but in force for this player
+   too, so not dimmed like `locked` — a dashed accent border says "shared".
+   The border, not an outline, so the reveal ring still shows. */
+.upgrade-btn.tree-node.partner-signed {
+  border: 2px dashed var(--accent);
+}
+
 /* A node that just became visible (Hidden / Peek visibility modes) pops in
    with an accent ring, so the player notices it. Two animations: the pop
    (scale) and the ring. Reduced motion drops the pop and redefines the ring

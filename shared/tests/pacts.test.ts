@@ -37,6 +37,7 @@ import {
   pactLimit,
   pactModifiers,
   pactsInForce,
+  partnerSignedPacts,
   pactSlotsHeld,
   preparingPactOpensAtSec,
   purchaseBlockReason,
@@ -889,6 +890,146 @@ describe('pact slots', () => {
   it('lets one purchase unlock a pact and grant the slot it fills', () => {
     const full = player({ signed: ['p-research', 'p-trade'] })
     expect(hasPactSlotsFor(full, byId('unlock-and-raise'), capped)).toBe(true)
+  })
+})
+
+// ─── One signer per mutual passive pact ──────────────────────────────
+
+describe('one signer per mutual passive pact', () => {
+  /** An effect-less mutual active pact. */
+  const SHARED_WINDOW: PactDefinition = { id: 'p-window', kind: 'active', mutual: true }
+  const extraUpgrades = [sign(SHARED_WINDOW.id)]
+  const mode: ModeDefinition = {
+    ...MODE,
+    upgrades: [...MODE.upgrades, ...extraUpgrades],
+    pacts: [...MODE.pacts, SHARED_WINDOW],
+    flavors: MODE.flavors.map((f) => ({
+      ...f,
+      upgrades: [
+        ...f.upgrades,
+        ...extraUpgrades.map((u) => ({ id: u.id, name: u.id, icon: '🔧', description: '' })),
+      ],
+      pacts: [...f.pacts, { id: SHARED_WINDOW.id, name: 'w', icon: '🤝', description: '' }],
+    })),
+  }
+  const map = new Map(mode.upgrades.map((u) => [u.id, u]))
+  /** `owner` stamped with the partner's signed mutual passive pacts, as the server does. */
+  const stampedBy = (owner: PlayerState, partner: PlayerState): PlayerState => {
+    const signed = partnerSignedPacts(partner, mode)
+    if (signed.length > 0) owner.partnerSignedPacts = signed
+    return owner
+  }
+
+  it('lists only the mutual passive pacts the partner holds, in mode order', () => {
+    const partner = player({ signed: ['p-empty', 'p-research', 'p-active', 'p-trade'] })
+    partner.upgrades['sign-p-window'] = 1
+    expect(partnerSignedPacts(partner, mode)).toEqual(['p-trade', 'p-empty'])
+    expect(partnerSignedPacts(player(), mode)).toEqual([])
+  })
+
+  it('refuses a mutual passive pact the partner signed, ahead of a full slot budget', () => {
+    const owner = stampedBy(player(), player({ signed: ['p-trade'] }))
+    expect(purchaseBlockReason(owner, 'sign-p-trade', map, mode)).toBe('pact-signed-by-partner')
+    const capped: ModeDefinition = {
+      ...mode,
+      effects: [{ type: 'pactSlots', pactKind: 'passive', value: 1 }],
+    }
+    owner.upgrades['sign-p-research'] = 1
+    expect(purchaseBlockReason(owner, 'sign-p-trade', map, capped)).toBe('pact-signed-by-partner')
+  })
+
+  it('leaves the other pacts buyable: one-sided, other mutual ones, and mutual active ones', () => {
+    const partner = player({ signed: ['p-trade', 'p-research'] })
+    partner.upgrades['sign-p-window'] = 1
+    const owner = stampedBy(player(), partner)
+    expect(purchaseBlockReason(owner, 'sign-p-research', map, mode)).toBeNull()
+    expect(purchaseBlockReason(owner, 'sign-p-empty', map, mode)).toBeNull()
+    expect(purchaseBlockReason(owner, 'sign-p-window', map, mode)).toBeNull()
+  })
+
+  it('reads only the stamp: an unstamped state is never refused', () => {
+    expect(purchaseBlockReason(player(), 'sign-p-trade', map, mode)).toBeNull()
+  })
+
+  describe('boot validation: a mutual passive pact must be bought', () => {
+    it('rejects one the mode’s starting effects unlock', () => {
+      const bad: ModeDefinition = { ...mode, effects: [{ type: 'unlockPact', pact: 'p-trade' }] }
+      expect(() => {
+        validateModeDefinition('test', bad)
+      }).toThrow(/starting effects unlock mutual passive pact 'p-trade'/)
+    })
+
+    it('rejects one an upgrade that starts owned unlocks', () => {
+      const bad: ModeDefinition = {
+        ...mode,
+        upgrades: mode.upgrades.map((u) =>
+          u.id === 'sign-p-trade' ? { ...u, startOwned: true } : u,
+        ),
+      }
+      expect(() => {
+        validateModeDefinition('test', bad)
+      }).toThrow(/upgrade 'sign-p-trade' starts owned and unlocks mutual passive pact 'p-trade'/)
+    })
+
+    it('rejects one a perk’s start grant unlocks', () => {
+      const bad: ModeDefinition = {
+        ...mode,
+        perks: [{ id: 'treaty', start: { upgrades: { 'sign-p-trade': 1 } } }],
+        flavors: mode.flavors.map((f) => ({
+          ...f,
+          perks: [{ id: 'treaty', name: 'Treaty', icon: '🤝', description: '' }],
+        })),
+      }
+      expect(() => {
+        validateModeDefinition('test', bad)
+      }).toThrow(
+        /perk 'treaty' grants upgrade 'sign-p-trade', which unlocks mutual passive pact 'p-trade'/,
+      )
+    })
+
+    it('rejects a signer that carries another effect', () => {
+      const bad: ModeDefinition = {
+        ...mode,
+        upgrades: mode.upgrades.map((u) =>
+          u.id === 'sign-p-trade'
+            ? { ...u, effects: [...(u.effects ?? []), { type: 'unlockPact', pact: 'p-research' }] }
+            : u,
+        ),
+      }
+      expect(() => {
+        validateModeDefinition('test', bad)
+      }).toThrow(/'sign-p-trade' signs mutual passive pact 'p-trade' and carries other effects/)
+    })
+
+    it('rejects a signer another upgrade requires', () => {
+      const bad: ModeDefinition = {
+        ...mode,
+        upgrades: mode.upgrades.map((u) =>
+          u.id === 'sign-p-research'
+            ? { ...u, prerequisites: { type: 'upgrade', id: 'sign-p-trade' } }
+            : u,
+        ),
+      }
+      expect(() => {
+        validateModeDefinition('test', bad)
+      }).toThrow(/'sign-p-trade' signs mutual passive pact 'p-trade' and is a prerequisite/)
+    })
+
+    it('allows every route for a one-sided passive pact and a mutual active one', () => {
+      const fine: ModeDefinition = {
+        ...mode,
+        effects: [
+          { type: 'unlockPact', pact: 'p-research' },
+          { type: 'unlockPact', pact: 'p-window' },
+        ],
+        upgrades: mode.upgrades.map((u) =>
+          u.id === 'sign-p-glow' ? { ...u, startOwned: true } : u,
+        ),
+      }
+      expect(() => {
+        validateModeDefinition('test', fine)
+      }).not.toThrow()
+    })
   })
 })
 

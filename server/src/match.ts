@@ -27,6 +27,7 @@ import {
   collectEnemyPurchaseLocks,
   collectPactBonuses,
   collectPactCostFactors,
+  partnerSignedPacts,
   pactModifiers,
   pactsInForce,
   sharedPacts,
@@ -884,7 +885,9 @@ export class Match {
    * Stamp each player's incoming cost inflation, purchase locks and refund cut
    * from the *other* player's attacks in force (see `collectEnemyCostFactors`,
    * `collectEnemyPurchaseLocks` and `collectEnemyRefundFactor`), and the
-   * discounts the pacts in force grant them (see `collectPactCostFactors`).
+   * discounts the pacts in force grant them (see `collectPactCostFactors`),
+   * and the mutual passive pacts the other player signed (see
+   * `partnerSignedPacts`).
    *
    * Every price path — server validation, the client's optimistic purchase, the
    * card the player reads — resolves the factors off `PlayerState`, so this is
@@ -896,7 +899,9 @@ export class Match {
    * reason: a buy must be judged against the windows open *now*. So does the
    * refund cut, so a sell credits what the card quoted. So does the
    * pact discount: it hinges on the partner's level, which can change on any
-   * message, and this is the one place that already handles that.
+   * message, and this is the one place that already handles that. So does the
+   * list of mutual passive pacts the partner signed, which refuses a second
+   * signature: of two buys in one tick, the batch judged first wins.
    */
   private syncCostFactors(): void {
     for (let i = 0; i < this.players.length; i++) {
@@ -916,6 +921,9 @@ export class Match {
       const discounts = collectPactCostFactors(player.state, opponent, this.modeDef)
       if (discounts.length > 0) player.state.pactCostFactors = discounts
       else delete player.state.pactCostFactors
+      const signed = partnerSignedPacts(opponent, this.modeDef)
+      if (signed.length > 0) player.state.partnerSignedPacts = signed
+      else delete player.state.partnerSignedPacts
     }
   }
 

@@ -63,6 +63,7 @@ import {
   applyPactActivation,
   getPactPrepareTimeSec,
   isValidPactActivation,
+  unlockedPacts,
   getModeFlavor,
   getAttackName,
   getAttackIcon,
@@ -1317,7 +1318,12 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
   // list of the opponent's shared treaties, announced on first appearance.
   state.pactBonuses = msg.pactBonuses ?? []
   const shared = msg.opponent.pacts ?? []
-  showSharedPactsSigned(state.opponentPacts, shared, modeDefForAlerts)
+  // `state.player` is still the optimistic state here, before the reconcile.
+  const refused = new Set(msg.player.partnerSignedPacts ?? [])
+  const lostRace = modeDefForAlerts
+    ? unlockedPacts(state.player, modeDefForAlerts).filter((id) => refused.has(id))
+    : []
+  showSharedPactsSigned(state.opponentPacts, shared, lostRace, modeDefForAlerts)
   state.opponentPacts = shared
   roundStats.recordSharedPacts(shared)
   state.opponentPactWindows = msg.opponent.pactWindows ?? []
@@ -1655,10 +1661,15 @@ function clearIncomingAttackToasts(): void {
  * not in `prev` — once, the way an incoming strike is announced: the treaty
  * pays this player from now on, and nothing else on the screen says so until
  * they open the relations panel.
+ *
+ * A pact in `lostRace` — one this player's own optimistic buy had unlocked,
+ * now refused because the opponent signed it first — is about to be undone by
+ * the reconcile. Its toast says so, rather than letting the purchase vanish.
  */
 function showSharedPactsSigned(
   prev: readonly string[],
   next: readonly string[],
+  lostRace: readonly string[],
   modeDef: ModeDefinition | undefined,
 ): void {
   if (!modeDef || next.length === 0) return
@@ -1666,9 +1677,11 @@ function showSharedPactsSigned(
   const flavor = getModeFlavor(modeDef)
   for (const id of next) {
     if (seen.has(id)) continue
-    spawnToast(`${getPactName(flavor, id)} signed by the enemy`, 'info', {
-      icon: getPactIcon(flavor, id),
-    })
+    const name = getPactName(flavor, id)
+    const text = lostRace.includes(id)
+      ? `${name}: the enemy signed it first — it's in force for you, and nothing was spent`
+      : `${name} signed by the enemy`
+    spawnToast(text, 'info', { icon: getPactIcon(flavor, id) })
   }
 }
 
@@ -1740,6 +1753,8 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
       : {}),
     // And priced with the same pact discount the server granted.
     ...(s.pactCostFactors ? { pactCostFactors: [...s.pactCostFactors] } : {}),
+    // And refused when it would sign a mutual pact the opponent already holds.
+    ...(s.partnerSignedPacts ? { partnerSignedPacts: [...s.partnerSignedPacts] } : {}),
     // Never predicted, only carried: the strike that opens a window lands
     // server-side, so this arrives like any other reconciled field.
     ...(s.activeDebuffs ? { activeDebuffs: [...s.activeDebuffs] } : {}),

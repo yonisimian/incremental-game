@@ -230,7 +230,8 @@ export interface UpgradeTreeOptions {
  * Tree-node class per purchase block reason. Every permanent block reads as
  * `locked` — no amount of income opens it, so `too-expensive` would promise the
  * wrong fix. An enemy purchase lock gets its own class: it lifts by itself in a
- * few seconds, and should read that way at a glance.
+ * few seconds, and should read that way at a glance. So does a mutual pact the
+ * opponent signed: it can't be bought, but it is in force — nothing is missing.
  */
 const NODE_STATE_CLASS: Record<PurchaseBlockReason, string> = {
   unknown: 'locked',
@@ -239,6 +240,7 @@ const NODE_STATE_CLASS: Record<PurchaseBlockReason, string> = {
   prerequisite: 'locked',
   'choice-group': 'locked',
   'attack-slots': 'locked',
+  'pact-signed-by-partner': 'partner-signed',
   'pact-slots': 'locked',
   'locked-by-attack': 'locked-by-attack',
   unaffordable: 'too-expensive',

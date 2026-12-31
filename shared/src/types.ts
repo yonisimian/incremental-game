@@ -404,6 +404,18 @@ export interface PlayerState {
    */
   pactCostFactors?: PactCostFactor[]
   /**
+   * The mutual passive pacts the partner holds (see `partnerSignedPacts`),
+   * stamped by the server beside `incomingCostFactors` and absent when none,
+   * which is the default. Such a pact is already in force for this player, so
+   * buying it is refused (`purchaseBlockReason` →
+   * `'pact-signed-by-partner'`): one signer per mutual passive pact.
+   *
+   * A stamp, like `incomingPurchaseLocks`, so every purchase path — server
+   * validation, the bot, the client's optimistic buy and its reconcile replay —
+   * judges the buy from this player's own state.
+   */
+  partnerSignedPacts?: string[]
+  /**
    * Debuff windows this player's *landed* active attacks are currently
    * inflicting on the opponent (see `resolveAttackStrike`). Absent when none is
    * open, which is the default — the same convention as `incomingCostFactors`.
