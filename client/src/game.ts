@@ -257,7 +257,7 @@ type PredictedAction =
   | { kind: 'buy_generator'; generatorId: string }
   | { kind: 'sell_generator'; generatorId: string }
   | { kind: 'set_highlight'; highlight: string | null }
-  | { kind: 'activate_attack'; attackId: string }
+  | { kind: 'activate_attack'; attackId: string; scale?: number }
   | { kind: 'activate_pact'; pactId: string }
 
 /** Pending actions whose seq > ackSeq (for optimistic reconciliation). */
@@ -910,15 +910,18 @@ export function doSellGenerator(generatorId: string): void {
   notify()
 }
 
-/** Activate an active attack (optimistic) — pays the prepare cost and queues the strike. */
-export function doActivateAttack(attackId: string): void {
+/**
+ * Activate an active attack (optimistic) — pays the prepare cost and queues the
+ * strike, at `scale` for an attack that scales.
+ */
+export function doActivateAttack(attackId: string, scale?: number): void {
   if (!canAct() || !state.mode) return
   const modeDef = getModeDefinition(state.mode)
-  if (!isValidAttackActivation(state.player, attackId, modeDef)) return
-  applyAttackActivation(state.player, attackId, modeDef)
+  if (!isValidAttackActivation(state.player, attackId, modeDef, scale)) return
+  applyAttackActivation(state.player, attackId, modeDef, scale)
   shakeScreen('light')
-  queueAction({ type: 'activate_attack', timestamp: Date.now(), attackId })
-  trackPredicted({ kind: 'activate_attack', attackId })
+  queueAction({ type: 'activate_attack', timestamp: Date.now(), attackId, scale })
+  trackPredicted({ kind: 'activate_attack', attackId, scale })
   notify()
 }
 
@@ -1387,8 +1390,8 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
         }
         case 'activate_attack': {
           if (!modeDef) break
-          if (!isValidAttackActivation(reconciled, action.attackId, modeDef)) break
-          applyAttackActivation(reconciled, action.attackId, modeDef)
+          if (!isValidAttackActivation(reconciled, action.attackId, modeDef, action.scale)) break
+          applyAttackActivation(reconciled, action.attackId, modeDef, action.scale)
           break
         }
         case 'activate_pact': {

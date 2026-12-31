@@ -7,6 +7,14 @@
 // The server tick uses `dueAttacks` + `resolveAttackStrike` to land strikes;
 // the client re-uses `applyAttackActivation` for optimistic prediction.
 
+import {
+  ATTACK_SCALING_GAINS,
+  ATTACK_SCALING_PRICES,
+  attackScale,
+  attackScaleFactor,
+  scaleStamp,
+  stampedScale,
+} from './attack-scaling.js'
 import { scaledCost } from './cost.js'
 import { MIN_STEALTH_POINTS } from './game-config.js'
 import { readGameSec } from './game-clock.js'
@@ -225,11 +233,15 @@ function isAttackStatOutput(out: EffectOutput): out is AttackStatOutput {
  * the tree happens to be authored in. Mode-level refs are collected too (with
  * `owned = 1`), so a mode can buff attacks without an upgrade. An output naming
  * a different attack is skipped.
+ *
+ * `scale` is how hard the strike is thrown (see `attack-scaling.ts`): it
+ * multiplies the upgraded stats, so upgrades and scale compound.
  */
 export function collectAttackParams(
   state: Readonly<PlayerState>,
   mode: ModeDefinition,
   attackId: string,
+  scale = 1,
 ): AttackParams {
   // Keyed off ATTACK_STATS so adding a stat means adding a floor, not
   // remembering to seed three more tables.
@@ -256,6 +268,12 @@ export function collectAttackParams(
   for (const stat of ATTACK_STATS) {
     // Neutral base of 1: these are multipliers on the authored values.
     resolved[stat] = clampAttackParam(stat, (1 + adds[stat]) * mults[stat])
+  }
+  const def = scale === 1 ? undefined : mode.attacks.find((a) => a.id === attackId)
+  if (def?.scaling) {
+    for (const stat of [...ATTACK_SCALING_PRICES, ...ATTACK_SCALING_GAINS]) {
+      resolved[stat] = clampAttackParam(stat, resolved[stat] * attackScaleFactor(def, stat, scale))
+    }
   }
   return {
     ...resolved,
@@ -354,6 +372,17 @@ export function activeDebuffExpiresAtSec(
 }
 
 /**
+ * The scale of the attack's debuff window still open, 1 when none is. An attack
+ * has at most one: a new activation is refused while it is open.
+ */
+export function openWindowScale(state: Readonly<PlayerState>, attackId: string): number {
+  const gameSec = readGameSec(state)
+  return stampedScale(
+    state.activeDebuffs?.find((w) => w.attack === attackId && w.expiresAtSec > gameSec),
+  )
+}
+
+/**
  * Why an active attack cannot be activated right now. `unaffordable` is the only
  * transient reason (wait for income); every other reason is permanent for the
  * current state.
@@ -432,14 +461,28 @@ export function attackBlockReason(
 /**
  * Validate an activation. True if the attack exists, is an unlocked active attack
  * carrying effects, isn't already preparing, inflicting a window or cooling
- * down, and the player can pay its prepare cost.
+ * down, and the player can pay its prepare cost at the `scale` asked for.
  */
 export function isValidAttackActivation(
   state: Readonly<PlayerState>,
   attackId: string,
   mode: ModeDefinition,
+  scale?: number,
 ): boolean {
-  return attackBlockReason(state, attackId, mode) === null
+  return (
+    attackBlockReason(state, attackId, mode, scaledParams(state, attackId, mode, scale)) === null
+  )
+}
+
+/** The attack's params at the scale a request means for it (see `attackScale`). */
+export function scaledParams(
+  state: Readonly<PlayerState>,
+  attackId: string,
+  mode: ModeDefinition,
+  scale: number | undefined,
+): AttackParams {
+  const def = mode.attacks.find((a) => a.id === attackId)
+  return collectAttackParams(state, mode, attackId, def ? attackScale(def, scale) : 1)
 }
 
 /**
@@ -453,16 +496,18 @@ export function isValidAttackActivation(
  * **frozen at activation**: buying a prepare-time upgrade while a strike is in
  * flight does not pull that strike forward, since the client predicted a
  * `readyAtSec` the server must agree with, and buying stealth does not hide a
- * warning the victim already sees.
+ * warning the victim already sees. So is the `scale`, which the strike and its
+ * window keep.
  */
 export function applyAttackActivation(
   state: PlayerState,
   attackId: string,
   mode: ModeDefinition,
+  scale?: number,
 ): void {
   const def = mode.attacks.find((a) => a.id === attackId)
   if (!def) return
-  const params = collectAttackParams(state, mode, attackId)
+  const params = scaledParams(state, attackId, mode, scale)
   for (const [currency, amount] of Object.entries(getAttackPrepareCost(def, params))) {
     state.resources[currency] = (state.resources[currency] ?? 0) - amount
   }
@@ -471,6 +516,7 @@ export function applyAttackActivation(
     attack: attackId,
     readyAtSec: gameSec + getAttackPrepareTimeSec(def, params),
     stealthPoints: getAttackStealthPoints(def, params),
+    ...scaleStamp(attackScale(def, scale)),
   })
 }
 
@@ -696,7 +742,7 @@ export function attackReverts(
 
 /**
  * The furthest back any of the mode's rewinds reaches for `attacker`, at their
- * current `power` — how much of the *opponent's* history the server must keep.
+ * current `power` and the hardest throw — how much of the *opponent's* history the server must keep.
  * Every active attack of the mode counts, unlocked or not, so the history is
  * already full when the attacker first unlocks one. `0` when the mode has none.
  */
@@ -706,7 +752,7 @@ export function revertReachSec(attacker: Readonly<PlayerState>, mode: ModeDefini
     if (def.kind !== 'active') continue
     const reverts = attackReverts(def, attacker, mode)
     if (reverts.length === 0) continue
-    const { power } = collectAttackParams(attacker, mode, def.id)
+    const { power } = collectAttackParams(attacker, mode, def.id, def.scaling?.max)
     for (const out of reverts) reach = Math.max(reach, revertLookbackSec(out, power))
   }
   return reach
@@ -809,6 +855,8 @@ export function attackShiftsHighlight(
  * - `highlightShift` — the victim's highlight moves one step
  *   ({@link shiftHighlight}). Not scaled by `power`: a move has no size. A
  *   victim with the highlight still locked is left alone and reports nothing.
+ *
+ * `scale` is the pending strike's (see `stampedScale`); the window keeps it.
  */
 export function resolveAttackStrike(
   attacker: PlayerState,
@@ -816,9 +864,10 @@ export function resolveAttackStrike(
   def: AttackDefinition,
   mode: ModeDefinition,
   victimHistory?: readonly ResourceSample[],
+  scale = 1,
 ): AttackStrikeResult[] {
   const results: AttackStrikeResult[] = []
-  const params = collectAttackParams(attacker, mode, def.id)
+  const params = collectAttackParams(attacker, mode, def.id, scale)
   const { power } = params
   let opensWindow = false
   for (const ref of def.effects ?? []) {
@@ -867,7 +916,11 @@ export function resolveAttackStrike(
   if (opensWindow) {
     const durationSec = getAttackDurationSec(def, params)
     if (durationSec > 0) {
-      const window: ActiveDebuff = { attack: def.id, expiresAtSec: gameSec + durationSec }
+      const window: ActiveDebuff = {
+        attack: def.id,
+        expiresAtSec: gameSec + durationSec,
+        ...scaleStamp(scale),
+      }
       attacker.activeDebuffs = [...(attacker.activeDebuffs ?? []), window]
       results.push({ kind: 'debuff', durationSec })
       finishesAtSec = window.expiresAtSec

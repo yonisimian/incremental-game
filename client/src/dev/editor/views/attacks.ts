@@ -17,6 +17,8 @@
  * `passive` attacks apply their effects continuously and carry no prepare data.
  */
 
+import { ATTACK_SCALING_GAINS, ATTACK_SCALING_PRICES } from '@game/shared'
+import type { AttackScalingStat } from '@game/shared'
 import {
   addAttack,
   addAttackPrepareCurrency,
@@ -34,6 +36,8 @@ import {
   setAttackPrepareCost,
   setAttackPrepareCurrency,
   setAttackPrepareTime,
+  setAttackScalable,
+  setAttackScalingField,
   setAttackSlotCost,
   setAttackStealth,
   type AttackCostRow,
@@ -218,7 +222,9 @@ function buildRow(ctx: EditorContext, row: AttackRow, render: () => void): HTMLE
   card.append(fields)
 
   // ── Prepare cost (active attacks only): one row per charged currency ──
-  if (row.kind === 'active') card.append(buildPrepareCostSection(ctx, row, render))
+  if (row.kind === 'active') {
+    card.append(buildPrepareCostSection(ctx, row, render), buildScalingSection(ctx, row, render))
+  }
 
   // ── Effects (offensive — applied to the opponent) ──
   card.append(
@@ -293,6 +299,77 @@ function buildPrepareCostSection(
   })
 
   section.append(rows, add)
+  return section
+}
+
+/** Each scaling stat's field label, prices before gains. */
+const SCALING_LABELS: Readonly<Record<AttackScalingStat, string>> = {
+  prepareCost: 'Cost growth',
+  prepareTime: 'Prepare time growth',
+  cooldown: 'Cooldown growth',
+  power: 'Power growth',
+  duration: 'Duration growth',
+}
+
+/**
+ * The scaling editor for one active attack: a switch, and once on, the top
+ * scale and how much each stat grows per step (1 = doubled at scale 2, 0 =
+ * unchanged). Boot validation asks for at least one price and one gain.
+ */
+function buildScalingSection(
+  ctx: EditorContext,
+  attack: AttackRow,
+  render: () => void,
+): HTMLElement {
+  const { tree } = ctx
+  const { scaling } = attack
+  const section = el('div', 'ed-section')
+  section.append(el('h4', 'ed-section-title', 'Scaling'))
+
+  const toggle = el('input')
+  toggle.type = 'checkbox'
+  toggle.checked = scaling !== null
+  toggle.addEventListener('change', () => {
+    setAttackScalable(tree, attack.id, toggle.checked)
+    ctx.markDirty()
+    render()
+  })
+  section.append(labeled('Player picks the force', toggle))
+  if (!scaling) return section
+
+  const fields = el('div', 'ed-gen-card-fields')
+  fields.append(
+    labeled(
+      'Max force ×',
+      numberInput(
+        ctx,
+        scaling.max,
+        (n) => {
+          setAttackScalingField(tree, attack.id, 'max', n)
+        },
+        { step: '0.1', allowBlank: false },
+      ),
+    ),
+  )
+  for (const stat of [...ATTACK_SCALING_PRICES, ...ATTACK_SCALING_GAINS]) {
+    const input = numberInput(
+      ctx,
+      scaling[stat] ?? 0,
+      (n) => {
+        setAttackScalingField(tree, attack.id, stat, n)
+      },
+      { step: '0.1' },
+    )
+    fields.append(labeled(SCALING_LABELS[stat], input))
+  }
+  section.append(
+    fields,
+    el(
+      'p',
+      'ed-hint',
+      'Growth per ×1 of force: 1 doubles the stat at ×2, 0 leaves it. Needs one price (cost, prepare time, cooldown) and one gain (power, duration).',
+    ),
+  )
   return section
 }
 

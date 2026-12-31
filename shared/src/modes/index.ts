@@ -31,7 +31,13 @@ import {
 } from '../highlight-battery.js'
 // `attacks.ts` imports `isAttackUnlocked` from here in turn; the cycle is safe
 // because neither module reads the other at load time, only inside functions.
-import { ATTACK_STATS, attackStatsFor, collectAttackParams } from '../attacks.js'
+import { ATTACK_STATS, attackStatsFor, collectAttackParams, openWindowScale } from '../attacks.js'
+import {
+  ATTACK_SCALE_STEP,
+  ATTACK_SCALING_GAINS,
+  ATTACK_SCALING_PRICES,
+  MAX_ATTACK_SCALE,
+} from '../attack-scaling.js'
 import { scaleCostFactor, scaleDebuffValue } from '../modifiers/value-guard.js'
 import { recordPurchaseTime } from '../game-clock.js'
 import { isTimeEffectType, timedUpgradeIds } from '../time-bonus.js'
@@ -1136,8 +1142,13 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         throw new Error(
           `[${id}] passive attack '${attack.id}' declares cooldownSec, but a passive attack is always-on and never activated — there is nothing to rest from`,
         )
+      if (attack.scaling !== undefined)
+        throw new Error(
+          `[${id}] passive attack '${attack.id}' declares scaling, but a passive attack is never activated — there is no strike to throw harder`,
+        )
     } else {
       // active
+      validateAttackScaling(id, attack)
       if (hasEffects) {
         if (!hasCost)
           throw new Error(
@@ -2216,7 +2227,8 @@ export function collectEnemyDebuffs(
 ): Modifier[] {
   const debuffs: Modifier[] = []
   for (const attack of attacksInForce(attacker, mode)) {
-    const { power } = collectAttackParams(attacker, mode, attack.id)
+    const scale = openWindowScale(attacker, attack.id)
+    const { power } = collectAttackParams(attacker, mode, attack.id, scale)
     for (const ref of attack.effects ?? []) {
       for (const out of normalizeEffectOutputs(applyEffect(ref, attacker, mode))) {
         if (!('kind' in out) || out.kind !== 'enemyModifier') continue
@@ -2294,6 +2306,43 @@ function attacksInForce(attacker: Readonly<PlayerState>, mode: ModeDefinition): 
   }
   for (const { attack } of windowsInForce(attacker, mode)) inForce.push(attack)
   return inForce
+}
+
+/**
+ * Boot checks on an attack's `scaling` block: a top scale the slider can reach,
+ * at least one price and one gain, and only stats this attack has.
+ */
+function validateAttackScaling(modeId: string, attack: AttackDefinition): void {
+  const { scaling } = attack
+  if (!scaling) return
+  const fail = (what: string): never => {
+    throw new Error(`[${modeId}] attack '${attack.id}' scaling ${what}`)
+  }
+  const steps = scaling.max / ATTACK_SCALE_STEP
+  if (!(scaling.max > 1 && scaling.max <= MAX_ATTACK_SCALE))
+    fail(`needs a max above 1 and at most ${MAX_ATTACK_SCALE} (has ${scaling.max})`)
+  if (Math.abs(steps - Math.round(steps)) > 1e-6)
+    fail(`has a max of ${scaling.max}, which is not a multiple of ${ATTACK_SCALE_STEP}`)
+  const moved = [...ATTACK_SCALING_PRICES, ...ATTACK_SCALING_GAINS].filter(
+    (stat) => scaling[stat] !== undefined,
+  )
+  for (const stat of moved) {
+    if (!((scaling[stat] ?? 0) > 0))
+      fail(`grows '${stat}' by ${scaling[stat]}, which is not above 0`)
+  }
+  if (!moved.some((stat) => ATTACK_SCALING_PRICES.includes(stat)))
+    fail(`has no price: grow one of ${ATTACK_SCALING_PRICES.join(', ')}, or the top scale is free`)
+  if (!moved.some((stat) => ATTACK_SCALING_GAINS.includes(stat)))
+    fail(`has no gain: grow one of ${ATTACK_SCALING_GAINS.join(', ')}, or scaling buys nothing`)
+  const effects = attack.effects ?? []
+  if (scaling.power !== undefined && effects.every((e) => SIZELESS_EFFECT_TYPES.has(e.type)))
+    fail(`grows 'power', but the attack has no effect with a magnitude`)
+  if (scaling.duration !== undefined && attack.durationSec === undefined)
+    fail(`grows 'duration', but the attack opens no debuff window`)
+  if (scaling.cooldown !== undefined && attack.cooldownSec === undefined)
+    fail(`grows 'cooldown', but the attack has no cooldown`)
+  if (scaling.prepareTime !== undefined && !((attack.prepareTimeSec ?? 0) > 0))
+    fail(`grows 'prepareTime', but the attack has no prepare delay`)
 }
 
 /**
@@ -2375,7 +2424,8 @@ export function collectEnemyCostFactors(
 ): EnemyCostFactor[] {
   const factors: EnemyCostFactor[] = []
   for (const attack of attacksInForce(attacker, mode)) {
-    const { power } = collectAttackParams(attacker, mode, attack.id)
+    const scale = openWindowScale(attacker, attack.id)
+    const { power } = collectAttackParams(attacker, mode, attack.id, scale)
     for (const ref of attack.effects ?? []) {
       for (const out of normalizeEffectOutputs(applyEffect(ref, attacker, mode))) {
         if (!('kind' in out) || out.kind !== 'enemyCost') continue
@@ -2414,7 +2464,8 @@ export function collectEnemyRefundFactor(
 ): number {
   let factor = 1
   for (const attack of attacksInForce(attacker, mode)) {
-    const { power } = collectAttackParams(attacker, mode, attack.id)
+    const scale = openWindowScale(attacker, attack.id)
+    const { power } = collectAttackParams(attacker, mode, attack.id, scale)
     for (const ref of attack.effects ?? []) {
       for (const out of normalizeEffectOutputs(applyEffect(ref, attacker, mode))) {
         if (!('kind' in out) || out.kind !== 'enemyRefund') continue

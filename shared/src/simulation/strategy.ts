@@ -72,7 +72,12 @@ const SimActionSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('wait'), until: WaitConditionSchema, ...at }),
   // Blocks like a buy until the attack (pact) can be activated, then pays for it.
-  z.strictObject({ kind: z.literal('activate_attack'), attackId: z.string(), ...at }),
+  z.strictObject({
+    kind: z.literal('activate_attack'),
+    attackId: z.string(),
+    scale: z.number().min(1).optional(),
+    ...at,
+  }),
   z.strictObject({ kind: z.literal('activate_pact'), pactId: z.string(), ...at }),
 ])
 
@@ -180,7 +185,11 @@ function canonicalActionBody(action: SimAction): Record<string, unknown> {
     case 'wait':
       return { kind: 'wait', until: canonicalWait(action.until) }
     case 'activate_attack':
-      return { kind: 'activate_attack', attackId: action.attackId }
+      return {
+        kind: 'activate_attack',
+        attackId: action.attackId,
+        ...(action.scale !== undefined && { scale: action.scale }),
+      }
     case 'activate_pact':
       return { kind: 'activate_pact', pactId: action.pactId }
   }

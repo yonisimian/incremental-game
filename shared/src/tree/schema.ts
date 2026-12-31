@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { MAX_ATTACK_SCALE } from '../attack-scaling.js'
 import { MIN_STEALTH_POINTS } from '../game-config.js'
 import { PREREQUISITE_META_KEYS } from '../prerequisites.js'
 import type { PrerequisiteExpression } from '../types.js'
@@ -92,6 +93,20 @@ const GeneratorSchema = z.strictObject({
 })
 
 /**
+ * How an active attack grows with the scale the player picks: `max`, and each
+ * stat's growth per step of scale. `validateModeDefinition` checks the block
+ * against the attack it sits on.
+ */
+const AttackScalingSchema = z.strictObject({
+  max: z.number().gt(1).max(MAX_ATTACK_SCALE),
+  prepareCost: z.number().positive().optional(),
+  prepareTime: z.number().positive().optional(),
+  cooldown: z.number().positive().optional(),
+  power: z.number().positive().optional(),
+  duration: z.number().positive().optional(),
+})
+
+/**
  * An attack — a stable id, its kind, and the offensive effects it carries.
  * Active attacks also carry a `prepareCost` (paid on activation) and a
  * `prepareTimeSec` (delay before the strike lands) and `stealthPoints` (how
@@ -110,6 +125,7 @@ const AttackSchema = z.strictObject({
   stealthPoints: z.number().min(MIN_STEALTH_POINTS).optional(),
   durationSec: z.number().positive().optional(),
   cooldownSec: z.number().positive().optional(),
+  scaling: AttackScalingSchema.optional(),
   slotCost: z.number().int().positive().optional(),
   effects: z.array(EffectRefSchema).optional(),
 })
