@@ -220,7 +220,7 @@ test('QUEUE-03 quick match pairs on the picked goal; switching to random widens 
   // Offered once the wait runs long, since someone waits on another goal.
   const anyGoal = score.page.locator('#any-goal-btn')
   await expect(anyGoal).toBeHidden()
-  await score.page.clock.fastForward(10_000)
+  await score.page.clock.fastForward(3_000)
   await anyGoal.click()
   await Promise.all([waitForPlaying(timed), waitForPlaying(score)])
   for (const wire of [timedWire, scoreWire]) {

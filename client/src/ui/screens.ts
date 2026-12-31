@@ -77,7 +77,7 @@ export function renderLoadErrorScreen(): void {
 }
 
 /** How long a player waits on one goal before being offered any goal. */
-export const ANY_GOAL_OFFER_DELAY_MS = 10_000
+export const ANY_GOAL_OFFER_DELAY_MS = 3_000
 
 type WaitingState = Pick<GameState, 'queuedGoal' | 'queuedGoals'>
 

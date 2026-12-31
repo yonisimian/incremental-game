@@ -142,7 +142,7 @@ ModeDefinition (mechanics)          ModeFlavor (display)
    ├─► Quick Match  → joins a server queue, paired with the longest-waiting compatible opponent.
    │                  A goal dropdown under the button (default 🎲 Random) narrows pairing to
    │                  players on that goal; Random pairs with anyone and plays their goal. After
-   │                  10 s waiting on a goal, if someone waits on another goal (reported in
+   │                  3 s waiting on a goal, if someone waits on another goal (reported in
    │                  SERVER_STATUS), "Switch to random goal" appears and widens the search in place.
    └─► Rooms        → every way into a room, on one screen:
        ├─► Create Room  → creates a room (private at first), receives a 6-char invite code
