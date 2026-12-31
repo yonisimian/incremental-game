@@ -16,4 +16,4 @@ Or a hybrid: some per panel, and some global, like click.
 ## Related
 
 - Yonni saw the click effect work outside the Play panel, which is the "Space clicks from any panel" design. #159 removed the combo counter and the shockwave, which may have been what he saw, and the click VFX only show on the Play panel. From the card "Click effect".
-- [Panel hotkeys on macOS](../bugs/panel-hotkeys-on-macos.md): Ctrl+1…0 doesn't work there.
+- [Key map](../../plans/wip/key-map.md): tabs move to plain 1…0 (Ctrl+1…0 failed on macOS), so per-panel digit keys would need another key for tabs. Every hotkey becomes rebindable in the settings.
