@@ -2455,6 +2455,28 @@ kbd {
 
 .attack-item {
   display: flex;
+  flex-direction: column;
+}
+
+/* How hard to throw a scalable attack; sits under its button. */
+.attack-scale {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0.75rem 0;
+  font-size: 0.8rem;
+}
+
+.attack-scale-label {
+  min-width: 5.5rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.attack-scale-input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
 }
 
 .attack-btn {

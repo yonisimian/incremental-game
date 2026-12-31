@@ -233,6 +233,11 @@ export interface AttackDefinition {
    */
   readonly cooldownSec?: number
   /**
+   * Lets the player choose how hard to throw the strike (see
+   * `attack-scaling.ts`). Active attacks only; absent = always as authored.
+   */
+  readonly scaling?: AttackScaling
+  /**
    * Slots of its kind's budget (`attackSlots`) this takes while held — a strong
    * one can cost several. Positive integer; absent means `1`. Inert when the
    * mode does not cap the kind.
@@ -247,6 +252,19 @@ export interface AttackDefinition {
    * the strike. Optional (an effect-less attack is a placeholder).
    */
   readonly effects?: readonly EffectRef[]
+}
+
+/** The attack stats a chosen scale can move. */
+export type AttackScalingStat = 'prepareCost' | 'prepareTime' | 'cooldown' | 'power' | 'duration'
+
+/**
+ * How an active attack grows with the scale the player picks at activation,
+ * from 1 to `max`. Each stat's number is its growth per whole step of scale:
+ * `prepareCost: 1.5` costs 2.5 times as much at scale 2. An absent stat stays
+ * as authored.
+ */
+export interface AttackScaling extends Readonly<Partial<Record<AttackScalingStat, number>>> {
+  readonly max: number
 }
 
 /** Whether a pact is actively maintained (`active`) or always-on (`passive`). */
@@ -449,6 +467,8 @@ export interface ActiveDebuff {
   readonly attack: string
   /** `meta.gameSec` value at which the window closes. */
   readonly expiresAtSec: number
+  /** The scale the strike was thrown at, which the window's debuffs keep. Absent = 1. */
+  readonly scale?: number
 }
 
 /**
@@ -558,6 +578,8 @@ export interface PendingAttack {
    * victim's screen vanish early.
    */
   readonly stealthPoints: number
+  /** The scale chosen at activation (see `attack-scaling.ts`). Absent = 1. */
+  readonly scale?: number
 }
 
 /** Possible action types a client can send. */
@@ -594,6 +616,11 @@ export interface PlayerAction {
   resource?: string
   /** For 'activate_attack' actions: which attack to activate. */
   attackId?: string
+  /**
+   * For 'activate_attack' actions: how hard to throw a scalable attack.
+   * Absent = 1. Read through `attackScale`, which holds it to the attack's range.
+   */
+  scale?: number
   /** For 'activate_pact' actions: which pact to activate. */
   pactId?: string
 }

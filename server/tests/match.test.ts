@@ -2064,6 +2064,50 @@ describe('Match', () => {
         .flatMap((u) => u.attackEvents ?? [])
         .filter((e) => e.kind === 'debuff')
 
+    it('throws a scaled strike: held to the attack range, paid for and landed at that scale', () => {
+      const base = getModeDefinition('test')
+      const patched = withFixtureAttack({
+        kind: 'active',
+        prepareCost: { r0: { baseCost: 10 } },
+        prepareTimeSec: 1,
+        stealthPoints: 1,
+        scaling: { max: 3, prepareCost: 2, power: 1 },
+        effects: [{ type: 'stealResource', resource: 'r1', amount: 20 }],
+      })
+      validateModeDefinition('test', patched)
+      registerMode('test', patched)
+      try {
+        const m = enterPlaying()
+        armWindowAttacker(m)
+        m.grantResourcesForTest('p2', { r1: 1000 })
+        const activate = (seq: number, scale: unknown) => {
+          const action = { type: 'activate_attack', timestamp: Date.now(), scale }
+          m.handleMessage(
+            'p1',
+            JSON.stringify({
+              type: 'ACTION_BATCH',
+              seq,
+              actions: [{ ...action, attackId: FIXTURE_ATTACK }],
+            }),
+          )
+        }
+        // Asks for far more than the attack allows: thrown at its max of 3.
+        activate(3, 99)
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        expect(latestUpdate(ws1).player.pendingAttacks).toMatchObject([{ scale: 3 }])
+        vi.advanceTimersByTime(1000)
+        // A string is not a scale: thrown as authored.
+        activate(4, '3')
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS + 1000)
+        const stolen = sentOfType(ws1, 'STATE_UPDATE')
+          .flatMap((u) => u.attackEvents ?? [])
+          .flatMap((e) => (e.kind === 'resource' ? [e.amount] : []))
+        expect(stolen).toEqual([60, 20])
+      } finally {
+        registerMode('test', base)
+      }
+    })
+
     it('opens a debuff window on the strike: the victim slows and pays more, then recovers', () => {
       const base = getModeDefinition('test')
       const patched = withDurationAttack()

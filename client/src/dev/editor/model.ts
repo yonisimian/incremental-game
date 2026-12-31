@@ -7,7 +7,13 @@
  * mutable); `io.ts` is the only boundary that validates it against the schema.
  */
 
-import type { CostScope, TreeFile, TreeUpgradeNode } from '@game/shared'
+import type {
+  AttackScaling,
+  AttackScalingStat,
+  CostScope,
+  TreeFile,
+  TreeUpgradeNode,
+} from '@game/shared'
 import {
   ALL_GENERATORS_FIELD,
   ALL_RESOURCES_FIELD,
@@ -1227,6 +1233,8 @@ export interface AttackRow {
    * `durationSec`: absence is legal, zero never is.
    */
   readonly cooldownSec: number | null
+  /** How the attack grows with the scale the player picks, or `null` when it doesn't. */
+  readonly scaling: AttackScaling | null
   /** Slots of its kind's budget this attack takes while held (1 when unset). */
   readonly slotCost: number
 }
@@ -1272,6 +1280,7 @@ export function listAttacks(tree: TreeFile): AttackRow[] {
       stealthPoints: a.stealthPoints ?? MIN_STEALTH_POINTS,
       durationSec: a.durationSec ?? null,
       cooldownSec: a.cooldownSec ?? null,
+      scaling: a.scaling ?? null,
       slotCost: a.slotCost ?? 1,
     }
   })
@@ -1353,6 +1362,42 @@ export function setAttackKind(tree: TreeFile, id: string, kind: 'active' | 'pass
     delete attack.stealthPoints
     delete attack.durationSec
     delete attack.cooldownSec
+    delete attack.scaling
+  }
+}
+
+/** The block a newly scalable attack starts from: double the cost for double the power. */
+const DEFAULT_ATTACK_SCALING: AttackScaling = { max: 2, prepareCost: 1, power: 1 }
+
+/**
+ * Turn attack `id`'s scaling on (from {@link DEFAULT_ATTACK_SCALING}) or off.
+ * Unknown id is a no-op. Only meaningful on an `active` attack.
+ */
+export function setAttackScalable(tree: TreeFile, id: string, scalable: boolean): void {
+  const attack = tree.attacks.find((a) => a.id === id)
+  if (!attack) return
+  if (scalable) attack.scaling ??= { ...DEFAULT_ATTACK_SCALING }
+  else delete attack.scaling
+}
+
+/**
+ * Set one number of attack `id`'s scaling: its `max`, or a stat's growth per
+ * step. No-op when the attack doesn't scale. `0` clears a stat (it stays as
+ * authored); anything else is written as typed, so export reports a bad value.
+ */
+export function setAttackScalingField(
+  tree: TreeFile,
+  id: string,
+  field: 'max' | AttackScalingStat,
+  value: number,
+): void {
+  const attack = tree.attacks.find((a) => a.id === id)
+  if (!attack?.scaling) return
+  if (field !== 'max' && value === 0) {
+    const { [field]: _cleared, ...rest } = attack.scaling
+    attack.scaling = rest
+  } else {
+    attack.scaling = { ...attack.scaling, [field]: value }
   }
 }
 

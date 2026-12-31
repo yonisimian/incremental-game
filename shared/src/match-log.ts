@@ -117,6 +117,8 @@ const LoggedActionSchema = z.discriminatedUnion('kind', [
     t: z.number().min(0),
     kind: z.literal('activate_attack'),
     attackId: z.string(),
+    /** How hard a scalable attack was thrown; absent = 1. */
+    scale: z.number().min(1).optional(),
   }),
   z.strictObject({ t: z.number().min(0), kind: z.literal('activate_pact'), pactId: z.string() }),
 ])

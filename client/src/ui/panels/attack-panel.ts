@@ -1,9 +1,11 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
-import { doActivateAttack } from '../../game.js'
+import { doActivateAttack, getState } from '../../game.js'
 import {
+  ATTACK_SCALE_STEP,
   attackBlockReason,
   attackLimit,
+  attackScale,
   slotCostOf,
   attackSlotsHeld,
   collectAttackParams,
@@ -18,7 +20,9 @@ import {
   getModeFlavor,
   getResourceIcon,
   isAttackKindCapped,
+  openWindowScale,
   readGameSec,
+  stampedScale,
   unlockedAttacks,
 } from '@game/shared'
 import type {
@@ -34,11 +38,44 @@ import { counterAttr, countdownSpan, coversAttr } from '../counters.js'
 import { patchChildren } from '../patch-dom.js'
 import { renderSlotCostBadge, renderSlotsBadge, renderTimingChips } from '../components.js'
 import type { TimingChip } from '../components.js'
-import { formatCostSum } from '../helpers.js'
+import { escapeAttr, formatCostSum } from '../helpers.js'
 import { attackLifecycle } from '../lifecycle.js'
 
 /** Cache of last rendered HTML to avoid unnecessary DOM churn on update(). */
 let prevHtml = ''
+
+/**
+ * The scale picked on each scalable attack's slider, by attack id. Kept between
+ * strikes and rounds, as a preference; `attackScale` holds it to the attack's
+ * own range wherever it is read.
+ */
+const pickedScale = new Map<string, number>()
+
+/** The scale the card shows: the thrown one while it is in flight or in force, else the picked one. */
+function shownScale(
+  state: Readonly<GameState>,
+  def: AttackDefinition,
+  reason: AttackBlockReason | null,
+): number {
+  if (reason === 'already-preparing')
+    return stampedScale(state.player.pendingAttacks.find((p) => p.attack === def.id))
+  if (reason === 'already-active') return openWindowScale(state.player, def.id)
+  return attackScale(def, pickedScale.get(def.id))
+}
+
+/**
+ * The slider that picks how hard to throw a scalable attack, or nothing for
+ * the others. Everything else on the card (price, power, timings) is quoted at
+ * the scale it shows. Locked while a strike is in flight or its window is open.
+ */
+function renderScale(def: AttackDefinition, name: string, scale: number, locked: boolean): string {
+  if (!def.scaling) return ''
+  return `
+      <label class="attack-scale">
+        <span class="attack-scale-label">Force ×${formatMultiplier(scale)}</span>
+        <input type="range" class="attack-scale-input" data-attack-scale="${def.id}" aria-label="${escapeAttr(name)} force" min="1" max="${def.scaling.max}" step="${ATTACK_SCALE_STEP}" value="${scale}"${locked ? ' disabled' : ''}>
+      </label>`
+}
 
 /** Placeholder shown until the viewer unlocks an attack via an `unlockAttack` upgrade. */
 function renderLocked(): string {
@@ -164,9 +201,13 @@ function renderActiveAttack(
   const desc = getAttackDescription(flavor, id)
   const def = modeDef.attacks.find((a) => a.id === id)
   if (!def) return ''
-  const params = collectAttackParams(state.player, modeDef, id)
   const gameSec = readGameSec(state.player)
-  const reason = attackBlockReason(state.player, id, modeDef, params)
+  const picked = attackScale(def, pickedScale.get(id))
+  const pickedParams = collectAttackParams(state.player, modeDef, id, picked)
+  const reason = attackBlockReason(state.player, id, modeDef, pickedParams)
+  const scale = shownScale(state, def, reason)
+  const params =
+    scale === picked ? pickedParams : collectAttackParams(state.player, modeDef, id, scale)
   const life = attackLifecycle(state.player, id, reason)
   const phase = life?.phase
   const disabled = reason !== null
@@ -188,6 +229,7 @@ function renderActiveAttack(
         ${renderStats(params)}
         ${renderTimings(def, params)}
       </button>
+      ${renderScale(def, getAttackName(flavor, id), scale, phase === 'preparing' || phase === 'active')}
     </li>
   `
 }
@@ -288,7 +330,13 @@ export const attackPanel: Panel = {
       if (!btn || btn.disabled) return
       const item = btn.closest<HTMLElement>('.attack-item[data-attack]')
       const id = item?.dataset.attack
-      if (id) doActivateAttack(id)
+      if (id) doActivateAttack(id, pickedScale.get(id))
+    })
+    content.addEventListener('input', (e) => {
+      const slider = (e.target as HTMLElement).closest<HTMLInputElement>('[data-attack-scale]')
+      if (!slider?.dataset.attackScale) return
+      pickedScale.set(slider.dataset.attackScale, slider.valueAsNumber)
+      attackPanel.update?.(getState())
     })
   },
 

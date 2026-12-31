@@ -135,6 +135,6 @@ describe.each([
     panel.update!(makeState(1e6, owned))
     pressed.click()
 
-    expect(fired).toHaveBeenCalledWith(id)
+    expect(fired.mock.calls.map(([first]) => first as unknown)).toEqual([id])
   })
 })

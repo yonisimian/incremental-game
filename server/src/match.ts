@@ -47,6 +47,8 @@ import {
   sweepDebuffWindows,
   sweepPactWindows,
   resolveAttackStrike,
+  scaleStamp,
+  stampedScale,
   sweepCooldowns,
   collectPartnerAutoClicks,
   hasEnemyDataAccess,
@@ -948,8 +950,9 @@ export class Match {
         applyGeneratorSell(player.state, action.generatorId, this.modeDef)
         this.logAction(player, { kind: 'sell_generator', generatorId: action.generatorId })
       } else if (action.type === 'activate_attack' && action.attackId) {
-        if (!isValidAttackActivation(player.state, action.attackId, this.modeDef)) continue
-        this.applyAttackActivation(player, action.attackId)
+        const { attackId, scale } = action
+        if (!isValidAttackActivation(player.state, attackId, this.modeDef, scale)) continue
+        this.applyAttackActivation(player, attackId, scale)
       } else if (action.type === 'activate_pact' && action.pactId) {
         if (!isValidPactActivation(player.state, action.pactId, this.modeDef)) continue
         applyPactActivation(player.state, action.pactId, this.modeDef)
@@ -1193,7 +1196,8 @@ export class Match {
         // under another balance — the attacker's power, what the victim holds
         // of each target before the strike takes it, and the attacker's room
         // under each limited generator target, which also caps the steal.
-        const { power } = collectAttackParams(attacker.state, this.modeDef, def.id)
+        const scale = stampedScale(pending)
+        const { power } = collectAttackParams(attacker.state, this.modeDef, def.id, scale)
         const held: LoggedStrike['held'] = { resources: {}, generators: {} }
         const room: Record<string, number> = {}
         for (const steal of attackSteals(def, attacker.state, this.modeDef)) {
@@ -1212,6 +1216,7 @@ export class Match {
           def,
           this.modeDef,
           victim.resourceHistory,
+          scale,
         )
         this.recorder.strike(i as Seat, {
           t: gameSec,
@@ -1345,9 +1350,11 @@ export class Match {
     this.logAction(player, { kind: 'buy_generator', generatorId })
   }
 
-  private applyAttackActivation(player: MatchPlayer, attackId: string): void {
-    applyAttackActivation(player.state, attackId, this.modeDef)
-    this.logAction(player, { kind: 'activate_attack', attackId })
+  private applyAttackActivation(player: MatchPlayer, attackId: string, requested?: number): void {
+    applyAttackActivation(player.state, attackId, this.modeDef, requested)
+    // Logged as the strike was stamped, not as the client asked for it.
+    const scale = stampedScale(player.state.pendingAttacks.at(-1))
+    this.logAction(player, { kind: 'activate_attack', attackId, ...scaleStamp(scale) })
   }
 
   /** Apply a highlight selection, logging it only when the game took it. */

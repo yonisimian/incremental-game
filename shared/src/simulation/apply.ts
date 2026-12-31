@@ -18,7 +18,7 @@
 //                prerequisite unmet / locked / unknown) — give up and report;
 //                more time won't help.
 
-import { applyAttackActivation, attackBlockReason } from '../attacks.js'
+import { applyAttackActivation, attackBlockReason, scaledParams } from '../attacks.js'
 import { applyGeneratorPurchase, applyGeneratorSell } from '../generators.js'
 import { applyHighlightSelection, applyPurchase } from '../modes/index.js'
 import type { ModeDefinition } from '../modes/types.js'
@@ -144,9 +144,15 @@ export function applySimAction(
       return classify(reason) // both sell reasons are permanent — never 'transient'
     }
     case 'activate_attack': {
-      const reason = attackBlockReason(state, action.attackId, mode)
+      const { attackId, scale } = action
+      const reason = attackBlockReason(
+        state,
+        attackId,
+        mode,
+        scaledParams(state, attackId, mode, scale),
+      )
       if (reason === null) {
-        applyAttackActivation(state, action.attackId, mode)
+        applyAttackActivation(state, attackId, mode, scale)
         return { status: 'applied' }
       }
       return classify(reason)
