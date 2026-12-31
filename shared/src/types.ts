@@ -145,9 +145,11 @@ export interface PerkDefinition {
 }
 
 /**
- * What a milestone asks for, judged on the player's live state when they claim
- * it (see `milestoneProgress`). Each kind measures something that only drops
- * when the player chooses to (selling), never through ordinary spending.
+ * A condition on one player's own state (see `conditions.ts`), judged live as
+ * `current >= target` by `conditionProgress`. The one condition model: a
+ * milestone asks for one before it can be claimed (`MilestoneCondition`, the
+ * kinds that never drop through ordinary spending), and a `conditional` effect
+ * switches between its `then` and `otherwise` effects on one (every kind).
  *
  * - `earned`: total of `resource` earned this round (`PlayerState.earned`).
  * - `generators`: copies owned now of `generator`, or of every generator.
@@ -157,10 +159,20 @@ export interface PerkDefinition {
  * - `generatorsBought`: copies of `generator` (or of any) bought this round;
  *   unlike `generators`, selling doesn't undo it.
  * - `upgradesBought`: levels of `upgrade` (or of any) bought this round.
+ * - `holding`: `amount` of `resource` held now. Spending drops it, so a
+ *   milestone may not ask for it.
+ * - `production`: `resource` produced per second now, by the player's own
+ *   passive pipeline with every conditional effect left out (so a conditional
+ *   can't feed the rate it reads), and without enemy debuffs or pact bonuses.
+ *   Not on a milestone: a highlight switch moves it.
+ * - `peakCps`: the player's peak clicks per second this round
+ *   (`meta.peakCps`, stamped by the server). Never drops. Not on a milestone
+ *   for now.
  *
- * The last four read `PlayerState.counts` (see `counts.ts`).
+ * `clicks`, `attacks`, `generatorsBought` and `upgradesBought` read
+ * `PlayerState.counts` (see `counts.ts`).
  */
-export type MilestoneCondition =
+export type Condition =
   | { readonly type: 'earned'; readonly resource: string; readonly amount: number }
   | { readonly type: 'generators'; readonly generator?: string; readonly count: number }
   | { readonly type: 'upgrades'; readonly upgrade?: string; readonly count: number }
@@ -168,6 +180,26 @@ export type MilestoneCondition =
   | { readonly type: 'attacks'; readonly count: number }
   | { readonly type: 'generatorsBought'; readonly generator?: string; readonly count: number }
   | { readonly type: 'upgradesBought'; readonly upgrade?: string; readonly count: number }
+  | { readonly type: 'holding'; readonly resource: string; readonly amount: number }
+  | { readonly type: 'production'; readonly resource: string; readonly amount: number }
+  | { readonly type: 'peakCps'; readonly amount: number }
+
+/** The condition kinds a milestone may ask for: the ones that never drop through spending. */
+export type MilestoneConditionType =
+  | 'earned'
+  | 'generators'
+  | 'upgrades'
+  | 'clicks'
+  | 'attacks'
+  | 'generatorsBought'
+  | 'upgradesBought'
+
+/**
+ * What a milestone asks for, judged on the player's live state when they claim
+ * it (see `milestoneProgress`): a {@link Condition} of a kind that only drops
+ * when the player chooses to (selling), never through ordinary spending.
+ */
+export type MilestoneCondition = Extract<Condition, { readonly type: MilestoneConditionType }>
 
 /**
  * What claiming a milestone gives: `effects` held from the claim to the end of

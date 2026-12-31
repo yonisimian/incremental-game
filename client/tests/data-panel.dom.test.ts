@@ -465,3 +465,20 @@ describe('data panel — sales', () => {
     expect(rows[0].querySelector('.data-item-detail')!.textContent).toContain('+11')
   })
 })
+
+describe('data panel — conditional effects', () => {
+  const rows = (el: HTMLElement): string =>
+    el.querySelector('#data-bonus-list')!.textContent.replace(/\s+/g, ' ')
+
+  it('says what an owned conditional asks for and whether it holds now', () => {
+    const state = makeTestModeState()
+    state.player.upgrades['cond-gens'] = 1
+    expect(rows(render(state))).toContain('Own 3 generators: ✗ not met')
+    state.player.generators = { g0: 3 }
+    expect(rows(render(state))).toContain('Own 3 generators: ✓ met')
+  })
+
+  it('lists nothing for a conditional not owned', () => {
+    expect(rows(render(makeTestModeState()))).not.toContain('met')
+  })
+})

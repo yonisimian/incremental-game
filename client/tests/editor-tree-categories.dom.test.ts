@@ -56,7 +56,7 @@ describe('tree editor categories', () => {
     expect(nameField().value).toBe('Base Production')
     button('ed-cat-prev').click()
     button('ed-cat-prev').click()
-    expect(nameField().value).toBe('Espionage')
+    expect(nameField().value).toBe('Conditions')
   })
 
   it('shows the whole tree under All, and returns to the category after', () => {
@@ -160,8 +160,8 @@ describe('tree editor islands', () => {
     mount()
     expect(islands()).toEqual([])
     showAll()
-    expect(islands()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'])
-    expect(document.querySelectorAll('.ed-island-label')).toHaveLength(9)
+    expect(islands()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9'])
+    expect(document.querySelectorAll('.ed-island-label')).toHaveLength(10)
   })
 
   it('drags a whole island by its label, snapped, and leaves the others', () => {

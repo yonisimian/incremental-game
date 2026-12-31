@@ -1,3 +1,4 @@
+import { CONDITIONAL_EFFECT, conditionalBranch, type ConditionalParams } from '../conditions.js'
 import type { ModeDefinition } from '../modes/types.js'
 import type {
   EffectRef,
@@ -129,6 +130,38 @@ export function normalizeEffectOutputs(
   return 'stage' in out || 'kind' in out ? [out] : out
 }
 
+/**
+ * A `conditional` ref's parsed params (see `seed/conditional.ts`), or `null`
+ * for any other ref. Parsed once per ref, like every effect's.
+ */
+export function conditionalParamsOf(ref: EffectRef): ConditionalParams | null {
+  if (ref.type !== CONDITIONAL_EFFECT) return null
+  return prepareEffect(ref).params as ConditionalParams
+}
+
+/**
+ * The refs `ref` stands for right now: a conditional stands for the effects of
+ * its branch in force (`conditionalBranch`), any other ref for itself. What a
+ * typed walk reads, so a branch effect reaches its collector as if it were
+ * authored where the conditional sits.
+ */
+export function activeEffectRefs(
+  ref: EffectRef,
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): readonly EffectRef[] {
+  const conditional = conditionalParamsOf(ref)
+  return conditional ? conditionalBranch(conditional, state, mode) : [ref]
+}
+
+/** Whether `ref` is of `type`, or is a conditional with a branch effect of `type`. */
+function holdsType(ref: EffectRef, type: string): boolean {
+  if (ref.type === type) return true
+  const conditional = conditionalParamsOf(ref)
+  if (!conditional) return false
+  return [...conditional.then, ...(conditional.otherwise ?? [])].some((r) => r.type === type)
+}
+
 /** Perk id → definition, built once per mode (read on every held-effect walk). */
 const perkByIdCache = new WeakMap<ModeDefinition, ReadonlyMap<string, PerkDefinition>>()
 
@@ -177,7 +210,7 @@ function holdersOf(mode: ModeDefinition, type: string): TypeHolders {
       ...[...mode.upgrades, ...(mode.perks ?? [])].map((s) => s.effects),
       ...(mode.milestones ?? []).map((m) => m.reward.effects),
     ]) {
-      if (list?.some((r) => r.type === type)) refs.add(list)
+      if (list?.some((r) => holdsType(r, type))) refs.add(list)
     }
     const upgrades = mode.upgrades.filter((u) => u.effects !== undefined && refs.has(u.effects))
     holders = { refs, upgrades }
@@ -192,7 +225,8 @@ function holdersOf(mode: ModeDefinition, type: string): TypeHolders {
  * count), each of the player's perks (at 1), then each milestone they have
  * claimed (its reward effects, at 1). The one walk every
  * held-effect collector shares, so a new kind of source is added here rather
- * than to each of them. With `type`, only sources holding a ref of it are visited.
+ * than to each of them. With `type`, only sources holding a ref of it (a
+ * conditional's branch effects included) are visited.
  */
 export function forEachHeldEffectSource(
   state: Readonly<PlayerState>,
@@ -226,7 +260,8 @@ export function forEachHeldEffectSource(
 
 /**
  * Visit every output of the `type` effects a player holds (see
- * {@link forEachHeldEffectSource}). Refs of any other type are skipped without
+ * {@link forEachHeldEffectSource}), a conditional's branch in force included
+ * (see {@link activeEffectRefs}). Refs of any other type are skipped without
  * running them.
  */
 export function forEachHeldEffectOutput(
@@ -239,9 +274,16 @@ export function forEachHeldEffectOutput(
     state,
     mode,
     (refs, owned) => {
-      for (const ref of refs) {
-        if (ref.type !== type) continue
+      const run = (ref: EffectRef): void => {
+        if (ref.type !== type) return
         for (const out of normalizeEffectOutputs(applyEffect(ref, state, mode))) visit(out, owned)
+      }
+      for (const held of refs) {
+        // Checked here rather than through `activeEffectRefs`, which would
+        // allocate a one-ref array for every plain ref on a hot walk.
+        const conditional = conditionalParamsOf(held)
+        if (conditional) conditionalBranch(conditional, state, mode).forEach(run)
+        else run(held)
       }
     },
     type,

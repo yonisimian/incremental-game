@@ -8,6 +8,7 @@ import {
 } from '../modifiers/types.js'
 import type {
   AttackDefinition,
+  Condition,
   EffectRef,
   EnemyCostFactor,
   GameMode,
@@ -23,6 +24,16 @@ import type {
   UpgradeDefinition,
 } from '../types.js'
 import type { ModeDefinition, ModeFlavor } from './types.js'
+import {
+  CONDITIONAL_EFFECT,
+  conditionProgress,
+  conditionTarget,
+  isCountCondition,
+  isMilestoneCondition,
+  setProductionProbe,
+  type ConditionalParams,
+  type ConditionProgress,
+} from '../conditions.js'
 import { readHighlight } from '../highlight.js'
 import {
   BATTERY_DEFAULTS,
@@ -52,6 +63,7 @@ import {
 // whenever `collectModifiers` is reachable (incl. tests that import this module).
 import {
   applyEffect,
+  conditionalParamsOf,
   effectHosts,
   forEachHeldEffectOutput,
   forEachHeldEffectSource,
@@ -99,6 +111,7 @@ const HOST_LABELS: Record<EffectHost, string> = {
   activePact: 'an active pact',
   perk: 'a perk',
   milestone: 'a milestone',
+  conditional: 'a conditional effect',
 }
 
 /**
@@ -449,7 +462,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     ...levelOneSources(def),
   ]
   for (const { where, refs } of generatorHosts) {
-    for (const ref of refs ?? []) {
+    for (const ref of withBranches(refs)) {
       if (
         ref.type !== 'generatorCost' &&
         ref.type !== 'generatorUnlock' &&
@@ -686,13 +699,13 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         `[${id}] ${where} batteryStat '${String(ref.op)}' of ${value} clamps '${stat}' to its floor of ${floor} at ${copies} copies, within the purchase limit of ${purchaseLimit} — shrink the value or the limit`,
       )
   }
-  for (const ref of def.effects ?? []) checkBatteryStat('mode-level', ref, 1)
+  for (const ref of withBranches(def.effects)) checkBatteryStat('mode-level', ref, 1)
   for (const u of def.upgrades) {
-    for (const ref of u.effects ?? [])
+    for (const ref of withBranches(u.effects))
       checkBatteryStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
   }
   for (const { where, refs } of levelOneSources(def)) {
-    for (const ref of refs) checkBatteryStat(where, ref, 1)
+    for (const ref of withBranches(refs)) checkBatteryStat(where, ref, 1)
   }
 
   // A `drawback` `increased` `baseModifier` subtracts from its target's
@@ -705,7 +718,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   // cannot judge either.
   for (const u of def.upgrades) {
     const purchaseLimit = upgradeLimits.get(u.id) ?? u.purchaseLimit
-    for (const ref of u.effects ?? []) {
+    for (const ref of withBranches(u.effects)) {
       if (ref.type !== 'baseModifier' || ref.stage !== 'increased') continue
       const value = ref.value
       if (typeof value === 'number' && value < 0 && 1 + value * purchaseLimit <= 0)
@@ -824,9 +837,9 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
         `[${id}] ${where} relativeModifier effect references unknown field '${ref.field}'`,
       )
   }
-  for (const ref of def.effects ?? []) checkRelativeModifier('mode-level', ref)
+  for (const ref of withBranches(def.effects)) checkRelativeModifier('mode-level', ref)
   for (const u of def.upgrades) {
-    for (const ref of u.effects ?? []) checkRelativeModifier(`upgrade '${u.id}'`, ref)
+    for (const ref of withBranches(u.effects)) checkRelativeModifier(`upgrade '${u.id}'`, ref)
   }
 
   // `baseModifier` effects name a production `field` the generic schema only
@@ -845,15 +858,15 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     if (ref.type === 'baseModifier' || ref.type === 'sellSurge')
       checkProductionField(`${where} ${ref.type}`, ref.field)
   }
-  for (const ref of def.effects ?? []) checkBaseModifier('mode-level', ref)
+  for (const ref of withBranches(def.effects)) checkBaseModifier('mode-level', ref)
   for (const u of def.upgrades) {
-    for (const ref of u.effects ?? []) checkBaseModifier(`upgrade '${u.id}'`, ref)
+    for (const ref of withBranches(u.effects)) checkBaseModifier(`upgrade '${u.id}'`, ref)
   }
   for (const a of def.attacks) {
     for (const ref of a.effects ?? []) checkBaseModifier(`attack '${a.id}'`, ref)
   }
   for (const { where, refs } of levelOneSources(def)) {
-    for (const ref of refs) checkBaseModifier(where, ref)
+    for (const ref of withBranches(refs)) checkBaseModifier(where, ref)
   }
 
   // Time-clock effects (`timeScaledModifier` / `timeFactorBoost` /
@@ -1266,6 +1279,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
 
   validatePerks(id, def)
   validateMilestones(id, def)
+  validateConditionals(id, def)
   validateTradeOffs(id, def)
 }
 
@@ -1290,6 +1304,120 @@ function effectLevers(ref: EffectRef): string[] {
 }
 
 /**
+ * `refs` followed by every branch effect of the conditionals among them (see
+ * `seed/conditional.ts`), for the per-type checks: a branch effect is held as
+ * if it sat where its conditional sits, so it is checked there too. Reads the
+ * raw ref, since these checks run before the refs are parsed; a malformed
+ * branch list adds nothing here and fails its own parse in
+ * {@link validateConditionals}.
+ */
+function withBranches(refs: readonly EffectRef[] | undefined): readonly EffectRef[] {
+  if (!refs?.some((r) => r.type === CONDITIONAL_EFFECT)) return refs ?? []
+  const out: EffectRef[] = []
+  for (const ref of refs) {
+    out.push(ref)
+    if (ref.type !== CONDITIONAL_EFFECT) continue
+    for (const branch of [ref.then, ref.otherwise]) {
+      if (!Array.isArray(branch)) continue
+      for (const item of branch as unknown[])
+        if (
+          typeof item === 'object' &&
+          item !== null &&
+          typeof (item as EffectRef).type === 'string'
+        )
+          out.push(item as EffectRef)
+    }
+  }
+  return out
+}
+
+/**
+ * A condition names a known resource, generator or upgrade, and asks for a
+ * positive number (a whole one for a count). The schema already holds the
+ * number positive on the file path; this covers a mode built in code too.
+ */
+function validateCondition(where: string, condition: Condition, def: ModeDefinition): void {
+  const target = conditionTarget(condition)
+  if (!(Number.isFinite(target) && target > 0))
+    throw new Error(`${where} asks for ${target} — it must be positive`)
+  if (isCountCondition(condition) && !Number.isInteger(target))
+    throw new Error(`${where} asks for ${target} — a count must be a whole number`)
+  if ('resource' in condition && !def.resources.includes(condition.resource))
+    throw new Error(`${where} names unknown resource '${condition.resource}'`)
+  if (
+    'generator' in condition &&
+    condition.generator !== undefined &&
+    !def.generators.some((g) => g.id === condition.generator)
+  )
+    throw new Error(`${where} names unknown generator '${condition.generator}'`)
+  if (
+    'upgrade' in condition &&
+    condition.upgrade !== undefined &&
+    !def.upgrades.some((u) => u.id === condition.upgrade)
+  )
+    throw new Error(`${where} names unknown upgrade '${condition.upgrade}'`)
+}
+
+/**
+ * Conditional effects, wherever they sit (the mode, an upgrade, a perk, a
+ * milestone's reward): the params parse, the condition names known things,
+ * and every branch effect parses and is allowed both on a conditional's branch
+ * (`'conditional'`, the effects whose collectors look inside one) and on the
+ * host the conditional sits on. A conditional can't sit on an attack or a pact:
+ * its own hosts leave them out, which the generic placement checks enforce.
+ */
+function validateConditionals(id: string, def: ModeDefinition): void {
+  const hosts: { where: string; host: EffectHost; refs: readonly EffectRef[] }[] = [
+    { where: 'the mode', host: 'mode', refs: def.effects ?? [] },
+    ...def.upgrades.map((u) => ({
+      where: `upgrade '${u.id}'`,
+      host: 'upgrade' as const,
+      refs: u.effects ?? [],
+    })),
+    ...(def.perks ?? []).map((p) => ({
+      where: `perk '${p.id}'`,
+      host: 'perk' as const,
+      refs: p.effects ?? [],
+    })),
+    ...(def.milestones ?? []).map((m) => ({
+      where: `milestone '${m.id}'`,
+      host: 'milestone' as const,
+      refs: m.reward.effects,
+    })),
+  ]
+  for (const { where: at, host, refs } of hosts) {
+    for (const ref of refs) {
+      if (ref.type !== CONDITIONAL_EFFECT) continue
+      const where = `[${id}] ${at} conditional`
+      const params = conditionalParamsOf(ref)!
+      validateCondition(where, params.condition, def)
+      for (const branch of [params.then, params.otherwise ?? []]) {
+        for (const inner of branch) {
+          const allowed = isEffectAllowedOn(inner.type, 'conditional')
+          if (!allowed || !isEffectAllowedOn(inner.type, host))
+            throw new Error(
+              `${where} holds a '${inner.type}' effect, which ${
+                allowed
+                  ? `can't sit on ${HOST_LABELS[host]}`
+                  : "a conditional can't hold: its collector never looks inside one"
+              } — here it would silently do nothing`,
+            )
+          prepareEffect(inner)
+          // A cost-curve change is anchored forward-only when the upgrade that
+          // makes it is bought (`anchorGeneratorCurves`). A condition flips
+          // with no purchase, so a branch `scalingFactor` would re-price every
+          // copy already owned, back and forth.
+          if (inner.type === 'generatorCost' && inner.scalingFactor !== undefined)
+            throw new Error(
+              `${where} holds a generatorCost with a scalingFactor, which a conditional can't: a cost curve only changes forward from a purchase, and a condition flips without one — use costFactor`,
+            )
+        }
+      }
+    }
+  }
+}
+
+/**
  * The effect sources held at level 1 besides the mode itself — each perk, and
  * each milestone's reward — labelled for boot errors. The checks that run over
  * every held source read these beside the mode and the upgrades.
@@ -1311,9 +1439,6 @@ function levelOneSources(def: ModeDefinition): { where: string; refs: readonly E
  * grants something or holds an effect, each effect one a milestone may carry.
  */
 function validateMilestones(id: string, def: ModeDefinition): void {
-  const resources = new Set(def.resources)
-  const generators = new Set(def.generators.map((g) => g.id))
-  const upgrades = new Set(def.upgrades.map((u) => u.id))
   const seen = new Set<string>()
   for (const milestone of def.milestones ?? []) {
     const where = `[${id}] milestone '${milestone.id}'`
@@ -1326,25 +1451,11 @@ function validateMilestones(id: string, def: ModeDefinition): void {
       throw new Error(`${where} has an untilSec but isn't timed — it would do nothing`)
     if (untilSec !== undefined && !(Number.isFinite(untilSec) && untilSec > 0))
       throw new Error(`${where} has untilSec ${untilSec} — it must be positive`)
-    const target = condition.type === 'earned' ? condition.amount : condition.count
-    if (!(Number.isFinite(target) && target > 0))
-      throw new Error(`${where} asks for ${target} — it must be positive`)
-    if (condition.type !== 'earned' && !Number.isInteger(target))
-      throw new Error(`${where} asks for ${target} — a count must be a whole number`)
-    if (condition.type === 'earned' && !resources.has(condition.resource))
-      throw new Error(`${where} names unknown resource '${condition.resource}'`)
-    if (
-      (condition.type === 'generators' || condition.type === 'generatorsBought') &&
-      condition.generator !== undefined &&
-      !generators.has(condition.generator)
-    )
-      throw new Error(`${where} names unknown generator '${condition.generator}'`)
-    if (
-      (condition.type === 'upgrades' || condition.type === 'upgradesBought') &&
-      condition.upgrade !== undefined &&
-      !upgrades.has(condition.upgrade)
-    )
-      throw new Error(`${where} names unknown upgrade '${condition.upgrade}'`)
+    if (!isMilestoneCondition(condition))
+      throw new Error(
+        `${where} asks for a '${(condition as Condition).type}' condition, which a milestone can't: it drops through ordinary play, so a ready card would go back to unclaimable`,
+      )
+    validateCondition(where, condition, def)
     if (!validateGrant(where, reward.grant, def) && reward.effects.length === 0)
       throw new Error(`${where} rewards nothing`)
     for (const ref of reward.effects) {
@@ -1485,7 +1596,7 @@ function validatePerks(id: string, def: ModeDefinition): void {
     ...levelOneSources(def),
   ]
   for (const { where, refs } of hosts) {
-    for (const ref of refs) {
+    for (const ref of withBranches(refs)) {
       if (ref.type !== 'upgradeCost') continue
       if (typeof ref.category === 'string' && !categories.has(ref.category))
         throw new Error(
@@ -2078,6 +2189,16 @@ export function collectModifiers(state: Readonly<PlayerState>, mode: ModeDefinit
 }
 
 /**
+ * The rate a `production` condition reads (see `conditions.ts`): the player's
+ * own passive rates, which `conditionProgress` measures with every conditional
+ * suspended. Installed here because the pipeline can't be imported from
+ * there without a cycle.
+ */
+setProductionProbe((state, mode) =>
+  computePassiveRates(collectModifiers(state, mode), mode.resources),
+)
+
+/**
  * Decompose every generator's output into its authored rate, the additive
  * bonuses it has been granted, and its multiplier — the parts `collectModifiers`
  * collapses into a single number. For display (the data panel's per-generator
@@ -2253,6 +2374,54 @@ export function collectDynamicBonuses(
     if (modifiers.length > 0) bonuses.push({ upgradeId: upgrade.id, modifiers })
   }
   return bonuses
+}
+
+/** Where a held conditional sits: the mode, or an owned upgrade, a perk or a claimed milestone. */
+export interface ConditionalSource {
+  readonly kind: 'mode' | 'upgrade' | 'perk' | 'milestone'
+  /** The upgrade, perk or milestone id; absent for the mode. */
+  readonly id?: string
+}
+
+/** One conditional effect a player holds, and where its condition stands. */
+export interface HeldConditional {
+  readonly source: ConditionalSource
+  readonly params: ConditionalParams
+  readonly progress: ConditionProgress
+  /** The branch in force: `then` while the condition holds, else `otherwise`. */
+  readonly side: 'then' | 'otherwise'
+}
+
+/**
+ * Every conditional effect the player holds, in held-walk order (the mode,
+ * owned upgrades, perks, claimed milestones), with its condition's progress
+ * and the branch in force: for display (the data panel's live bonuses). The
+ * branch is judged on the same reading as the pipeline's, so what is shown is
+ * what is paid.
+ */
+export function collectHeldConditionals(
+  state: Readonly<PlayerState>,
+  mode: ModeDefinition,
+): HeldConditional[] {
+  const held: HeldConditional[] = []
+  const visit = (source: ConditionalSource, refs: readonly EffectRef[] | undefined): void => {
+    for (const ref of refs ?? []) {
+      const params = conditionalParamsOf(ref)
+      if (!params) continue
+      const progress = conditionProgress(state, params.condition, mode)
+      const side = progress.current >= progress.target ? 'then' : 'otherwise'
+      held.push({ source, params, progress, side })
+    }
+  }
+  visit({ kind: 'mode' }, mode.effects)
+  for (const upgrade of mode.upgrades)
+    if ((state.upgrades[upgrade.id] ?? 0) > 0)
+      visit({ kind: 'upgrade', id: upgrade.id }, upgrade.effects)
+  for (const id of state.perks ?? [])
+    visit({ kind: 'perk', id }, mode.perks?.find((p) => p.id === id)?.effects)
+  for (const id of state.milestones ?? [])
+    visit({ kind: 'milestone', id }, mode.milestones?.find((m) => m.id === id)?.reward.effects)
+  return held
 }
 
 /**

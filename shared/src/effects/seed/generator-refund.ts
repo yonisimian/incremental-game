@@ -34,5 +34,5 @@ function apply(p: GeneratorRefundParams): GeneratorRefundOutput {
 export const generatorRefund: EffectDef<GeneratorRefundParams> = {
   schema,
   apply,
-  hosts: ['upgrade', 'perk', 'milestone'],
+  hosts: ['upgrade', 'perk', 'milestone', 'conditional'],
 }

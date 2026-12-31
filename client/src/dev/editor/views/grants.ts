@@ -91,7 +91,7 @@ function buildGrantRow(
   const { owner, id } = target
   const row = el('div', 'ed-attack-cost-row')
 
-  const labels = grantLabels(ctx, kind)
+  const labels = grantLabels(tree, kind)
   const select = el('select', 'ed-input')
   for (const key of grantKeys(tree, kind)) {
     if (key !== grant.key && taken.has(key)) continue
@@ -130,8 +130,7 @@ function buildGrantRow(
 }
 
 /** Display labels (icon + name + id) for the keys a grant of `kind` may name. */
-export function grantLabels(ctx: EditorContext, kind: GrantKind): Map<string, string> {
-  const tree = ctx.tree
+export function grantLabels(tree: EditorContext['tree'], kind: GrantKind): Map<string, string> {
   if (kind === 'resources')
     return new Map(listResources(tree).map((r) => [r.key, `${r.icon} ${r.displayName} (${r.key})`]))
   if (kind === 'generators')

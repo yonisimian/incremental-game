@@ -50,6 +50,7 @@ import {
   unlockedPacts,
   collectBatteryParams,
   collectDynamicBonuses,
+  collectHeldConditionals,
   collectGeneratorOutputs,
   collectModifiers,
   computeClickIncome,
@@ -74,7 +75,9 @@ import {
   getResourceIcon,
   getResourceName,
   getUpgradeName,
+  type ConditionalSource,
 } from '@game/shared'
+import { conditionText } from '../condition-text.js'
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
@@ -270,13 +273,43 @@ function formatBonus(bonus: DynamicBonus, modeDef: ModeDefinition, flavor: ModeF
     .join(', ')
 }
 
+/** Who holds a conditional, as its row names it. */
+function conditionalName(source: ConditionalSource, flavor: ModeFlavor): string {
+  const id = source.id
+  if (id === undefined) return 'Always on'
+  if (source.kind === 'upgrade') return getUpgradeName(flavor, id)
+  const list = source.kind === 'perk' ? flavor.perks : flavor.milestones
+  return list?.find((entry) => entry.id === id)?.name ?? id
+}
+
+/**
+ * A row per conditional effect held: what it asks for and whether that holds
+ * now. The card already states both branches, so only the switch is live news.
+ */
+function renderConditionalRows(
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+  flavor: ModeFlavor,
+): string {
+  return collectHeldConditionals(state.player, modeDef)
+    .map(({ source, params, side }) => {
+      const met = side === 'then'
+      return `
+        <div class="data-bonus-row">
+          <span class="data-bonus-name">${conditionalName(source, flavor)}</span>
+          <span class="data-bonus-value">${conditionText(flavor, params.condition)}: ${met ? '✓ met' : '✗ not met'}</span>
+        </div>`
+    })
+    .join('')
+}
+
 /** The live-bonus rows for the current state (empty when nothing dynamic is active). */
 function renderBonusRows(
   state: Readonly<GameState>,
   modeDef: ModeDefinition,
   flavor: ModeFlavor,
 ): string {
-  return collectDynamicBonuses(state.player, modeDef)
+  const bonusRows = collectDynamicBonuses(state.player, modeDef)
     .map(
       (bonus) => `
         <div class="data-bonus-row">
@@ -285,6 +318,7 @@ function renderBonusRows(
         </div>`,
     )
     .join('')
+  return bonusRows + renderConditionalRows(state, modeDef, flavor)
 }
 
 /** The HTML each rebuilt list last received, by element id (see {@link setListHtml}). */

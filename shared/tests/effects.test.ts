@@ -80,6 +80,7 @@ describe('effect registry', () => {
       'baseModifier',
       'batteryBand',
       'batteryStat',
+      'conditional',
       'dominantGenerator',
       'enemyCostModifier',
       'enemyProductionModifier',
@@ -124,6 +125,7 @@ describe('effect registry', () => {
   it('pins which effects are dynamic', () => {
     expect(listEffectTypes().filter(isDynamicEffect)).toEqual([
       'balancedGenerators',
+      'conditional',
       'dominantGenerator',
       'highlightSurge',
       'lowerTierBoost',

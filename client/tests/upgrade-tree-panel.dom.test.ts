@@ -274,8 +274,8 @@ describe('upgrade tree panel islands', () => {
 
   it('tints and labels every category of the whole tree', () => {
     mountTree(makeState(0))
-    expect(islands()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'])
-    expect(labels()).toHaveLength(9)
+    expect(islands()).toEqual(['c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9'])
+    expect(labels()).toHaveLength(10)
     expect(labels()[6]).toContain('Attack')
   })
 
@@ -286,7 +286,7 @@ describe('upgrade tree panel islands', () => {
       durationSec: ROUND_DURATION_SEC,
     })
     mountTree({ ...makeState(0), upgrades: timed })
-    expect(islands()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8'])
+    expect(islands()).toEqual(['c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9'])
   })
 
   /** Each menu button's `row/column`, by island. */
@@ -312,6 +312,7 @@ describe('upgrade tree panel islands', () => {
       c6: '3/1',
       c7: '3/2',
       c8: '3/3',
+      c9: '1/4',
     })
   })
 

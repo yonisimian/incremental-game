@@ -1206,6 +1206,36 @@
           "name": "🏆 Trophy Ledger",
           "icon": "🏆",
           "description": "See which milestones the enemy claimed."
+        },
+        {
+          "id": "cond-gens",
+          "name": "🔀 Generator Quota",
+          "icon": "🔀",
+          "description": "With 3 generators, ×2 base 🪵/sec; below that, ×0.5."
+        },
+        {
+          "id": "cond-prod",
+          "name": "🔀 Spillover",
+          "icon": "🔀",
+          "description": "While 🪵 production is at least 5/sec, ×2 base 🍺/sec."
+        },
+        {
+          "id": "cond-self",
+          "name": "🔀 Overflow Valve",
+          "icon": "🔀",
+          "description": "While 🪵 production is at least 5/sec, ×0.5 base 🪵/sec."
+        },
+        {
+          "id": "cond-cost",
+          "name": "🔀 Bulk Discount",
+          "icon": "🔀",
+          "description": "While you hold 100 🪵, Woodcutters cost half."
+        },
+        {
+          "id": "cond-cps",
+          "name": "🔀 Quick Fingers",
+          "icon": "🔀",
+          "description": "Once your peak CPS reaches 5, +1 click power."
         }
       ],
       "generators": [
@@ -1420,6 +1450,12 @@
           "name": "Espionage",
           "icon": "🕵",
           "color": "#94a3b8"
+        },
+        {
+          "id": "c9",
+          "name": "Conditions",
+          "icon": "🔀",
+          "color": "#a3e635"
         }
       ],
       "perks": [
@@ -3673,6 +3709,183 @@
           "offset": {
             "x": 1560,
             "y": 2160
+          }
+        }
+      ]
+    },
+    {
+      "id": "c9",
+      "upgrades": [
+        {
+          "id": "cond-gens",
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 10
+              }
+            }
+          ],
+          "purchaseLimit": 2,
+          "effects": [
+            {
+              "type": "conditional",
+              "condition": {
+                "type": "generators",
+                "count": 3
+              },
+              "then": [
+                {
+                  "type": "baseModifier",
+                  "stage": "multiplicative",
+                  "field": "b0",
+                  "value": 2
+                }
+              ],
+              "otherwise": [
+                {
+                  "type": "baseModifier",
+                  "stage": "multiplicative",
+                  "field": "b0",
+                  "value": 0.5,
+                  "drawback": true
+                }
+              ]
+            }
+          ],
+          "offset": {
+            "x": 2040,
+            "y": 240
+          }
+        },
+        {
+          "id": "cond-prod",
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 10
+              }
+            }
+          ],
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "conditional",
+              "condition": {
+                "type": "production",
+                "resource": "r0",
+                "amount": 5
+              },
+              "then": [
+                {
+                  "type": "baseModifier",
+                  "stage": "multiplicative",
+                  "field": "b1",
+                  "value": 2
+                }
+              ]
+            }
+          ],
+          "offset": {
+            "x": 2136,
+            "y": 240
+          }
+        },
+        {
+          "id": "cond-self",
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 10
+              }
+            }
+          ],
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "conditional",
+              "condition": {
+                "type": "production",
+                "resource": "r0",
+                "amount": 5
+              },
+              "then": [
+                {
+                  "type": "baseModifier",
+                  "stage": "multiplicative",
+                  "field": "b0",
+                  "value": 0.5,
+                  "drawback": true
+                }
+              ]
+            }
+          ],
+          "offset": {
+            "x": 2232,
+            "y": 240
+          }
+        },
+        {
+          "id": "cond-cost",
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 10
+              }
+            }
+          ],
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "conditional",
+              "condition": {
+                "type": "holding",
+                "resource": "r0",
+                "amount": 100
+              },
+              "then": [
+                {
+                  "type": "generatorCost",
+                  "generator": "g0",
+                  "costFactor": 0.5
+                }
+              ]
+            }
+          ],
+          "offset": {
+            "x": 2328,
+            "y": 240
+          }
+        },
+        {
+          "id": "cond-cps",
+          "cost": [
+            {
+              "r0": {
+                "baseCost": 10
+              }
+            }
+          ],
+          "purchaseLimit": 1,
+          "effects": [
+            {
+              "type": "conditional",
+              "condition": {
+                "type": "peakCps",
+                "amount": 5
+              },
+              "then": [
+                {
+                  "type": "baseModifier",
+                  "stage": "additive",
+                  "field": "clickIncome",
+                  "value": 1
+                }
+              ]
+            }
+          ],
+          "offset": {
+            "x": 2424,
+            "y": 240
           }
         }
       ]

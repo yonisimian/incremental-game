@@ -41,4 +41,10 @@ function apply(
   return mods
 }
 
-export const lowerTierBoost: EffectDef<LowerTierBoostParams> = { schema, apply, dynamic: true }
+export const lowerTierBoost: EffectDef<LowerTierBoostParams> = {
+  schema,
+  apply,
+  dynamic: true,
+  // On a conditional's branch too: `collectModifiers` reads it there.
+  hosts: ['mode', 'upgrade', 'conditional'],
+}
