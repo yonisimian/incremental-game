@@ -64,7 +64,9 @@ describe('spying', () => {
   })
 
   it('rejects settings that cannot work at boot', () => {
-    const boot = (patch: Partial<ModeDefinition>) => () => { validateModeDefinition('test', { ...MODE, ...patch }); }
+    const boot = (patch: Partial<ModeDefinition>) => () => {
+      validateModeDefinition('test', { ...MODE, ...patch })
+    }
     expect(boot({})).not.toThrow()
     expect(boot({ spying: { cost: {}, travelSec: 0 } })).toThrow(/travelSec above 0/)
     expect(boot({ spying: { cost: { gold: 1 }, travelSec: 5 } })).toThrow(/unknown resource 'gold'/)
