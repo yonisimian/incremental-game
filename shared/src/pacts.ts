@@ -149,12 +149,7 @@ export function sharedPacts(
   mode: ModeDefinition,
   windows: readonly ActivePact[] = sharedPactWindows(partner, mode),
 ): string[] {
-  const pactById = pactIndex(mode)
-  const passive = unlockedPacts(partner, mode).filter((id) => {
-    const pact = pactById.get(id)
-    return pact?.kind === 'passive' && pact.mutual === true
-  })
-  return [...passive, ...windows.map((w) => w.pact)]
+  return [...partnerSignedPacts(partner, mode), ...windows.map((w) => w.pact)]
 }
 
 // ─── One signer per mutual passive pact ──────────────────────────────

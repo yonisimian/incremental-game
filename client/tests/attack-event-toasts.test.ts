@@ -386,4 +386,18 @@ describe('shared pact → toast', () => {
     game.doBuy('pact-node-4')
     expect(game.getState().player.upgrades['pact-node-4'] ?? 0).toBe(0)
   })
+
+  it('does not call an enemy window on an active pact both hold a lost race', () => {
+    const update = stateUpdate([])
+    const bothHold = (pacts: string[]): StateUpdateMessage => ({
+      ...update,
+      player: { ...update.player, upgrades: { 'ir-unlock': 1, 'pact-harvest-festival': 1 } },
+      opponent: { ...update.opponent, pacts },
+    })
+    game.handleServerMessage(bothHold([]))
+    game.handleServerMessage(bothHold(['harvest-festival']))
+    const name = getPactName(getModeFlavor(getModeDefinition('test')), 'harvest-festival')
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    expect(spawnToast.mock.calls[0][0]).toBe(`${name} signed by the enemy`)
+  })
 })

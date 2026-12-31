@@ -33,7 +33,7 @@ New field, justified: it is the one way the shared purchase rule can see the par
 
 ### 2. The purchase gate
 
-A new `PurchaseBlockReason`, `'pact-signed-by-partner'`, returned when the upgrade unlocks any pact in `partnerSignedPacts` (read from the `unlockPact` gate index). It sits with the permanent reasons, ahead of `'pact-slots'`: a slot would not help. An upgrade that unlocks several pacts is refused when any of them is signed, so the "one holder" rule holds without exceptions. No shipped upgrade unlocks more than one.
+A new `PurchaseBlockReason`, `'pact-signed-by-partner'`, returned when the upgrade unlocks any pact in `partnerSignedPacts` (read from the `unlockPact` gate index). It sits with the permanent reasons, ahead of `'pact-slots'`: a slot would not help. An upgrade that unlocks several pacts is refused when any of them is signed, so the "one holder" rule holds without exceptions. Boot already rejects such a signer (see below).
 
 ### 3. Boot validation
 
@@ -44,6 +44,8 @@ In `validateModeDefinition`, a mutual passive pact must not be unlocked by:
 - an upgrade that a perk's `start.upgrades` grants.
 
 A perk's `effects` can't unlock a pact already (`unlockPact` doesn't allow the `perk` host). Together with the gate, at most one player ever holds a given mutual passive pact. The shipped trees pass the rule.
+
+The partner can never buy the signing upgrade, so it must be a leaf that only signs: boot rejects a signer that carries any other effect or that another upgrade lists as a prerequisite. Otherwise the player who didn't sign would silently lose that effect or subtree.
 
 ### 4. Client
 
@@ -68,7 +70,7 @@ A perk's `effects` can't unlock a pact already (`unlockPact` doesn't allow the `
 
 ## Tests
 
-- Shared (logic, `pacts.test.ts`): `partnerSignedPacts` lists only mutual passive pacts; `purchaseBlockReason` returns the new reason for a stamped pact, ahead of a full slot budget, and not for a one-sided, unsigned or mutual active pact; a node signing a free and a signed pact is refused; each boot route throws, and the routes stay open for one-sided and active pacts.
+- Shared (logic, `pacts.test.ts`): `partnerSignedPacts` lists only mutual passive pacts; `purchaseBlockReason` returns the new reason for a stamped pact, ahead of a full slot budget, and not for a one-sided, unsigned or mutual active pact; each boot route throws, a signer with another effect or a dependent throws, and the routes stay open for one-sided and active pacts.
 - Server (unit): after one player signs the test tree's mutual `p3`, the other is stamped, their buy is refused and nothing is charged (`match.test.ts`). The bot skips a stamped pact and signs the rest (`bot.test.ts`).
 - Client: the upgrade detail shows the reason and disables Buy (DOM unit). A predicted signature that loses the race is undone with the race toast, whether its batch was still pending or already acked, and a stamped one is never predicted (node tier, toasts mocked, `attack-event-toasts.test.ts`).
 

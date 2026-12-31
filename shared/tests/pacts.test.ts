@@ -896,18 +896,9 @@ describe('pact slots', () => {
 // ─── One signer per mutual passive pact ──────────────────────────────
 
 describe('one signer per mutual passive pact', () => {
-  /** An effect-less mutual active pact, and a node signing it beside a one-sided pact. */
+  /** An effect-less mutual active pact. */
   const SHARED_WINDOW: PactDefinition = { id: 'p-window', kind: 'active', mutual: true }
-  const TWO_AT_ONCE: UpgradeDefinition = {
-    id: 'sign-two',
-    cost: [{}],
-    purchaseLimit: 1,
-    effects: [
-      { type: 'unlockPact', pact: RESEARCH.id },
-      { type: 'unlockPact', pact: TRADE.id },
-    ],
-  }
-  const extraUpgrades = [sign(SHARED_WINDOW.id), TWO_AT_ONCE]
+  const extraUpgrades = [sign(SHARED_WINDOW.id)]
   const mode: ModeDefinition = {
     ...MODE,
     upgrades: [...MODE.upgrades, ...extraUpgrades],
@@ -956,11 +947,6 @@ describe('one signer per mutual passive pact', () => {
     expect(purchaseBlockReason(owner, 'sign-p-window', map, mode)).toBeNull()
   })
 
-  it('refuses a node that signs a free pact together with a signed one', () => {
-    const owner = stampedBy(player(), player({ signed: ['p-trade'] }))
-    expect(purchaseBlockReason(owner, 'sign-two', map, mode)).toBe('pact-signed-by-partner')
-  })
-
   it('reads only the stamp: an unstamped state is never refused', () => {
     expect(purchaseBlockReason(player(), 'sign-p-trade', map, mode)).toBeNull()
   })
@@ -999,6 +985,34 @@ describe('one signer per mutual passive pact', () => {
       }).toThrow(
         /perk 'treaty' grants upgrade 'sign-p-trade', which unlocks mutual passive pact 'p-trade'/,
       )
+    })
+
+    it('rejects a signer that carries another effect', () => {
+      const bad: ModeDefinition = {
+        ...mode,
+        upgrades: mode.upgrades.map((u) =>
+          u.id === 'sign-p-trade'
+            ? { ...u, effects: [...(u.effects ?? []), { type: 'unlockPact', pact: 'p-research' }] }
+            : u,
+        ),
+      }
+      expect(() => {
+        validateModeDefinition('test', bad)
+      }).toThrow(/'sign-p-trade' signs mutual passive pact 'p-trade' and carries other effects/)
+    })
+
+    it('rejects a signer another upgrade requires', () => {
+      const bad: ModeDefinition = {
+        ...mode,
+        upgrades: mode.upgrades.map((u) =>
+          u.id === 'sign-p-research'
+            ? { ...u, prerequisites: { type: 'upgrade', id: 'sign-p-trade' } }
+            : u,
+        ),
+      }
+      expect(() => {
+        validateModeDefinition('test', bad)
+      }).toThrow(/'sign-p-trade' signs mutual passive pact 'p-trade' and is a prerequisite/)
     })
 
     it('allows every route for a one-sided passive pact and a mutual active one', () => {

@@ -1085,9 +1085,22 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] the mode's starting effects unlock mutual passive pact '${fromMode}' — ${rule}`,
       )
+    const required = new Set(
+      def.upgrades.flatMap((u) => getPrerequisiteUpgradeIds(u.prerequisites)),
+    )
+    // The partner can never buy the signer, so it must hold nothing else for them to miss.
+    const leafRule = 'the partner can never buy it, so it must be a leaf that only signs'
     for (const u of def.upgrades) {
       const pact = unlocksMutual(u.effects)
       if (pact === undefined) continue
+      if ((u.effects?.length ?? 0) > 1)
+        throw new Error(
+          `[${id}] upgrade '${u.id}' signs mutual passive pact '${pact}' and carries other effects — ${leafRule}`,
+        )
+      if (required.has(u.id))
+        throw new Error(
+          `[${id}] upgrade '${u.id}' signs mutual passive pact '${pact}' and is a prerequisite — ${leafRule}`,
+        )
       if (u.startOwned)
         throw new Error(
           `[${id}] upgrade '${u.id}' starts owned and unlocks mutual passive pact '${pact}' — ${rule}`,

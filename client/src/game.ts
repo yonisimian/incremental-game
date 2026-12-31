@@ -1319,8 +1319,11 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
   state.pactBonuses = msg.pactBonuses ?? []
   const shared = msg.opponent.pacts ?? []
   // `state.player` is still the optimistic state here, before the reconcile.
-  const predicted = modeDefForAlerts ? unlockedPacts(state.player, modeDefForAlerts) : []
-  showSharedPactsSigned(state.opponentPacts, shared, predicted, modeDefForAlerts)
+  const refused = new Set(msg.player.partnerSignedPacts ?? [])
+  const lostRace = modeDefForAlerts
+    ? unlockedPacts(state.player, modeDefForAlerts).filter((id) => refused.has(id))
+    : []
+  showSharedPactsSigned(state.opponentPacts, shared, lostRace, modeDefForAlerts)
   state.opponentPacts = shared
   roundStats.recordSharedPacts(shared)
   state.opponentPactWindows = msg.opponent.pactWindows ?? []
@@ -1659,15 +1662,14 @@ function clearIncomingAttackToasts(): void {
  * pays this player from now on, and nothing else on the screen says so until
  * they open the relations panel.
  *
- * A pact in `predicted` — one this player's own optimistic buy had unlocked —
- * lost a race: the opponent signed it first, so the server refused the buy
- * (one signer per mutual passive pact) and the reconcile is about to undo it.
- * Its toast says so, rather than letting the purchase vanish silently.
+ * A pact in `lostRace` — one this player's own optimistic buy had unlocked,
+ * now refused because the opponent signed it first — is about to be undone by
+ * the reconcile. Its toast says so, rather than letting the purchase vanish.
  */
 function showSharedPactsSigned(
   prev: readonly string[],
   next: readonly string[],
-  predicted: readonly string[],
+  lostRace: readonly string[],
   modeDef: ModeDefinition | undefined,
 ): void {
   if (!modeDef || next.length === 0) return
@@ -1676,7 +1678,7 @@ function showSharedPactsSigned(
   for (const id of next) {
     if (seen.has(id)) continue
     const name = getPactName(flavor, id)
-    const text = predicted.includes(id)
+    const text = lostRace.includes(id)
       ? `${name}: the enemy signed it first — it's in force for you, and nothing was spent`
       : `${name} signed by the enemy`
     spawnToast(text, 'info', { icon: getPactIcon(flavor, id) })
