@@ -61,6 +61,7 @@ import {
   applyAttackActivation,
   attackSteals,
   applyPactActivation,
+  withOwnPactBonuses,
   getPactPrepareTimeSec,
   isValidPactActivation,
   getModeFlavor,
@@ -1684,8 +1685,20 @@ export function externalModifiers(
   player: Readonly<PlayerState>,
   modeDef: ModeDefinition,
 ): Modifier[] {
-  const bonuses = state.pactBonuses.filter((b) => !isPactWindowClosing(b.pact, player))
+  // The player's own windows count from the moment they open, before the
+  // snapshot that says so.
+  const bonuses = withOwnPactBonuses(
+    state.pactBonuses,
+    player,
+    modeDef,
+    readGameSec(player) + gameLeadSec(),
+  ).filter((b) => !isPactWindowClosing(b.pact, player))
   return resolveEnemyDebuffs([...state.debuffs, ...pactModifiers(bonuses)], player, modeDef)
+}
+
+/** Game seconds since the last snapshot: none while paused. */
+function gameLeadSec(): number {
+  return state.paused ? 0 : Math.max(0, performance.now() - snapshotAtMs) / 1000
 }
 
 /**
@@ -1698,8 +1711,7 @@ function isPactWindowClosing(pactId: string, player: Readonly<PlayerState>): boo
     (w) => w.pact === pactId,
   )
   if (windows.length === 0) return false
-  const leadSec = state.paused ? 0 : Math.max(0, performance.now() - snapshotAtMs) / 1000
-  const cutoffSec = readGameSec(player) + leadSec + PACT_CLOSE_MARGIN_SEC
+  const cutoffSec = readGameSec(player) + gameLeadSec() + PACT_CLOSE_MARGIN_SEC
   return windows.every((w) => w.expiresAtSec <= cutoffSec || w.opensAtSec > cutoffSec)
 }
 

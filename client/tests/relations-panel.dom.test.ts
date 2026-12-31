@@ -126,5 +126,7 @@ describe('relations panel — a preparing active pact', () => {
     expect(btn.querySelector('.pact-status--active')?.textContent).toBe(
       `Active for ${accord.durationSec!.toFixed(1)}s`,
     )
+    // Its flat bonus shows at once: the server's list hasn't mentioned it yet.
+    expect(btn.querySelector('.pact-worth-list')).not.toBeNull()
   })
 })

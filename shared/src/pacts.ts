@@ -303,6 +303,35 @@ export function collectPactBonuses(
 }
 
 /**
+ * `bonuses`, the server's last word, plus what `owner`'s own windows open at
+ * `gameSec` pay that it doesn't mention yet: the client's half-second between
+ * a window opening and the next snapshot. Only the flat part of a pact is
+ * predicted (`pactModifier` outputs, which read no opponent state); a mirrored
+ * part waits for the server. A pact the server lists is taken from the server
+ * alone, so nothing is counted twice.
+ */
+export function withOwnPactBonuses(
+  bonuses: readonly PactBonus[],
+  owner: Readonly<PlayerState>,
+  mode: ModeDefinition,
+  gameSec: number,
+): readonly PactBonus[] {
+  const pactById = pactIndex(mode)
+  const predicted: PactBonus[] = []
+  for (const { pact: id } of openPactWindows(owner, gameSec)) {
+    if (bonuses.some((b) => b.pact === id)) continue
+    const modifiers: Modifier[] = []
+    for (const ref of pactById.get(id)?.effects ?? []) {
+      for (const out of normalizeEffectOutputs(applyEffect(ref, owner, mode))) {
+        if ('kind' in out && out.kind === 'pactModifier') modifiers.push(out.modifier)
+      }
+    }
+    if (modifiers.length > 0) predicted.push({ pact: id, modifiers })
+  }
+  return predicted.length > 0 ? [...bonuses, ...predicted] : bonuses
+}
+
+/**
  * The automatic clicks per second `pact` grants the signer's **partner** while
  * in force — its `partnerAutoClick` outputs, summed. Judged by output kind, as
  * every consumer judges an effect, so the relations panel ("does this treaty

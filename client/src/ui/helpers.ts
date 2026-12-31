@@ -1,4 +1,11 @@
-import type { CostFactors, CostScope, ModeFlavor, UpgradeDefinition } from '@game/shared'
+import type {
+  CostFactors,
+  CostScope,
+  ModeDefinition,
+  ModeFlavor,
+  PactBonus,
+  UpgradeDefinition,
+} from '@game/shared'
 import {
   getGeneratorIcon,
   getModeDefinition,
@@ -12,8 +19,10 @@ import {
   getUpgradeNextCost,
   NEUTRAL_COST_FACTORS,
   purchaseLockUntilSec,
+  readGameSec,
   upgradeCostFactors,
   TIMER_CENTISECONDS_BELOW_SEC,
+  withOwnPactBonuses,
 } from '@game/shared'
 import type { GameState } from '../game.js'
 import { upgradeBlockReason, upgradeLevelLimit } from '../game.js'
@@ -273,4 +282,15 @@ export function formatUpgradesPurchased(purchased: readonly string[], flavor: Mo
       return n > 1 ? `${name} ×${n}` : name
     })
     .join(', ')
+}
+
+/**
+ * What each pact is worth to the player now, for display: the server's list,
+ * plus the player's own open windows it hasn't mentioned yet.
+ */
+export function pactBonusesShown(
+  state: Readonly<GameState>,
+  modeDef: ModeDefinition,
+): readonly PactBonus[] {
+  return withOwnPactBonuses(state.pactBonuses, state.player, modeDef, readGameSec(state.player))
 }

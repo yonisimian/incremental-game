@@ -351,6 +351,10 @@ describe('data panel — pacts section', () => {
     expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^\+12% .* production$/)
   })
 
+  /** A pact row's detail lines: what it is worth now, then what it has done. */
+  const details = (row: Element): (string | null)[] =>
+    [...row.querySelectorAll('.data-item-detail')].map((d) => d.textContent)
+
   it("counts an active pact's activations, time active and spend", () => {
     const modeDef = getModeDefinition('test')
     const accord = modeDef.pacts.find((p) => p.id === 'drum-accord')!
@@ -361,11 +365,12 @@ describe('data panel — pacts section', () => {
     })
     roundStats.recordPactWindows(state.player)
     const row = firstRow(render(state), 'data-pact-list')
+    expect(details(row)).toContain('+100% per click')
     expect(row.querySelector('.data-item-status')?.textContent).toBe(
       `Active for ${(expiresAtSec - opened - 5).toFixed(1)}s`,
     )
-    expect(row.querySelector('.data-item-detail')?.textContent).toMatch(
-      /^1 activation · 5s active · spent 300 /,
+    expect(details(row)).toContainEqual(
+      expect.stringMatching(/^1 activation · 5s active · spent 300 /),
     )
   })
 
@@ -377,7 +382,7 @@ describe('data panel — pacts section', () => {
       activePacts: [{ pact: 'drum-accord', opensAtSec: 3, expiresAtSec: 3 + accord.durationSec! }],
     })
     const row = firstRow(render(state), 'data-pact-list')
-    expect(row.querySelector('.data-item-detail')?.textContent).toMatch(/^1 activation · 0s active/)
+    expect(details(row)).toContainEqual(expect.stringMatching(/^1 activation · 0s active/))
   })
 
   it('counts down a preparing pact and counts its activation before it opens', () => {
