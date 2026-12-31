@@ -4,6 +4,7 @@ import {
   anchorSnapshot,
   bendRate,
   countdownSpan,
+  estimateRoundEnd,
   extrapolate,
   snapshotLeadSec,
   retarget,
@@ -134,5 +135,22 @@ describe('countdowns', () => {
     expect(html).toBe(
       '<span data-until="14" data-countdown="Striking in {}s">Striking in 2.0s</span>',
     )
+  })
+})
+
+describe('estimateRoundEnd', () => {
+  it('starts from the snapshot', () => {
+    expect(estimateRoundEnd(null, 30, T0)).toBe(T0 + 30_000)
+  })
+
+  it('ignores a snapshot that came late, and takes one that came quicker', () => {
+    const end = T0 + 30_000
+    // Sent on time at 29.5 but delivered 400ms late.
+    expect(estimateRoundEnd(end, 29.5, T0 + 900)).toBe(end)
+    expect(estimateRoundEnd(end, 29.5, T0 + 450)).toBe(end - 50)
+  })
+
+  it('believes a gap too long to be delay', () => {
+    expect(estimateRoundEnd(T0 + 30_000, 29.5, T0 + 2000)).toBe(T0 + 31_500)
   })
 })

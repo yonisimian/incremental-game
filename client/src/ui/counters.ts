@@ -14,8 +14,9 @@
  *   score guessed ahead would have to run backwards when the guess was wrong.
  * - Countdowns (attack prep and windows, purchase locks, incoming strikes) run
  *   off a predicted game clock: the snapshot's `meta.gameSec` advanced by real
- *   time. The clock never runs backwards, so a countdown never ticks up. The
- *   round timer advances the snapshot's `timeLeft` the same way.
+ *   time. The clock never runs backwards, so a countdown never ticks up.
+ * - The round timer counts down to an estimate of when the round ends, which a
+ *   late snapshot doesn't move (see {@link estimateRoundEnd}), and never ticks up.
  *
  * Elements opt in through attributes (`counterAttr`, `coversAttr`,
  * `scoreFillAttr`, `TIME_LEFT_ATTR`, `countdownAttrs`), so the painter owns no
@@ -121,6 +122,23 @@ export function snapshotLeadSec(atMs: number, paused: boolean, nowMs: number): n
   return Math.min(Math.max(0, nowMs - atMs), MAX_LEAD_MS) / 1000
 }
 
+/** How far a snapshot may lag before it is news about the clock rather than a late delivery. */
+const ROUND_END_RESYNC_MS = 1000
+
+/**
+ * When the round ends, in local time, given a snapshot that says `timeLeft`
+ * seconds remain. A snapshot can only arrive late, never early, so of all the
+ * estimates seen the earliest is the closest to the truth: a later one is
+ * network delay and is ignored, or the timer would stall or tick up on it. A
+ * much later one is not delay (the server's clock itself was held up), so it
+ * is believed.
+ */
+export function estimateRoundEnd(prevMs: number | null, timeLeft: number, nowMs: number): number {
+  const endMs = nowMs + timeLeft * 1000
+  if (prevMs === null || endMs - prevMs > ROUND_END_RESYNC_MS) return endMs
+  return Math.min(prevMs, endMs)
+}
+
 /** Key for the score among the resource keys (which are abstract `r0`, `r1`, …). */
 const SCORE_KEY = '#score'
 
@@ -167,6 +185,10 @@ const theirs = new Map<string, Tween>()
 let snapshot = { gameSec: 0, timeLeft: 0, atMs: 0, paused: false }
 /** The latest game clock painted, so a snapshot behind the prediction stalls it instead of rewinding. */
 let shownClock = 0
+/** When the running round is expected to end (local time), or `null` while its clock is stopped. */
+let roundEndMs: number | null = null
+/** The least time left painted, so the round timer never ticks up. */
+let shownTimeLeft = Infinity
 let trackedMatch: string | null = null
 let lastSnapshot = -1
 let rafId: number | null = null
@@ -186,6 +208,8 @@ export function syncCounters(
     own.clear()
     theirs.clear()
     shownClock = 0
+    roundEndMs = null
+    shownTimeLeft = Infinity
     trackedMatch = state.matchId
   }
   const now = performance.now()
@@ -218,6 +242,11 @@ export function syncCounters(
       atMs: now,
       paused: state.paused || holding,
     }
+    const prevEndMs = roundEndMs
+    roundEndMs = snapshot.paused ? null : estimateRoundEnd(prevEndMs, state.timeLeft, now)
+    // The server's clock was held up: follow it, even upwards.
+    if (prevEndMs !== null && roundEndMs !== null && roundEndMs > prevEndMs)
+      shownTimeLeft = Infinity
     theirs.set(SCORE_KEY, retarget(theirs.get(SCORE_KEY), state.opponent.score ?? 0, now))
     for (const [key, value] of Object.entries(state.opponent.resources)) {
       theirs.set(key, retarget(theirs.get(key), value, now))
@@ -227,13 +256,20 @@ export function syncCounters(
     const lead = snapshotLeadSec(snapshot.atMs, false, now)
     snapshot = {
       gameSec: snapshot.gameSec + lead,
-      timeLeft: snapshot.timeLeft - lead,
+      timeLeft: timeLeftAt(now),
       atMs: now,
       paused: true,
     }
+    roundEndMs = null
   }
 
   rafId ??= requestAnimationFrame(loop)
+}
+
+/** The round time left at `nowMs`: down to the estimated end, held once snapshots stop coming. */
+function timeLeftAt(nowMs: number): number {
+  if (roundEndMs === null) return snapshot.timeLeft
+  return (roundEndMs - Math.min(nowMs, snapshot.atMs + MAX_LEAD_MS)) / 1000
 }
 
 function shownOwn(key: string, nowMs: number): number | null {
@@ -249,8 +285,8 @@ function shownTheirs(key: string, nowMs: number): number | null {
 /** A `data-counter` element's text, or `null` for a counter not tracked yet. */
 function counterText(counter: string, state: Readonly<GameState>, nowMs: number): string | null {
   if (counter === 'time-left') {
-    const lead = snapshotLeadSec(snapshot.atMs, snapshot.paused, nowMs)
-    return formatTime(snapshot.timeLeft - lead)
+    shownTimeLeft = Math.min(shownTimeLeft, timeLeftAt(nowMs))
+    return formatTime(shownTimeLeft)
   }
   const [side, key] = counter.split(':')
   const value = side === 'own' ? shownOwn(key, nowMs) : shownTheirs(key, nowMs)
