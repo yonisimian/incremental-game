@@ -249,8 +249,18 @@ describe('data panel — attacks section', () => {
     expect(row.querySelector('.data-item-status')?.textContent).toBe('Ready in 8.0s')
     const details = [...row.querySelectorAll('.data-item-detail')].map((d) => d.textContent)
     expect(details[0]).toContain(`prep ${a0.prepareTimeSec}s`)
+    expect(details[0]).toContain(`stealth ${a0.stealthPoints}`)
     expect(details[0]).toContain(`cooldown ${a0.cooldownSec}s`)
     expect(details[1]).toMatch(/^1 strike · stole 120 /)
+  })
+
+  it('shows the perception held, and hides it while none is', () => {
+    const hit = { meta: { attacksSuffered: 1 } }
+    const perception = (el: HTMLElement) => el.querySelector<HTMLElement>('#data-atk-perception')!
+    expect(perception(render(withUpgrades({}, 0, hit))).hidden).toBe(true)
+    const el = render(withUpgrades({ 'd-alert': 1, 'd-as': 2 }, 0, hit))
+    expect(perception(el).hidden).toBe(false)
+    expect(el.querySelector('#data-atk-perception-value')?.textContent).toBe('14')
   })
 
   it("reports what a rewind's strikes took and gave back", () => {

@@ -30,12 +30,14 @@ import {
   attackSlotsHeld,
   batteryFactor,
   collectAttackParams,
+  collectAttackAlert,
   getAttackCooldownSec,
   getAttackDurationSec,
   getAttackIcon,
   getAttackName,
   getAttackPrepareCost,
   getAttackPrepareTimeSec,
+  getAttackStealthPoints,
   getPactActivationCost,
   getPactIcon,
   getPactName,
@@ -429,6 +431,8 @@ function attackStatsLine(flavor: ModeFlavor, def: AttackDefinition, params: Atta
     const cost = formatCostSum(getAttackPrepareCost(def, params), flavor)
     if (cost !== '') parts.push(`cost ${cost}`)
     parts.push(`prep ${formatSec(getAttackPrepareTimeSec(def, params))}`)
+    if (def.stealthPoints !== undefined)
+      parts.push(`stealth ${formatDecimal(getAttackStealthPoints(def, params))}`)
     if (def.durationSec !== undefined)
       parts.push(`lasts ${formatSec(getAttackDurationSec(def, params))}`)
     if (def.cooldownSec !== undefined)
@@ -591,6 +595,10 @@ function renderAttacksSection(modeDef: ModeDefinition, flavor: ModeFlavor): stri
               <span class="data-stat-label">Time debuffed</span>
               <span class="data-stat-value" id="data-atk-in-debuff">—</span>
             </div>
+            <div class="data-stat" id="data-atk-perception" title="An enemy attack shows up perception ÷ its stealth seconds before it lands">
+              <span class="data-stat-label">👁️ Perception</span>
+              <span class="data-stat-value" id="data-atk-perception-value">—</span>
+            </div>
           </div>
           <div id="data-atk-now"></div>
         </div>`,
@@ -629,6 +637,9 @@ function updateAttacks(state: Readonly<GameState>, modeDef: ModeDefinition): voi
     setText(`data-atk-in-lost-${r}`, formatNumber(lost))
   }
   setText('data-atk-in-debuff', formatSec(roundStats.incomingDebuffSec(readGameSec(player))))
+  const { perception } = collectAttackAlert(player, modeDef)
+  setHidden('data-atk-perception', perception <= 0)
+  setText('data-atk-perception-value', formatDecimal(perception))
   setListHtml('data-atk-now', renderIncomingNow(state, modeDef, flavor))
 }
 

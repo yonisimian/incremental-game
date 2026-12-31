@@ -8,7 +8,7 @@ Decisions taken (2026-12-31):
 
 - **Stealth is mandatory, at least 1**, on every active attack that carries effects. No default: a forgotten value fails at boot.
 - **Attackers can raise stealth**, through a new `stealth` stat on `attackStat`.
-- **Stealth is not shown to players** for now.
+- **Stealth and perception show in the data panel** only: not on the attack card or the warning.
 - **The idler numbers** in the table below are accepted as a first pass.
 
 ## Problem
@@ -79,6 +79,11 @@ No idler upgrade uses the `stealth` stat yet. The idler has no `attackStat` upgr
 - Effect forms come from the schemas, so `perception` and the `stealth` stat show up on their own.
 - The attack form is hand-written ([model.ts](../../../client/src/dev/editor/model.ts), [views/attacks.ts](../../../client/src/dev/editor/views/attacks.ts)): a new "Stealth" field on active attacks (`setAttackStealth`). Switching an attack to passive strips it, and a first prepare cost defaults it to 1 so a new active attack loads.
 - The `attackStat` preview line ([effect-preview.ts](../../../client/src/dev/editor/effect-preview.ts)) resolves a stealth stat against the attack's stealth, e.g. `a0 stealth: 3 stealth → 6 stealth (L1) · 12 stealth (L2)`.
+
+### 7. Data panel
+
+- Each active attack's stats line shows its resolved stealth after its prep time ([data-panel.ts](../../../client/src/ui/panels/data-panel.ts)).
+- The Incoming block shows the player's perception, hidden while it is 0.
 
 ## Tests
 

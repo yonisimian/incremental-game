@@ -4139,8 +4139,9 @@ kbd {
   gap: 0.5rem;
 }
 
-/* `hidden` loses to `display: grid` without this (a block the player hasn't unlocked). */
-.data-stat-grid[hidden] {
+/* `hidden` loses to `display: grid`/`flex` without this (a block the player hasn't unlocked). */
+.data-stat-grid[hidden],
+.data-stat[hidden] {
   display: none;
 }
 
