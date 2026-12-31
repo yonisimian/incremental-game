@@ -14,6 +14,7 @@
  * data.
  */
 
+import type { PactCondition } from '@game/shared'
 import {
   addPact,
   addPactActivationCurrency,
@@ -25,6 +26,7 @@ import {
   renamePact,
   setPactActivationCost,
   setPactActivationCurrency,
+  setPactCondition,
   setPactCooldown,
   setPactDuration,
   setPactEffects,
@@ -219,7 +221,12 @@ function buildRow(ctx: EditorContext, row: PactRow, render: () => void): HTMLEle
   card.append(fields)
 
   // ── Activation cost (active pacts only): one row per charged currency ──
-  if (row.kind === 'active') card.append(buildActivationCostSection(ctx, row, render))
+  if (row.kind === 'active') {
+    card.append(
+      buildActivationCostSection(ctx, row, render),
+      buildConditionSection(ctx, row, render),
+    )
+  }
 
   // ── Effects (the buffs the treaty carries) ──
   card.append(
@@ -289,6 +296,80 @@ function buildActivationCostSection(
   })
 
   section.append(rows, add)
+  return section
+}
+
+/** What a pact's condition starts from when the author turns it on. */
+const DEFAULT_CONDITION = { type: 'enemySpent', amount: 1000, withinSec: 10 } as const
+
+/**
+ * The condition editor for one active pact: a switch, and once on, what the
+ * enemy must spend and how fast for the window to open.
+ */
+function buildConditionSection(ctx: EditorContext, pact: PactRow, render: () => void): HTMLElement {
+  const { tree } = ctx
+  const section = el('div', 'ed-section')
+  section.append(el('h4', 'ed-section-title', 'Condition'))
+
+  let condition = pact.condition
+  const toggle = el('input')
+  toggle.type = 'checkbox'
+  toggle.checked = condition !== null
+  toggle.addEventListener('change', () => {
+    const resource = tree.resources[0] ?? 'r0'
+    setPactCondition(tree, pact.id, toggle.checked ? { ...DEFAULT_CONDITION, resource } : null)
+    ctx.markDirty()
+    render()
+  })
+  section.append(labeled('Only if the enemy spends', toggle))
+  if (!condition) return section
+
+  /** Write one field over the latest committed condition. */
+  const patch = (next: Partial<PactCondition>): void => {
+    if (!condition) return
+    condition = { ...condition, ...next }
+    setPactCondition(tree, pact.id, condition)
+  }
+  const fields = el('div', 'ed-gen-card-fields')
+  fields.append(
+    labeled(
+      'Resource',
+      resourceSelect(tree, condition.resource, (resource) => {
+        patch({ resource })
+        ctx.markDirty()
+      }),
+    ),
+    labeled(
+      'Amount',
+      numberInput(
+        ctx,
+        condition.amount,
+        (amount) => {
+          patch({ amount })
+        },
+        { allowBlank: false },
+      ),
+    ),
+    labeled(
+      'Within /s',
+      numberInput(
+        ctx,
+        condition.withinSec,
+        (withinSec) => {
+          patch({ withinSec })
+        },
+        { step: '0.5', allowBlank: false },
+      ),
+    ),
+  )
+  section.append(
+    fields,
+    el(
+      'p',
+      'ed-hint',
+      'Signing starts a watch after the prepare time. The window opens as soon as the enemy has spent this much; if time runs out, the pact goes straight to its cooldown.',
+    ),
+  )
   return section
 }
 

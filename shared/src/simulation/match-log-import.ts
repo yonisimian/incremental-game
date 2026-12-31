@@ -27,6 +27,7 @@ export function matchLogToStrategy(log: MatchLog, seat: LogSeat, name?: string):
   if (me.perks && me.perks.length > 0) strategy.perks = [...me.perks]
   if (me.clicks.length > 0) strategy.clicks = me.clicks
   if (me.strikes.length > 0) strategy.outcomes = me.strikes
+  if (me.pactsMet) strategy.pactsMet = me.pactsMet
   if (them.strikes.length > 0 || me.inbound.length > 0)
     strategy.incoming = { strikes: them.strikes, inbound: me.inbound }
   return strategy

@@ -91,6 +91,11 @@ export class MatchRecorder {
     this.players[seat].strikes.push(strike)
   }
 
+  /** The enemy met `seat`'s conditional pact at round time `t`. */
+  pactMet(seat: Seat, t: number, pact: string): void {
+    ;(this.players[seat].pactsMet ??= []).push({ t, pact })
+  }
+
   /**
    * What reaches `seat` from outside at round time `t`. Records only the
    * fields that changed since the last call, so a quiet round logs nothing.

@@ -3248,6 +3248,52 @@ describe('Match', () => {
       }
     })
 
+    it('opens a conditional pact once the enemy has spent enough, counting only what they spend', () => {
+      const base = getModeDefinition('test')
+      const patched = withActiveTradeRoute()
+      const amount = 60
+      const bet: ModeDefinition = {
+        ...patched,
+        pacts: patched.pacts.map((p) =>
+          p.id === 'p3'
+            ? { ...p, condition: { type: 'enemySpent', resource: 'r1', amount, withinSec: 10 } }
+            : p,
+        ),
+      }
+      validateModeDefinition('test', bet)
+      registerMode('test', bet)
+      try {
+        const m = enterPlaying()
+        armSigner(m)
+        m.grantResourcesForTest('p2', { r0: 100_000, r1: 100_000 })
+        m.handleMessage('p2', buyMsg('g1-g2', 1))
+        // Spent before the bet was signed: doesn't count.
+        m.handleMessage('p1', activatePactMsg('p3', 3))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        const [watch] = latestUpdate(ws1).player.pactWatches!
+        expect(watch).toMatchObject({ pact: 'p3', seen: 0 })
+        expect(latestUpdate(ws1).player.activePacts).toBeUndefined()
+
+        // The signer's own spending is not the enemy's.
+        m.grantResourcesForTest('p1', { r0: 100_000 })
+        m.handleMessage('p1', buyMsg('be-af-mr', 4))
+        m.handleMessage('p2', buyGenMsg('g0', 2))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        const price = getModeDefinition('test').generators.find((g) => g.id === 'g0')!.cost.r1
+        expect(latestUpdate(ws1).player.pactWatches![0].seen).toBeCloseTo(price.baseCost, 6)
+        // The enemy is not told they are being watched.
+        expect(latestUpdate(ws2).opponent.pacts).toBeUndefined()
+
+        for (let i = 0; i < 6; i++) m.handleMessage('p2', buyGenMsg('g0', 3 + i))
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        const { player } = latestUpdate(ws1)
+        expect(player.pactWatches).toBeUndefined()
+        expect(player.activePacts).toEqual([expect.objectContaining({ pact: 'p3' })])
+      } finally {
+        registerMode('test', base)
+      }
+    })
+
     describe('partnerAutoClick', () => {
       const GIFT_WINDOW_SEC = 10
       const CLICKS_PER_SEC = 3

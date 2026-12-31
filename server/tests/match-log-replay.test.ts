@@ -5,13 +5,14 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
-import type { Goal, MatchLog } from '@game/shared'
+import type { Goal, MatchLog, PactDefinition } from '@game/shared'
 import {
   COUNTDOWN_SEC,
   compareReplay,
   getAvailableUpgrades,
   getModeDefinition,
   matchLogToStrategy,
+  registerMode,
   simulate,
 } from '@game/shared'
 import { createBot } from '../src/bot.js'
@@ -38,7 +39,7 @@ describe('match log replay', () => {
    * Play a full round: a scripted player clicking and buying every batch
    * against the idler bot, which builds an economy, attacks and signs pacts.
    */
-  function playRound(): MatchLog {
+  function playRound(extraActions: readonly Record<string, unknown>[] = []): MatchLog {
     const mode = getModeDefinition('test')
     const bot = createBot('test', mode, getAvailableUpgrades(mode, GOAL))
     const m = new Match({ id: 'p1', ws: ws1 }, { id: 'bot', ws: null }, 'test', GOAL, { bot })
@@ -68,6 +69,7 @@ describe('match log replay', () => {
               timestamp: now,
               generatorId: g.id,
             })),
+            ...extraActions.map((a) => ({ timestamp: now, ...a })),
           ],
         }),
       )
@@ -80,17 +82,8 @@ describe('match log replay', () => {
     return end.log!
   }
 
-  it('reproduces both players from the log alone', () => {
-    const log = playRound()
-    // The round exercised what the replay has to reproduce.
-    expect(log.players[0].actions.length).toBeGreaterThan(0)
-    expect(log.players[0].clicks.length).toBeGreaterThan(0)
-    expect(log.players[1].strikes.length).toBeGreaterThan(0)
-    expect(log.players[0].inbound.length).toBeGreaterThan(0)
-    expect(log.players[0].actions).toContainEqual(
-      expect.objectContaining({ kind: 'buy', upgradeId: 'pay-any-way', costOption: 1 }),
-    )
-
+  /** Replay both seats of `log` and hold them to the round it recorded. */
+  function expectFaithfulReplay(log: MatchLog): void {
     for (const seat of [0, 1] as const) {
       const result = simulate(matchLogToStrategy(log, seat), {
         timing: 'timestamps',
@@ -102,5 +95,56 @@ describe('match log replay', () => {
       expect(gap.maxGap, `seat ${seat}`).toBeLessThan(1e-5)
       expect(result.notReached, `seat ${seat}`).toEqual([])
     }
+  }
+
+  it('reproduces a conditional pact the enemy met, and one they missed', () => {
+    const base = getModeDefinition('test')
+    const bet = (id: string, amount: number): PactDefinition => ({
+      id,
+      kind: 'active',
+      activationCost: { r0: { baseCost: 5 } },
+      durationSec: 6,
+      cooldownSec: 4,
+      condition: { type: 'enemySpent', resource: 'r0', amount, withinSec: 10 },
+      effects: [
+        { type: 'pactProductionModifier', stage: 'multiplicative', field: 'clickIncome', value: 2 },
+      ],
+    })
+    // p3 is met by nearly any purchase; drum-accord asks for more than anyone spends.
+    const bets = new Map([bet('p3', 1), bet('drum-accord', 1e12)].map((p) => [p.id, p]))
+    registerMode('test', {
+      ...base,
+      effects: [
+        ...(base.effects ?? []),
+        ...[...bets.keys()].map((pact) => ({ type: 'unlockPact', pact })),
+      ],
+      pacts: base.pacts.map((p) => bets.get(p.id) ?? p),
+    })
+    try {
+      const log = playRound([...bets.keys()].map((pactId) => ({ type: 'activate_pact', pactId })))
+      const met = new Set(log.players[0].pactsMet?.map((m) => m.pact))
+      expect(met).toEqual(new Set(['p3']))
+      // Signed again after a miss: the replay has to end the watch on time.
+      const signings = log.players[0].actions.filter(
+        (a) => a.kind === 'activate_pact' && a.pactId === 'drum-accord',
+      )
+      expect(signings.length).toBeGreaterThan(1)
+      expectFaithfulReplay(log)
+    } finally {
+      registerMode('test', base)
+    }
+  })
+
+  it('reproduces both players from the log alone', () => {
+    const log = playRound()
+    // The round exercised what the replay has to reproduce.
+    expect(log.players[0].actions.length).toBeGreaterThan(0)
+    expect(log.players[0].clicks.length).toBeGreaterThan(0)
+    expect(log.players[1].strikes.length).toBeGreaterThan(0)
+    expect(log.players[0].inbound.length).toBeGreaterThan(0)
+    expect(log.players[0].actions).toContainEqual(
+      expect.objectContaining({ kind: 'buy', upgradeId: 'pay-any-way', costOption: 1 }),
+    )
+    expectFaithfulReplay(log)
   })
 })

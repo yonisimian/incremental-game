@@ -10,6 +10,7 @@ import {
   COUNTDOWN_SEC,
   ROUND_DURATION_SEC,
   getModeDefinition,
+  registerMode,
 } from '@game/shared'
 import type { PlayerState } from '@game/shared'
 import type { GameState } from '../src/game.js'
@@ -77,6 +78,49 @@ afterEach(() => {
   document.body.innerHTML = ''
   vi.restoreAllMocks()
   vi.clearAllMocks()
+})
+
+describe('relations panel — a conditional pact', () => {
+  /** Drum Accord as a bet that the enemy spends 1,000 r0 within 10s. */
+  function withBet(body: () => void): void {
+    registerMode('test', {
+      ...modeDef,
+      pacts: modeDef.pacts.map((p) =>
+        p.id === accord.id
+          ? { ...p, condition: { type: 'enemySpent', resource: 'r0', amount: 1000, withinSec: 10 } }
+          : p,
+      ),
+    })
+    try {
+      body()
+    } finally {
+      registerMode('test', modeDef)
+    }
+  }
+  const button = (el: HTMLElement): HTMLButtonElement =>
+    el.querySelector<HTMLButtonElement>('.pact-item[data-pact="drum-accord"] .pact-btn')!
+
+  it('states its terms before signing', () => {
+    withBet(() => {
+      const btn = button(mount(signerState(10)))
+      expect(btn.disabled).toBe(false)
+      expect(btn.querySelector('.pact-condition')!.textContent).toMatch(
+        /^If the enemy spends \S+ \S+ within 10s$/u,
+      )
+      expect(btn.querySelector('.pact-progress')).toBeNull()
+    })
+  })
+
+  it('shows the countdown and how much the enemy has spent while it watches', () => {
+    withBet(() => {
+      const watch = { pact: accord.id, startsAtSec: 10, endsAtSec: 20, seen: 250 }
+      const btn = button(mount(signerState(14, { pactWatches: [watch] })))
+      expect(btn.disabled).toBe(true)
+      expect(btn.classList.contains('watching')).toBe(true)
+      expect(btn.querySelector('.pact-status--watching')!.textContent).toBe('Watching for 6.0s')
+      expect(btn.querySelector('.pact-progress')!.textContent).toMatch(/^250 \/ 1/u)
+    })
+  })
 })
 
 describe('relations panel — a preparing active pact', () => {

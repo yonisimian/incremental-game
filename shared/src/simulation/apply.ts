@@ -57,7 +57,7 @@ export type SimApplyResult =
 /**
  * The block reasons more game time can lift: `unaffordable` (income),
  * `locked-by-attack` (the enemy's embargo window closes, replayed from a match
- * log), an attack or pact still preparing, open or cooling down, and
+ * log), an attack or pact still preparing, watching, open or cooling down, and
  * `time-gated`: an upgrade whose prerequisites only wait on the game clock (an
  * unmet upgrade prerequisite stays a permanent `prerequisite`).
  */
@@ -66,6 +66,7 @@ type TransientBlockReason =
   | 'unaffordable'
   | 'locked-by-attack'
   | 'already-preparing'
+  | 'watching'
   | 'already-active'
   | 'cooling-down'
 
@@ -73,6 +74,7 @@ const TRANSIENT_REASONS: ReadonlySet<string> = new Set<TransientBlockReason>([
   'unaffordable',
   'locked-by-attack',
   'already-preparing',
+  'watching',
   'already-active',
   'cooling-down',
 ])
