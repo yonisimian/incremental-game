@@ -90,6 +90,10 @@ interface ShellState {
   section: Section
 }
 
+function isNumberBox(target: EventTarget | null): target is HTMLInputElement {
+  return target instanceof HTMLInputElement && target.type === 'number'
+}
+
 /**
  * Mount the editor into a pane element, working on a copy of `mode`'s bundled
  * tree. Returns a teardown function.
@@ -202,6 +206,32 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
   }
   pane.addEventListener('change', onChange)
 
+  // A number box holding text the browser can't read ("hhh") reports itself as
+  // empty, which a field would take for 0. Stopped here on the way down, before
+  // any field's own handler, so every number box in the editor is covered: the
+  // box goes back to the last number it held.
+  const lastNumber = new WeakMap<HTMLInputElement, string>()
+  const onFocusIn = (e: FocusEvent): void => {
+    if (isNumberBox(e.target)) lastNumber.set(e.target, e.target.value)
+  }
+  const refuseNonNumber = (e: Event): void => {
+    const box = e.target
+    if (!isNumberBox(box)) return
+    if (!box.validity.badInput) {
+      lastNumber.set(box, box.value) // Enter commits without leaving the box
+      return
+    }
+    e.stopPropagation()
+    const kept = lastNumber.get(box) ?? ''
+    box.value = kept
+    setStatus(
+      `That isn't a number, so ${kept === '' ? 'the box was cleared' : `${kept} was kept`}`,
+      true,
+    )
+  }
+  pane.addEventListener('focusin', onFocusIn)
+  pane.addEventListener('change', refuseNonNumber, true)
+
   const onKeyDown = (e: KeyboardEvent): void => {
     const action = undoShortcut(e)
     if (action === null || isTextEntry(document.activeElement)) return
@@ -293,6 +323,8 @@ export function initEditor(pane: HTMLElement, mode: GameMode): () => void {
   return () => {
     window.removeEventListener('keydown', onKeyDown)
     pane.removeEventListener('change', onChange)
+    pane.removeEventListener('focusin', onFocusIn)
+    pane.removeEventListener('change', refuseNonNumber, true)
     current?.unmount()
     current = null
   }
