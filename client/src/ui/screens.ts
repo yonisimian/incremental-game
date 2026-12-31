@@ -23,6 +23,7 @@ import {
 import type { GameState } from '../game.js'
 import {
   cancelQueue,
+  getState,
   queueForAnyGoal,
   resignMatch,
   requestBot,
@@ -75,11 +76,44 @@ export function renderLoadErrorScreen(): void {
   })
 }
 
+/** How long a player waits on one goal before being offered any goal. */
+export const ANY_GOAL_OFFER_DELAY_MS = 3_000
+
+type WaitingState = Pick<GameState, 'queuedGoal' | 'queuedGoals'>
+
+let anyGoalOfferAt = 0
+let anyGoalOfferTimer: ReturnType<typeof setTimeout> | undefined
+
 /**
  * Waiting for an opponent: in the quick-match queue (`queuedGoal` set) or for
- * a rematch. Queued on one goal, the player can switch to any goal.
+ * a rematch. Queued on one goal, the player is offered any goal after a while.
  */
-export function renderWaitingScreen({ queuedGoal }: Pick<GameState, 'queuedGoal'>): void {
+export function renderWaitingScreen(state: WaitingState): void {
+  anyGoalOfferAt = Date.now() + ANY_GOAL_OFFER_DELAY_MS
+  clearTimeout(anyGoalOfferTimer)
+  anyGoalOfferTimer = setTimeout(() => {
+    syncAnyGoalOffer(getState())
+  }, ANY_GOAL_OFFER_DELAY_MS)
+  drawWaitingScreen(state)
+}
+
+/** Redraw the waiting screen without restarting the any-goal offer's delay. */
+export function updateWaitingScreen(state: WaitingState): void {
+  drawWaitingScreen(state)
+}
+
+/** Once the delay is up, offer any goal only while someone waits on another goal. */
+function anyGoalOffered({ queuedGoal, queuedGoals }: WaitingState): boolean {
+  return Date.now() >= anyGoalOfferAt && queuedGoals.some((g) => g !== queuedGoal)
+}
+
+/** Show or hide the any-goal offer to match the latest queue status. */
+export function syncAnyGoalOffer(state: WaitingState): void {
+  document.getElementById('any-goal-offer')?.classList.toggle('revealed', anyGoalOffered(state))
+}
+
+function drawWaitingScreen(state: WaitingState): void {
+  const { queuedGoal } = state
   const goal =
     queuedGoal && queuedGoal !== 'random'
       ? getQuickGoals().find((g) => g.type === queuedGoal)
@@ -88,7 +122,10 @@ export function renderWaitingScreen({ queuedGoal }: Pick<GameState, 'queuedGoal'
     ? `<p class="status-text waiting-goal" id="waiting-goal">Goal: ${escapeAttr(goal.label)}</p>`
     : ''
   const anyGoalHtml = goal
-    ? `<button class="bot-btn" id="any-goal-btn">🎲 Switch to random goal</button>`
+    ? `<div class="any-goal-offer${anyGoalOffered(state) ? ' revealed' : ''}" id="any-goal-offer" aria-live="polite">
+        <p class="any-goal-hint">Someone is waiting on a different goal.</p>
+        <button class="bot-btn" id="any-goal-btn">🎲 Switch to random goal</button>
+      </div>`
     : ''
   app.innerHTML = `
     <div class="screen waiting-screen">
@@ -98,8 +135,8 @@ export function renderWaitingScreen({ queuedGoal }: Pick<GameState, 'queuedGoal'
       ${goalHtml}
       <div class="spinner"></div>
       <div class="waiting-actions">
-        ${botButtonHtml('bot-btn')}
         ${anyGoalHtml}
+        ${botButtonHtml('bot-btn')}
       </div>
       ${onlineCountHtml()}
     </div>

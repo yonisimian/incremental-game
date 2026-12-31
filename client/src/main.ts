@@ -17,6 +17,7 @@ import {
 } from './game.js'
 import { render, handleConnectionChange } from './ui/index.js'
 import { updateOnlineCount } from './ui/online-count.js'
+import { syncAnyGoalOffer } from './ui/screens.js'
 import { initDevRecorder } from './dev-recorder.js'
 
 // ─── URL room-code handling ──────────────────────────────────────────
@@ -35,7 +36,10 @@ function clearRoomParam(): void {
 // Wire modules together
 setMessageHandler(handleServerMessage)
 setStateChangeHandler(render)
-setServerStatusHandler(updateOnlineCount)
+setServerStatusHandler((state) => {
+  updateOnlineCount()
+  syncAnyGoalOffer(state)
+})
 setRoomJoinResolvedCallback(clearRoomParam)
 setSeatReplacedHandler(seatReplaced)
 setConnectionStateHandler((connState) => {

@@ -658,6 +658,8 @@ export interface ServerStatusMessage {
   activeRooms: number
   /** Open connections: players on the menu, in rooms, queued or playing. */
   onlinePlayers: number
+  /** The goals players wait on in the quick-match queue, each once. */
+  queuedGoals: QuickGoal[]
 }
 
 export type ServerMessage =

@@ -221,6 +221,8 @@ export interface GameState {
   serverActiveRooms: number
   /** Latest server-reported count of connected players; 0 until the first status. */
   onlinePlayers: number
+  /** Latest server-reported goals players wait on in the quick-match queue. */
+  queuedGoals: QuickGoal[]
   /** Last room error reason (shown as toast, cleared on next action). */
   roomError: RoomErrorReason | null
   /** The public rooms (the `'browse'` screen); `null` until the first list arrives. */
@@ -318,6 +320,7 @@ const state: GameState = {
   isRoomCreator: false,
   serverActiveRooms: 0,
   onlinePlayers: 0,
+  queuedGoals: [],
   roomError: null,
   publicRooms: null,
   perkPick: null,
@@ -527,6 +530,7 @@ export function handleServerMessage(msg: ServerMessage): void {
     case 'SERVER_STATUS':
       state.serverActiveRooms = msg.activeRooms
       state.onlinePlayers = msg.onlinePlayers
+      state.queuedGoals = msg.queuedGoals
       onServerStatus(state)
       break
   }

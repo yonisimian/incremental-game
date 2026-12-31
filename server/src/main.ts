@@ -25,7 +25,9 @@ import type {
 } from '@game/shared'
 import {
   addToQuickQueue,
+  getQueuedGoals,
   removeFromQuickQueue,
+  setQuickQueueChangeHandler,
   getQueuedPlayer,
   createRoom,
   joinRoom,
@@ -447,6 +449,7 @@ wss.on('connection', (ws: WebSocket) => {
   // Handle disconnect
   ws.on('close', () => {
     console.info(`[disconnect] ${data.id}`)
+    wsData.delete(ws) // first, so a status pushed by the cleanup no longer counts it
     removeFromRematchQueue(data.id)
     const m = playerMatches.get(data.id)
     if (m) {
@@ -454,7 +457,6 @@ wss.on('connection', (ws: WebSocket) => {
     } else {
       notifyPlayerLeft(removeFromAll(data.id))
     }
-    wsData.delete(ws)
   })
 })
 
@@ -543,7 +545,12 @@ const heartbeat = setInterval(() => {
 // ─── Server Status Broadcast ─────────────────────────────────────────
 
 function serverStatus(): ServerStatusMessage {
-  return { type: 'SERVER_STATUS', activeRooms: getRoomCount(), onlinePlayers: wsData.size }
+  return {
+    type: 'SERVER_STATUS',
+    activeRooms: getRoomCount(),
+    onlinePlayers: wsData.size,
+    queuedGoals: getQueuedGoals(),
+  }
 }
 
 const statusBroadcast = setInterval(() => {
@@ -554,6 +561,11 @@ const statusBroadcast = setInterval(() => {
     }
   }
 }, realTimeDelay(SERVER_STATUS_INTERVAL_MS))
+
+// Waiting players learn about queue changes at once, not on the next broadcast.
+setQuickQueueChangeHandler((queued) => {
+  broadcast(queued, serverStatus())
+})
 
 wss.on('close', () => {
   clearInterval(heartbeat)

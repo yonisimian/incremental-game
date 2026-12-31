@@ -921,9 +921,33 @@ body {
 
 .waiting-actions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.5rem;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.any-goal-offer {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+/* Hide the children, not the live region, so the reveal is announced and shifts nothing. */
+.any-goal-offer > * {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 0.4s,
+    visibility 0.4s;
+}
+
+.any-goal-offer.revealed > * {
+  visibility: visible;
+  opacity: 1;
+}
+
+.any-goal-hint {
+  color: var(--text-dim);
+  font-size: 0.85rem;
 }
 
 .bot-btn {

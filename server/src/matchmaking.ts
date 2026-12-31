@@ -59,6 +59,15 @@ interface QuickQueueEntry extends QueuedPlayer {
 /** Waiting players, longest wait first. */
 const quickQueue: QuickQueueEntry[] = []
 
+let onQuickQueueChange: (queued: readonly QueuedPlayer[]) => void = () => {}
+
+/** Called with the players still waiting after every change to the quick-match queue. */
+export function setQuickQueueChangeHandler(
+  handler: (queued: readonly QueuedPlayer[]) => void,
+): void {
+  onQuickQueueChange = handler
+}
+
 /** Two quick-match players paired, longest wait first, and the goal they agreed on. */
 export interface QuickPair {
   players: [QueuedPlayer, QueuedPlayer]
@@ -92,12 +101,16 @@ export function addToQuickQueue(
   }
   const self = entry
   const partner = quickQueue.find((p) => p !== self && goalsMatch(p.goal, self.goal))
-  if (!partner) return null
+  if (!partner) {
+    onQuickQueueChange(quickQueue)
+    return null
+  }
 
   const [first, second] =
     quickQueue.indexOf(partner) < quickQueue.indexOf(self) ? [partner, self] : [self, partner]
-  removeFromQuickQueue(first.id)
-  removeFromQuickQueue(second.id)
+  dequeue(first.id)
+  dequeue(second.id)
+  onQuickQueueChange(quickQueue)
   return {
     players: [toPlayer(first), toPlayer(second)],
     goal: self.goal === 'random' ? partner.goal : self.goal,
@@ -110,13 +123,24 @@ function toPlayer({ id, ws, name }: QuickQueueEntry): QueuedPlayer {
 
 /** Remove a player from the quick-match queue. */
 export function removeFromQuickQueue(playerId: string): void {
+  if (dequeue(playerId)) onQuickQueueChange(quickQueue)
+}
+
+function dequeue(playerId: string): boolean {
   const idx = quickQueue.findIndex((p) => p.id === playerId)
-  if (idx !== -1) quickQueue.splice(idx, 1)
+  if (idx === -1) return false
+  quickQueue.splice(idx, 1)
+  return true
 }
 
 /** Look up a queued player, with their goal pick, by ID (for bot-request). */
 export function getQueuedPlayer(playerId: string): QuickQueueEntry | undefined {
   return quickQueue.find((p) => p.id === playerId)
+}
+
+/** The goals players wait on, each once. */
+export function getQueuedGoals(): QuickGoal[] {
+  return [...new Set(quickQueue.map((p) => p.goal))]
 }
 
 // ─── Rooms ───────────────────────────────────────────────────────────

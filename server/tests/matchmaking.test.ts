@@ -17,6 +17,8 @@ describe('quick-match queue', () => {
   let addToQuickQueue: (typeof import('../src/matchmaking.js'))['addToQuickQueue']
   let removeFromQuickQueue: (typeof import('../src/matchmaking.js'))['removeFromQuickQueue']
   let getQueuedPlayer: (typeof import('../src/matchmaking.js'))['getQueuedPlayer']
+  let getQueuedGoals: (typeof import('../src/matchmaking.js'))['getQueuedGoals']
+  let setQuickQueueChangeHandler: (typeof import('../src/matchmaking.js'))['setQuickQueueChangeHandler']
 
   beforeEach(async () => {
     vi.resetModules()
@@ -24,6 +26,8 @@ describe('quick-match queue', () => {
     addToQuickQueue = mod.addToQuickQueue
     removeFromQuickQueue = mod.removeFromQuickQueue
     getQueuedPlayer = mod.getQueuedPlayer
+    getQueuedGoals = mod.getQueuedGoals
+    setQuickQueueChangeHandler = mod.setQuickQueueChangeHandler
   })
 
   it('returns null when only one player is queued', () => {
@@ -87,6 +91,25 @@ describe('quick-match queue', () => {
       const pair = addToQuickQueue(player('p1'), 'random')
       expect(ids(pair)).toEqual(['p1', 'p2'])
       expect(pair!.goal).toBe('target-score')
+    })
+
+    it('reports each waited-on goal once', () => {
+      expect(getQueuedGoals()).toEqual([])
+      addToQuickQueue(player('p1'), 'timed')
+      addToQuickQueue(player('p2'), 'target-score')
+      addToQuickQueue(player('p2'), 'target-score')
+      expect(getQueuedGoals()).toEqual(['timed', 'target-score'])
+    })
+
+    it('reports each change once, with the players still waiting', () => {
+      const waiting: string[][] = []
+      setQuickQueueChangeHandler((queued) => waiting.push(queued.map((p) => p.id)))
+      addToQuickQueue(player('p1'), 'timed')
+      addToQuickQueue(player('p2'), 'target-score')
+      addToQuickQueue(player('p3'), 'timed') // pairs with p1
+      removeFromQuickQueue('ghost')
+      removeFromQuickQueue('p2')
+      expect(waiting).toEqual([['p1'], ['p1', 'p2'], ['p2'], []])
     })
   })
 
