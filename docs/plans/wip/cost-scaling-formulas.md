@@ -1,6 +1,6 @@
 # Cost scaling formulas: power, logarithmic and price tables
 
-## Status: WIP · `feat/cost-scaling-formulas` · [#N](https://github.com/yonisimian/incremental-game/pull/N)
+## Status: WIP · `feat/cost-scaling-formulas` · [#265](https://github.com/yonisimian/incremental-game/pull/265)
 
 Grows from the board card _Configure cost scaling 2_ (deleted in this branch). The card's first half shipped earlier: scaling per currency, the `linear` and `exponential` formulas, and editor validation. This plan covers the rest: a hand-set price list with no formula, and more formulas (`^` and `log`).
 
