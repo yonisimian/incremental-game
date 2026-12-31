@@ -245,7 +245,7 @@ test('QUEUE-04 the random-goal offer follows players joining and leaving other g
   await expect(anyGoal).toBeHidden()
 
   // Pushed on each queue change, so well inside the periodic status interval.
-  const pushed = { timeout: 2_000 }
+  const pushed = { timeout: 1_000 }
   await timed.page.getByLabel('Goal').selectOption('timed')
   await timed.page.getByRole('button', { name: /Quick Match/u }).click()
   await expect(anyGoal).toBeVisible(pushed)
