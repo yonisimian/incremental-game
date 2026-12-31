@@ -1,6 +1,6 @@
 # Send spies
 
-## Status: WIP · `feat/send-spies` · [#N](https://github.com/yonisimian/incremental-game/pull/N)
+## Status: WIP · `feat/send-spies` · [#275](https://github.com/yonisimian/incremental-game/pull/275)
 
 From the board card "Send spies". Every decision below was made without review, at the user's request.
 
