@@ -1,6 +1,6 @@
 # One signer per mutual passive pact
 
-## Status: WIP · `feat/mutual-pact-one-signer` · [#262](https://github.com/yonisimian/incremental-game/pull/262)
+## Status: Done · 2026-12-31 · `feat/mutual-pact-one-signer` · [#262](https://github.com/yonisimian/incremental-game/pull/262)
 
 Grows from the board card "One signer per mutual passive pact" (first filed as the question "Mutual pacts does not double when bought by two players"), deleted in this branch.
 
@@ -45,13 +45,13 @@ In `validateModeDefinition`, a mutual passive pact must not be unlocked by:
 
 A perk's `effects` can't unlock a pact already (`unlockPact` doesn't allow the `perk` host). Together with the gate, at most one player ever holds a given mutual passive pact. The shipped trees pass the rule.
 
-The partner can never buy the signing upgrade, so it must be a leaf that only signs: boot rejects a signer that carries any other effect or that another upgrade lists as a prerequisite. Otherwise the player who didn't sign would silently lose that effect or subtree.
+The partner can never buy the signing upgrade, so it must be a leaf that only signs: boot rejects a signer that carries any other effect or that another upgrade lists as a prerequisite. Otherwise the player who didn't sign would silently lose that effect or subtree. The cost: the signer can't be rewarded for signing first (an extra effect, or a follow-up only the signer reaches), so the other player rides free. Loosening this rule is how to add such a reward.
 
 ### 4. Client
 
 - `NODE_STATE_CLASS`: the new reason gets its own class, `partner-signed`: not dimmed, with a dashed accent ring, since the pact is in force.
 - Upgrade detail: "Signed by your opponent — already in force for you".
-- When a snapshot shows the opponent signed a pact this player had optimistically bought, the existing "signed by the enemy" toast changes to: "<pact> — the enemy signed it first. It is in force for you, and nothing was spent." Detected from the pacts the player held before the reconcile, so it works whether or not the batch was already acknowledged.
+- When a snapshot shows the opponent signed a pact this player had optimistically bought, the existing "signed by the enemy" toast changes to: "<pact>: the enemy signed it first — it's in force for you, and nothing was spent". Detected from the pacts the player held before the reconcile, so it works whether or not the batch was already acknowledged.
 
 ### 5. Bot
 
