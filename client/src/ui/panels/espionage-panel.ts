@@ -63,10 +63,11 @@ interface ResourceIntel {
 function renderSpy(state: Readonly<GameState>, flavor: ModeFlavor, spying: SpySettings): string {
   const modeDef = getModeDefinition(state.mode!)
   const reason = spyBlockReason(state.player, modeDef)
+  const away = reason === 'spy-out'
   const { reportAtSec } = state.opponent
   const cost = formatCostSum(spying.cost, flavor)
   let status = `<span class="attack-cost">${cost === '' ? 'Free' : cost}</span>`
-  if (reason === 'spy-out') {
+  if (away) {
     const untilSec = state.player.spyReturnsAtSec ?? 0
     const gameSec = readGameSec(state.player)
     status = `<span class="attack-status">${countdownSpan({ template: 'Back in {}s', untilSec }, gameSec)}</span>`
@@ -85,7 +86,7 @@ function renderSpy(state: Readonly<GameState>, flavor: ModeFlavor, spying: SpySe
     <section class="espionage-section" data-section="spy">
       <h3 class="espionage-heading">Spy</h3>
       <p class="espionage-report">${report}</p>
-      <button class="attack-btn spy-btn${reason === 'spy-out' ? ' preparing' : ''}" type="button" ${reason === null ? '' : 'disabled'}>
+      <button class="attack-btn spy-btn${away ? ' preparing' : ''}" type="button" ${reason === null ? '' : 'disabled'}>
         <span class="attack-icon">🕵️</span>
         <span class="attack-name">Send a spy</span>
         ${status}
