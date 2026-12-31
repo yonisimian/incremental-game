@@ -110,6 +110,8 @@ class RoundStats {
   private attacks: AttackStats = emptyAttackStats()
   /** Every active-pact window seen this round, keyed by pact id. */
   private pactWindows = new Map<string, TimeWindow[]>()
+  /** The start of each watch a conditional pact opened this round, by pact id. */
+  private pactBets = new Map<string, Set<number>>()
   /** Every enemy treaty that has reached this player this round, in arrival order. */
   private sharedPacts = new Set<string>()
 
@@ -120,6 +122,7 @@ class RoundStats {
     this.lastHighlightGameSec = 0
     this.attacks = emptyAttackStats()
     this.pactWindows.clear()
+    this.pactBets.clear()
     this.sharedPacts.clear()
   }
 
@@ -216,6 +219,9 @@ class RoundStats {
    * counts it twice. It carries its own opening (`opensAtSec`), so time active
    * is exact without sampling every tick, and a preparing window counts as an
    * activation with no time active yet.
+   *
+   * A conditional pact's watch is noted too, by its start: missed, it never
+   * becomes a window, but it was signed and paid for.
    */
   recordPactWindows(player: Readonly<PlayerState>): void {
     for (const w of player.activePacts ?? []) {
@@ -223,6 +229,10 @@ class RoundStats {
       if (seen.some((s) => s.endSec === w.expiresAtSec)) continue
       seen.push({ startSec: w.opensAtSec, endSec: w.expiresAtSec })
       this.pactWindows.set(w.pact, seen)
+    }
+    for (const w of player.pactWatches ?? []) {
+      const bets = this.pactBets.get(w.pact) ?? new Set<number>()
+      this.pactBets.set(w.pact, bets.add(w.startsAtSec))
     }
   }
 
@@ -273,7 +283,9 @@ class RoundStats {
    * row agrees with the card's "Active" the moment the player clicks.
    */
   pactActivations(pactId: string, predicted: TimeWindow | null = null): number {
-    return this.pactWindowsWith(pactId, predicted).length
+    // A watch met between two snapshots is seen only as its window.
+    const bets = this.pactBets.get(pactId)?.size ?? 0
+    return Math.max(bets, this.pactWindowsWith(pactId, predicted).length)
   }
 
   /**

@@ -2917,6 +2917,26 @@ kbd {
   opacity: 1;
 }
 
+/* Signed, and waiting on what the enemy does. */
+.pact-status--watching {
+  color: var(--accent);
+}
+
+.pact-btn.watching {
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+.pact-condition,
+.pact-progress {
+  grid-column: 2;
+  font-size: 0.8rem;
+}
+
+.pact-progress {
+  font-weight: 600;
+}
+
 /* The window is open. */
 .pact-status--active {
   color: var(--success);

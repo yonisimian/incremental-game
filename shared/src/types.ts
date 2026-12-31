@@ -253,6 +253,19 @@ export interface AttackDefinition {
 export type PactKind = 'active' | 'passive'
 
 /**
+ * What the enemy must do for a conditional pact's window to open: spend
+ * `amount` of `resource` within `withinSec` game seconds of the watch
+ * starting. Buying an upgrade or a generator, preparing an attack and
+ * activating a pact all spend; what an attack takes from them does not count.
+ */
+export interface PactCondition {
+  readonly type: 'enemySpent'
+  readonly resource: string
+  readonly amount: number
+  readonly withinSec: number
+}
+
+/**
  * Static definition of a pact: a stable id, its kind, and the buffs it carries.
  * Pacts are unlocked via an `unlockPact` effect and shown in the international
  * relationship panel. A `passive` pact's effects apply continuously while it is
@@ -307,6 +320,12 @@ export interface PactDefinition {
    * only; optional.
    */
   readonly cooldownSec?: number
+  /**
+   * Makes the pact a bet on the enemy: activation opens a watch
+   * (`PlayerState.pactWatches`) instead of the window, and the window opens
+   * only if the condition is met in time. Active pacts only; optional.
+   */
+  readonly condition?: PactCondition
   /**
    * Slots of its kind's budget (`pactSlots`) this takes while held — a strong
    * one can cost several. Positive integer; absent means `1`. Inert when the
@@ -434,6 +453,12 @@ export interface PlayerState {
    * the server's sweep is hygiene.
    */
   activePacts?: ActivePact[]
+  /**
+   * This player's signed conditional pacts still waiting on the enemy (see
+   * {@link PactWatch}). Absent when none. The client predicts a watch opening;
+   * its progress and its end are the server's, which alone sees the enemy.
+   */
+  pactWatches?: PactWatch[]
   /** Mode-specific metadata (e.g., idler highlight). */
   meta: Record<string, unknown>
 }
@@ -463,6 +488,22 @@ export interface ActivePact {
   readonly opensAtSec: number
   /** The signer's `meta.gameSec` value at which the window closes. */
   readonly expiresAtSec: number
+}
+
+/**
+ * A signed conditional pact waiting on its condition, on the signer's state:
+ * preparing while `meta.gameSec < startsAtSec`, then watching the enemy until
+ * `endsAtSec`. Met, it becomes an {@link ActivePact}; missed, it is gone.
+ */
+export interface PactWatch {
+  /** Pact id (matches {@link PactDefinition.id}). */
+  readonly pact: string
+  /** The signer's `meta.gameSec` value at which the watch starts (the end of preparation). */
+  readonly startsAtSec: number
+  /** The signer's `meta.gameSec` value at which it gives up. */
+  readonly endsAtSec: number
+  /** How far the condition has come (what the enemy has spent), counted by the server. */
+  readonly seen: number
 }
 
 /**

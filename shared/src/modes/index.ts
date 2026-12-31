@@ -1074,11 +1074,12 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       pact.activationCost !== undefined ||
       pact.prepareTimeSec !== undefined ||
       pact.durationSec !== undefined ||
-      pact.cooldownSec !== undefined
+      pact.cooldownSec !== undefined ||
+      pact.condition !== undefined
     if (pact.kind === 'passive') {
       if (timing)
         throw new Error(
-          `[${id}] passive pact '${pact.id}' declares activationCost/prepareTimeSec/durationSec/cooldownSec, but a passive pact is always-on and never activated`,
+          `[${id}] passive pact '${pact.id}' declares activationCost/prepareTimeSec/durationSec/cooldownSec/condition, but a passive pact is always-on and never activated`,
         )
       continue
     }
@@ -1098,6 +1099,17 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(`[${id}] active pact '${pact.id}' has a non-positive durationSec`)
     if (pact.cooldownSec !== undefined && !(pact.cooldownSec > 0))
       throw new Error(`[${id}] active pact '${pact.id}' has a non-positive cooldownSec`)
+    if (pact.condition) {
+      const { resource, amount, withinSec } = pact.condition
+      if (!resourceKeys.has(resource))
+        throw new Error(
+          `[${id}] active pact '${pact.id}' condition references unknown resource '${resource}'`,
+        )
+      if (!(amount > 0) || !(withinSec > 0))
+        throw new Error(
+          `[${id}] active pact '${pact.id}' condition needs an amount and a withinSec above 0 (has ${amount}, ${withinSec})`,
+        )
+    }
     for (const currency of Object.keys(pact.activationCost ?? {})) {
       if (!resourceKeys.has(currency))
         throw new Error(

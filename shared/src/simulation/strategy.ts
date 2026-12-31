@@ -12,7 +12,12 @@
 import { z } from 'zod'
 
 import { MAX_CPS } from '../game-config.js'
-import { ClickBucketSchema, InboundChangeSchema, LoggedStrikeSchema } from '../match-log.js'
+import {
+  ClickBucketSchema,
+  InboundChangeSchema,
+  LoggedStrikeSchema,
+  PactMetSchema,
+} from '../match-log.js'
 import { isAvailableMode } from '../modes/index.js'
 import type { ModeDefinition } from '../modes/types.js'
 
@@ -110,6 +115,11 @@ export const QueueStrategySchema = z.strictObject({
    */
   outcomes: z.array(LoggedStrikeSchema).optional(),
   incoming: IncomingSchema.optional(),
+  /**
+   * When the opponent met this player's conditional pacts, in round-time order.
+   * The opponent isn't simulated, so without an entry a watch always misses.
+   */
+  pactsMet: z.array(PactMetSchema).optional(),
 })
 
 export type WaitCondition = z.infer<typeof WaitConditionSchema>
@@ -201,6 +211,7 @@ export function serializeStrategy(strategy: QueueStrategy): string {
     actions: strategy.actions.map(canonicalAction),
     ...(strategy.clicks && { clicks: strategy.clicks }),
     ...(strategy.outcomes && { outcomes: strategy.outcomes }),
+    ...(strategy.pactsMet && { pactsMet: strategy.pactsMet }),
     ...(strategy.incoming && { incoming: strategy.incoming }),
   }
   return `${JSON.stringify(canonical, null, 2)}\n`

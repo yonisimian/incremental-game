@@ -83,6 +83,10 @@ export const InboundChangeSchema = z.strictObject({
   autoClicksPerSec: z.number().min(0).optional(),
 })
 
+/** A conditional pact of the player's whose condition the enemy met at round time `t`. */
+export const PactMetSchema = z.strictObject({ t: z.number().min(0), pact: z.string() })
+
+export type PactMet = z.infer<typeof PactMetSchema>
 export type ClickBucket = z.infer<typeof ClickBucketSchema>
 export type LoggedStrike = z.infer<typeof LoggedStrikeSchema>
 export type InboundChange = z.infer<typeof InboundChangeSchema>
@@ -137,6 +141,8 @@ const PlayerLogSchema = z.strictObject({
   samples: z.array(SampleSchema),
   /** The perks this player picked before the round. Absent = none. */
   perks: z.array(z.string()).optional(),
+  /** When the enemy met this player's conditional pacts. Absent = never. */
+  pactsMet: z.array(PactMetSchema).optional(),
 })
 
 /**

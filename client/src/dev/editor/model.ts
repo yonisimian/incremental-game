@@ -7,7 +7,7 @@
  * mutable); `io.ts` is the only boundary that validates it against the schema.
  */
 
-import type { CostScope, TreeFile, TreeUpgradeNode } from '@game/shared'
+import type { CostScope, PactCondition, TreeFile, TreeUpgradeNode } from '@game/shared'
 import {
   ALL_GENERATORS_FIELD,
   ALL_RESOURCES_FIELD,
@@ -816,6 +816,7 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
   }
   for (const p of tree.pacts) {
     if (p.activationCost && key in p.activationCost) refs.push(`pact '${p.id}' activation cost`)
+    if (p.condition?.resource === key) refs.push(`pact '${p.id}' condition`)
   }
   for (const p of tree.perks) {
     if (p.start?.resources && key in p.start.resources) refs.push(`perk '${p.id}' start`)
@@ -905,6 +906,7 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
         Object.entries(p.activationCost).map(([k, v]) => [k === oldKey ? newKey : k, v]),
       )
     }
+    if (p.condition?.resource === oldKey) p.condition.resource = newKey
   }
   for (const ref of allEffectRefs(tree)) {
     if (ref.type === 'relativeModifier') {
@@ -1556,6 +1558,8 @@ export interface PactRow {
   readonly durationSec: number | null
   /** Seconds the pact rests after its window closes, or `null` when unset. */
   readonly cooldownSec: number | null
+  /** What the enemy must do for the window to open, or `null` when nothing. */
+  readonly condition: PactCondition | null
   /** Slots of its kind's budget this pact takes while held (1 when unset). */
   readonly slotCost: number
 }
@@ -1587,6 +1591,7 @@ export function listPacts(tree: TreeFile): PactRow[] {
       prepareTimeSec: p.prepareTimeSec ?? 0,
       durationSec: p.durationSec ?? null,
       cooldownSec: p.cooldownSec ?? null,
+      condition: p.condition ?? null,
       slotCost: p.slotCost ?? 1,
     }
   })
@@ -1681,6 +1686,7 @@ export function setPactKind(
     delete pact.prepareTimeSec
     delete pact.durationSec
     delete pact.cooldownSec
+    delete pact.condition
   }
   return { ok: true }
 }
@@ -1720,6 +1726,22 @@ export function setPactCooldown(tree: TreeFile, id: string, cooldownSec: number 
   if (!pact) return
   if (cooldownSec === null || !(cooldownSec > 0)) delete pact.cooldownSec
   else pact.cooldownSec = cooldownSec
+}
+
+/**
+ * Set what the enemy must do for pact `id`'s window to open, or clear it with
+ * `null`. Unknown id is a no-op. Values are written as typed, so export reports
+ * a bad one. Only meaningful on an `active` pact.
+ */
+export function setPactCondition(
+  tree: TreeFile,
+  id: string,
+  condition: PactCondition | null,
+): void {
+  const pact = tree.pacts.find((p) => p.id === id)
+  if (!pact) return
+  if (condition === null) delete pact.condition
+  else pact.condition = { ...condition }
 }
 
 /**

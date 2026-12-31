@@ -1,6 +1,7 @@
-import type { ModeDefinition, ModeFlavor, Modifier } from '@game/shared'
+import { getResourceIcon } from '@game/shared'
+import type { ModeDefinition, ModeFlavor, Modifier, PactCondition } from '@game/shared'
 import type { GameState } from '../game.js'
-import { formatDecimal, formatMultiplier } from './format-number.js'
+import { formatDecimal, formatMultiplier, formatNumber, formatSec } from './format-number.js'
 import { modifierTargetLabel } from './modifier-label.js'
 
 // What a pact is worth, in words — shared by the relations panel's cards and
@@ -44,4 +45,10 @@ export function pactDiscountTexts(state: Readonly<GameState>, pactId: string): s
       lines.push(`−${formatDecimal((1 - first.scalingFactor) * 100, 1)}% price growth on ${what}`)
   }
   return lines
+}
+
+/** A conditional pact's terms, as the player reads them: "If the enemy spends 10K 🪵 within 10s". */
+export function pactConditionText(condition: PactCondition, flavor: ModeFlavor): string {
+  const { resource, amount, withinSec } = condition
+  return `If the enemy spends ${formatNumber(amount)} ${getResourceIcon(flavor, resource)} within ${formatSec(withinSec)}`
 }

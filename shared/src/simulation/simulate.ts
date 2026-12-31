@@ -41,7 +41,7 @@ import {
   getModeDefinition,
   resolveEnemyDebuffs,
 } from '../modes/index.js'
-import { pactModifiers, sweepPactWindows } from '../pacts.js'
+import { meetPactWatch, pactModifiers, resolvePactWatches, sweepPactWindows } from '../pacts.js'
 import type { PactBonus } from '../pacts.js'
 import { ATTACKS_SUFFERED_META_KEY } from '../prerequisites.js'
 import { isClickUnlocked } from '../unlock-gates.js'
@@ -224,6 +224,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
   let incomingIdx = 0
   const inbound = strategy.incoming?.inbound ?? []
   let inboundIdx = 0
+  const pactsMet = strategy.pactsMet ?? []
+  let pactsMetIdx = 0
   let debuffs: readonly Modifier[] = []
   let pactBonuses: readonly PactBonus[] = []
   let autoClicksPerSec = 0
@@ -478,6 +480,14 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     }
   }
 
+  /** Open the conditional pacts the opponent met by `timeSec`, and end the watches that ran out. */
+  const resolveOwnPactWatches = (timeSec: number): void => {
+    while (pactsMetIdx < pactsMet.length && pactsMet[pactsMetIdx].t <= timeSec + TIME_EPSILON) {
+      meetPactWatch(state, pactsMet[pactsMetIdx++].pact, modeDef)
+    }
+    resolvePactWatches(state, modeDef)
+  }
+
   /** Bring what reaches this player from outside up to `timeSec`. */
   const applyInbound = (timeSec: number): void => {
     while (inboundIdx < inbound.length && inbound[inboundIdx].t <= timeSec + TIME_EPSILON) {
@@ -546,6 +556,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     sweepPactWindows(state, gameSec)
     landOwnStrikes(timeSec)
     landIncomingStrikes(timeSec)
+    resolveOwnPactWatches(timeSec)
     applyInbound(timeSec)
     creditRecordedClicks(timeSec)
     processCursor(timeSec)

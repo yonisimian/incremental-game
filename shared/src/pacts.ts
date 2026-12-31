@@ -26,6 +26,7 @@ import type {
   PactCostFactor,
   PactDefinition,
   PactKind,
+  PactWatch,
   PlayerState,
   UpgradeDefinition,
 } from './types.js'
@@ -370,6 +371,7 @@ export type PactBlockReason =
   | 'locked' // not yet unlocked (no gating upgrade owned)
   | 'no-effects' // an effect-less placeholder — nothing to activate
   | 'already-preparing' // activated; its window has not opened yet
+  | 'watching' // conditional: activated, and waiting on the enemy
   | 'already-active' // this pact's window is still open
   | 'cooling-down' // the window closed; its cooldown has not elapsed
   | 'unaffordable' // valid target, cannot pay the activation cost yet
@@ -397,7 +399,8 @@ export function getPactPrepareTimeSec(def: PactDefinition): number {
 
 /**
  * Game-clock time pact `pactId`'s window opens, while it is still preparing
- * (activated, not yet open), or `null` when it is not preparing.
+ * (activated, not yet open), or `null` when it is not preparing. For a
+ * conditional pact, the time its watch starts.
  */
 export function preparingPactOpensAtSec(
   state: Readonly<PlayerState>,
@@ -405,7 +408,9 @@ export function preparingPactOpensAtSec(
 ): number | null {
   const gameSec = readGameSec(state)
   const window = state.activePacts?.find((w) => w.pact === pactId && w.opensAtSec > gameSec)
-  return window?.opensAtSec ?? null
+  if (window) return window.opensAtSec
+  const watch = state.pactWatches?.find((w) => w.pact === pactId && w.startsAtSec > gameSec)
+  return watch?.startsAtSec ?? null
 }
 
 /**
@@ -460,6 +465,7 @@ export function pactBlockReason(
   if (!isPactUnlocked(state, mode, pactId)) return 'locked'
   if ((def.effects?.length ?? 0) === 0) return 'no-effects'
   if (preparingPactOpensAtSec(state, pactId) !== null) return 'already-preparing'
+  if (runningPactWatch(state, pactId)) return 'watching'
   if (activePactExpiresAtSec(state, pactId) !== null) return 'already-active'
   if (cooldownUntilSec(state, 'pact', pactId) !== null) return 'cooling-down'
   if (!isCostAffordable(state.resources, getPactActivationCost(def))) return 'unaffordable'
@@ -485,6 +491,9 @@ export function isValidPactActivation(
  * The window is paid in whole income ticks, judged on the signer's clock for
  * both players: a `durationSec` that is a whole number of ticks pays exactly
  * that many to each side; any other rounds to a neighbouring whole tick.
+ *
+ * A conditional pact opens a watch instead: its window and its cooldown wait
+ * on the enemy (see {@link resolvePactWatches}).
  */
 export function applyPactActivation(
   state: PlayerState,
@@ -497,11 +506,100 @@ export function applyPactActivation(
     state.resources[currency] = (state.resources[currency] ?? 0) - amount
   }
   const opensAtSec = readGameSec(state) + getPactPrepareTimeSec(def)
+  if (def.condition) {
+    const watch: PactWatch = {
+      pact: pactId,
+      startsAtSec: opensAtSec,
+      endsAtSec: opensAtSec + def.condition.withinSec,
+      seen: 0,
+    }
+    state.pactWatches = [...(state.pactWatches ?? []).filter((w) => w.pact !== pactId), watch]
+    return
+  }
+  openPactWindow(state, def, opensAtSec)
+}
+
+/** Open `def`'s window on `state` at `opensAtSec`, and stamp the rest after it. */
+function openPactWindow(state: PlayerState, def: PactDefinition, opensAtSec: number): void {
+  const pactId = def.id
   const expiresAtSec = opensAtSec + (def.durationSec ?? 0)
   const others = (state.activePacts ?? []).filter((w) => w.pact !== pactId)
   state.activePacts = [...others, { pact: pactId, opensAtSec, expiresAtSec }]
   if (def.cooldownSec !== undefined)
     startCooldown(state, 'pact', pactId, expiresAtSec + def.cooldownSec)
+}
+
+// ─── Conditional pacts ───────────────────────────────────────────────
+//
+// A pact with a `condition` is a bet on the enemy: activate (pay) →
+// preparation → watch (`withinSec`) → met: window → cooldown, or missed:
+// cooldown alone. Only the server sees the enemy spend, so it counts and
+// resolves; the client predicts the watch opening and nothing after it.
+
+/** Pact `pactId`'s watch on `state`, once it has started, or `null`. */
+export function runningPactWatch(state: Readonly<PlayerState>, pactId: string): PactWatch | null {
+  const gameSec = readGameSec(state)
+  return state.pactWatches?.find((w) => w.pact === pactId && w.startsAtSec <= gameSec) ?? null
+}
+
+/**
+ * Count what the enemy just spent (per resource) toward `watcher`'s running
+ * watches. A watch still preparing, or past its end, counts nothing.
+ */
+export function countEnemySpending(
+  watcher: PlayerState,
+  spent: Readonly<Record<string, number>>,
+  mode: ModeDefinition,
+): void {
+  if (!watcher.pactWatches) return
+  const gameSec = readGameSec(watcher)
+  watcher.pactWatches = watcher.pactWatches.map((w) => {
+    const condition = pactIndex(mode).get(w.pact)?.condition
+    const amount = condition ? (spent[condition.resource] ?? 0) : 0
+    if (!(amount > 0) || w.startsAtSec > gameSec || w.endsAtSec <= gameSec) return w
+    return { ...w, seen: w.seen + amount }
+  })
+}
+
+/**
+ * End `state`'s watches that are decided: a met condition opens the pact's
+ * window now, a watch past its end just starts the cooldown. Returns the ids
+ * of the pacts met. Run each tick, after both clocks have advanced.
+ */
+export function resolvePactWatches(state: PlayerState, mode: ModeDefinition): string[] {
+  const met: string[] = []
+  const gameSec = readGameSec(state)
+  for (const watch of state.pactWatches ?? []) {
+    const def = pactIndex(mode).get(watch.pact)
+    if (def?.condition && watch.seen >= def.condition.amount) {
+      met.push(watch.pact)
+    } else if (watch.endsAtSec <= gameSec) {
+      dropPactWatch(state, watch.pact)
+      if (def?.cooldownSec !== undefined)
+        startCooldown(state, 'pact', watch.pact, watch.endsAtSec + def.cooldownSec)
+    }
+  }
+  for (const id of met) meetPactWatch(state, id, mode)
+  return met
+}
+
+/**
+ * Turn pact `pactId`'s watch into its open window, starting now. A no-op
+ * without a watch. The simulator calls it for a logged match, where the enemy
+ * isn't there to spend.
+ */
+export function meetPactWatch(state: PlayerState, pactId: string, mode: ModeDefinition): void {
+  const def = pactIndex(mode).get(pactId)
+  if (!def || !state.pactWatches?.some((w) => w.pact === pactId)) return
+  dropPactWatch(state, pactId)
+  openPactWindow(state, def, readGameSec(state))
+}
+
+/** Remove a watch; the field goes with the last one, as `activePacts` does. */
+function dropPactWatch(state: PlayerState, pactId: string): void {
+  const left = (state.pactWatches ?? []).filter((w) => w.pact !== pactId)
+  if (left.length === 0) delete state.pactWatches
+  else state.pactWatches = left
 }
 
 // ─── Pact slots ──────────────────────────────────────────────────────

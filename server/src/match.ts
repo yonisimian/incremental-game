@@ -45,6 +45,8 @@ import {
   applyPactActivation,
   isValidPactActivation,
   sweepDebuffWindows,
+  countEnemySpending,
+  resolvePactWatches,
   sweepPactWindows,
   resolveAttackStrike,
   sweepCooldowns,
@@ -764,7 +766,12 @@ export class Match {
       // Land any active attacks whose preparation has elapsed. Runs after passive
       // income advances `meta.gameSec` (so a strike due this tick fires) and before
       // the win check (so a stolen resource is reflected in the same tick).
+      const hadPactWindows = this.players.some((p) => p.state.activePacts)
       this.resolveDueAttacks()
+      this.resolvePactWatches()
+      // A pact window may have opened or closed at this instant: the clicks
+      // that arrive before the next tick are paid by what is in force now.
+      if (hadPactWindows || this.players.some((p) => p.state.activePacts)) this.syncPactBonuses()
 
       // Bot decision (always player index 1)
       if (this.bot) {
@@ -952,7 +959,10 @@ export class Match {
         this.applyAttackActivation(player, action.attackId)
       } else if (action.type === 'activate_pact' && action.pactId) {
         if (!isValidPactActivation(player.state, action.pactId, this.modeDef)) continue
-        applyPactActivation(player.state, action.pactId, this.modeDef)
+        const { pactId } = action
+        this.spend(player, () => {
+          applyPactActivation(player.state, pactId, this.modeDef)
+        })
         this.logAction(player, { kind: 'activate_pact', pactId: action.pactId })
         // So the clicks after it in this batch are paid at the window's rate, not the last
         // tick's — when the window opens at once. A window still preparing is in force
@@ -1157,6 +1167,38 @@ export class Match {
   }
 
   /**
+   * Decide each player's conditional pacts whose enemy has met the condition or
+   * whose time is up (see `resolvePactWatches`). Runs after both clocks have
+   * advanced.
+   */
+  private resolvePactWatches(): void {
+    for (const player of this.players) {
+      for (const pact of resolvePactWatches(player.state, this.modeDef)) {
+        this.recorder.pactMet(this.seatOf(player), readGameSec(player.state), pact)
+      }
+    }
+  }
+
+  /**
+   * Run `pay`, which spends `player`'s resources, and count what it took toward
+   * the opponent's conditional pacts watching them.
+   */
+  private spend(player: MatchPlayer, pay: () => void): void {
+    const watcher = this.opponentOf(player).state
+    if (!watcher.pactWatches) {
+      pay()
+      return
+    }
+    const before = { ...player.state.resources }
+    pay()
+    const spent: Record<string, number> = {}
+    for (const [res, held] of Object.entries(before)) {
+      spent[res] = Math.max(0, held - (player.state.resources[res] ?? 0))
+    }
+    countEnemySpending(watcher, spent, this.modeDef)
+  }
+
+  /**
    * Land every active attack whose preparation has elapsed this tick. For each
    * player, drain the pending strikes due at their current `meta.gameSec`,
    * resolve them against the opponent (moving the stolen resources / generator
@@ -1332,7 +1374,9 @@ export class Match {
   }
 
   private applyPurchase(player: MatchPlayer, upgradeId: string, costOption: number): void {
-    applyPurchase(player.state, upgradeId, this.modeDef, costOption)
+    this.spend(player, () => {
+      applyPurchase(player.state, upgradeId, this.modeDef, costOption)
+    })
     player.stats.upgradesPurchased.push(upgradeId)
     this.recordPurchase(player, 'upgrade', upgradeId)
     // The first option is the default, so only another one is logged.
@@ -1340,13 +1384,17 @@ export class Match {
   }
 
   private applyGeneratorPurchase(player: MatchPlayer, generatorId: string): void {
-    applyGeneratorPurchase(player.state, generatorId, this.modeDef)
+    this.spend(player, () => {
+      applyGeneratorPurchase(player.state, generatorId, this.modeDef)
+    })
     this.recordPurchase(player, 'generator', generatorId)
     this.logAction(player, { kind: 'buy_generator', generatorId })
   }
 
   private applyAttackActivation(player: MatchPlayer, attackId: string): void {
-    applyAttackActivation(player.state, attackId, this.modeDef)
+    this.spend(player, () => {
+      applyAttackActivation(player.state, attackId, this.modeDef)
+    })
     this.logAction(player, { kind: 'activate_attack', attackId })
   }
 
@@ -1635,6 +1683,8 @@ export class Match {
     delete p2.state.cooldowns
     delete p1.state.activePacts
     delete p2.state.activePacts
+    delete p1.state.pactWatches
+    delete p2.state.pactWatches
     let winnerForP1: MatchWinner
     let winnerForP2: MatchWinner
     let winnerSeat: 0 | 1 | 'draw'
