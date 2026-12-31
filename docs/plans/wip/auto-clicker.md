@@ -1,6 +1,6 @@
 # Auto-clicker
 
-## Status: WIP · `feat/auto-clicker` · [#N](https://github.com/yonisimian/incremental-game/pull/N)
+## Status: WIP · `feat/auto-clicker` · [#272](https://github.com/yonisimian/incremental-game/pull/272)
 
 From the board card "Auto Clicker". Every decision below was made without review, at the user's request.
 
