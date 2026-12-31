@@ -1,6 +1,6 @@
 # Milestones
 
-## Status: WIP · `feat/milestones`, then `feat/milestone-types` stacked on it · no PR yet · implemented, awaiting review
+## Status: WIP · `feat/milestones`, then `feat/milestone-types` stacked on it · [#260](https://github.com/yonisimian/incremental-game/pull/260) · implemented, in review
 
 Grown from the board card _Milestones_ (`gameplay/tree-design/`), which this plan replaces. The card pictured milestones as a tree; this plan makes them a flat list. It was built in two parts: the [base](#part-1-the-base) on `feat/milestones` (regular milestones with held effects), then [grants, counted conditions, race and timed milestones](#part-2-grants-counts-races-and-deadlines) on `feat/milestone-types`. What the card had that neither builds is in [Milestones, later](../future/milestones-later.md).
 
