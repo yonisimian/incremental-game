@@ -141,6 +141,17 @@ describe('upgrade detail — attack slots', () => {
   })
 })
 
+describe('upgrade detail — mutual pact the enemy signed', () => {
+  // The test tree's p3 is mutual and passive; `pact-node-4` signs it.
+  it('says the pact is already in force and disables Buy', () => {
+    current = makeState({ 'ir-unlock': 1 })
+    current.player.partnerSignedPacts = ['p3']
+    openUpgradeDetail('pact-node-4')
+    expect(lockText()).toBe('Signed by your opponent — already in force for you')
+    expect(buyDisabled()).toBe(true)
+  })
+})
+
 describe('upgrade detail — choice group', () => {
   const pick = (id: string): UpgradeDefinition => ({
     id,

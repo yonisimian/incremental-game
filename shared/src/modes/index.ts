@@ -1063,6 +1063,43 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     }
   }
 
+  // One signer per mutual passive pact: the purchase gate refuses a pact the
+  // partner already holds (`'pact-signed-by-partner'`), but it only sees
+  // purchases. So such a pact must be gained by buying it — not from the
+  // mode's starting effects, an upgrade that starts owned, or a perk's start
+  // grant, each of which could hand it to both players. (A perk's `effects`
+  // can't carry `unlockPact` at all: its hosts leave out `perk`.) Judged by ref
+  // fields, as the rules above are.
+  {
+    const mutualPassive = new Set(
+      def.pacts.filter((p) => p.kind === 'passive' && p.mutual === true).map((p) => p.id),
+    )
+    const unlocksMutual = (refs: readonly EffectRef[] | undefined): string | undefined =>
+      (refs ?? [])
+        .filter((ref) => ref.type === 'unlockPact')
+        .map((ref) => ref.pact)
+        .find((pact): pact is string => typeof pact === 'string' && mutualPassive.has(pact))
+    const rule = 'a mutual passive pact has one signer, so it must be bought'
+    const fromMode = unlocksMutual(def.effects)
+    if (fromMode !== undefined)
+      throw new Error(
+        `[${id}] the mode's starting effects unlock mutual passive pact '${fromMode}' — ${rule}`,
+      )
+    for (const u of def.upgrades) {
+      const pact = unlocksMutual(u.effects)
+      if (pact === undefined) continue
+      if (u.startOwned)
+        throw new Error(
+          `[${id}] upgrade '${u.id}' starts owned and unlocks mutual passive pact '${pact}' — ${rule}`,
+        )
+      const perk = def.perks?.find((p) => (p.start?.upgrades?.[u.id] ?? 0) > 0)
+      if (perk)
+        throw new Error(
+          `[${id}] perk '${perk.id}' grants upgrade '${u.id}', which unlocks mutual passive pact '${pact}' — ${rule}`,
+        )
+    }
+  }
+
   // Active-pact cost/timing — the attack rules below with the strike removed. An
   // active pact that carries effects is *activated* (pay `activationCost`, wait
   // the optional `prepareTimeSec`, stay in force `durationSec`), so cost and

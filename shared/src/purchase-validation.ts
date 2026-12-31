@@ -29,7 +29,7 @@ import {
   resolveGeneratorDef,
 } from './generators.js'
 import { hasAttackSlotsFor } from './attacks.js'
-import { hasPactSlotsFor } from './pacts.js'
+import { hasPactSlotsFor, unlocksPartnerSignedPact } from './pacts.js'
 import type { ModeDefinition } from './modes/types.js'
 import type { CostScope, PlayerState, PurchaseLock, UpgradeDefinition } from './types.js'
 
@@ -80,6 +80,7 @@ export type PurchaseBlockReason =
   | 'prerequisite' // prerequisites not satisfied
   | 'choice-group' // a mutually exclusive sibling was already taken
   | 'attack-slots' // would unlock more attacks of a kind than the player has slots for
+  | 'pact-signed-by-partner' // would unlock a mutual passive pact the partner already holds
   | 'pact-slots' // would unlock more pacts of a kind than the player has slots for
   | 'locked-by-attack' // an opponent's open attack window bars upgrade purchases
   | 'unaffordable' // valid target, cannot pay the next cost yet
@@ -116,6 +117,9 @@ export function purchaseBlockReason(
   // Permanent for the current state (only a slot upgrade can lift it), so it
   // sits with the permanent reasons, ahead of the transient `unaffordable`.
   if (!hasAttackSlotsFor(state, def, mode)) return 'attack-slots'
+  // Ahead of the pact budget: no slot would help — the pact is already in
+  // force for this player, through the partner who signed it.
+  if (unlocksPartnerSignedPact(state, def, mode)) return 'pact-signed-by-partner'
   if (!hasPactSlotsFor(state, def, mode)) return 'pact-slots'
   // After the structural reasons, before the transient one: a player who is
   // locked *and* broke is told they are locked, since that is the thing no
@@ -133,8 +137,9 @@ export function purchaseBlockReason(
  * Validate a purchase action. True if the player can afford the upgrade (through
  * cost option `option`, or through any option when it is absent), hasn't
  * hit its purchase limit, satisfies its prerequisites, no mutually exclusive
- * sibling is already owned, any attack it unlocks fits the player's slots, and
- * no enemy purchase lock is in force.
+ * sibling is already owned, any attack or pact it unlocks fits the player's
+ * slots, no pact it unlocks is a mutual one the partner already signed, and no
+ * enemy purchase lock is in force.
  */
 export function isValidPurchase(
   state: PlayerState,

@@ -609,6 +609,14 @@ describe('Bot', () => {
         expect(buys).not.toContain('sign-p2')
       })
 
+      it('skips a mutual pact the opponent already signed, and signs the rest', () => {
+        // The stamp the match puts on the bot's state: p3 (mutual) is the human's.
+        const state = { ...fresh(), partnerSignedPacts: ['p3'] }
+        const buys = buysOf(new IdlerBot(stubMode(pactUpgrades)), state)
+        expect(buys).not.toContain('sign-p3')
+        expect(buys).toContain('sign-p2')
+      })
+
       it('counts a pact the mode’s starting effects unlock against the budget', () => {
         // Two passive slots, one already filled at the opening bell by p1 (which
         // no node here signs) — so one sign is left, and it goes to the mutual p3.

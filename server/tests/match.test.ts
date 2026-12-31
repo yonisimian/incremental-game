@@ -3022,6 +3022,30 @@ describe('Match', () => {
       }
     })
 
+    // ── One signer per mutual passive pact ─────────────────────────
+
+    it('refuses the second signature of a mutual passive pact and charges nothing for it', () => {
+      // The test tree's p3 is mutual and passive. p1's batch is judged first.
+      const m = enterPlaying()
+      signTrade(m, 'p1', 1)
+      m.grantResourcesForTest('p2', priceOf(relationsUpgrade, signP3))
+      m.handleMessage('p2', buyMsg(relationsUpgrade.id, 1))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      const before = latestUpdate(ws2).player
+      expect(before.partnerSignedPacts).toEqual(['p3'])
+      expect(latestUpdate(ws1).player.partnerSignedPacts).toBeUndefined()
+
+      m.handleMessage('p2', buyMsg(signP3.id, 2))
+      vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+      const after = latestUpdate(ws2).player
+      expect(latestUpdate(ws1).player.upgrades[signP3.id]).toBe(1)
+      expect(after.upgrades[signP3.id] ?? 0).toBe(0)
+      // Nothing was spent: only income moved p2's wallet, and only up.
+      for (const currency of Object.keys(priceOf(signP3)))
+        expect(after.resources[currency]).toBeGreaterThanOrEqual(before.resources[currency])
+      expect(wireHazards(latestUpdate(ws2))).toEqual([])
+    })
+
     it('serializes cleanly with a discount stamped', () => {
       const base = getModeDefinition('test')
       const patched = withResearchPact()

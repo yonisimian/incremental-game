@@ -331,13 +331,14 @@ export class IdlerBot implements BotStrategy {
    * The plan advances on *emitting* a buy, not on it landing, so what the
    * server would drop is judged here first, by the same `purchaseBlockReason`
    * it uses. A step an earlier buy has made a dead end — a filled slot budget,
-   * a closed choice group — is skipped without the doomed emit, and the next
-   * step is tried in the same tick. An enemy purchase lock is *held* instead
-   * (the window closes on its own; the stamp is refreshed before every bot
-   * turn, so this reads the windows open right now). A step behind a time gate
-   * keeps its place while the plan goes on past it: a later step is bought
-   * only if nothing blocks it, and taken out of the plan once it is. Every
-   * other reason is the server's to judge, as it always was.
+   * a closed choice group, a mutual pact the opponent signed first — is
+   * skipped without the doomed emit, and the next step is tried in the same
+   * tick. An enemy purchase lock is *held* instead (the window closes on its
+   * own; the stamp is refreshed before every bot turn, so this reads the
+   * windows open right now). A step behind a time gate keeps its place while
+   * the plan goes on past it: a later step is bought only if nothing blocks
+   * it, and taken out of the plan once it is. Every other reason is the
+   * server's to judge, as it always was.
    */
   private advancePlan(
     state: Readonly<PlayerState>,
@@ -355,6 +356,7 @@ export class IdlerBot implements BotStrategy {
         reason === 'maxed' ||
         reason === 'attack-slots' ||
         reason === 'pact-slots' ||
+        reason === 'pact-signed-by-partner' ||
         reason === 'choice-group'
       ) {
         index = this.dropPlanStep(index)

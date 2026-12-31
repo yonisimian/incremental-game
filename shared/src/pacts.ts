@@ -20,6 +20,7 @@ import { readGameSec } from './game-clock.js'
 import { isPactUnlocked, unlockedPacts } from './modes/index.js'
 import type { ModeDefinition } from './modes/types.js'
 import { makeSlotBudget } from './slots.js'
+import { pactGate } from './unlock-gates.js'
 import { isCostAffordable } from './upgrade-costs.js'
 import type {
   ActivePact,
@@ -154,6 +155,38 @@ export function sharedPacts(
     return pact?.kind === 'passive' && pact.mutual === true
   })
   return [...passive, ...windows.map((w) => w.pact)]
+}
+
+// ─── One signer per mutual passive pact ──────────────────────────────
+
+/**
+ * The mutual passive pacts `partner` holds, in mode declaration order — what
+ * the server stamps on the other player as
+ * {@link PlayerState.partnerSignedPacts}. Each is already in force for that
+ * player, so it is theirs to enjoy, not to buy.
+ */
+export function partnerSignedPacts(partner: Readonly<PlayerState>, mode: ModeDefinition): string[] {
+  const pactById = pactIndex(mode)
+  return unlockedPacts(partner, mode).filter((id) => {
+    const pact = pactById.get(id)
+    return pact?.kind === 'passive' && pact.mutual === true
+  })
+}
+
+/**
+ * Whether buying `def` would unlock a pact the partner already signed (read
+ * from the stamped {@link PlayerState.partnerSignedPacts}). One such pact is
+ * enough to refuse the whole upgrade, so no mutual passive pact ever has two
+ * holders.
+ */
+export function unlocksPartnerSignedPact(
+  state: Readonly<PlayerState>,
+  def: UpgradeDefinition,
+  mode: ModeDefinition,
+): boolean {
+  return (state.partnerSignedPacts ?? []).some(
+    (id) => pactGate(mode, id)?.upgrades.includes(def.id) ?? false,
+  )
 }
 
 // ─── Cost factors ────────────────────────────────────────────────────

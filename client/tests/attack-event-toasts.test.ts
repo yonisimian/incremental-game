@@ -1,7 +1,7 @@
 /**
  * The toasts `game.ts` raises for attack events arriving on a STATE_UPDATE —
  * here the `debuff` kind a duration attack's strike produces, and the `revert`
- * kind a rewind's.
+ * kind a rewind's — and for a mutual pact the enemy signs.
  *
  * Node tier: the VFX module is mocked, so the assertion is on *what* the game
  * layer asked to show, not on DOM output (the toast's own rendering is covered
@@ -341,5 +341,49 @@ describe('shared pact → toast', () => {
   it('stays quiet when the view names no pact', () => {
     game.handleServerMessage(withSharedPacts(undefined))
     expect(spawnToast).not.toHaveBeenCalled()
+  })
+
+  /**
+   * A funded snapshot with the relations panel open and p3's node
+   * (`pact-node-4`) unbought — once the enemy has signed p3, stamped and shared.
+   */
+  function relations(enemySigned: boolean, ackSeq: number): StateUpdateMessage {
+    const update = stateUpdate([])
+    return {
+      ...update,
+      ackSeq,
+      player: {
+        ...update.player,
+        resources: { r0: 1000, r1: 1000 },
+        upgrades: { 'ir-unlock': 1 },
+        ...(enemySigned ? { partnerSignedPacts: ['p3'] } : {}),
+      },
+      opponent: { ...update.opponent, ...(enemySigned ? { pacts: ['p3'] } : {}) },
+    }
+  }
+
+  // Acked or not, the buy is gone from the snapshot — the toast says why.
+  it.each([
+    ['still pending', 0],
+    ['already acked', 1],
+  ])('says the enemy signed first when a predicted signature loses the race (%s)', (_, ack) => {
+    game.handleServerMessage(relations(false, 0))
+    game.doBuy('pact-node-4')
+    expect(game.getState().player.upgrades['pact-node-4']).toBe(1)
+
+    game.handleServerMessage(relations(true, ack))
+    expect(game.getState().player.upgrades['pact-node-4'] ?? 0).toBe(0)
+    expect(game.getState().player.resources.r0).toBe(1000)
+    const name = getPactName(getModeFlavor(getModeDefinition('test')), 'p3')
+    expect(spawnToast).toHaveBeenCalledTimes(1)
+    expect(spawnToast.mock.calls[0][0]).toBe(
+      `${name}: the enemy signed it first — it's in force for you, and nothing was spent`,
+    )
+  })
+
+  it('refuses to predict a signature the enemy already holds', () => {
+    game.handleServerMessage(relations(true, 0))
+    game.doBuy('pact-node-4')
+    expect(game.getState().player.upgrades['pact-node-4'] ?? 0).toBe(0)
   })
 })
