@@ -7,9 +7,10 @@
  * mutable); `io.ts` is the only boundary that validates it against the schema.
  */
 
-import type { CostScope, TreeFile, TreeUpgradeNode } from '@game/shared'
+import type { Condition, CostScope, TreeFile, TreeUpgradeNode } from '@game/shared'
 import {
   ALL_GENERATORS_FIELD,
+  CONDITIONAL_EFFECT,
   ALL_RESOURCES_FIELD,
   ENEMY_DATA_RATE_SUFFIX,
   enemyDataResourceKey,
@@ -283,7 +284,7 @@ export function renameNode(tree: TreeFile, oldId: string, newId: string): boolea
     renameEntityKey(ref, 'upgrade', oldId, newId)
   }
   renameGrantKey(tree, 'upgrades', oldId, newId)
-  renameMilestoneConditionKey(tree, 'upgrade', oldId, newId)
+  renameConditionKey(tree, 'upgrade', oldId, newId)
   return true
 }
 
@@ -355,22 +356,19 @@ function pruneDanglingUpgradeRefs(tree: TreeFile, removed: ReadonlySet<string>):
     return entity?.scope === 'upgrade' && removed.has(entity.id)
   }
 
-  tree.startingEffects = tree.startingEffects.filter((ref) => !dangling(ref))
-  for (const { node } of walkPositioned(tree)) {
-    if (node.effects) node.effects = node.effects.filter((ref) => !dangling(ref))
+  // Pruned in place, a conditional's branches included; a conditional left
+  // with no `then` effect goes too, since the runtime refuses one.
+  const prune = (list: EffectRefMut[]): void => {
+    for (const ref of list) {
+      const conditional = asConditional(ref)
+      if (!conditional) continue
+      prune(conditional.then)
+      if (conditional.otherwise) prune(conditional.otherwise)
+    }
+    const kept = list.filter((ref) => !dangling(ref) && asConditional(ref)?.then.length !== 0)
+    list.splice(0, list.length, ...kept)
   }
-  for (const attack of tree.attacks) {
-    if (attack.effects) attack.effects = attack.effects.filter((ref) => !dangling(ref))
-  }
-  for (const pact of tree.pacts) {
-    if (pact.effects) pact.effects = pact.effects.filter((ref) => !dangling(ref))
-  }
-  for (const perk of tree.perks) {
-    if (perk.effects) perk.effects = perk.effects.filter((ref) => !dangling(ref))
-  }
-  for (const milestone of tree.milestones) {
-    milestone.reward.effects = milestone.reward.effects.filter((ref) => !dangling(ref))
-  }
+  for (const list of allEffectLists(tree)) prune(list)
 }
 
 /**
@@ -407,14 +405,10 @@ export function removeNode(tree: TreeFile, id: string): string[] {
       for (const id of removed) setGrant(tree, 'perk', perk.id, 'upgrades', id, 0)
     for (const m of tree.milestones)
       for (const id of removed) setGrant(tree, 'milestone', m.id, 'upgrades', id, 0)
-    // A milestone on a removed upgrade falls back to counting every upgrade's levels.
-    for (const m of tree.milestones) {
-      if (
-        (m.condition.type === 'upgrades' || m.condition.type === 'upgradesBought') &&
-        m.condition.upgrade &&
-        removedSet.has(m.condition.upgrade)
-      )
-        delete m.condition.upgrade
+    // A condition on a removed upgrade falls back to counting every upgrade's levels.
+    for (const { condition } of allConditions(tree)) {
+      if ('upgrade' in condition && condition.upgrade && removedSet.has(condition.upgrade))
+        delete condition.upgrade
     }
   }
   return removed
@@ -679,21 +673,114 @@ type EffectRefMut = { type: string } & Record<string, unknown>
  * dangling after a resource rename).
  */
 function* allEffectRefs(tree: TreeFile): Generator<EffectRefMut> {
-  for (const ref of tree.startingEffects) yield ref
-  for (const { node } of walkPositioned(tree)) {
-    for (const ref of node.effects ?? []) yield ref
+  for (const list of allEffectLists(tree)) yield* withBranchRefs(list)
+}
+
+/** Every effect list in the tree (see {@link allEffectRefs}), top level only. */
+function* allEffectLists(tree: TreeFile): Generator<EffectRefMut[]> {
+  yield tree.startingEffects
+  for (const { node } of walkPositioned(tree)) if (node.effects) yield node.effects
+  for (const attack of tree.attacks) if (attack.effects) yield attack.effects
+  for (const pact of tree.pacts) if (pact.effects) yield pact.effects
+  for (const perk of tree.perks) if (perk.effects) yield perk.effects
+  for (const milestone of tree.milestones) yield milestone.reward.effects
+}
+
+/**
+ * Each ref of `list`, each conditional followed by its branch effects: a
+ * branch effect names resources, generators and upgrades like any other, so
+ * every cascade that walks refs reaches it too.
+ */
+function* withBranchRefs(list: readonly EffectRefMut[]): Generator<EffectRefMut> {
+  for (const ref of list) {
+    yield ref
+    const conditional = asConditional(ref)
+    if (!conditional) continue
+    yield* conditional.then
+    yield* conditional.otherwise ?? []
   }
-  for (const attack of tree.attacks) {
-    for (const ref of attack.effects ?? []) yield ref
+}
+
+// ─── Conditions ──────────────────────────────────────────────────────
+
+/** `T` with its fields writable, kept a union per member. */
+type Mutable<T> = T extends unknown ? { -readonly [K in keyof T]: T[K] } : never
+
+/** A condition as the editor edits it (a milestone's, or a conditional effect's). */
+export type ConditionMut = Mutable<Condition>
+
+/** A conditional effect ref, typed: the tree file holds its parts as loose params. */
+export interface ConditionalMut extends EffectRefMut {
+  condition: ConditionMut
+  then: EffectRefMut[]
+  otherwise?: EffectRefMut[]
+}
+
+/** `ref` as a conditional effect, or `null` for any other effect. */
+export function asConditional(ref: EffectRefMut): ConditionalMut | null {
+  return ref.type === CONDITIONAL_EFFECT ? (ref as ConditionalMut) : null
+}
+
+/** A fresh condition of `type`: the first thing it can name (or every one), at a target of 1. */
+export function defaultCondition(tree: TreeFile, type: ConditionMut['type']): ConditionMut {
+  switch (type) {
+    case 'earned':
+    case 'holding':
+    case 'production':
+      return { type, resource: tree.scoreResource, amount: 1 }
+    case 'peakCps':
+      return { type, amount: 1 }
+    default:
+      return { type, count: 1 }
   }
-  for (const pact of tree.pacts) {
-    for (const ref of pact.effects ?? []) yield ref
+}
+
+/**
+ * Every condition in the tree, mutable in place, labelled for a reference
+ * list: each milestone's, and each conditional effect's.
+ */
+function* allConditions(tree: TreeFile): Generator<{ where: string; condition: ConditionMut }> {
+  for (const m of tree.milestones) yield { where: `milestone '${m.id}'`, condition: m.condition }
+  for (const ref of allEffectRefs(tree)) {
+    const conditional = asConditional(ref)
+    if (conditional) yield { where: 'a conditional effect', condition: conditional.condition }
   }
-  for (const perk of tree.perks) {
-    for (const ref of perk.effects ?? []) yield ref
-  }
-  for (const milestone of tree.milestones) {
-    for (const ref of milestone.reward.effects) yield ref
+}
+
+/** The resource, generator or upgrade a condition names, by kind (absent when none). */
+function conditionKey(
+  condition: ConditionMut,
+  kind: 'resource' | 'generator' | 'upgrade',
+): string | undefined {
+  if (kind === 'resource') return 'resource' in condition ? condition.resource : undefined
+  if (kind === 'generator') return 'generator' in condition ? condition.generator : undefined
+  return 'upgrade' in condition ? condition.upgrade : undefined
+}
+
+/** Where `key` (a resource, generator or upgrade) is named by a condition, for a reference list. */
+function conditionReferences(
+  tree: TreeFile,
+  kind: 'resource' | 'generator' | 'upgrade',
+  key: string,
+): string[] {
+  const refs: string[] = []
+  for (const { where, condition } of allConditions(tree))
+    if (conditionKey(condition, kind) === key) refs.push(`${where} condition`)
+  return refs
+}
+
+/** Follow a resource / generator / upgrade rename into every condition. */
+function renameConditionKey(
+  tree: TreeFile,
+  kind: 'resource' | 'generator' | 'upgrade',
+  oldKey: string,
+  newKey: string,
+): void {
+  for (const { condition } of allConditions(tree)) {
+    if (conditionKey(condition, kind) !== oldKey) continue
+    if (kind === 'resource' && 'resource' in condition) condition.resource = newKey
+    if (kind === 'generator' && 'generator' in condition) condition.generator = newKey
+    if (kind === 'upgrade' && 'upgrade' in condition) condition.upgrade = newKey
   }
 }
 
@@ -841,9 +928,8 @@ export function resourceReferences(tree: TreeFile, key: string): string[] {
   for (const m of tree.milestones) {
     if (m.reward.grant?.resources && key in m.reward.grant.resources)
       refs.push(`milestone '${m.id}' grant`)
-    if (m.condition.type === 'earned' && m.condition.resource === key)
-      refs.push(`milestone '${m.id}' condition`)
   }
+  refs.push(...conditionReferences(tree, 'resource', key))
   for (const ref of allEffectRefs(tree)) {
     if (ref.type === 'relativeModifier') {
       if (
@@ -962,7 +1048,7 @@ export function renameResource(tree: TreeFile, oldKey: string, newKey: string): 
     }
   }
   renameGrantKey(tree, 'resources', oldKey, newKey)
-  renameMilestoneConditionKey(tree, 'resource', oldKey, newKey)
+  renameConditionKey(tree, 'resource', oldKey, newKey)
   for (const f of tree.flavors) {
     for (const r of f.resources) if (r.key === oldKey) r.key = newKey
   }
@@ -1102,12 +1188,8 @@ export function generatorReferences(tree: TreeFile, id: string): string[] {
   for (const m of tree.milestones) {
     if (m.reward.grant?.generators && id in m.reward.grant.generators)
       refs.push(`milestone '${m.id}' grant`)
-    if (
-      (m.condition.type === 'generators' || m.condition.type === 'generatorsBought') &&
-      m.condition.generator === id
-    )
-      refs.push(`milestone '${m.id}' condition`)
   }
+  refs.push(...conditionReferences(tree, 'generator', id))
   return refs
 }
 
@@ -1153,7 +1235,7 @@ export function renameGenerator(tree: TreeFile, oldId: string, newId: string): b
     }
   }
   renameGrantKey(tree, 'generators', oldId, newId)
-  renameMilestoneConditionKey(tree, 'generator', oldId, newId)
+  renameConditionKey(tree, 'generator', oldId, newId)
   return true
 }
 
@@ -2168,8 +2250,8 @@ export function defaultMilestoneCondition(
   tree: TreeFile,
   type: MilestoneConditionType,
 ): MilestoneConditionMut {
-  if (type === 'earned') return { type, resource: tree.scoreResource, amount: 1 }
-  return { type, count: 1 }
+  // A milestone kind's default is a milestone condition: only the type is wider.
+  return defaultCondition(tree, type) as MilestoneConditionMut
 }
 
 /**
@@ -2273,29 +2355,4 @@ export function milestoneEffects(tree: TreeFile, id: string): EffectRefMut[] {
 export function setMilestoneEffects(tree: TreeFile, id: string, effects: EffectRefMut[]): void {
   const milestone = tree.milestones.find((m) => m.id === id)
   if (milestone) milestone.reward.effects = effects
-}
-
-/** Follow a resource / generator / upgrade rename into every milestone's condition. */
-function renameMilestoneConditionKey(
-  tree: TreeFile,
-  kind: 'resource' | 'generator' | 'upgrade',
-  oldKey: string,
-  newKey: string,
-): void {
-  for (const { condition } of tree.milestones) {
-    if (kind === 'resource' && condition.type === 'earned' && condition.resource === oldKey)
-      condition.resource = newKey
-    if (
-      kind === 'generator' &&
-      (condition.type === 'generators' || condition.type === 'generatorsBought') &&
-      condition.generator === oldKey
-    )
-      condition.generator = newKey
-    if (
-      kind === 'upgrade' &&
-      (condition.type === 'upgrades' || condition.type === 'upgradesBought') &&
-      condition.upgrade === oldKey
-    )
-      condition.upgrade = newKey
-  }
 }

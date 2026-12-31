@@ -34,6 +34,7 @@ export { slotCostOf } from './slots.js'
 export * from './simulation/index.js'
 export * from './perk-pick.js'
 export * from './milestones.js'
+export * from './conditions.js'
 export { countClicks } from './counts.js'
 export * from './tree/index.js'
 export type {

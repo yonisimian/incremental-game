@@ -50,4 +50,6 @@ export const dominantGenerator: EffectDef<DominantGeneratorParams> = {
   schema,
   apply,
   dynamic: true,
+  // On a conditional's branch too: `collectModifiers` reads it there.
+  hosts: ['mode', 'upgrade', 'conditional'],
 }

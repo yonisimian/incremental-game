@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import { MilestoneConditionSchema } from '../conditions.js'
 import { PREREQUISITE_META_KEYS } from '../prerequisites.js'
 import type { PrerequisiteExpression } from '../types.js'
 
@@ -287,37 +288,6 @@ const PerkSchema = z.strictObject({
 })
 
 // ─── Milestone ───────────────────────────────────────────────────────
-
-/** What a milestone asks for (see `MilestoneCondition`). */
-const MilestoneConditionSchema = z.discriminatedUnion('type', [
-  z.strictObject({
-    type: z.literal('earned'),
-    resource: z.string(),
-    amount: z.number().positive(),
-  }),
-  z.strictObject({
-    type: z.literal('generators'),
-    generator: z.string().optional(),
-    count: z.number().int().positive(),
-  }),
-  z.strictObject({
-    type: z.literal('upgrades'),
-    upgrade: z.string().optional(),
-    count: z.number().int().positive(),
-  }),
-  z.strictObject({ type: z.literal('clicks'), count: z.number().int().positive() }),
-  z.strictObject({ type: z.literal('attacks'), count: z.number().int().positive() }),
-  z.strictObject({
-    type: z.literal('generatorsBought'),
-    generator: z.string().optional(),
-    count: z.number().int().positive(),
-  }),
-  z.strictObject({
-    type: z.literal('upgradesBought'),
-    upgrade: z.string().optional(),
-    count: z.number().int().positive(),
-  }),
-])
 
 /** A milestone: its condition, and the reward a player claims once it is met. */
 const MilestoneSchema = z.strictObject({

@@ -7,10 +7,9 @@
  * Effects reuse the shared effects-editor limited to the `'milestone'` host.
  */
 
+import { MILESTONE_CONDITION_TYPES } from '@game/shared'
 import {
   addMilestone,
-  defaultMilestoneCondition,
-  grantKeys,
   listMilestones,
   milestoneEffects,
   removeMilestone,
@@ -21,34 +20,26 @@ import {
   setMilestoneFlavor,
   setMilestoneType,
   type MilestoneConditionMut,
-  type MilestoneConditionType,
   type MilestoneRow,
   type MilestoneTypeMut,
 } from '../model.js'
 import { buildEffectsSection } from '../effects-editor.js'
 import { addButton, numberInput, removeButton, renameInput } from './controls.js'
-import { buildGrantSections, grantLabels } from './grants.js'
+import { ALL_CONDITION_TYPES, buildConditionRow } from './condition.js'
+import { buildGrantSections } from './grants.js'
 import { el, labeled, labeledInput } from './dom.js'
 import type { EditorContext, EditorView } from './types.js'
 
-const CONDITION_TYPES: readonly { type: MilestoneConditionType; label: string }[] = [
-  { type: 'earned', label: 'Earn a resource' },
-  { type: 'generators', label: 'Own generators' },
-  { type: 'upgrades', label: 'Own upgrade levels' },
-  { type: 'clicks', label: 'Click' },
-  { type: 'attacks', label: 'Launch attacks' },
-  { type: 'generatorsBought', label: 'Buy generators' },
-  { type: 'upgradesBought', label: 'Buy upgrade levels' },
-]
+/** The condition kinds a milestone may ask for: the ones ordinary play never takes back. */
+const MILESTONE_CONDITIONS = ALL_CONDITION_TYPES.filter((o) =>
+  (MILESTONE_CONDITION_TYPES as readonly string[]).includes(o.type),
+)
 
 const MILESTONE_TYPES: readonly { type: MilestoneTypeMut; label: string }[] = [
   { type: 'regular', label: 'Regular — anyone may claim it' },
   { type: 'race', label: 'Race — first to meet it' },
   { type: 'timed', label: 'Timed — claim before a deadline' },
 ]
-
-/** The value of the "what" select that means every generator or upgrade. */
-const ANY = ''
 
 export function createMilestonesView(): EditorView {
   let host: HTMLElement | null = null
@@ -171,24 +162,6 @@ function buildRow(ctx: EditorContext, row: MilestoneRow, render: () => void): HT
   return card
 }
 
-/** Which named thing a condition of each kind points at, if any. */
-function conditionSubject(
-  type: MilestoneConditionType,
-): 'resources' | 'generators' | 'upgrades' | null {
-  switch (type) {
-    case 'earned':
-      return 'resources'
-    case 'generators':
-    case 'generatorsBought':
-      return 'generators'
-    case 'upgrades':
-    case 'upgradesBought':
-      return 'upgrades'
-    default:
-      return null
-  }
-}
-
 /** The condition: its kind, what it names (or every one), and the target number. */
 function buildConditionSection(
   ctx: EditorContext,
@@ -196,87 +169,21 @@ function buildConditionSection(
   render: () => void,
 ): HTMLElement {
   const tree = ctx.tree
-  const { condition } = row
   const section = el('div', 'ed-section')
-  section.append(el('h4', 'ed-section-title', 'Condition'))
-  const line = el('div', 'ed-attack-cost-row')
-
-  const commit = (next: MilestoneConditionMut): void => {
-    setMilestoneCondition(tree, row.id, next)
-    ctx.markDirty()
-  }
-
-  const typeSelect = el('select', 'ed-input')
-  for (const { type, label } of CONDITION_TYPES) {
-    const opt = el('option', undefined, label)
-    opt.value = type
-    if (type === condition.type) opt.selected = true
-    typeSelect.append(opt)
-  }
-  typeSelect.addEventListener('change', () => {
-    commit(defaultMilestoneCondition(tree, typeSelect.value as MilestoneConditionType))
-    render()
-  })
-  line.append(typeSelect)
-
-  const subject = conditionSubject(condition.type)
-  if (subject) {
-    const whatSelect = el('select', 'ed-input')
-    if (subject !== 'resources') {
-      const any = el(
-        'option',
-        undefined,
-        subject === 'generators' ? 'any generator' : 'any upgrade',
-      )
-      any.value = ANY
-      whatSelect.append(any)
-    }
-    const named =
-      condition.type === 'earned'
-        ? condition.resource
-        : 'generator' in condition
-          ? (condition.generator ?? ANY)
-          : 'upgrade' in condition
-            ? (condition.upgrade ?? ANY)
-            : ANY
-    const labels = grantLabels(ctx, subject)
-    for (const key of grantKeys(tree, subject)) {
-      const opt = el('option', undefined, labels.get(key) ?? key)
-      opt.value = key
-      if (key === named) opt.selected = true
-      whatSelect.append(opt)
-    }
-    whatSelect.addEventListener('change', () => {
-      const key = whatSelect.value
-      if (condition.type === 'earned') commit({ ...condition, resource: key })
-      else if (condition.type === 'generators' || condition.type === 'generatorsBought') {
-        const { generator: _drop, ...rest } = condition
-        commit(key === ANY ? rest : { ...rest, generator: key })
-      } else if (condition.type === 'upgrades' || condition.type === 'upgradesBought') {
-        const { upgrade: _drop, ...rest } = condition
-        commit(key === ANY ? rest : { ...rest, upgrade: key })
-      }
-      render()
-    })
-    line.append(whatSelect)
-  }
-
-  const target = numberInput(
-    ctx,
-    condition.type === 'earned' ? condition.amount : condition.count,
-    (n) => {
-      if (!(n > 0)) return false
-      if (condition.type === 'earned') commit({ ...condition, amount: n })
-      else {
-        if (!Number.isInteger(n)) return false
-        commit({ ...condition, count: n })
-      }
-    },
-    { step: condition.type === 'earned' ? 'any' : '1', min: '1', allowBlank: false },
+  section.append(
+    el('h4', 'ed-section-title', 'Condition'),
+    buildConditionRow(
+      tree,
+      row.condition,
+      MILESTONE_CONDITIONS,
+      (next) => {
+        // Only milestone kinds are offered, so only those come back.
+        setMilestoneCondition(tree, row.id, next as MilestoneConditionMut)
+        ctx.markDirty()
+      },
+      render,
+    ),
   )
-  line.append(target)
-
-  section.append(line)
   return section
 }
 

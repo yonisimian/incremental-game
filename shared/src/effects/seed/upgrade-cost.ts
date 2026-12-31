@@ -34,5 +34,5 @@ function apply(p: UpgradeCostParams): UpgradeCostOutput {
 export const upgradeCost: EffectDef<UpgradeCostParams> = {
   schema,
   apply,
-  hosts: ['mode', 'upgrade', 'perk', 'milestone'],
+  hosts: ['mode', 'upgrade', 'perk', 'milestone', 'conditional'],
 }

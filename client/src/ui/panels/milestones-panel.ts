@@ -12,52 +12,14 @@ import {
   milestoneProgress,
   readGameSec,
 } from '@game/shared'
-import type {
-  Grant,
-  MilestoneCondition,
-  MilestoneDefinition,
-  ModeDefinition,
-  ModeFlavor,
-} from '@game/shared'
+import type { Grant, MilestoneDefinition, ModeDefinition, ModeFlavor } from '@game/shared'
+import { conditionText } from '../condition-text.js'
 import { countdownSpan } from '../counters.js'
 import { formatNumber } from '../format-number.js'
 import { patchChildren } from '../patch-dom.js'
 
 /** Cache of last rendered HTML to avoid unnecessary DOM churn on update(). */
 let prevHtml = ''
-
-/**
- * A condition as the card states it, from the data and the flavor's names, so
- * the text can't drift from the numbers: "Earn 1,000 🪵", "Own 50 generators",
- * "Own 10 levels of First Generation", "Launch 20 attacks".
- */
-function milestoneConditionText(flavor: ModeFlavor, condition: MilestoneCondition): string {
-  const n = formatNumber(condition.type === 'earned' ? condition.amount : condition.count)
-  switch (condition.type) {
-    case 'earned':
-      return `Earn ${n} ${getResourceIcon(flavor, condition.resource)}`
-    case 'generators':
-      return condition.generator === undefined
-        ? `Own ${n} generators`
-        : `Own ${n} ${getGeneratorName(flavor, condition.generator)}`
-    case 'upgrades':
-      return condition.upgrade === undefined
-        ? `Own ${n} upgrade levels`
-        : `Own ${n} levels of ${getUpgradeName(flavor, condition.upgrade)}`
-    case 'clicks':
-      return `Click ${n} times`
-    case 'attacks':
-      return `Launch ${n} attacks`
-    case 'generatorsBought':
-      return condition.generator === undefined
-        ? `Buy ${n} generators`
-        : `Buy ${n} ${getGeneratorName(flavor, condition.generator)}`
-    case 'upgradesBought':
-      return condition.upgrade === undefined
-        ? `Buy ${n} upgrade levels`
-        : `Buy ${n} levels of ${getUpgradeName(flavor, condition.upgrade)}`
-  }
-}
 
 /** A grant as the card states it: "+40 🪵 · +1 Woodcutter · +1 level of Sharp Axe". */
 function grantText(flavor: ModeFlavor, grant: Grant): string {
@@ -159,7 +121,7 @@ function renderMilestone(
     <li class="milestone-item${card === 'claimed' ? ' claimed' : card === 'ready' ? ' ready' : card === 'lost' ? ' lost' : card === 'expired' ? ' expired' : ''}" data-milestone="${milestone.id}">
       <span class="milestone-icon">${icon}</span>
       <span class="milestone-name">${name}${milestoneTag(state, milestone, card)}</span>
-      <span class="milestone-condition">${milestoneConditionText(flavor, milestone.condition)}</span>
+      <span class="milestone-condition">${conditionText(flavor, milestone.condition)}</span>
       <span class="milestone-progress">
         <span class="milestone-bar"><span class="milestone-bar-fill" style="width: ${percent}%"></span></span>
         <span class="milestone-count">${formatNumber(claimed ? target : shown)} / ${formatNumber(target)}</span>

@@ -12,6 +12,7 @@ import {
   ALL_GENERATORS_FIELD,
   addressableTargetsFor,
   ATTACK_STATS,
+  CONDITIONAL_EFFECT,
   attackStatOpsFor,
   attackStatsFor,
   purchaseTargetsFor,
@@ -39,7 +40,14 @@ import {
   type VariantSpec,
 } from './effect-schema.js'
 import { describeEffectRef } from './effect-preview.js'
-import { collectIds, walkPositioned } from './model.js'
+import {
+  asConditional,
+  collectIds,
+  defaultCondition,
+  walkPositioned,
+  type ConditionalMut,
+} from './model.js'
+import { ALL_CONDITION_TYPES, buildConditionRow } from './views/condition.js'
 import { ALL_PANELS } from '../../ui/mode-ui.js'
 import { el, field } from './views/dom.js'
 
@@ -63,6 +71,13 @@ export interface EffectsHost {
    * place (`validateModeDefinition` rejects it at load either way).
    */
   readonly effectHost: EffectHost
+  /**
+   * For a conditional's branch: the host the conditional itself sits on. A
+   * branch effect must be legal there as well as on `'conditional'`.
+   */
+  readonly outerHost?: EffectHost
+  /** The section's title; "Effects" by default. */
+  readonly title?: string
   getEffects(): readonly EffectEntry[]
   setEffects(next: EffectEntry[]): void
 }
@@ -556,6 +571,12 @@ function buildEffectBlock(
   header.append(remove)
   block.append(header)
 
+  const conditional = asConditional(ref)
+  if (conditional) {
+    block.append(...buildConditionalBody(host, conditional, index, rerender))
+    return block
+  }
+
   const def = resolveEffect(ref.type)
   if (!def) {
     block.append(el('p', 'ed-hint', 'Unknown effect type — not editable.'))
@@ -725,6 +746,71 @@ function buildEffectBlock(
 }
 
 /**
+ * A conditional effect's form: its condition, then one nested effects section
+ * per branch. Its schema holds lists of effects, which the generated form can't
+ * draw. A conditional with no `then` effect is refused at boot, so removing the
+ * last one is reported and not written.
+ */
+function buildConditionalBody(
+  host: EffectsHost,
+  ref: ConditionalMut,
+  index: number,
+  rerender: () => void,
+): HTMLElement[] {
+  // Read back on every edit: the branches and the condition are edited apart.
+  const current = (): ConditionalMut => asConditional(host.getEffects()[index]) ?? ref
+  const write = (next: ConditionalMut): void => {
+    host.setEffects(host.getEffects().map((r, j) => (j === index ? next : r)))
+  }
+  const error = el('p', 'ed-error ed-field-error')
+
+  const condition = buildConditionRow(
+    host.tree,
+    ref.condition,
+    ALL_CONDITION_TYPES,
+    (next) => {
+      write({ ...current(), condition: next })
+    },
+    rerender,
+  )
+
+  const shared = {
+    tree: host.tree,
+    effectHost: 'conditional',
+    outerHost: host.effectHost,
+  } as const
+  const then = buildEffectsSection({
+    ...shared,
+    title: 'While it holds',
+    getEffects: () => current().then,
+    setEffects: (next) => {
+      error.textContent =
+        next.length === 0 ? 'A conditional needs at least one effect while it holds.' : ''
+      if (next.length > 0) write({ ...current(), then: next })
+    },
+  })
+  const otherwise = buildEffectsSection({
+    ...shared,
+    title: 'Otherwise (optional)',
+    getEffects: () => current().otherwise ?? [],
+    setEffects: (next) => {
+      const { otherwise: _drop, ...rest } = current()
+      write(next.length > 0 ? { ...rest, otherwise: next } : rest)
+    },
+  })
+  return [field('Condition', condition), then, error, otherwise]
+}
+
+/** What "+ effect" adds for a conditional: a condition and one bonus to hold, ready to edit. */
+function defaultConditional(tree: TreeFile): ConditionalMut {
+  return {
+    type: CONDITIONAL_EFFECT,
+    condition: defaultCondition(tree, 'generators'),
+    then: [{ type: 'baseModifier', stage: 'additive', field: tree.scoreResource, value: 1 }],
+  }
+}
+
+/**
  * A note shown under one effect's param, keyed `type.field`: for a picker whose
  * options are filtered, so an empty or short list says why.
  */
@@ -758,6 +844,7 @@ export interface EffectGroup {
  */
 export const EFFECT_GROUPS: readonly EffectGroup[] = [
   { label: 'Production', types: ['baseModifier', 'relativeModifier', 'enemyProductionModifier'] },
+  { label: 'Conditions', types: [CONDITIONAL_EFFECT] },
   { label: 'Upgrades', types: ['upgradeCost'] },
   {
     label: 'Highlight',
@@ -838,7 +925,7 @@ export function groupEffectTypes(available: readonly string[]): EffectGroup[] {
 /** Build the full effects section (list + add control) for a host. */
 export function buildEffectsSection(host: EffectsHost): HTMLElement {
   const section = el('div', 'ed-section')
-  section.append(el('h4', 'ed-section-title', 'Effects'))
+  section.append(el('h4', 'ed-section-title', host.title ?? 'Effects'))
   const rows = el('div', 'ed-rows')
 
   const render = (): void => {
@@ -849,7 +936,11 @@ export function buildEffectsSection(host: EffectsHost): HTMLElement {
   }
   render()
 
-  const types = listEffectTypes().filter((type) => isEffectAllowedOn(type, host.effectHost))
+  const types = listEffectTypes().filter(
+    (type) =>
+      isEffectAllowedOn(type, host.effectHost) &&
+      (host.outerHost === undefined || isEffectAllowedOn(type, host.outerHost)),
+  )
   const addSelect = el('select', 'ed-input')
   for (const group of groupEffectTypes(types)) {
     const optgroup = document.createElement('optgroup')
@@ -865,6 +956,11 @@ export function buildEffectsSection(host: EffectsHost): HTMLElement {
   add.type = 'button'
   add.disabled = types.length === 0
   add.addEventListener('click', () => {
+    if (addSelect.value === CONDITIONAL_EFFECT) {
+      host.setEffects([...host.getEffects(), defaultConditional(host.tree)])
+      render()
+      return
+    }
     const def = resolveEffect(addSelect.value)
     if (!def) return
     let spec: EffectFormSpec

@@ -10,7 +10,7 @@
  * which everything else only reads.
  */
 import { milestoneById } from './effects/registry.js'
-import { countOf } from './counts.js'
+import { conditionProgress, type ConditionProgress } from './conditions.js'
 import { readGameSec, recordPurchaseTime } from './game-clock.js'
 import { generatorRoom } from './generators.js'
 import { creditResource } from './modifiers/pipeline.js'
@@ -21,60 +21,17 @@ import { isMaxed } from './upgrade-limit.js'
 import type { MilestoneDefinition, MilestoneRaces, PlayerState } from './types.js'
 
 /** Where a player stands on a milestone's condition: `current` toward `target`. */
-export interface MilestoneProgress {
-  readonly current: number
-  readonly target: number
-}
-
-/** The sum of a record's values. */
-function total(record: Readonly<Record<string, number>>): number {
-  let sum = 0
-  for (const value of Object.values(record)) sum += value
-  return sum
-}
+export type MilestoneProgress = ConditionProgress
 
 /**
- * Read a milestone's condition on `state`: the one place a condition is
- * judged, for the claim, the card and the bot alike.
+ * Read a milestone's condition on `state` (see `conditionProgress`, the one
+ * place a condition is judged), for the claim, the card and the bot alike.
  */
 export function milestoneProgress(
   state: Readonly<PlayerState>,
   milestone: MilestoneDefinition,
 ): MilestoneProgress {
-  const { condition } = milestone
-  switch (condition.type) {
-    case 'earned':
-      return { current: state.earned?.[condition.resource] ?? 0, target: condition.amount }
-    case 'generators':
-      return {
-        current:
-          condition.generator === undefined
-            ? total(state.generators)
-            : (state.generators[condition.generator] ?? 0),
-        target: condition.count,
-      }
-    case 'upgrades':
-      return {
-        current:
-          condition.upgrade === undefined
-            ? total(state.upgrades)
-            : (state.upgrades[condition.upgrade] ?? 0),
-        target: condition.count,
-      }
-    case 'clicks':
-    case 'attacks':
-      return { current: countOf(state, condition.type), target: condition.count }
-    case 'generatorsBought':
-      return {
-        current: countOf(state, 'generatorsBought', condition.generator),
-        target: condition.count,
-      }
-    case 'upgradesBought':
-      return {
-        current: countOf(state, 'upgradesBought', condition.upgrade),
-        target: condition.count,
-      }
-  }
+  return conditionProgress(state, milestone.condition)
 }
 
 /** Whether a milestone's condition holds on `state` now. */

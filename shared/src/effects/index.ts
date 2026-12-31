@@ -1,3 +1,4 @@
+import { CONDITIONAL_EFFECT } from '../conditions.js'
 import { registerEffect } from './registry.js'
 import { accessEnemyData } from './seed/access-enemy-data.js'
 import { attackAlert } from './seed/attack-alert.js'
@@ -6,6 +7,7 @@ import { attackStat } from './seed/attack-stat.js'
 import { balancedGenerators } from './seed/balanced-generators.js'
 import { batteryBand } from './seed/battery-band.js'
 import { batteryStat } from './seed/battery-stat.js'
+import { conditional } from './seed/conditional.js'
 import { baseModifier } from './seed/base-modifier.js'
 import { dominantGenerator } from './seed/dominant-generator.js'
 import { enemyCostModifier } from './seed/enemy-cost-modifier.js'
@@ -81,6 +83,7 @@ registerEffect('timeScaledModifier', timeScaledModifier)
 registerEffect('timeFactorBoost', timeFactorBoost)
 registerEffect('timeRetroactive', timeRetroactive)
 registerEffect('upgradeLimit', upgradeLimit)
+registerEffect(CONDITIONAL_EFFECT, conditional)
 
 export type { EffectDef, EffectHost } from './types.js'
 export type {
@@ -124,6 +127,8 @@ export {
   normalizeEffectOutputs,
   forEachHeldEffectOutput,
   forEachHeldEffectSource,
+  activeEffectRefs,
+  conditionalParamsOf,
   DEFAULT_EFFECT_HOSTS,
   effectHosts,
   isDynamicEffect,

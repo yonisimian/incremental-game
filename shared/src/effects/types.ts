@@ -689,6 +689,14 @@ export type EffectHost =
    * are read by `forEachHeldEffectSource` only.
    */
   | 'milestone'
+  /**
+   * A branch (`then` or `otherwise`) of a `conditional` effect. Opt-in like
+   * `'perk'`, and for the same reason: only the collectors that read through
+   * `forEachHeldEffectSource` (`collectModifiers`, `forEachHeldEffectOutput`)
+   * see inside a conditional. A branch effect must also be allowed where the
+   * conditional itself sits.
+   */
+  | 'conditional'
 
 /**
  * A registered effect: a zod schema describing its params, plus how to turn
