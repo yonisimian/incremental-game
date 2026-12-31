@@ -547,6 +547,68 @@ describe('game.ts', () => {
     })
   })
 
+  describe('doSendSpy', () => {
+    /** Give the test mode paid spies, on the module instance `game.ts` reads from. */
+    async function withSpies(): Promise<void> {
+      const shared = await import('@game/shared')
+      const base = shared.getModeDefinition('test')
+      shared.registerMode('test', { ...base, spying: { cost: { r0: 100 }, travelSec: 8 } })
+    }
+
+    /** A snapshot at game second 5 of a player who can spy on the enemy's r0. */
+    function spymaster(
+      patch: Partial<StateUpdateMessage['player']> = {},
+      opponent: Partial<StateUpdateMessage['opponent']> = {},
+    ): StateUpdateMessage {
+      return makeStateUpdate({
+        player: {
+          score: 0,
+          resources: { r0: 250 },
+          upgrades: { ...defaultUpgrades, 'e-se-mr': 1 },
+          generators: {},
+          pendingAttacks: [],
+          meta: { gameSec: 5 },
+          ...patch,
+        },
+        opponent: { score: 0, resources: {}, rates: {}, ...opponent },
+      })
+    }
+
+    it('predicts the send, keeps it through reconciliation, and sends no second spy', async () => {
+      await withSpies()
+      enterTestPlaying(game)
+      game.handleServerMessage(spymaster())
+      const { queueAction } = await import('../src/network.js')
+      vi.mocked(queueAction).mockClear()
+
+      game.doSendSpy()
+      game.doSendSpy()
+      expect(game.getState().player.resources.r0).toBe(150)
+      expect(game.getState().player.spyReturnsAtSec).toBe(13)
+      expect(vi.mocked(queueAction)).toHaveBeenCalledTimes(1)
+      expect(vi.mocked(queueAction)).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'send_spy' }),
+      )
+
+      // Not yet acked: replayed on the snapshot, paid once.
+      game.handleServerMessage(spymaster())
+      expect(game.getState().player.resources.r0).toBe(150)
+      expect(game.getState().player.spyReturnsAtSec).toBe(13)
+      // The server already knows of a spy: the replay must not pay again.
+      game.handleServerMessage(spymaster({ resources: { r0: 150 }, spyReturnsAtSec: 13 }))
+      expect(game.getState().player.resources.r0).toBe(150)
+    })
+
+    it('does nothing where espionage is always on', async () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(spymaster())
+      const { queueAction } = await import('../src/network.js')
+      vi.mocked(queueAction).mockClear()
+      game.doSendSpy()
+      expect(vi.mocked(queueAction)).not.toHaveBeenCalled()
+    })
+  })
+
   describe('doActivatePact', () => {
     const PACT = 'p-accord'
     const SIGN = 'sign-p-accord'

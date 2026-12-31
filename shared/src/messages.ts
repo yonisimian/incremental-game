@@ -325,6 +325,12 @@ export interface OpponentView {
    * the win condition nor displayed.
    */
   score?: number
+  /**
+   * In a mode with spies (`ModeDefinition.spying`): the round time of the report
+   * `resources`, `rates`, `peakCps` and `perks` come from, all as they were
+   * then. Absent until a first spy returns, and in a mode where intel is live.
+   */
+  reportAtSec?: number
   /** Opponent stockpiles, keyed by resource — only keys the viewer has unlocked. */
   resources: Record<string, number>
   /** Opponent per-second production, keyed by resource — only unlocked keys. */

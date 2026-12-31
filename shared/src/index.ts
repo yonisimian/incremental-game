@@ -30,6 +30,7 @@ export * from './resource-history.js'
 export * from './match-log.js'
 export * from './cooldowns.js'
 export * from './pacts.js'
+export * from './spying.js'
 export { slotCostOf } from './slots.js'
 export * from './simulation/index.js'
 export * from './perk-pick.js'
@@ -45,4 +46,5 @@ export type {
   PerkFlavor,
   CategoryDefinition,
   CategoryFlavor,
+  SpySettings,
 } from './modes/types.js'

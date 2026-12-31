@@ -43,6 +43,9 @@ import {
   applyAttackActivation,
   dueAttacks,
   applyPactActivation,
+  applySpySend,
+  isSpyOut,
+  spyBlockReason,
   isValidPactActivation,
   sweepDebuffWindows,
   sweepPactWindows,
@@ -111,6 +114,12 @@ import { elapsedGameSeconds, realTimeDelay } from './runtime-config.js'
 
 // ─── Types ───────────────────────────────────────────────────────────
 
+/** The opponent data one spy brought back, and the round time it did. */
+type SpyReport = OpponentIntel & { readonly reportAtSec: number }
+
+/** The part of the opponent view gated by `accessEnemyData`. */
+type OpponentIntel = Pick<OpponentView, 'resources' | 'rates' | 'peakCps' | 'perks' | 'purchases'>
+
 interface MatchPlayer {
   readonly id: string
   readonly name: string
@@ -138,6 +147,12 @@ interface MatchPlayer {
    * intel tier and forwards each event once (see {@link opponentViewFor}).
    */
   purchases: LoggedPurchase[]
+  /**
+   * In a mode with spies: what this player's last spy brought back, shown until
+   * the next report. `null` until the first. Its `purchases` are a delta like
+   * the live feed's, taken out when a broadcast delivers them.
+   */
+  spyReport: SpyReport | null
   /** Next purchase sequence number to assign (monotonic, never reset). */
   purchaseSeq: number
   /**
@@ -712,6 +727,7 @@ export class Match {
       recentClickTimestamps: [],
       stats: { totalClicks: 0, peakCps: 0, upgradesPurchased: [] },
       purchases: [],
+      spyReport: null,
       purchaseSeq: 0,
       purchaseFeedSeq: null,
       attackEvents: [],
@@ -765,6 +781,9 @@ export class Match {
       // income advances `meta.gameSec` (so a strike due this tick fires) and before
       // the win check (so a stolen resource is reflected in the same tick).
       this.resolveDueAttacks()
+
+      // After the strikes, so a report shows what they left behind.
+      this.resolveSpies()
 
       // Bot decision (always player index 1)
       if (this.bot) {
@@ -958,6 +977,13 @@ export class Match {
         // tick's — when the window opens at once. A window still preparing is in force
         // from the first tick that reaches its `opensAtSec`, like every bonus change.
         this.syncPactBonuses()
+      } else if (action.type === 'send_spy') {
+        if (spyBlockReason(player.state, this.modeDef) !== null) continue
+        applySpySend(player.state, this.modeDef)
+        this.logAction(player, { kind: 'send_spy' })
+        // The first spy reports the purchases made since it left.
+        if (hasEnemyDataAccess(player.state, this.modeDef, ENEMY_DATA_PURCHASES_KEY))
+          player.purchaseFeedSeq ??= this.opponentOf(player).purchaseSeq
       }
     }
     player.ackSeq = seq
@@ -1390,13 +1416,17 @@ export class Match {
    * and the log trims freely. This lets a burst larger than the cap between two
    * broadcasts grow the log transiently rather than silently lose events; the
    * next broadcast forwards them and the following trim reclaims the slack.
+   *
+   * With spies nothing bounds the wait for the next report, so there the cap is
+   * firm: a report holds the latest {@link PURCHASE_LOG_CAP} purchases, which is
+   * also all the viewer's feed keeps.
    */
   private capPurchaseLog(player: MatchPlayer): void {
     const log = player.purchases
     if (log.length <= PURCHASE_LOG_CAP) return
     let dropCount = log.length - PURCHASE_LOG_CAP
     const watermark = this.opponentOf(player).purchaseFeedSeq
-    if (watermark !== null) {
+    if (watermark !== null && !this.modeDef.spying) {
       // Don't trim into the un-forwarded tail (seq >= watermark).
       const firstUnforwarded = log.findIndex((p) => p.seq >= watermark)
       const droppable = firstUnforwarded === -1 ? log.length : firstUnforwarded
@@ -1463,7 +1493,8 @@ export class Match {
 
   /**
    * Build the redacted opponent view for `viewer`: only the intel `viewer` has
-   * unlocked via `accessEnemyData`. The opponent's upgrades/generators/meta are
+   * unlocked via `accessEnemyData` — live, or as their last spy reported it in a
+   * mode with spies. The opponent's upgrades/generators/meta are
    * never included, so a client can't read hidden data in devtools. Per-second
    * rates are computed here (the client can't derive them without the
    * opponent's full state) and included only for unlocked keys.
@@ -1481,9 +1512,68 @@ export class Match {
     viewerDebuffs: Modifier[],
   ): OpponentView {
     const mode = this.modeDef
-    const view: OpponentView = { resources: {}, rates: {} }
+    const view: OpponentView = mode.spying
+      ? this.deliverSpyReport(viewer)
+      : this.collectIntel(viewer, opponent, viewerDebuffs)
 
     if (this.goal.type !== 'buy-upgrade') view.score = opponent.state.score
+
+    this.projectIncomingAttacks(viewer, opponent, view)
+
+    // The opponent's pacts that reach the viewer (mutual ones, and windows
+    // carrying a gift) already show in the viewer's own income, so naming them
+    // — and when an open window closes — reveals nothing new; their one-sided
+    // pacts stay hidden.
+    const windows = sharedPactWindows(opponent.state, mode)
+    const shared = sharedPacts(opponent.state, mode, windows)
+    if (shared.length > 0) view.pacts = shared
+    if (windows.length > 0) view.pactWindows = windows
+
+    return view
+  }
+
+  /**
+   * Bring back the spies whose trip is over: each writes its sender's report
+   * from the opponent as they stand now, with the data the sender has unlocked
+   * by now. Purchases an earlier report could not deliver yet are kept.
+   */
+  private resolveSpies(): void {
+    if (!this.modeDef.spying) return
+    for (const player of this.players) {
+      if (player.state.spyReturnsAtSec === undefined || isSpyOut(player.state)) continue
+      delete player.state.spyReturnsAtSec
+      const debuffs = collectEnemyDebuffs(player.state, this.modeDef)
+      const intel = this.collectIntel(player, this.opponentOf(player), debuffs)
+      const purchases = [...(player.spyReport?.purchases ?? []), ...(intel.purchases ?? [])]
+      player.spyReport = {
+        ...intel,
+        ...(purchases.length > 0 ? { purchases } : {}),
+        reportAtSec: readGameSec(player.state),
+      }
+    }
+  }
+
+  /** The viewer's last spy report as the start of their opponent view. */
+  private deliverSpyReport(viewer: MatchPlayer): OpponentView {
+    const report = viewer.spyReport
+    if (!report) return { resources: {}, rates: {} }
+    const { purchases: _sent, ...kept } = report
+    viewer.spyReport = kept
+    return { ...report }
+  }
+
+  /**
+   * The opponent data `viewer` has unlocked, as it is right now. Consumes the
+   * new purchases (see {@link projectPurchaseFeed}), so each call's result must
+   * reach the viewer.
+   */
+  private collectIntel(
+    viewer: MatchPlayer,
+    opponent: MatchPlayer,
+    viewerDebuffs: Modifier[],
+  ): OpponentIntel {
+    const mode = this.modeDef
+    const view: OpponentIntel = { resources: {}, rates: {} }
 
     let rates: Record<string, number> | null = null
     for (const key of mode.resources) {
@@ -1518,17 +1608,6 @@ export class Match {
     if (hasEnemyDataAccess(viewer.state, mode, ENEMY_DATA_PERKS_KEY)) {
       view.perks = [...(opponent.state.perks ?? [])]
     }
-
-    this.projectIncomingAttacks(viewer, opponent, view)
-
-    // The opponent's pacts that reach the viewer (mutual ones, and windows
-    // carrying a gift) already show in the viewer's own income, so naming them
-    // — and when an open window closes — reveals nothing new; their one-sided
-    // pacts stay hidden.
-    const windows = sharedPactWindows(opponent.state, mode)
-    const shared = sharedPacts(opponent.state, mode, windows)
-    if (shared.length > 0) view.pacts = shared
-    if (windows.length > 0) view.pactWindows = windows
 
     return view
   }
@@ -1578,7 +1657,7 @@ export class Match {
   private projectPurchaseFeed(
     viewer: MatchPlayer,
     opponent: MatchPlayer,
-    view: OpponentView,
+    view: OpponentIntel,
   ): void {
     const head = opponent.purchaseSeq // next seq to be assigned == one past the latest
     if (viewer.purchaseFeedSeq === null) {

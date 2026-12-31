@@ -303,6 +303,16 @@ export const TreeFileSchema = z.strictObject({
   sellRefund: z
     .strictObject({ rate: z.number().gt(0).lt(1), max: z.number().gt(0).lt(1) })
     .optional(),
+  /**
+   * Opponent data comes from spies the player sends (see `SpySettings`).
+   * Optional in the file (absent = espionage is always on).
+   */
+  spying: z
+    .strictObject({
+      cost: z.record(z.string(), z.number().positive()),
+      travelSec: z.number().positive(),
+    })
+    .optional(),
   initialResources: z.record(z.string(), z.number()),
   initialMeta: z.record(z.string(), z.unknown()),
   /**

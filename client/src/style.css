@@ -2332,6 +2332,16 @@ kbd {
   color: var(--danger);
 }
 
+/* When the data below was gathered, above the button that sends the next spy. */
+.espionage-report {
+  margin: 0 0 0.5rem;
+  font-size: 0.9rem;
+}
+
+.spy-btn {
+  width: 100%;
+}
+
 .espionage-table {
   width: 100%;
   border-collapse: collapse;

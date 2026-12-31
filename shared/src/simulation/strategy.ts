@@ -74,6 +74,8 @@ const SimActionSchema = z.discriminatedUnion('kind', [
   // Blocks like a buy until the attack (pact) can be activated, then pays for it.
   z.strictObject({ kind: z.literal('activate_attack'), attackId: z.string(), ...at }),
   z.strictObject({ kind: z.literal('activate_pact'), pactId: z.string(), ...at }),
+  // Only its price matters to a run: the opponent, and so the report, isn't simulated.
+  z.strictObject({ kind: z.literal('send_spy'), ...at }),
 ])
 
 /**
@@ -125,6 +127,7 @@ export type SetClickRateAction = Extract<SimAction, { kind: 'set_click_rate' }>
 export type WaitAction = Extract<SimAction, { kind: 'wait' }>
 export type ActivateAttackAction = Extract<SimAction, { kind: 'activate_attack' }>
 export type ActivatePactAction = Extract<SimAction, { kind: 'activate_pact' }>
+export type SendSpyAction = Extract<SimAction, { kind: 'send_spy' }>
 
 /**
  * Parse and structurally validate raw strategy data (the save/load trust
@@ -183,6 +186,8 @@ function canonicalActionBody(action: SimAction): Record<string, unknown> {
       return { kind: 'activate_attack', attackId: action.attackId }
     case 'activate_pact':
       return { kind: 'activate_pact', pactId: action.pactId }
+    case 'send_spy':
+      return { kind: 'send_spy' }
   }
 }
 
@@ -261,6 +266,9 @@ export function validateStrategyForMode(strategy: QueueStrategy, mode: ModeDefin
         break
       case 'activate_pact':
         if (!pactIds.has(action.pactId)) problems.push(`${at}: unknown pact "${action.pactId}"`)
+        break
+      case 'send_spy':
+        if (!mode.spying) problems.push(`${at}: this mode has no spies`)
         break
     }
   })

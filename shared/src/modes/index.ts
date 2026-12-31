@@ -424,6 +424,24 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       )
   }
 
+  // The schema bounds a tree file's numbers; this covers a mode built in code
+  // too. A mode where no upgrade or starting effect reveals anything would offer
+  // spies nobody can ever send.
+  if (def.spying) {
+    const { cost, travelSec } = def.spying
+    if (!(travelSec > 0 && Number.isFinite(travelSec)))
+      throw new Error(`[${id}] spying needs a travelSec above 0 (has ${travelSec})`)
+    for (const [currency, amount] of Object.entries(cost)) {
+      if (!def.resources.includes(currency))
+        throw new Error(`[${id}] spying cost names unknown resource '${currency}'`)
+      if (!(amount > 0 && Number.isFinite(amount)))
+        throw new Error(`[${id}] spying cost in '${currency}' must be above 0 (has ${amount})`)
+    }
+    const reveals = [def.effects, ...def.upgrades.map((u) => u.effects)]
+    if (!reveals.some((refs) => refs?.some((ref) => ref.type === 'accessEnemyData')))
+      throw new Error(`[${id}] spying has nothing to report: no accessEnemyData effect in the mode`)
+  }
+
   // Referential integrity for generator-targeting effects: `generatorCost`,
   // `generatorUnlock`, `generatorLimit`, `generatorRefund` and `sellSurge` all name a generator by id (the
   // generic effect schema only checks it's a string), so a typo would otherwise

@@ -61,6 +61,8 @@ import {
   applyAttackActivation,
   attackSteals,
   applyPactActivation,
+  applySpySend,
+  spyBlockReason,
   getPactPrepareTimeSec,
   isValidPactActivation,
   getModeFlavor,
@@ -259,6 +261,7 @@ type PredictedAction =
   | { kind: 'set_highlight'; highlight: string | null }
   | { kind: 'activate_attack'; attackId: string }
   | { kind: 'activate_pact'; pactId: string }
+  | { kind: 'send_spy' }
 
 /** Pending actions whose seq > ackSeq (for optimistic reconciliation). */
 interface PendingBatch {
@@ -946,6 +949,17 @@ export function doActivatePact(pactId: string): void {
   notify()
 }
 
+/** Send a spy (optimistic) — pays, and the server's report follows when it returns. */
+export function doSendSpy(): void {
+  if (!canAct() || !state.mode) return
+  const modeDef = getModeDefinition(state.mode)
+  if (spyBlockReason(state.player, modeDef) !== null) return
+  applySpySend(state.player, modeDef)
+  queueAction({ type: 'send_spy', timestamp: Date.now() })
+  trackPredicted({ kind: 'send_spy' })
+  notify()
+}
+
 /**
  * On a fresh connection: if this tab was in a match (a reload, or the old
  * connection dropped), ask the server for the seat back and wait on the
@@ -1290,6 +1304,14 @@ function enterRound(msg: RoundStartMessage | MatchResumedMessage): void {
 }
 
 function handleStateUpdate(msg: StateUpdateMessage): void {
+  // A page that joined after the report shows it without announcing it.
+  const { reportAtSec } = msg.opponent
+  if (
+    reportAtSec !== undefined &&
+    reportAtSec !== state.opponent.reportAtSec &&
+    state.player.spyReturnsAtSec !== undefined
+  )
+    spawnToast('Your spy is back with a report', 'success', { icon: '🕵️' })
   // Server state is authoritative — reconcile with pending optimistic actions
   state.opponent = msg.opponent
   // `opponent.purchases` is a delta (new events only, sent once) — accumulate
@@ -1395,6 +1417,12 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           if (!modeDef) break
           if (!isValidPactActivation(reconciled, action.pactId, modeDef)) break
           applyPactActivation(reconciled, action.pactId, modeDef)
+          break
+        }
+        case 'send_spy': {
+          if (!modeDef) break
+          if (spyBlockReason(reconciled, modeDef) !== null) break
+          applySpySend(reconciled, modeDef)
           break
         }
       }
@@ -1727,6 +1755,8 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
     // A replayed sell adds to the server's tally.
     ...(s.generatorSales ? { generatorSales: { ...s.generatorSales } } : {}),
     pendingAttacks: [...s.pendingAttacks],
+    // A replayed send must be refused while the server's spy is still out.
+    ...(s.spyReturnsAtSec !== undefined ? { spyReturnsAtSec: s.spyReturnsAtSec } : {}),
     // Carried through reconciliation: a re-applied optimistic purchase must be
     // priced with the same inflation the server charged (entries are readonly,
     // so the shallow copy is enough).
