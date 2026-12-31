@@ -1,6 +1,6 @@
 # Conditional effects
 
-## Status: WIP · `feat/conditional-modifier`, stacked on `feat/milestone-types` · [#N](https://github.com/yonisimian/incremental-game/pull/N)
+## Status: WIP · `feat/conditional-modifier`, stacked on `feat/milestone-types` · [#267](https://github.com/yonisimian/incremental-game/pull/267)
 
 Grows from the board card _Conditional Modifier_ (deleted in this branch): "if some condition happens, get a bonus; otherwise get another effect, good or bad". It reuses the condition model of [Milestones](milestones.md), so that branch merges first.
 
