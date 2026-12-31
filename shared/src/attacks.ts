@@ -969,9 +969,9 @@ export function hasAttackSlotsFor(
 // ─── Attack alert ────────────────────────────────────────────────────
 //
 // An early warning of enemy active strikes. Purely a *viewer-side* grant: the
-// server reads the victim's alert points and projects the attacker's pending
+// server reads the victim's perception and projects the attacker's pending
 // strikes that are close enough onto the victim's opponent view. How close is
-// per strike: `alertPoints / stealthPoints` game seconds before it lands.
+// per strike: `perception / stealthPoints` game seconds before it lands.
 // Nothing here touches the attacker's state or the strike itself — the strike
 // lands at its `readyAtSec` whether it was seen or not.
 
@@ -982,53 +982,53 @@ function isAttackAlertOutput(out: EffectOutput): out is AttackAlertOutput {
 
 /** A player's resolved early-warning grant (see {@link collectAttackAlert}). */
 export interface AttackAlert {
-  /** Total alert points; `0` when no alert is owned. */
-  readonly alertPoints: number
+  /** Total perception; `0` when no alert is owned. */
+  readonly perception: number
   /** Whether the warning may name the incoming attack. */
   readonly revealAttack: boolean
 }
 
 /** The alert a player with no `attackAlert` grant has — no warning at all. */
-export const NO_ATTACK_ALERT: AttackAlert = { alertPoints: 0, revealAttack: false }
+export const NO_ATTACK_ALERT: AttackAlert = { perception: 0, revealAttack: false }
 
 /**
  * Collect a player's early-warning grant from every owned `attackAlert`
- * effect (plus the mode's own): the points are the additive fold `attackLimit`
- * applies to slots — `alertPoints × owned` per grant — and the reveal is true
- * if any owned grant says so. A reveal-only grant contributes no points, and
- * `0` points means "no alert" however the reveal reads: there is nothing to
- * reveal on.
+ * effect (plus the mode's own): the perception is the additive fold
+ * `attackLimit` applies to slots — `perception × owned` per grant — and the
+ * reveal is true if any owned grant says so. A reveal-only grant contributes no
+ * perception, and `0` perception means "no alert" however the reveal reads:
+ * there is nothing to reveal on.
  */
 export function collectAttackAlert(
   state: Readonly<PlayerState>,
   mode: ModeDefinition,
 ): AttackAlert {
-  let alertPoints = 0
+  let perception = 0
   let revealAttack = false
   forEachHeldEffectOutput(state, mode, 'attackAlert', (out, owned) => {
     if (!isAttackAlertOutput(out)) return
-    alertPoints += out.alertPoints * owned
+    perception += out.perception * owned
     if (out.revealAttack) revealAttack = true
   })
-  if (alertPoints <= 0) return NO_ATTACK_ALERT
-  return { alertPoints, revealAttack }
+  if (perception <= 0) return NO_ATTACK_ALERT
+  return { perception, revealAttack }
 }
 
 /**
  * How many game seconds before `strike` lands an alert of `alert` sees it:
- * `alertPoints / stealthPoints`, with the stealth stamped on the strike at
+ * `perception / stealthPoints`, with the stealth stamped on the strike at
  * activation. Not clamped to the strike's prepare time — a lead longer than the
  * delay simply means the warning appears as soon as the attack is fired.
  */
 export function alertLeadSec(alert: AttackAlert, strike: PendingAttack): number {
-  return alert.alertPoints / strike.stealthPoints
+  return alert.perception / strike.stealthPoints
 }
 
 /**
  * The opponent's pending strikes that fall inside `alert`'s lead at `gameSec`,
  * in activation order — what the server shows the warned player. Pure. Each
  * strike has its own lead ({@link alertLeadSec}). Empty when the alert has no
- * points, so a caller never needs to test that first. Inclusive at exactly the
+ * perception, so a caller never needs to test that first. Inclusive at exactly the
  * lead remaining, as `dueAttacks` is at zero.
  */
 export function incomingAttacksWithin(
@@ -1036,6 +1036,6 @@ export function incomingAttacksWithin(
   gameSec: number,
   alert: AttackAlert,
 ): PendingAttack[] {
-  if (alert.alertPoints <= 0) return []
+  if (alert.perception <= 0) return []
   return attacker.pendingAttacks.filter((p) => p.readyAtSec - gameSec <= alertLeadSec(alert, p))
 }

@@ -38,13 +38,13 @@ function upgrade(id: string, effects: EffectRef[], extra: Partial<UpgradeDefinit
   return { id, cost: [{ r0: { baseCost: 10 } }], purchaseLimit: 1, effects, ...extra }
 }
 
-/** The idler's shape: 10 points, +2 per level up to five, and a reveal. */
-const ALERT = upgrade('alert', [{ type: 'attackAlert', alertPoints: 10 }])
-const LONGER = upgrade('longer', [{ type: 'attackAlert', alertPoints: 2 }], { purchaseLimit: 5 })
+/** The idler's shape: 10 perception, +2 per level up to five, and a reveal. */
+const ALERT = upgrade('alert', [{ type: 'attackAlert', perception: 10 }])
+const LONGER = upgrade('longer', [{ type: 'attackAlert', perception: 2 }], { purchaseLimit: 5 })
 const REVEAL = upgrade('reveal', [{ type: 'attackAlert', revealAttack: true }])
 /** Both in one node. */
 const ALERT_AND_REVEAL = upgrade('alert-and-reveal', [
-  { type: 'attackAlert', alertPoints: 2, revealAttack: true },
+  { type: 'attackAlert', perception: 2, revealAttack: true },
 ])
 const PLAIN = upgrade('plain', [{ type: 'baseModifier', stage: 'additive', field: 'r0', value: 1 }])
 
@@ -93,26 +93,27 @@ describe('attackAlert effect', () => {
   it('echoes its grant, defaulting the absent half', () => {
     const mode = makeMode()
     const state = makeState(mode)
-    expect(applyEffect({ type: 'attackAlert', alertPoints: 10 }, state, mode)).toEqual({
+    expect(applyEffect({ type: 'attackAlert', perception: 10 }, state, mode)).toEqual({
       kind: 'attackAlert',
-      alertPoints: 10,
+      perception: 10,
       revealAttack: false,
     })
     expect(applyEffect({ type: 'attackAlert', revealAttack: true }, state, mode)).toEqual({
       kind: 'attackAlert',
-      alertPoints: 0,
+      perception: 0,
       revealAttack: true,
     })
   })
 
-  it('rejects a grant of nothing, non-positive points, and unknown keys', () => {
+  it('rejects a grant of nothing, non-positive perception, and unknown keys', () => {
     expect(() => prepareEffect({ type: 'attackAlert' })).toThrow()
     expect(() => prepareEffect({ type: 'attackAlert', revealAttack: false })).toThrow()
-    expect(() => prepareEffect({ type: 'attackAlert', alertPoints: 0 })).toThrow()
-    expect(() => prepareEffect({ type: 'attackAlert', alertPoints: -1 })).toThrow()
-    expect(() => prepareEffect({ type: 'attackAlert', alertPoints: 5, lead: 5 })).toThrow()
-    // The old name is gone, not aliased.
+    expect(() => prepareEffect({ type: 'attackAlert', perception: 0 })).toThrow()
+    expect(() => prepareEffect({ type: 'attackAlert', perception: -1 })).toThrow()
+    expect(() => prepareEffect({ type: 'attackAlert', perception: 5, lead: 5 })).toThrow()
+    // The old names are gone, not aliased.
     expect(() => prepareEffect({ type: 'attackAlert', leadSec: 5 })).toThrow()
+    expect(() => prepareEffect({ type: 'attackAlert', alertPoints: 5 })).toThrow()
   })
 })
 
@@ -125,35 +126,35 @@ describe('collectAttackAlert', () => {
     expect(collectAttackAlert(makeState(mode, { plain: 1 }), mode)).toBe(NO_ATTACK_ALERT)
   })
 
-  it('sums alertPoints × owned across upgrades', () => {
+  it('sums perception × owned across upgrades', () => {
     const mode = makeMode()
     expect(collectAttackAlert(makeState(mode, { alert: 1 }), mode)).toEqual({
-      alertPoints: 10,
+      perception: 10,
       revealAttack: false,
     })
     expect(collectAttackAlert(makeState(mode, { alert: 1, longer: 3 }), mode)).toEqual({
-      alertPoints: 16,
+      perception: 16,
       revealAttack: false,
     })
   })
 
   it('folds a mode-level grant in once', () => {
-    const mode = makeMode([{ type: 'attackAlert', alertPoints: 2 }])
-    expect(collectAttackAlert(makeState(mode), mode).alertPoints).toBe(2)
-    expect(collectAttackAlert(makeState(mode, { longer: 2 }), mode).alertPoints).toBe(6)
+    const mode = makeMode([{ type: 'attackAlert', perception: 2 }])
+    expect(collectAttackAlert(makeState(mode), mode).perception).toBe(2)
+    expect(collectAttackAlert(makeState(mode, { longer: 2 }), mode).perception).toBe(6)
   })
 
-  it('reveals when any owned grant says so, and a reveal alone grants no points', () => {
+  it('reveals when any owned grant says so, and a reveal alone grants no perception', () => {
     const mode = makeMode()
-    // Reveal with no points: nothing to reveal on — still the sentinel.
+    // Reveal with no perception: nothing to reveal on — still the sentinel.
     expect(collectAttackAlert(makeState(mode, { reveal: 1 }), mode)).toBe(NO_ATTACK_ALERT)
     expect(collectAttackAlert(makeState(mode, { alert: 1, reveal: 1 }), mode)).toEqual({
-      alertPoints: 10,
+      perception: 10,
       revealAttack: true,
     })
     // Both halves on one node.
     expect(collectAttackAlert(makeState(mode, { 'alert-and-reveal': 1 }), mode)).toEqual({
-      alertPoints: 2,
+      perception: 2,
       revealAttack: true,
     })
   })
@@ -162,7 +163,7 @@ describe('collectAttackAlert', () => {
 // ─── incomingAttacksWithin ───────────────────────────────────────────
 
 describe('incomingAttacksWithin', () => {
-  // One stealth point: an alert point is one second of warning.
+  // One stealth point: a point of perception is one second of warning.
   const soon = { attack: 'a0', readyAtSec: 14, stealthPoints: 1 }
   const later = { attack: 'a0', readyAtSec: 30, stealthPoints: 1 }
   const attacker: PlayerState = {
@@ -174,24 +175,24 @@ describe('incomingAttacksWithin', () => {
     meta: { gameSec: 10 },
   }
 
-  it('is empty with no alert points, whatever is pending', () => {
+  it('is empty with no perception, whatever is pending', () => {
     expect(incomingAttacksWithin(attacker, 10, NO_ATTACK_ALERT)).toEqual([])
-    expect(incomingAttacksWithin(attacker, 10, { alertPoints: 0, revealAttack: true })).toEqual([])
+    expect(incomingAttacksWithin(attacker, 10, { perception: 0, revealAttack: true })).toEqual([])
   })
 
   it('keeps the strikes due within the lead, inclusive at the boundary', () => {
-    const alert = { alertPoints: 4, revealAttack: false }
+    const alert = { perception: 4, revealAttack: false }
     expect(incomingAttacksWithin(attacker, 10, alert)).toEqual([soon]) // 4s left == lead
     expect(incomingAttacksWithin(attacker, 9, alert)).toEqual([]) // 5s left > lead
     expect(incomingAttacksWithin(attacker, 26, alert)).toEqual([soon, later])
   })
 
-  it('gives each strike a lead of alertPoints / its stealthPoints', () => {
-    // Both land at 20; at 10 points the loud one is seen 5s out, the quiet one 2s out.
+  it('gives each strike a lead of perception / its stealthPoints', () => {
+    // Both land at 20; at 10 perception the loud one is seen 5s out, the quiet one 2s out.
     const loud = { attack: 'a0', readyAtSec: 20, stealthPoints: 2 }
     const quiet = { attack: 'a1', readyAtSec: 20, stealthPoints: 5 }
     const both: PlayerState = { ...attacker, pendingAttacks: [loud, quiet] }
-    const alert = { alertPoints: 10, revealAttack: false }
+    const alert = { perception: 10, revealAttack: false }
     expect(alertLeadSec(alert, loud)).toBe(5)
     expect(alertLeadSec(alert, quiet)).toBe(2)
     expect(incomingAttacksWithin(both, 14, alert)).toEqual([]) // 6s left
@@ -201,7 +202,7 @@ describe('incomingAttacksWithin', () => {
   })
 
   it('is pure and preserves activation order', () => {
-    const alert = { alertPoints: 100, revealAttack: false }
+    const alert = { perception: 100, revealAttack: false }
     expect(incomingAttacksWithin(attacker, 0, alert)).toEqual([soon, later])
     expect(attacker.pendingAttacks).toHaveLength(2)
   })
@@ -270,35 +271,35 @@ describe('idler early-warning nodes', () => {
     expect(isPrerequisiteSatisfied(byId.get('d-alert')!.prerequisites, fresh)).toBe(true)
   })
 
-  it('grants 10 alert points, +2 per d-as level up to five, and a reveal from d-aa', () => {
+  it('grants 10 perception, +2 per d-as level up to five, and a reveal from d-aa', () => {
     expect(byId.get('d-as')?.purchaseLimit).toBe(5)
     const state = createInitialState(idler)
     expect(collectAttackAlert(state, idler)).toBe(NO_ATTACK_ALERT)
     state.upgrades['d-alert'] = 1
-    expect(collectAttackAlert(state, idler)).toEqual({ alertPoints: 10, revealAttack: false })
+    expect(collectAttackAlert(state, idler)).toEqual({ perception: 10, revealAttack: false })
     state.upgrades['d-as'] = 5
     state.upgrades['d-aa'] = 1
-    expect(collectAttackAlert(state, idler)).toEqual({ alertPoints: 20, revealAttack: true })
+    expect(collectAttackAlert(state, idler)).toEqual({ perception: 20, revealAttack: true })
   })
 })
 
 // ─── Boot validation ─────────────────────────────────────────────────
 
 describe('validateModeDefinition — attackAlert', () => {
-  it('accepts a reveal when some grant in the mode gives alert points', () => {
+  it('accepts a reveal when some grant in the mode gives perception', () => {
     expect(() => {
       validateModeDefinition('test', makeMode())
     }).not.toThrow()
     expect(() => {
-      validateModeDefinition('test', makeMode([{ type: 'attackAlert', alertPoints: 1 }], [REVEAL]))
+      validateModeDefinition('test', makeMode([{ type: 'attackAlert', perception: 1 }], [REVEAL]))
     }).not.toThrow()
   })
 
-  it('rejects a reveal in a mode where nothing grants alert points', () => {
+  it('rejects a reveal in a mode where nothing grants perception', () => {
     expect(() => {
       validateModeDefinition('test', makeMode([], [REVEAL, PLAIN]))
     }).toThrow(
-      /upgrade 'reveal' has an attackAlert reveal but no attackAlert in the mode grants alert points/,
+      /upgrade 'reveal' has an attackAlert reveal but no attackAlert in the mode grants perception/,
     )
   })
 })

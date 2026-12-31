@@ -5,8 +5,8 @@ import type { AttackAlertOutput, EffectDef } from '../types.js'
 /**
  * Schema for the `attackAlert` effect's params.
  *
- * Grants the owner alert points, an early warning of enemy active strikes. A
- * pending enemy strike is seen `alertPoints / stealthPoints` game seconds
+ * Grants the owner perception, an early warning of enemy active strikes. A
+ * pending enemy strike is seen `perception / stealthPoints` game seconds
  * before it lands, where `stealthPoints` is the attack's own (stamped on the
  * strike at activation). While a strike is that close, the server includes it
  * in the owner's opponent view (`OpponentView.incomingAttacks`) and the client
@@ -14,8 +14,8 @@ import type { AttackAlertOutput, EffectDef } from '../types.js'
  * the client resolves to a name — without it the warning says only that
  * *something* is coming.
  *
- * `alertPoints` scales with the owned count in `collectAttackAlert`
- * (`alertPoints × owned`), so "+2 points per level" is one authored ref on a
+ * `perception` scales with the owned count in `collectAttackAlert`
+ * (`perception × owned`), so "+2 perception per level" is one authored ref on a
  * multi-level node. `revealAttack` is a flag and does not scale. A grant must
  * carry at least one of the two — a ref granting neither would be a node that
  * is bought and does nothing.
@@ -26,14 +26,13 @@ import type { AttackAlertOutput, EffectDef } from '../types.js'
  */
 const schema = z
   .strictObject({
-    /** Alert points granted, per owned level. */
-    alertPoints: z.number().positive().optional(),
+    /** Perception granted, per owned level. */
+    perception: z.number().positive().optional(),
     /** Whether the warning names the incoming attack. */
     revealAttack: z.boolean().optional(),
   })
-  .refine((p) => p.alertPoints !== undefined || p.revealAttack === true, {
-    error:
-      'attackAlert must grant alert points (alertPoints), a reveal (revealAttack: true), or both',
+  .refine((p) => p.perception !== undefined || p.revealAttack === true, {
+    error: 'attackAlert must grant perception, a reveal (revealAttack: true), or both',
   })
 
 /** Params for the `attackAlert` effect (inferred from its schema). */
@@ -47,7 +46,7 @@ export type AttackAlertParams = z.infer<typeof schema>
 function apply(p: AttackAlertParams): AttackAlertOutput {
   return {
     kind: 'attackAlert',
-    alertPoints: p.alertPoints ?? 0,
+    perception: p.perception ?? 0,
     revealAttack: p.revealAttack ?? false,
   }
 }

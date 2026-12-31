@@ -182,7 +182,7 @@ function buildRow(ctx: EditorContext, row: AttackRow, render: () => void): HTMLE
     )
     fields.append(labeled('Prepare time /s', prepareTime))
     // How hard the strike is to see coming: an enemy alert sees it
-    // alertPoints / stealth seconds before it lands. Never moves the strike.
+    // perception / stealth seconds before it lands. Never moves the strike.
     const stealth = numberInput(
       ctx,
       row.stealthPoints,

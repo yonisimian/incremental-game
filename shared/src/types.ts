@@ -204,8 +204,8 @@ export interface AttackDefinition {
    */
   readonly prepareTimeSec?: number
   /**
-   * How hard the strike is to see coming. An enemy holding `alertPoints` (from
-   * `attackAlert` effects) is warned `alertPoints / stealthPoints` game seconds
+   * How hard the strike is to see coming. An enemy holding `perception` (from
+   * `attackAlert` effects) is warned `perception / stealthPoints` game seconds
    * before the strike lands. At least 1. Required alongside `prepareCost` on an
    * active attack with effects; forbidden on a passive one, which has no strike
    * to warn about. Scaled by the attacker's `attackStat` `stealth` and stamped

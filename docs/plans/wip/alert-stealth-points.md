@@ -1,4 +1,4 @@
-# Alert points and stealth points
+# Perception and stealth points
 
 ## Status: WIP · `feat/alert-stealth-points` · [#258](https://github.com/yonisimian/incremental-game/pull/258)
 
@@ -19,10 +19,10 @@ The attack alert built in [the attack alert plan](../done/41-attack-alert.md) wa
 
 Make the warning a contest between two numbers:
 
-- **Alert points**: what the defender owns. The `attackAlert` effect grants them, in place of seconds.
+- **Perception**: what the defender has. The `attackAlert` effect grants it, in place of seconds. Named after the common perception-against-stealth pairing in games.
 - **Stealth points**: what each active attack has. A new field on the attack definition, raised by the attacker's `attackStat` upgrades.
 
-An incoming strike shows up `alertPoints / stealthPoints` game seconds before it lands. With 100 alert points, a 50-stealth attack is announced 2 seconds early and a 25-stealth attack 4 seconds early.
+An incoming strike shows up `perception / stealthPoints` game seconds before it lands. With 100 perception, a 50-stealth attack is announced 2 seconds early and a 25-stealth attack 4 seconds early.
 
 **The prepare time is not touched.** Stealth and alert decide only _when the warning appears_. The strike still lands at its `readyAtSec`, worked out from `prepareTimeSec` and the attacker's `attackStat` exactly as before. Nothing here delays, speeds up or cancels a strike. As before, the lead is not clamped either: a lead longer than the strike's prepare time means the warning appears as soon as the attack is fired.
 
@@ -40,21 +40,21 @@ The reveal (`d-aa`, `revealAttack`) is unchanged: it still only adds the attack'
 
 `stealth` joins `ATTACK_STATS` ([attack-stat.ts](../../../shared/src/effects/seed/attack-stat.ts)) with direction `increase` (more stealth helps the attacker). It takes `add`, `mult` and `offset`: stealth points are a single, well-defined unit, so `offset: 2` means "+2 stealth per level". Active attacks only (`attackStatsFor`).
 
-`AttackParams` gains `stealth` (the multiplier) and `stealthOffset` (the points). `getAttackStealthPoints(def, params)` in [attacks.ts](../../../shared/src/attacks.ts) is the authored value scaled, then shifted, floored at `MIN_STEALTH_POINTS`, the same shape as the timing getters. Boot validation also rejects a stealth `offset` that already floors the attack to 1 at one copy, the twin of the existing check for timings.
+`AttackParams` gains `stealth` (the multiplier) and `stealthOffset` (the points). `getAttackStealthPoints(def, params)` in [attacks.ts](../../../shared/src/attacks.ts) is the authored value scaled, then shifted, floored at `MIN_STEALTH_POINTS`, the same shape as the timing getters. Boot validation also rejects a stealth `offset`, `add` or `mult` that already floors the attack to 1 at one copy, the twin of the existing check for timings. Unlike the timings, a scaling drawback can reach the floor too, since an authored stealth can sit on it.
 
 ### 3. Stealth is stamped on the strike
 
 `PendingAttack` gains a required `stealthPoints`, set by `applyAttackActivation` from the attacker's stats at the moment of firing, as `readyAtSec` already is. This was not in the first draft (which looked stealth up from the mode on every broadcast). Stamping is simpler and fixes a real problem: with a live lookup, a stealth upgrade bought while a strike is in flight would shrink the lead and make a warning already on the victim's screen disappear early. It also means `incomingAttacksWithin` needs no `mode` parameter.
 
-### 4. Alert points on the effect
+### 4. Perception on the effect
 
-The `attackAlert` param and output field `leadSec` are renamed to `alertPoints`. Everything else stays: `alertPoints × owned`, `revealAttack` is a flag, a ref must grant at least one of the two, and the effect keeps its name. `AttackAlert` (the collected grant) is `{ alertPoints, revealAttack }`.
+The `attackAlert` param and output field `leadSec` are renamed to `perception`. Everything else stays: `perception × owned`, `revealAttack` is a flag, a ref must grant at least one of the two, and the effect keeps its name. `AttackAlert` (the collected grant) is `{ perception, revealAttack }`.
 
-`alertLeadSec(alert, strike)` is `alert.alertPoints / strike.stealthPoints`, and `incomingAttacksWithin` filters each pending strike by its own lead. The server's `projectIncomingAttacks` ([match.ts](../../../server/src/match.ts)) changed one line. The wire message `IncomingAttack` is unchanged (`readyAtSec`, plus `attack` with a reveal), so the game client needed no change.
+`alertLeadSec(alert, strike)` is `alert.perception / strike.stealthPoints`, and `incomingAttacksWithin` filters each pending strike by its own lead. The server's `projectIncomingAttacks` ([match.ts](../../../server/src/match.ts)) changed one line. The wire message `IncomingAttack` is unchanged (`readyAtSec`, plus `attack` with a reveal), so the game client needed no change.
 
 ### 5. Idler authoring
 
-Alert: `d-alert` 10 points, `d-as` +2 per level (5 levels, max 20). Stealth is independent of prepare time. An attack's hiding power is `prepare × stealth`: the alert that sees it the moment it fires. At most 10, it's loud: even the first alert sees all of it. Between 10 and 20, it's hidden until the alert is upgraded. Above 20, part of it stays hidden even at max alert. The test tree keeps its own values, since its tests pin them.
+Perception: `d-alert` 10, `d-as` +2 per level (5 levels, max 20). Stealth is independent of prepare time. An attack's hiding power is `prepare × stealth`: the perception that sees it the moment it fires. At most 10, it's loud: even the first alert sees all of it. Between 10 and 20, it's hidden until the alert is upgraded. Above 20, part of it stays hidden even at max perception. The test tree keeps its own values, since its tests pin them.
 
 | Attack | Prepare | Stealth | Hiding power | Warning at 10 | Warning at 20 |
 | --- | --- | --- | --- | --- | --- |
@@ -69,25 +69,25 @@ Alert: `d-alert` 10 points, `d-as` +2 per level (5 levels, max 20). Stealth is i
 
 Flavor text:
 
-- `d-alert`: "Get 10 alert points: an enemy attack is announced (alert ÷ its stealth) seconds before it lands. Unlocks after you have been hit once."
-- `d-as`: "+2 alert points per level."
+- `d-alert`: "Get 10 perception: you spot an enemy attack (perception ÷ its stealth) seconds before it lands. Unlocks after you have been hit once."
+- `d-as`: "+2 perception per level."
 
 No idler upgrade uses the `stealth` stat yet. The idler has no `attackStat` upgrades at all today, so authoring some is left to the [Stealth attack](../../board/gameplay/attacks-pacts/stealth-attack.md) card.
 
 ### 6. Editor
 
-- Effect forms come from the schemas, so `alertPoints` and the `stealth` stat show up on their own.
+- Effect forms come from the schemas, so `perception` and the `stealth` stat show up on their own.
 - The attack form is hand-written ([model.ts](../../../client/src/dev/editor/model.ts), [views/attacks.ts](../../../client/src/dev/editor/views/attacks.ts)): a new "Stealth" field on active attacks (`setAttackStealth`). Switching an attack to passive strips it, and a first prepare cost defaults it to 1 so a new active attack loads.
 - The `attackStat` preview line ([effect-preview.ts](../../../client/src/dev/editor/effect-preview.ts)) resolves a stealth stat against the attack's stealth, e.g. `a0 stealth: 3 stealth → 6 stealth (L1) · 12 stealth (L2)`.
 
 ## Tests
 
-- **shared** [attack-alert.test.ts](../../../shared/tests/attack-alert.test.ts): renamed to alert points; each strike's lead is `alertPoints / stealthPoints` (two strikes landing together, seen at different times); activation stamps the authored stealth, the upgraded stealth, never below 1, and keeps the stamp when stealth is bought mid-flight, while `readyAtSec` stays the same; validation requires stealth, rejects it below 1 and on a passive attack, rejects a flooring offset and accepts a stealth stat.
-- **server** [match.test.ts](../../../server/tests/match.test.ts): the alert tests use alert points against `a0`'s 3 stealth; a new test makes `a0` stealthier and checks that the warning comes later and the strike still lands on time.
+- **shared** [attack-alert.test.ts](../../../shared/tests/attack-alert.test.ts): renamed to perception; each strike's lead is `perception / stealthPoints` (two strikes landing together, seen at different times); activation stamps the authored stealth, the upgraded stealth, never below 1, and keeps the stamp when stealth is bought mid-flight, while `readyAtSec` stays the same; validation requires stealth, rejects it below 1 and on a passive attack, rejects a flooring offset, add or mult and accepts a stealth stat.
+- **server** [match.test.ts](../../../server/tests/match.test.ts): the alert tests use perception against `a0`'s 3 stealth; a new test makes `a0` stealthier and checks that the warning comes later and the strike still lands on time.
 - **client**: editor model tests for the stealth field, a preview test for the stealth stat, and the effect-form error test renamed.
 - Fixtures that build active attacks or pending strikes by hand gained a `stealthPoints`.
 
 ## Complexity check
 
-- **New fields:** `stealthPoints` on `AttackDefinition` and on `PendingAttack`; `stealth` / `stealthOffset` on `AttackParams`. **One new stat** on an existing effect. **One rename** (`leadSec` → `alertPoints`). No new effect, collector or wire field.
+- **New fields:** `stealthPoints` on `AttackDefinition` and on `PendingAttack`; `stealth` / `stealthOffset` on `AttackParams`. **One new stat** on an existing effect. **One rename** (`leadSec` → `perception`). No new effect, collector or wire field.
 - No migration: nobody plays yet, so the files are renamed in place.

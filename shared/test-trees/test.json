@@ -880,13 +880,13 @@
           "id": "d-alert",
           "name": "🛡️ Early warning",
           "icon": "🛡️",
-          "description": "Get 10 alert points: an enemy attack is announced (alert ÷ its stealth) seconds before it lands. Unlocks after you have been hit once."
+          "description": "Get 10 perception: you spot an enemy attack (perception ÷ its stealth) seconds before it lands. Unlocks after you have been hit once."
         },
         {
           "id": "d-as",
           "name": "🛡️ Longer warning",
           "icon": "🛡️",
-          "description": "+2 alert points per level."
+          "description": "+2 perception per level."
         },
         {
           "id": "d-aa",
@@ -3315,7 +3315,7 @@
               "effects": [
                 {
                   "type": "attackAlert",
-                  "alertPoints": 10
+                  "perception": 10
                 }
               ],
               "offset": {
@@ -3342,7 +3342,7 @@
                   "effects": [
                     {
                       "type": "attackAlert",
-                      "alertPoints": 2
+                      "perception": 2
                     }
                   ],
                   "offset": {

@@ -746,22 +746,22 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   })
 
   // `attackAlert`: a reveal grant shows the *name* on a warning, so a
-  // mode whose grants reveal but never grant alert points has a node that is
+  // mode whose grants reveal but never grant perception has a node that is
   // bought and does nothing — there is no warning to put the name on. Judged by
-  // ref fields; points on the mode or on any upgrade (owned or not) are enough.
+  // ref fields; perception on the mode or on any upgrade (owned or not) is enough.
   {
-    const alerts = { grantsPoints: false, revealOnly: [] as string[] }
+    const alerts = { grantsPerception: false, revealOnly: [] as string[] }
     const noteAlert = (where: string, ref: EffectRef): void => {
       if (ref.type !== 'attackAlert') return
-      if (typeof ref.alertPoints === 'number' && ref.alertPoints > 0) alerts.grantsPoints = true
+      if (typeof ref.perception === 'number' && ref.perception > 0) alerts.grantsPerception = true
       else if (ref.revealAttack === true) alerts.revealOnly.push(where)
     }
     for (const ref of def.effects ?? []) noteAlert('the mode', ref)
     for (const u of def.upgrades)
       for (const ref of u.effects ?? []) noteAlert(`upgrade '${u.id}'`, ref)
-    if (alerts.revealOnly.length > 0 && !alerts.grantsPoints)
+    if (alerts.revealOnly.length > 0 && !alerts.grantsPerception)
       throw new Error(
-        `[${id}] ${alerts.revealOnly[0]} has an attackAlert reveal but no attackAlert in the mode grants alert points (alertPoints) — there is no warning to put the name on`,
+        `[${id}] ${alerts.revealOnly[0]} has an attackAlert reveal but no attackAlert in the mode grants perception — there is no warning to put the name on`,
       )
   }
 

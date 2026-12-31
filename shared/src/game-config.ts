@@ -89,8 +89,8 @@ export const SERVER_STATUS_INTERVAL_MS = 5_000
 
 /**
  * The least stealth an active strike can have — authored or after the
- * attacker's `attackStat` upgrades. With one stealth point an alert point buys
- * one second of warning; nothing is easier to see than that, and a floor above
- * zero keeps `alertPoints / stealthPoints` finite.
+ * attacker's `attackStat` upgrades. With one stealth point a point of
+ * perception buys one second of warning; nothing is easier to see than that,
+ * and a floor above zero keeps `perception / stealthPoints` finite.
  */
 export const MIN_STEALTH_POINTS = 1

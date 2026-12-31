@@ -2475,8 +2475,8 @@ describe('Match', () => {
         })
         const upgrades = [
           ...base.upgrades,
-          node('t-alert', [{ type: 'attackAlert', alertPoints: 12 }]),
-          node('t-longer', [{ type: 'attackAlert', alertPoints: 3 }]),
+          node('t-alert', [{ type: 'attackAlert', perception: 12 }]),
+          node('t-longer', [{ type: 'attackAlert', perception: 3 }]),
           node('t-reveal', [{ type: 'attackAlert', revealAttack: true }]),
         ]
         const flavor = base.flavors[0]
