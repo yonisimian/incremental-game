@@ -37,6 +37,7 @@ import { recordPurchaseTime } from '../game-clock.js'
 import { isTimeEffectType, timedUpgradeIds } from '../time-bonus.js'
 import { getPrerequisiteUpgradeIds, validateUpgradePrerequisites } from '../prerequisites.js'
 import { validateUpgradeChoiceGroups } from '../upgrade-groups.js'
+import { costEntryProblem } from '../cost.js'
 import { getUpgradeNextCost, upgradeCostFactors } from '../upgrade-costs.js'
 import { isMaxed, validateUpgradeLimits } from '../upgrade-limit.js'
 import { anchorGeneratorCurves, collectGeneratorCostFactors } from '../generators.js'
@@ -482,11 +483,14 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   for (const u of def.upgrades) {
     if (u.cost.length === 0) throw new Error(`[${id}] upgrade '${u.id}' has no cost option`)
     for (const option of u.cost) {
-      for (const currency of Object.keys(option)) {
+      for (const [currency, entry] of Object.entries(option)) {
         if (!payable.has(currency))
           throw new Error(
             `[${id}] upgrade '${u.id}' cost references unknown resource '${currency}'`,
           )
+        const problem = costEntryProblem(entry)
+        if (problem !== null)
+          throw new Error(`[${id}] upgrade '${u.id}' cost in '${currency}': ${problem}`)
       }
     }
   }
@@ -508,6 +512,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
       throw new Error(
         `[${id}] generator '${g.id}' must cost exactly one currency (has ${currencies.length})`,
       )
+    const costProblem = costEntryProblem(g.cost[currencies[0]])
+    if (costProblem !== null) throw new Error(`[${id}] generator '${g.id}' cost: ${costProblem}`)
     // The tree schema covers files; this covers a mode built in code.
     if (g.limit !== undefined && !(Number.isInteger(g.limit) && g.limit > 0))
       throw new Error(

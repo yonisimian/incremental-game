@@ -47,6 +47,10 @@ import {
   removeGenerator,
   generatorReferences,
   setGeneratorField,
+  costScalingOf,
+  formatCostTable,
+  parseCostTable,
+  withCostScaling,
   listAttacks,
   addAttack,
   renameAttack,
@@ -820,11 +824,19 @@ describe('generators', () => {
   it('setGeneratorField patches mechanics in place', () => {
     const tree = testTree()
     const id = tree.generators[0].id
-    setGeneratorField(tree, id, { baseCost: 999, scaleType: 'exponential', scaleFactor: 2 })
+    const currency = Object.keys(tree.generators[0].cost)[0]
+    setGeneratorField(tree, id, { cost: { baseCost: 999, scaleType: 'power', scaleFactor: 2 } })
     const gen = tree.generators.find((g) => g.id === id)!
-    const entry = Object.values(gen.cost)[0]
-    expect(entry.baseCost).toBe(999)
-    expect(entry.scaleFactor).toBe(2)
+    expect(gen.cost).toEqual({ [currency]: { baseCost: 999, scaleType: 'power', scaleFactor: 2 } })
+    expect(listGenerators(tree)[0].cost).toEqual(gen.cost[currency])
+  })
+
+  it('setGeneratorField moves the cost to another currency, keeping the entry', () => {
+    const tree = testTree()
+    const id = tree.generators[0].id
+    const entry = Object.values(tree.generators[0].cost)[0]
+    setGeneratorField(tree, id, { costCurrency: 'r0' })
+    expect(tree.generators[0].cost).toEqual({ r0: entry })
   })
 
   it('setGeneratorField sets a limit, and null clears it', () => {
@@ -1653,5 +1665,49 @@ describe('categories', () => {
     expect(renderCanvas(tree, null, second).nodes).toContain('data-node-id="e"')
     expect(renderCanvas(tree, null, second).nodes).not.toContain('data-node-id="a"')
     expect(renderCanvas(tree, null).nodes).toContain('data-node-id="a"')
+  })
+})
+
+describe('cost scaling helpers', () => {
+  it("reads an entry's scaling, flat when it has none", () => {
+    expect(costScalingOf({ baseCost: 5 })).toBe('flat')
+    expect(costScalingOf({ baseCost: 5, scaleType: 'table', table: [6] })).toBe('table')
+  })
+
+  it('moves an entry to another scaling, keeping its base', () => {
+    const exp = { baseCost: 100, scaleType: 'exponential' as const, scaleFactor: 2 }
+    expect(withCostScaling(exp, 'flat')).toEqual({ baseCost: 100 })
+    expect(withCostScaling(exp, 'power')).toEqual({
+      baseCost: 100,
+      scaleType: 'power',
+      scaleFactor: 2,
+    })
+    expect(withCostScaling(exp, 'logarithmic')).toEqual({
+      baseCost: 100,
+      scaleType: 'logarithmic',
+      scaleFactor: 1,
+    })
+    expect(withCostScaling(exp, 'exponential')).toBe(exp)
+  })
+
+  it('seeds a table from the current curve, never falling below the price before', () => {
+    const exp = { baseCost: 100, scaleType: 'exponential' as const, scaleFactor: 2 }
+    expect(withCostScaling(exp, 'table')).toEqual({
+      baseCost: 100,
+      scaleType: 'table',
+      table: [200, 400, 800, 1600],
+    })
+    // A fractional flat base rounds down to 10 but may not fall below 10.4.
+    expect(withCostScaling({ baseCost: 10.4 }, 'table').table).toEqual([10.4, 10.4, 10.4, 10.4])
+  })
+
+  it('parses a typed price list, commas and spaces alike', () => {
+    expect(parseCostTable('25, 60 150,')).toEqual({ ok: true, table: [25, 60, 150] })
+    expect(parseCostTable('  ')).toEqual({
+      ok: false,
+      reason: 'List at least one price (levels 1, 2, …)',
+    })
+    expect(parseCostTable('25, x')).toEqual({ ok: false, reason: "'x' is not a number" })
+    expect(formatCostTable([25, 60, 150])).toBe('25, 60, 150')
   })
 })

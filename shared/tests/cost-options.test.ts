@@ -189,7 +189,7 @@ describe('cost options in the tree file', () => {
           ]
         }),
       ),
-    ).toThrow(/must not scale cost; remove scaleType\/scaleFactor from 'r1'/u)
+    ).toThrow(/must not scale cost; remove scaleType\/scaleFactor\/table from 'r1'/u)
   })
 
   it('rejects a version 6 file, whose costs were bare maps', () => {

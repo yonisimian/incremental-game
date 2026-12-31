@@ -170,6 +170,33 @@ describe('getMaxAffordableGeneratorCount', () => {
 
 // ─── canAffordGenerator ──────────────────────────────────────────────
 
+describe('generators priced by a table', () => {
+  const tableDef: GeneratorDefinition = {
+    id: 'g0',
+    cost: { r0: { baseCost: 10, scaleType: 'table', table: [20, 40] } },
+    production: { resource: 'r0', rate: 1 },
+  }
+
+  it('prices each copy off the table, then holds the last price', () => {
+    expect([0, 1, 2, 3, 4].map((n) => getGeneratorCost(tableDef, n))).toEqual([10, 20, 40, 40, 40])
+    expect(getGeneratorBulkCost(tableDef, 1, 3)).toBe(100)
+  })
+
+  it('counts buy max along the table and its flat tail', () => {
+    const state = makeState({ resources: { r0: 150 } })
+    expect(getMaxAffordableGeneratorCount(state, tableDef)).toBe(5) // 10 + 20 + 40 + 40 + 40
+    expect(getMaxAffordableGeneratorCount(state, tableDef, 2)).toBe(2)
+  })
+
+  it('charges the table price on a purchase', () => {
+    const mode = makeMode([tableDef])
+    const state = makeState({ resources: { r0: 100 }, generators: { g0: 1 } })
+    applyGeneratorPurchase(state, 'g0', mode)
+    expect(state.resources.r0).toBe(80)
+    expect(state.generators.g0).toBe(2)
+  })
+})
+
 describe('canAffordGenerator', () => {
   it('returns true when player has exactly enough', () => {
     const def = makeDef({ baseCost: 100 })
@@ -646,6 +673,45 @@ describe('forward-only cost scaling', () => {
     grantUpgradeLevel(state, 'u-dpf', mode)
     expect(price(linDef, state, mode, 4)).toBeCloseTo(30)
     expect(price(linDef, state, mode, 5)).toBeCloseTo(32.5)
+  })
+
+  it('anchors a power curve: the exponent bends from the current copy on', () => {
+    const powDef: GeneratorDefinition = {
+      id: 'g0',
+      cost: { r0: { baseCost: 10, scaleType: 'power', scaleFactor: 2 } },
+      production: { resource: 'r0', rate: 1 },
+    }
+    const mode = makeModeWithUpgrades([powDef], [dpf])
+    const state = makeState({ generators: { g0: 3 } })
+    grantUpgradeLevel(state, 'u-dpf', mode) // 10 · 4² = 160 kept, exponent now 1
+    expect(price(powDef, state, mode, 3)).toBeCloseTo(160)
+    expect(price(powDef, state, mode, 4)).toBeCloseTo(160 * (5 / 4))
+  })
+
+  it('anchors a logarithmic curve the same way', () => {
+    const logDef: GeneratorDefinition = {
+      id: 'g0',
+      cost: { r0: { baseCost: 100, scaleType: 'logarithmic', scaleFactor: 2 } },
+      production: { resource: 'r0', rate: 1 },
+    }
+    const mode = makeModeWithUpgrades([logDef], [dpf])
+    const state = makeState({ generators: { g0: 3 } })
+    grantUpgradeLevel(state, 'u-dpf', mode) // 100 · (1 + 2·2) = 500 kept, weight now 1
+    expect(price(logDef, state, mode, 3)).toBeCloseTo(500)
+    expect(price(logDef, state, mode, 7)).toBeCloseTo((500 / 3) * 4)
+  })
+
+  it('anchors a price table: later rises shrink, the current price stays', () => {
+    const tableDef: GeneratorDefinition = {
+      id: 'g0',
+      cost: { r0: { baseCost: 10, scaleType: 'table', table: [20, 40, 80] } },
+      production: { resource: 'r0', rate: 1 },
+    }
+    const mode = makeModeWithUpgrades([tableDef], [dpf])
+    const state = makeState({ generators: { g0: 2 } })
+    grantUpgradeLevel(state, 'u-dpf', mode) // 40 kept; each rise above base halves
+    expect(state.generatorCostBases).toEqual({ g0: 25 })
+    expect([2, 3, 4].map((n) => price(tableDef, state, mode, n))).toEqual([40, 60, 60])
   })
 
   it('leaves costFactor retroactive (nothing stored)', () => {

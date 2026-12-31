@@ -7,7 +7,7 @@
  * mutable); `io.ts` is the only boundary that validates it against the schema.
  */
 
-import type { CostScope, TreeFile, TreeUpgradeNode } from '@game/shared'
+import type { CostScaleType, CostScope, TreeFile, TreeUpgradeNode } from '@game/shared'
 import {
   ALL_GENERATORS_FIELD,
   ALL_RESOURCES_FIELD,
@@ -20,6 +20,7 @@ import {
   parsePurchaseTarget,
   renameSalesSourceEntity,
   salesSourceEntity,
+  scaledCost,
 } from '@game/shared'
 
 /** A node's display-flavor entry, as stored in the mode flavor table. */
@@ -642,14 +643,122 @@ export interface GeneratorRow {
   readonly id: string
   readonly name: string
   readonly icon: string
-  readonly baseCost: number
-  readonly scaleType: 'flat' | 'linear' | 'exponential'
-  readonly scaleFactor: number
+  /** The single currency's cost entry (base + scaling), as authored. */
+  readonly cost: FileCostEntry
   readonly costCurrency: string
   readonly productionResource: string
   readonly productionRate: number
   /** The most copies a player may hold; absent = unlimited. */
   readonly limit?: number
+}
+
+// ─── Cost scaling ────────────────────────────────────────────────────
+
+/** One currency's cost as the file stores it (the runtime `CostEntry`, mutable). */
+export type FileCostEntry = TreeFile['generators'][number]['cost'][string]
+
+/** A cost row's scaling choice: flat (no `scaleType`) or one of the curves. */
+export type CostScaling = 'flat' | CostScaleType
+
+/** A scaling choice as the editor offers it. */
+export interface CostScalingOption {
+  readonly value: CostScaling
+  readonly label: string
+  /** The factor a formula starts from when picked (unused by flat and table). */
+  readonly defaultFactor: number
+  /** What the factor (or the price list) means, for the value box's tooltip. */
+  readonly hint: string
+}
+
+/** Every scaling the cost rows offer, in menu order. */
+export const COST_SCALING_OPTIONS: readonly CostScalingOption[] = [
+  { value: 'flat', label: 'Flat', defaultFactor: 0, hint: 'Every level costs the base' },
+  {
+    value: 'linear',
+    label: 'Linear',
+    defaultFactor: 1,
+    hint: 'Added per level: base + f·level',
+  },
+  {
+    value: 'exponential',
+    label: 'Exponential',
+    defaultFactor: 1.15,
+    hint: 'Multiplier per level: base · f^level',
+  },
+  {
+    value: 'power',
+    label: 'Power',
+    defaultFactor: 2,
+    hint: 'Exponent: base · (1 + level)^f (2 = quadratic)',
+  },
+  {
+    value: 'logarithmic',
+    label: 'Logarithmic',
+    defaultFactor: 1,
+    hint: 'Each doubling of the level adds f × base: base · (1 + f·log₂(1 + level))',
+  },
+  {
+    value: 'table',
+    label: 'Table',
+    defaultFactor: 0,
+    hint: 'Prices of levels 1, 2, … (comma-separated); the last repeats after the list',
+  },
+]
+
+/** How many prices a freshly picked table starts with. */
+const DEFAULT_TABLE_LENGTH = 4
+
+/** The scaling choice an entry carries. */
+export function costScalingOf(entry: FileCostEntry): CostScaling {
+  return entry.scaleType ?? 'flat'
+}
+
+/**
+ * `entry` moved to another scaling, keeping its base. A formula starts from its
+ * default factor; a table starts from the prices the entry's current curve gives
+ * levels 1–4 (rounded, never below the price before), so switching from a
+ * formula to a table keeps the curve and only pins it down. Picking the scaling
+ * the entry already has returns it unchanged.
+ */
+export function withCostScaling(entry: FileCostEntry, scaling: CostScaling): FileCostEntry {
+  if (scaling === costScalingOf(entry)) return entry
+  const { baseCost } = entry
+  if (scaling === 'flat') return { baseCost }
+  if (scaling === 'table') {
+    const table: number[] = []
+    let previous = baseCost
+    for (let level = 1; level <= DEFAULT_TABLE_LENGTH; level++) {
+      previous = Math.max(previous, Math.round(scaledCost(entry, level)))
+      table.push(previous)
+    }
+    return { baseCost, scaleType: 'table', table }
+  }
+  const option = COST_SCALING_OPTIONS.find((o) => o.value === scaling)
+  return { baseCost, scaleType: scaling, scaleFactor: option?.defaultFactor ?? 1 }
+}
+
+/**
+ * Parse a typed price list (`25, 60, 150`; commas and/or spaces) into a table,
+ * or say why it isn't one. Only the reading is checked here; whether the prices
+ * are positive and never fall is `costEntryProblem`'s call on the whole entry.
+ */
+export function parseCostTable(
+  text: string,
+): { ok: true; table: number[] } | { ok: false; reason: string } {
+  const parts = text.split(/[\s,]+/u).filter((p) => p !== '')
+  if (parts.length === 0) return { ok: false, reason: 'List at least one price (levels 1, 2, …)' }
+  const table: number[] = []
+  for (const part of parts) {
+    const price = Number(part)
+    if (!Number.isFinite(price)) return { ok: false, reason: `'${part}' is not a number` }
+    table.push(price)
+  }
+  return { ok: true, table }
+}
+
+/** A table as the editor shows it: `25, 60, 150`. */
+export function formatCostTable(table: readonly number[]): string {
+  return table.join(', ')
 }
 
 /** A mutable effect ref (the file's loose `{ type, …params }` shape). */
@@ -1005,9 +1114,7 @@ export function listGenerators(tree: TreeFile): GeneratorRow[] {
       id: g.id,
       name: f?.name ?? g.id,
       icon: f?.icon ?? DEFAULT_GENERATOR_ICON,
-      baseCost: entry.baseCost,
-      scaleType: entry.scaleType ?? 'flat',
-      scaleFactor: entry.scaleFactor ?? 0,
+      cost: entry,
       costCurrency: currency,
       productionResource: g.production.resource,
       productionRate: g.production.rate,
@@ -1143,9 +1250,8 @@ export function setGeneratorField(
   tree: TreeFile,
   id: string,
   patch: Partial<{
-    baseCost: number
-    scaleType: 'flat' | 'linear' | 'exponential'
-    scaleFactor: number
+    /** The whole cost entry (base + scaling), kept in the current currency. */
+    cost: FileCostEntry
     costCurrency: string
     productionResource: string
     productionRate: number
@@ -1155,21 +1261,9 @@ export function setGeneratorField(
 ): void {
   const gen = tree.generators.find((g) => g.id === id)
   if (!gen) return
-  const touchesCost =
-    patch.baseCost !== undefined ||
-    patch.scaleType !== undefined ||
-    patch.scaleFactor !== undefined ||
-    patch.costCurrency !== undefined
-  if (touchesCost) {
+  if (patch.cost !== undefined || patch.costCurrency !== undefined) {
     const [currency, entry] = Object.entries(gen.cost)[0] ?? ['r0', { baseCost: 0 }]
-    const nextCurrency = patch.costCurrency ?? currency
-    const baseCost = patch.baseCost ?? entry.baseCost
-    const scaleType = patch.scaleType ?? entry.scaleType ?? 'flat'
-    const scaleFactor = patch.scaleFactor ?? entry.scaleFactor ?? 0
-    gen.cost =
-      scaleType === 'flat'
-        ? { [nextCurrency]: { baseCost } }
-        : { [nextCurrency]: { baseCost, scaleType, scaleFactor } }
+    gen.cost = { [patch.costCurrency ?? currency]: patch.cost ?? entry }
   }
   if (patch.productionResource !== undefined) gen.production.resource = patch.productionResource
   if (patch.productionRate !== undefined) gen.production.rate = patch.productionRate

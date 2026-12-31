@@ -944,6 +944,21 @@ body {
   min-width: 0;
 }
 
+/* The scaling's value cell: the factor box, or a table's price list. */
+.ed-cost-value {
+  display: flex;
+  min-width: 0;
+}
+
+.ed-cost-value > .ed-input[hidden] {
+  display: none;
+}
+
+/* A refused cost entry is explained on a line of its own under the row. */
+.ed-cost-row > .ed-cost-error {
+  grid-column: 1 / -1;
+}
+
 /* Attack prepare costs are always flat (charged once, at level 0), so their rows
    drop the scaling columns: currency | cost | remove-button. */
 .ed-attack-cost-row {

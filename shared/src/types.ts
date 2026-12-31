@@ -42,16 +42,32 @@ export interface UpgradePosition {
   readonly y: number
 }
 
+/** How a {@link CostEntry}'s price grows per level (absent = flat). */
+export type CostScaleType = 'linear' | 'exponential' | 'power' | 'logarithmic' | 'table'
+
 /**
  * The cost of a single currency, with optional per-level scaling. `baseCost` is
- * the level-0 price. When `scaleType`/`scaleFactor` are absent the cost is flat;
- * `linear` grows additively (`baseCost + scaleFactor*level`) and `exponential`
- * compounds (`baseCost * scaleFactor**level`). Shared by upgrades and generators.
+ * the level-0 price. With no `scaleType` the cost is flat. Four formulas read
+ * `scaleFactor`, `f` (level `n` counts from 0):
+ *
+ * - `linear` grows additively: `baseCost + f·n`.
+ * - `exponential` compounds: `baseCost · fⁿ`.
+ * - `power` grows polynomially: `baseCost · (1 + n)^f` (`f = 2` is quadratic).
+ * - `logarithmic` grows ever slower: `baseCost · (1 + f·log₂(1 + n))`, so every
+ *   doubling of the level adds `f × baseCost`.
+ *
+ * `table` reads no formula: `table` lists the hand-set prices of levels 1, 2, …
+ * (level 0 is `baseCost`), and every level past its end costs its last price.
+ * `scaledCost` in `cost.ts` is the one evaluator. Shared by upgrades and
+ * generators.
  */
 export interface CostEntry {
   readonly baseCost: number
-  readonly scaleType?: 'linear' | 'exponential'
+  readonly scaleType?: CostScaleType
+  /** The formula's factor; set with every formula, never with `table` or flat. */
   readonly scaleFactor?: number
+  /** Prices of levels 1, 2, …; set with `table` only. */
+  readonly table?: readonly number[]
 }
 
 /**
@@ -190,7 +206,7 @@ export interface AttackDefinition {
   /**
    * What activating this attack costs, paid up front at activation. Same shape as
    * upgrade/generator costs, but evaluated at level 0 — attacks have no cost
-   * curve, so each activation costs the same and `scaleType`/`scaleFactor` go
+   * curve, so each activation costs the same and its scaling goes
    * unused (`scaledCost(entry, 0)` is the evaluation point). Required for an
    * `active` attack that carries effects; forbidden on a `passive` one (which is
    * always-on and never activated).
