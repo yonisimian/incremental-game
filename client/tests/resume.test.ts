@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   Goal,
+  RoomCreatedMessage,
   MatchResumedMessage,
   RoundEndMessage,
   RoundStartMessage,
@@ -27,6 +28,8 @@ vi.mock('../src/network.js', () => ({
   sendBotRequest: vi.fn(),
   sendRematch: vi.fn(() => true),
   sendResume: vi.fn(() => true),
+  sendRoomResume: vi.fn(() => true),
+  sendRoomBrowse: vi.fn(() => true),
 }))
 
 const { spawnToast, dismiss } = vi.hoisted(() => {
@@ -308,5 +311,128 @@ describe('resume a match after reconnecting', () => {
       expect(dismiss).toHaveBeenCalledOnce()
       expect(spawnToast.mock.calls[1][2]?.countdown).toBeDefined()
     })
+  })
+})
+
+describe('go back to a room or the queue after reconnecting', () => {
+  let game: GameModule
+  let network: NetworkModule
+
+  const roomCreated: RoomCreatedMessage = {
+    type: 'ROOM_CREATED',
+    code: 'ABCDEF',
+    settings: {
+      mode: 'test',
+      goal,
+      perkPick: { on: false, pick: 1, offered: 1 },
+      visibility: 'private',
+    },
+    players: ['Me'],
+    seatToken: 'room-seat',
+  }
+
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('sessionStorage', fakeStorage())
+    vi.resetModules()
+    const shared = await import('@game/shared')
+    shared.loadTree('test', testTreeFile)
+    network = await import('../src/network.js')
+    vi.mocked(network.sendRoomResume).mockClear()
+    vi.mocked(network.sendQuickMatch).mockClear()
+    spawnToast.mockClear()
+    game = await import('../src/game.js')
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('asks for the room seat back with its token', () => {
+    game.handleServerMessage(roomCreated)
+    expect(game.resumeLobby()).toBe(true)
+    expect(network.sendRoomResume).toHaveBeenCalledWith('ABCDEF', 'room-seat')
+    expect(game.getState().screen).toBe('room')
+  })
+
+  it('goes to the Rooms screen, saying why, when the seat is gone', () => {
+    game.handleServerMessage(roomCreated)
+    game.resumeLobby()
+    game.handleServerMessage({ type: 'ROOM_ERROR', reason: 'seat_lost' })
+    const state = game.getState()
+    expect(state.screen).toBe('browse')
+    expect(state.roomError).toBe('seat_lost')
+    expect(state.roomCode).toBeNull()
+    expect(state.roomSeatToken).toBeNull()
+  })
+
+  it('takes the seat back as host, with the guest still away', () => {
+    game.handleServerMessage(roomCreated)
+    game.resumeLobby()
+    game.handleServerMessage({
+      ...roomCreated,
+      players: ['Me', 'Guest'],
+      opponentAway: true,
+    })
+    const state = game.getState()
+    expect(state.screen).toBe('room')
+    expect(state.isRoomCreator).toBe(true)
+    expect(state.roomPlayers).toEqual(['Me', 'Guest'])
+    expect(state.roomOpponentAway).toBe(true)
+  })
+
+  it('tracks the other player dropping and coming back', () => {
+    game.handleServerMessage({ ...roomCreated, players: ['Me', 'Guest'] })
+    game.handleServerMessage({ type: 'ROOM_PLAYER_CONNECTION', name: 'Guest', connected: false })
+    expect(game.getState().roomOpponentAway).toBe(true)
+    game.handleServerMessage({ type: 'ROOM_PLAYER_CONNECTION', name: 'Guest', connected: true })
+    expect(game.getState().roomOpponentAway).toBe(false)
+    game.handleServerMessage({ type: 'ROOM_PLAYER_CONNECTION', name: 'Guest', connected: false })
+    game.handleServerMessage({ type: 'ROOM_PLAYER_LEFT', name: 'Guest', promoted: false })
+    expect(game.getState().roomOpponentAway).toBe(false)
+  })
+
+  it('gives the room up when another tab took the seat', () => {
+    game.handleServerMessage(roomCreated)
+    game.seatReplaced()
+    expect(game.getState().screen).toBe('browse')
+    expect(game.resumeLobby()).toBe(false)
+    expect(spawnToast.mock.calls[0][0]).toBe('This room continued in another tab')
+  })
+
+  it('joins the quick-match queue again on the goal it waited on, under the same ticket', () => {
+    game.setQuickGoal('random')
+    game.quickMatch()
+    const ticket = vi.mocked(network.sendQuickMatch).mock.calls[0][2]
+    expect(ticket).toMatch(/^[0-9a-f]{32}$/u)
+    vi.mocked(network.sendQuickMatch).mockClear()
+    expect(game.resumeLobby()).toBe(true)
+    expect(network.sendQuickMatch).toHaveBeenCalledWith('', 'random', ticket)
+    expect(game.getState().screen).toBe('waiting')
+  })
+
+  it('takes a fresh ticket for each stay in the queue', () => {
+    game.quickMatch()
+    game.cancelQueue()
+    game.quickMatch()
+    const [first, second] = vi.mocked(network.sendQuickMatch).mock.calls.map((c) => c[2])
+    expect(first).not.toBe(second)
+  })
+
+  it('calls off a rematch wait, which the server dropped with the connection', () => {
+    game.handleServerMessage(roundStart())
+    game.handleServerMessage(roundEnd())
+    game.rematch()
+    expect(game.getState().screen).toBe('waiting')
+    expect(game.resumeLobby()).toBe(false)
+    expect(game.getState().screen).toBe('lobby')
+    expect(spawnToast.mock.calls.at(-1)?.[0]).toMatch(/rematch was called off/u)
+  })
+
+  it('has nothing to resume from the menu', () => {
+    expect(game.resumeLobby()).toBe(false)
+    expect(network.sendRoomResume).not.toHaveBeenCalled()
+    expect(network.sendQuickMatch).not.toHaveBeenCalled()
   })
 })

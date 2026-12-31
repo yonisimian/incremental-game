@@ -4,6 +4,7 @@ import WebSocket, { WebSocketServer } from 'ws'
 import {
   HEARTBEAT_INTERVAL_MS,
   RECONNECT_GRACE_SEC,
+  SEAT_REPLACED_CLOSE_CODE,
   SERVER_STATUS_INTERVAL_MS,
   getAvailableUpgrades,
   getModeDefinition,
@@ -36,12 +37,14 @@ import {
   startRoom,
   reopenRoom,
   removeFromAll,
+  holdRoomSeat,
+  resumeRoomSeat,
   getRoomCount,
   getRoomByPlayerId,
   roomSettings,
   listPublicRooms,
 } from './matchmaking.js'
-import type { Room, RoomSnapshot } from './matchmaking.js'
+import type { LeaveRoomResult, Room, RoomSeat, RoomSnapshot } from './matchmaking.js'
 import { Match, type MatchOptions } from './match.js'
 import {
   getPendingRematch,
@@ -159,11 +162,22 @@ function reopenRoomForRematch(
     broadcast([creator, joiner], { type: 'ROOM_ERROR', reason: result.reason })
     return
   }
-  const { room } = result
-  const settings = roomSettings(room)
-  const players = room.players.map((p) => p.name)
-  send(creator.ws, { type: 'ROOM_CREATED', code: room.code, settings, players })
-  send(joiner.ws, { type: 'ROOM_JOINED', code: room.code, settings, players })
+  for (const seat of result.room.players) sendSeat(seat, result.room)
+}
+
+/**
+ * Tell a seated player the room's state: `ROOM_CREATED` to the host,
+ * `ROOM_JOINED` to the guest.
+ */
+function sendSeat(seat: RoomSeat, room: Room): void {
+  send(seat.ws, {
+    type: seat.id === room.creatorId ? 'ROOM_CREATED' : 'ROOM_JOINED',
+    code: room.code,
+    settings: roomSettings(room),
+    players: room.players.map((p) => p.name),
+    seatToken: seat.seatToken,
+    opponentAway: room.players.some((p) => p !== seat && p.ws === null),
+  })
 }
 
 /** Settings for a quick match: a mode and goal for the pair's pick, and the quick perk pick. */
@@ -234,6 +248,39 @@ wss.on('connection', (ws: WebSocket) => {
       return
     }
 
+    // ── ROOM_RESUME ──────────────────────────────────────────────
+    if (msg.type === 'ROOM_RESUME') {
+      if (getQueuedPlayer(data.id)) return // already in queue
+      if (getRoomByPlayerId(data.id)) return // already in a room
+      const result =
+        typeof msg.code === 'string' && typeof msg.seatToken === 'string'
+          ? resumeRoomSeat(msg.code, msg.seatToken, ws)
+          : { ok: false as const }
+      if (!result.ok) {
+        send(ws, { type: 'ROOM_ERROR', reason: 'seat_lost' })
+        return
+      }
+      // As with a match resume: this connection takes the seat's player id,
+      // and a socket it replaced gets an id of its own before it is closed.
+      const { room, seat, replaced } = result
+      removeFromRematchQueue(data.id)
+      if (replaced) {
+        const old = wsData.get(replaced)
+        if (old) old.id = randomUUID()
+        replaced.close(SEAT_REPLACED_CLOSE_CODE, 'seat taken by another connection')
+      }
+      console.info(`[room resume] ${data.id} -> ${seat.id}`)
+      data.id = seat.id
+      sendSeat(seat, room)
+      if (!replaced) {
+        broadcast(
+          room.players.filter((p) => p !== seat),
+          { type: 'ROOM_PLAYER_CONNECTION', name: seat.name, connected: true },
+        )
+      }
+      return
+    }
+
     // ── QUIT ─────────────────────────────────────────────────────
     if (msg.type === 'QUIT') {
       removeFromRematchQueue(data.id)
@@ -249,7 +296,9 @@ wss.on('connection', (ws: WebSocket) => {
       const queued = getQueuedPlayer(data.id)
       if (!queued) removeFromRematchQueue(data.id) // starting something else gives up a rematch
       const name = queued?.name ?? sanitizeName(msg.name)
-      const pair = addToQuickQueue({ id: data.id, ws, name }, sanitizeQuickGoal(msg.goal))
+      const ticket =
+        typeof msg.ticket === 'string' && msg.ticket.length <= 64 ? msg.ticket : undefined
+      const pair = addToQuickQueue({ id: data.id, ws, name }, sanitizeQuickGoal(msg.goal), ticket)
       if (pair) {
         const [p1, p2] = pair.players
         const { mode, goal, perkPick } = rollQuickSettings(pair.goal)
@@ -316,12 +365,7 @@ wss.on('connection', (ws: WebSocket) => {
         send(ws, { type: 'ROOM_ERROR', reason: result.reason })
         return
       }
-      send(ws, {
-        type: 'ROOM_CREATED',
-        code: result.room.code,
-        settings: roomSettings(result.room),
-        players: result.room.players.map((p) => p.name),
-      })
+      sendSeat(result.room.players[0], result.room)
       return
     }
 
@@ -342,12 +386,7 @@ wss.on('connection', (ws: WebSocket) => {
       }
 
       // Confirm join to the joiner; the creator starts the match from here.
-      send(ws, {
-        type: 'ROOM_JOINED',
-        code: result.room.code,
-        settings: roomSettings(result.room),
-        players: result.room.players.map((p) => p.name),
-      })
+      sendSeat(result.room.players.at(-1)!, result.room)
       broadcast(
         result.room.players.filter((p) => p.id !== data.id),
         { type: 'ROOM_PLAYER_JOINED', name },
@@ -454,8 +493,16 @@ wss.on('connection', (ws: WebSocket) => {
     const m = playerMatches.get(data.id)
     if (m) {
       m.handleDisconnect(data.id, ws)
-    } else {
-      notifyPlayerLeft(removeFromAll(data.id))
+      return
+    }
+    removeFromQuickQueue(data.id)
+    // A room keeps the seat for a while, so a dropped connection can come back to it.
+    const held = holdRoomSeat(data.id, notifyPlayerLeft)
+    if (held) {
+      broadcast(
+        held.room.players.filter((p) => p !== held.seat),
+        { type: 'ROOM_PLAYER_CONNECTION', name: held.seat.name, connected: false },
+      )
     }
   })
 })
@@ -471,7 +518,7 @@ function broadcast(players: readonly { ws: WebSocket | null }[], msg: ServerMess
 }
 
 /** Tell whoever is left in a room that a player left it. */
-function notifyPlayerLeft(result: ReturnType<typeof leaveRoom>): void {
+function notifyPlayerLeft(result: LeaveRoomResult): void {
   if (!result || result.destroyed) return
   broadcast(result.room.players, {
     type: 'ROOM_PLAYER_LEFT',

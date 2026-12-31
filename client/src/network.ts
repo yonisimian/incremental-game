@@ -10,6 +10,7 @@ import type {
   RoomBrowseMessage,
   RoomCreateMessage,
   RoomJoinMessage,
+  RoomResumeMessage,
   RoomStartMessage,
   PerkPickMessage,
   PerkPickSettings,
@@ -155,9 +156,9 @@ export function queueAction(action: PlayerAction): void {
  * Enter the quick-match queue wanting `goal`, or, while queued, change the
  * wanted goal. Returns false if not connected.
  */
-export function sendQuickMatch(name: string, goal: QuickGoal): boolean {
+export function sendQuickMatch(name: string, goal: QuickGoal, ticket?: string): boolean {
   if (ws?.readyState !== WebSocket.OPEN) return false
-  const msg: QuickMatchMessage = { type: 'QUICK_MATCH', name, goal }
+  const msg: QuickMatchMessage = { type: 'QUICK_MATCH', name, goal, ticket }
   ws.send(JSON.stringify(msg))
   return true
 }
@@ -174,6 +175,14 @@ export function sendRoomCreate(name: string): boolean {
 export function sendRoomJoin(code: string, name: string): boolean {
   if (ws?.readyState !== WebSocket.OPEN) return false
   const msg: RoomJoinMessage = { type: 'ROOM_JOIN', code, name }
+  ws.send(JSON.stringify(msg))
+  return true
+}
+
+/** Ask for this player's room seat back, after the connection dropped. */
+export function sendRoomResume(code: string, seatToken: string): boolean {
+  if (ws?.readyState !== WebSocket.OPEN) return false
+  const msg: RoomResumeMessage = { type: 'ROOM_RESUME', code, seatToken }
   ws.send(JSON.stringify(msg))
   return true
 }

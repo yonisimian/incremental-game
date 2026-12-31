@@ -1227,6 +1227,7 @@ describe('game.ts', () => {
       game.handleServerMessage({ type: 'ROOM_LIST', rooms: [room], activeRooms: 1 })
       game.handleServerMessage({
         type: 'ROOM_JOINED',
+        seatToken: 'seat',
         code: 'ABCDEF',
         settings: room.settings,
         players: ['Host', 'Me'],
@@ -1248,7 +1249,13 @@ describe('game.ts', () => {
       const { sendRoomUpdate } = await import('../src/network.js')
       vi.mocked(sendRoomUpdate).mockClear()
       const settings = { ...room.settings, visibility: 'private' as const }
-      game.handleServerMessage({ type: 'ROOM_CREATED', code: 'ABCDEF', settings, players: ['Me'] })
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings,
+        players: ['Me'],
+        seatToken: 'seat',
+      })
       game.updateRoomSettings({ visibility: 'public' })
       expect(sendRoomUpdate).toHaveBeenCalledWith({ visibility: 'public' })
       expect(game.getState().roomSettings!.visibility).toBe('public')
@@ -1269,6 +1276,7 @@ describe('game.ts', () => {
       expect(sendRoomCreate).toHaveBeenCalledExactlyOnceWith('')
       game.handleServerMessage({
         type: 'ROOM_CREATED',
+        seatToken: 'seat',
         code: 'ABCDEF',
         settings: room.settings,
         players: [''],
@@ -1282,6 +1290,7 @@ describe('game.ts', () => {
       game.browseRooms()
       game.handleServerMessage({
         type: 'ROOM_CREATED',
+        seatToken: 'seat',
         code: 'ABCDEF',
         settings: room.settings,
         players: [''],
@@ -1295,6 +1304,7 @@ describe('game.ts', () => {
 
       game.handleServerMessage({
         type: 'ROOM_CREATED',
+        seatToken: 'seat',
         code: 'ABCDEF',
         settings: room.settings,
         players: [''],
@@ -1327,7 +1337,13 @@ describe('game.ts', () => {
 
     it('asks the server to start once the room is full', async () => {
       const { sendRoomStart } = await import('../src/network.js')
-      game.handleServerMessage({ type: 'ROOM_CREATED', code: 'ABCDEF', settings, players: ['Me'] })
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings,
+        players: ['Me'],
+        seatToken: 'seat',
+      })
       game.handleServerMessage({ type: 'ROOM_PLAYER_JOINED', name: 'Them' })
       game.startRoomMatch()
       expect(sendRoomStart).toHaveBeenCalledOnce()
@@ -1338,10 +1354,17 @@ describe('game.ts', () => {
     it('does nothing while alone or as the joiner', async () => {
       const { sendRoomStart } = await import('../src/network.js')
       vi.mocked(sendRoomStart).mockClear() // the mock instance outlives loadGame()
-      game.handleServerMessage({ type: 'ROOM_CREATED', code: 'ABCDEF', settings, players: ['Me'] })
+      game.handleServerMessage({
+        type: 'ROOM_CREATED',
+        code: 'ABCDEF',
+        settings,
+        players: ['Me'],
+        seatToken: 'seat',
+      })
       game.startRoomMatch()
       game.handleServerMessage({
         type: 'ROOM_JOINED',
+        seatToken: 'seat',
         code: 'ABCDEF',
         settings,
         players: ['Them', 'Me'],

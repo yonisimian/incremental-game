@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type WebSocket from 'ws'
-import { MAX_ROOMS, MAX_TARGET_SCORE, RANDOM_GOAL } from '@game/shared'
+import { MAX_ROOMS, MAX_TARGET_SCORE, RANDOM_GOAL, RECONNECT_GRACE_SEC } from '@game/shared'
 import testTreeFile from '@game/shared/test-trees/test.json' with { type: 'json' }
 
 function mockWs(): WebSocket {
@@ -125,6 +125,14 @@ describe('quick-match queue', () => {
     expect(addToQuickQueue(player('p2'))).toBeNull()
   })
 
+  it('replaces the entry a reconnected client left under its ticket, never pairing it with itself', () => {
+    addToQuickQueue(player('old-socket'), 'random', 'tab-ticket')
+    expect(addToQuickQueue(player('new-socket'), 'random', 'tab-ticket')).toBeNull()
+    expect(getQueuedPlayer('old-socket')).toBeUndefined()
+    const pair = addToQuickQueue(player('p2'), 'random', 'other-ticket')
+    expect(pair?.players.map((p) => p.id)).toEqual(['new-socket', 'p2'])
+  })
+
   it('tolerates removing an unknown player ID', () => {
     expect(() => {
       removeFromQuickQueue('ghost')
@@ -153,6 +161,8 @@ describe('rooms', () => {
   let removeFromAll: (typeof import('../src/matchmaking.js'))['removeFromAll']
   let reopenRoom: (typeof import('../src/matchmaking.js'))['reopenRoom']
   let listPublicRooms: (typeof import('../src/matchmaking.js'))['listPublicRooms']
+  let holdRoomSeat: (typeof import('../src/matchmaking.js'))['holdRoomSeat']
+  let resumeRoomSeat: (typeof import('../src/matchmaking.js'))['resumeRoomSeat']
 
   beforeEach(async () => {
     vi.resetModules()
@@ -174,6 +184,8 @@ describe('rooms', () => {
     removeFromAll = mod.removeFromAll
     reopenRoom = mod.reopenRoom
     listPublicRooms = mod.listPublicRooms
+    holdRoomSeat = mod.holdRoomSeat
+    resumeRoomSeat = mod.resumeRoomSeat
   })
 
   describe('reopenRoom', () => {
@@ -545,6 +557,114 @@ describe('rooms', () => {
     vi.advanceTimersByTime(10 * 60 * 1000 + 1)
     expect(onExpire).toHaveBeenCalledOnce()
     expect(getRoomCount()).toBe(0)
+  })
+
+  describe('a dropped connection', () => {
+    const graceMs = RECONNECT_GRACE_SEC * 1000
+
+    /** A room p1 hosts, with p2 in it when `full`. */
+    function room(full = false) {
+      const res = createRoom(player('p1'), noop)
+      if (!res.ok) throw new Error('create failed')
+      if (full) joinRoom(player('p2'), res.room.code)
+      return res.room
+    }
+
+    it('keeps the alone host’s room and code for the grace', () => {
+      const { code } = room()
+      const held = holdRoomSeat('p1', noop)
+      expect(held?.seat).toMatchObject({ id: 'p1', ws: null })
+      vi.advanceTimersByTime(graceMs - 1)
+      expect(getRoomByPlayerId('p1')?.code).toBe(code)
+      expect(getRoomCount()).toBe(1)
+    })
+
+    it('gives the seat back, with the host role, to its token', () => {
+      const r = room(true)
+      const token = r.players[0].seatToken
+      holdRoomSeat('p1', noop)
+      const ws = mockWs()
+      const res = resumeRoomSeat(r.code.toLowerCase(), token, ws)
+      expect(res).toMatchObject({ ok: true, replaced: null, seat: { id: 'p1', ws } })
+      // The grace no longer runs out.
+      vi.advanceTimersByTime(graceMs * 2)
+      expect(getRoomByPlayerId('p1')?.creatorId).toBe('p1')
+    })
+
+    it('moves a seat whose socket is still open, naming the old one', () => {
+      const r = room()
+      const old = r.players[0].ws
+      const res = resumeRoomSeat(r.code, r.players[0].seatToken, mockWs())
+      expect(res).toMatchObject({ ok: true, replaced: old })
+    })
+
+    it('refuses another seat’s token, an unknown code or a closed room', () => {
+      const r = room(true)
+      const token = r.players[0].seatToken
+      expect(resumeRoomSeat(r.code, 'wrong', mockWs()).ok).toBe(false)
+      expect(resumeRoomSeat('ZZZZZZ', token, mockWs()).ok).toBe(false)
+      leaveRoom('p1')
+      leaveRoom('p2')
+      expect(resumeRoomSeat(r.code, token, mockWs()).ok).toBe(false)
+    })
+
+    it('gives each seat its own token', () => {
+      const r = room(true)
+      expect(r.players[0].seatToken).not.toBe(r.players[1].seatToken)
+    })
+
+    it('lets the seat go when the grace runs out, closing an empty room', () => {
+      const r = room()
+      const token = r.players[0].seatToken
+      const onGraceEnd = vi.fn()
+      holdRoomSeat('p1', onGraceEnd)
+      vi.advanceTimersByTime(graceMs)
+      expect(onGraceEnd).toHaveBeenCalledWith({ destroyed: true })
+      expect(getRoomCount()).toBe(0)
+      expect(resumeRoomSeat(r.code, token, mockWs()).ok).toBe(false)
+    })
+
+    it('promotes the guest when the host’s grace runs out', () => {
+      room(true)
+      const onGraceEnd = vi.fn()
+      holdRoomSeat('p1', onGraceEnd)
+      vi.advanceTimersByTime(graceMs)
+      expect(onGraceEnd).toHaveBeenCalledWith(
+        expect.objectContaining({ destroyed: false, promoted: true }),
+      )
+      expect(getRoomByPlayerId('p2')?.creatorId).toBe('p2')
+    })
+
+    it('won’t start while the guest is away', () => {
+      const r = room(true)
+      holdRoomSeat('p2', noop)
+      expect(startRoom('p1')).toEqual({ ok: false, reason: 'player_away' })
+      resumeRoomSeat(r.code, r.players[1].seatToken, mockWs())
+      expect(startRoom('p1').ok).toBe(true)
+    })
+
+    it('stops the grace when the held player quits or the room expires', () => {
+      room()
+      const onGraceEnd = vi.fn()
+      holdRoomSeat('p1', onGraceEnd)
+      leaveRoom('p1')
+      vi.advanceTimersByTime(graceMs)
+      expect(onGraceEnd).not.toHaveBeenCalled()
+
+      // The room's TTL runs out a second into the grace.
+      const onExpire = vi.fn()
+      createRoom(player('p3'), onExpire)
+      vi.advanceTimersByTime(10 * 60 * 1000 - 1000)
+      holdRoomSeat('p3', onGraceEnd)
+      vi.advanceTimersByTime(1000)
+      expect(onExpire).toHaveBeenCalledOnce()
+      vi.advanceTimersByTime(graceMs)
+      expect(onGraceEnd).not.toHaveBeenCalled()
+    })
+
+    it('holds nothing for a player in no room', () => {
+      expect(holdRoomSeat('ghost', noop)).toBeNull()
+    })
   })
 
   describe('visibility and the browse list', () => {

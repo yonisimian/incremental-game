@@ -33,6 +33,13 @@ export interface QuickMatchMessage {
   name: string
   /** The goal to pair on; absent or unknown means `random` (any goal). */
   goal?: QuickGoal
+  /**
+   * A random id the client picks for this stay in the queue. A `QUICK_MATCH`
+   * with the ticket of an entry another connection holds replaces that entry:
+   * it is the same tab, back on a new connection before the server noticed the
+   * old one drop, and must not be paired with itself.
+   */
+  ticket?: string
 }
 
 /** Sent by client to create a new room. */
@@ -144,8 +151,22 @@ export interface ResumeMessage {
   seatToken: string
 }
 
+/**
+ * Sent by a client whose connection dropped while in a room, to take its seat
+ * back within the reconnect grace. Answered like the seat was first taken
+ * (`ROOM_CREATED` for the host, `ROOM_JOINED` for the guest), else
+ * `ROOM_ERROR` `seat_lost`.
+ */
+export interface RoomResumeMessage {
+  type: 'ROOM_RESUME'
+  code: string
+  /** The seat token from the room's `ROOM_CREATED` / `ROOM_JOINED`. */
+  seatToken: string
+}
+
 export type ClientMessage =
   | ResumeMessage
+  | RoomResumeMessage
   | ActionBatchMessage
   | QuickMatchMessage
   | RoomCreateMessage
@@ -587,28 +608,33 @@ export interface RoomListMessage {
   activeRooms: number
 }
 
-/**
- * Confirms room creation, provides the code and initial player list. Also
- * sent to the host when a rematch reopens a room, then with both players.
- */
-export interface RoomCreatedMessage {
-  type: 'ROOM_CREATED'
+/** What a player is told about the room on taking a seat in it. */
+interface RoomSeatInfo {
   code: string
   settings: RoomSettings
-  /** Display names of players in the room. */
+  /** Display names of players in the room, the host first. */
   players: string[]
+  /** This player's seat token, for a `ROOM_RESUME` after a dropped connection. */
+  seatToken: string
+  /** The other player's connection dropped, and their seat is held for them. */
+  opponentAway?: boolean
 }
 
 /**
- * Confirms join, provides current room state (players = display names). Also
- * sent to the guest when a rematch reopens a room.
+ * Confirms room creation, provides the code and initial player list. Also
+ * sent to the host when a rematch reopens a room, then with both players, and
+ * when they take their seat back (`ROOM_RESUME`).
  */
-export interface RoomJoinedMessage {
+export interface RoomCreatedMessage extends RoomSeatInfo {
+  type: 'ROOM_CREATED'
+}
+
+/**
+ * Confirms join, provides current room state. Also sent to the guest when a
+ * rematch reopens a room, and when they take their seat back (`ROOM_RESUME`).
+ */
+export interface RoomJoinedMessage extends RoomSeatInfo {
   type: 'ROOM_JOINED'
-  code: string
-  settings: RoomSettings
-  /** Display names of players in the room. */
-  players: string[]
 }
 
 /** Broadcast updated settings to all room members. */
@@ -632,6 +658,17 @@ export interface RoomPlayerLeftMessage {
   promoted: boolean
 }
 
+/**
+ * The other player in the room lost their connection, and their seat is held
+ * for the reconnect grace (the host can't start meanwhile), or they took it
+ * back. If the grace runs out, `ROOM_PLAYER_LEFT` follows.
+ */
+export interface RoomPlayerConnectionMessage {
+  type: 'ROOM_PLAYER_CONNECTION'
+  name: string
+  connected: boolean
+}
+
 /** Room was destroyed (e.g., TTL expiry). Player is returned to the Rooms screen. */
 export interface RoomClosedMessage {
   type: 'ROOM_CLOSED'
@@ -646,6 +683,8 @@ export type RoomErrorReason =
   | 'room_limit'
   /** The match's rematch window (one room TTL after it ended) closed. */
   | 'rematch_expired'
+  /** A `ROOM_RESUME` came after the room closed or the seat's grace ran out. */
+  | 'seat_lost'
 
 export interface RoomErrorMessage {
   type: 'ROOM_ERROR'
@@ -676,6 +715,7 @@ export type ServerMessage =
   | RoomUpdatedMessage
   | RoomPlayerJoinedMessage
   | RoomPlayerLeftMessage
+  | RoomPlayerConnectionMessage
   | RoomClosedMessage
   | RoomErrorMessage
   | RoomListMessage

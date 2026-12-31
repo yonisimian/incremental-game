@@ -107,6 +107,8 @@ export function errorMessage(reason: string): string {
       return 'Server is busy — try again later'
     case 'rematch_expired':
       return 'Rematch expired — start a new game'
+    case 'seat_lost':
+      return 'The room closed while you were disconnected'
     default:
       return 'Something went wrong'
   }

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type WebSocket from 'ws'
 import type {
   GameMode,
@@ -10,6 +11,7 @@ import type {
 } from '@game/shared'
 import {
   MAX_ROOMS,
+  RECONNECT_GRACE_SEC,
   ROOM_TTL_MS,
   DEFAULT_PERK_PICK,
   getDefaultGoal,
@@ -32,10 +34,23 @@ interface QueuedPlayer {
   name: string
 }
 
+/**
+ * A player seated in a room. When their connection drops, `ws` goes `null`
+ * and the seat is held for {@link RECONNECT_GRACE_SEC}, so the same tab can
+ * take it back (`resumeRoomSeat`) with its seat token.
+ */
+export interface RoomSeat extends QueuedPlayer {
+  /** Proves a reconnecting client owns this seat. Sent only to its holder. */
+  seatToken: string
+  /** Runs while the seat is held for a dropped player; `null` while connected. */
+  graceTimer: ReturnType<typeof setTimeout> | null
+}
+
 export interface Room {
   code: string
   creatorId: string
-  players: QueuedPlayer[]
+  /** The creator first: promotion on a leave keeps it that way. */
+  players: RoomSeat[]
   mode: GameMode
   goal: GoalChoice
   /** How the match picks perks, held to what the mode allows. */
@@ -54,6 +69,8 @@ export interface Room {
 
 interface QuickQueueEntry extends QueuedPlayer {
   goal: QuickGoal
+  /** The client's ticket for this stay in the queue (see `QuickMatchMessage`). */
+  ticket?: string
 }
 
 /** Waiting players, longest wait first. */
@@ -83,8 +100,10 @@ function goalsMatch(a: QuickGoal, b: QuickGoal): boolean {
 /**
  * Queue a player for quick match, wanting `goal`, and pair them with the
  * longest-waiting player whose pick is compatible (see `goalsMatch`). A player
- * already queued only changes their pick and keeps their place. Returns the
- * pair, both out of the queue, or `null` while they wait.
+ * already queued only changes their pick and keeps their place. An entry
+ * another connection holds under the same `ticket` is dropped first: it is the
+ * same client, reconnected before the server noticed. Returns the pair, both
+ * out of the queue, or `null` while they wait.
  *
  * Nobody picking `random` ever waits beside anyone else, since they would
  * have paired with them, so `random` simply takes the longest wait.
@@ -92,11 +111,17 @@ function goalsMatch(a: QuickGoal, b: QuickGoal): boolean {
 export function addToQuickQueue(
   player: QueuedPlayer,
   goal: QuickGoal = 'random',
+  ticket?: string,
 ): QuickPair | null {
+  const stale =
+    ticket === undefined
+      ? undefined
+      : quickQueue.find((p) => p.ticket === ticket && p.id !== player.id)
+  if (stale) dequeue(stale.id)
   let entry = quickQueue.find((p) => p.id === player.id)
   if (entry) entry.goal = goal
   else {
-    entry = { ...player, goal }
+    entry = { ...player, goal, ticket }
     quickQueue.push(entry)
   }
   const self = entry
@@ -161,12 +186,25 @@ function generateRoomCode(): string {
   return code
 }
 
-/** Destroy a room, clearing its TTL timer. */
+/** Seat a player in a room, with a fresh seat token. */
+function toSeat({ id, ws, name }: QueuedPlayer): RoomSeat {
+  return { id, ws, name, seatToken: randomUUID(), graceTimer: null }
+}
+
+function clearGraceTimer(seat: RoomSeat): void {
+  if (seat.graceTimer) {
+    clearTimeout(seat.graceTimer)
+    seat.graceTimer = null
+  }
+}
+
+/** Destroy a room, clearing its TTL timer and any held seat's grace. */
 function destroyRoom(code: string): void {
   const room = rooms.get(code)
   if (!room) return
   if (room.ttlTimer) clearTimeout(room.ttlTimer)
   for (const p of room.players) {
+    clearGraceTimer(p)
     playerRooms.delete(p.id)
   }
   rooms.delete(code)
@@ -198,8 +236,15 @@ type CreateRoomResult =
   | { ok: false; reason: 'room_limit' | 'already_in_room' }
 
 /** Register a room and seat its players, then start its clock. */
-function openRoom(fields: Omit<Room, 'createdAt' | 'ttlTimer'>): Room {
-  const room: Room = { ...fields, createdAt: Date.now(), ttlTimer: null }
+function openRoom(
+  fields: Omit<Room, 'createdAt' | 'ttlTimer' | 'players'> & { players: QueuedPlayer[] },
+): Room {
+  const room: Room = {
+    ...fields,
+    players: fields.players.map(toSeat),
+    createdAt: Date.now(),
+    ttlTimer: null,
+  }
   rooms.set(room.code, room)
   for (const p of room.players) playerRooms.set(p.id, room.code)
   startTtlTimer(room)
@@ -289,7 +334,7 @@ export function joinRoom(player: QueuedPlayer, code: string): JoinRoomResult {
   if (!room) return { ok: false, reason: 'not_found' }
   if (room.players.length >= 2) return { ok: false, reason: 'full' }
 
-  room.players.push(player)
+  room.players.push(toSeat(player))
   playerRooms.set(player.id, normalized)
 
   // The clock restarts on a join so a full room whose host never presses
@@ -301,12 +346,13 @@ export function joinRoom(player: QueuedPlayer, code: string): JoinRoomResult {
 
 type StartRoomResult =
   | { ok: true; room: Room }
-  | { ok: false; reason: 'not_in_room' | 'not_creator' | 'not_full' }
+  | { ok: false; reason: 'not_in_room' | 'not_creator' | 'not_full' | 'player_away' }
 
 /**
- * Start a full room's match. Only the creator may call this. The room is
- * atomically removed from the map so a late leave or join can't touch a room
- * whose match is already under way.
+ * Start a full room's match. Only the creator may call this, and not while a
+ * seat is held for a dropped player. The room is atomically removed from the
+ * map so a late leave or join can't touch a room whose match is already under
+ * way.
  */
 export function startRoom(playerId: string): StartRoomResult {
   const code = playerRooms.get(playerId)
@@ -314,6 +360,7 @@ export function startRoom(playerId: string): StartRoomResult {
   if (code === undefined || !room) return { ok: false, reason: 'not_in_room' }
   if (room.creatorId !== playerId) return { ok: false, reason: 'not_creator' }
   if (room.players.length < 2) return { ok: false, reason: 'not_full' }
+  if (room.players.some((p) => p.ws === null)) return { ok: false, reason: 'player_away' }
 
   cancelTtlTimer(room)
   for (const p of room.players) playerRooms.delete(p.id)
@@ -400,7 +447,7 @@ export function listPublicRooms(): PublicRoom[] {
   return listed
 }
 
-type LeaveRoomResult =
+export type LeaveRoomResult =
   | { destroyed: true }
   | { destroyed: false; room: Room; promoted: boolean; leaverName: string }
   | null // player wasn't in a room
@@ -419,7 +466,9 @@ export function leaveRoom(playerId: string): LeaveRoomResult {
     return null
   }
 
-  const leaverName = room.players.find((p) => p.id === playerId)?.name ?? 'Player'
+  const leaver = room.players.find((p) => p.id === playerId)
+  if (leaver) clearGraceTimer(leaver)
+  const leaverName = leaver?.name ?? 'Player'
   room.players = room.players.filter((p) => p.id !== playerId)
   playerRooms.delete(playerId)
   room.lastPerks = null
@@ -442,8 +491,7 @@ export function leaveRoom(playerId: string): LeaveRoomResult {
 }
 
 /**
- * Remove a player from all tracking (queue + rooms).
- * Called on disconnect.
+ * Remove a player from all tracking (queue + rooms): they quit.
  */
 export function removeFromAll(playerId: string): LeaveRoomResult {
   removeFromQuickQueue(playerId)
@@ -460,4 +508,63 @@ export function getRoomByPlayerId(playerId: string): Room | undefined {
   const code = playerRooms.get(playerId)
   if (!code) return undefined
   return rooms.get(code)
+}
+
+/**
+ * A room player's connection dropped: hold their seat for
+ * {@link RECONNECT_GRACE_SEC}, keeping the room, its code and their role, so
+ * they can take it back (`resumeRoomSeat`). If they don't, they leave the room
+ * as if they had quit, and `onGraceEnd` gets the leave. Returns the room and
+ * the seat, or `null` when the player was in no room.
+ */
+export function holdRoomSeat(
+  playerId: string,
+  onGraceEnd: (result: LeaveRoomResult) => void,
+): { room: Room; seat: RoomSeat } | null {
+  const room = getRoomByPlayerId(playerId)
+  const seat = room?.players.find((p) => p.id === playerId)
+  if (!room || !seat) return null
+  seat.ws = null
+  clearGraceTimer(seat)
+  seat.graceTimer = setTimeout(
+    () => {
+      seat.graceTimer = null
+      console.info(`[room] ${room.code} gave up ${playerId}'s seat`)
+      onGraceEnd(leaveRoom(playerId))
+    },
+    realTimeDelay(RECONNECT_GRACE_SEC * 1000),
+  )
+  console.info(`[room] ${room.code} holds ${playerId}'s seat`)
+  return { room, seat }
+}
+
+type ResumeRoomSeatResult =
+  | {
+      ok: true
+      room: Room
+      seat: RoomSeat
+      /** The socket that held the seat until now, if the server still had it open. */
+      replaced: WebSocket | null
+    }
+  | { ok: false }
+
+/**
+ * Give a seat back to a reconnecting client that shows its seat token. A seat
+ * still held by an open socket (the server hasn't noticed the drop yet, or the
+ * room went on in a duplicated tab) moves to the new one, and the caller
+ * closes the old.
+ */
+export function resumeRoomSeat(
+  code: string,
+  seatToken: string,
+  ws: WebSocket,
+): ResumeRoomSeatResult {
+  const room = rooms.get(code.toUpperCase())
+  const seat = room?.players.find((p) => p.seatToken === seatToken)
+  if (!room || !seat) return { ok: false }
+  clearGraceTimer(seat)
+  const replaced = seat.ws
+  seat.ws = ws
+  console.info(`[room] ${room.code} gave ${seat.id} their seat back`)
+  return { ok: true, room, seat, replaced }
 }

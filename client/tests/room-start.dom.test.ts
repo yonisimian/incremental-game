@@ -32,18 +32,25 @@ beforeAll(async () => {
   ;({ renderRoomScreen, updateRoomScreen } = await import('../src/ui/screens.js'))
 })
 
-function roomState(roomPlayers: string[], isRoomCreator = true): GameState {
+function roomState(
+  roomPlayers: string[],
+  isRoomCreator = true,
+  roomOpponentAway = false,
+): GameState {
   return {
     roomCode: 'ABC123',
     roomSettings: { mode: 'test', goal: getModeDefinition('test').goals[0], perkPick: OFF },
     roomPlayers,
     isRoomCreator,
+    roomOpponentAway,
   } as unknown as GameState
 }
 
 const startBtn = () => document.getElementById('room-start-btn')
 const botBtn = () => document.getElementById('room-bot-btn')
 const waiting = () => document.getElementById('room-waiting')
+const away = () => document.getElementById('room-opponent-away')
+const tags = () => [...document.querySelectorAll('.player-tag')].map((t) => t.textContent)
 
 describe('room start (DOM)', () => {
   it('offers the creator a bot while alone, never a start', () => {
@@ -80,5 +87,22 @@ describe('room start (DOM)', () => {
     expect(botBtn()).not.toBeNull()
     updateRoomScreen(roomState(['Me', 'New'], true))
     expect(startBtn()).not.toBeNull()
+  })
+
+  it('holds the start while the guest reconnects, and gives it back when they do', () => {
+    renderRoomScreen(roomState(['Me', 'Them']))
+    updateRoomScreen(roomState(['Me', 'Them'], true, true))
+    expect(startBtn()).toBeNull()
+    expect(away()!.textContent).toMatch(/reconnect/u)
+    expect(tags()).toEqual(['Lobby owner', '(you)', 'Reconnecting…'])
+    updateRoomScreen(roomState(['Me', 'Them']))
+    expect(away()).toBeNull()
+    expect(startBtn()).not.toBeNull()
+  })
+
+  it('tags the host’s seat for a joiner whose host reconnects', () => {
+    renderRoomScreen(roomState(['Them', 'Me'], false, true))
+    expect(waiting()).not.toBeNull()
+    expect(tags()).toEqual(['Lobby owner', 'Reconnecting…', '(you)'])
   })
 })
