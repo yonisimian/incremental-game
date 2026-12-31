@@ -205,7 +205,9 @@ export function effectFieldOptions(
     ).map((f) => ({ value: f.key, label: f.label }))
   }
   if (
-    (effectType === 'generatorCost' || effectType === 'generatorUnlock') &&
+    (effectType === 'generatorCost' ||
+      effectType === 'generatorUnlock' ||
+      effectType === 'autoClick') &&
     fieldKey === 'generator'
   ) {
     return tree.generators.map((g) => g.id)
@@ -758,6 +760,7 @@ export interface EffectGroup {
  */
 export const EFFECT_GROUPS: readonly EffectGroup[] = [
   { label: 'Production', types: ['baseModifier', 'relativeModifier', 'enemyProductionModifier'] },
+  { label: 'Clicking', types: ['autoClick'] },
   { label: 'Upgrades', types: ['upgradeCost'] },
   {
     label: 'Highlight',

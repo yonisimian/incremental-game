@@ -23,6 +23,7 @@ import { mirrorCostModifier } from './seed/mirror-cost-modifier.js'
 import { mirrorStatModifier } from './seed/mirror-stat-modifier.js'
 import { pactProductionModifier } from './seed/pact-production-modifier.js'
 import { pactSlots } from './seed/pact-slots.js'
+import { autoClick } from './seed/auto-click.js'
 import { partnerAutoClick } from './seed/partner-auto-click.js'
 import { panelUnlock } from './seed/panel-unlock.js'
 import { generatorRefund } from './seed/generator-refund.js'
@@ -73,6 +74,7 @@ registerEffect('mirrorStatModifier', mirrorStatModifier)
 registerEffect('pactProductionModifier', pactProductionModifier)
 registerEffect('pactSlots', pactSlots)
 registerEffect('partnerAutoClick', partnerAutoClick)
+registerEffect('autoClick', autoClick)
 registerEffect('stealResource', stealResource)
 registerEffect('stealGenerator', stealGenerator)
 registerEffect('revertResources', revertResources)

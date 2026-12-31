@@ -1,7 +1,13 @@
 import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { roundStats } from '../../stats/round-stats.js'
-import { formatDecimal, formatMultiplier, formatNumber, formatSec } from '../format-number.js'
+import {
+  formatDecimal,
+  formatMultiplier,
+  formatNumber,
+  formatRateFigure,
+  formatSec,
+} from '../format-number.js'
 import { describePurchaseTarget, formatCostSum, formatPercentChange, setText } from '../helpers.js'
 import { attackLifecycle, pactLifecycle } from '../lifecycle.js'
 import { formatModifierValue, modifierTargetLabel } from '../modifier-label.js'
@@ -50,6 +56,7 @@ import {
   readGameSec,
   unlockedAttacks,
   unlockedPacts,
+  collectAutoClicks,
   collectBatteryParams,
   collectDynamicBonuses,
   collectGeneratorOutputs,
@@ -895,6 +902,10 @@ function renderSkeleton(
             <span class="data-stat-label">Average CPS</span>
             <span class="data-stat-value" id="data-click-avg">—</span>
           </div>
+          <div class="data-stat" id="data-click-auto-stat" hidden>
+            <span class="data-stat-label">Your auto-clicks</span>
+            <span class="data-stat-value" id="data-click-auto">—</span>
+          </div>
           <div class="data-stat">
             <span class="data-stat-label">Total clicks</span>
             <span class="data-stat-value" id="data-click-total">—</span>
@@ -1078,6 +1089,10 @@ function updateNumbers(state: Readonly<GameState>): void {
     }
     setText('data-click-peak', formatNumber(roundStats.peakCps, 1))
     setText('data-click-avg', formatNumber(roundStats.averageCps(state.player), 1))
+    // Only a player who has an auto-clicker sees the row.
+    const autoClicks = collectAutoClicks(state.player, modeDef)
+    setHidden('data-click-auto-stat', autoClicks <= 0)
+    setText('data-click-auto', `${formatRateFigure(autoClicks)}/s`)
     setText('data-click-total', formatNumber(roundStats.totalClicks))
     setText('data-click-earned', formatNumber(roundStats.totalIncome))
     for (const r of modeDef.resources) {

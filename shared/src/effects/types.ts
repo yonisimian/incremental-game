@@ -358,6 +358,17 @@ export interface PartnerAutoClickOutput {
 }
 
 /**
+ * Automatic clicks for the effect's own holder, per second and per level owned
+ * — and, with `generator`, per copy of it owned. Emitted by the `autoClick`
+ * effect and read only by `collectAutoClicks` (see `auto-clicks.ts`).
+ */
+export interface AutoClickOutput {
+  readonly kind: 'autoClick'
+  readonly clicksPerSec: number
+  readonly generator?: string
+}
+
+/**
  * An *offensive refund cut*: the opponent gets back less for every generator
  * they sell while the owning passive attack is unlocked. Emitted by the
  * `enemyRefundModifier` effect and consumed by `collectEnemyRefundFactor`,
@@ -630,6 +641,7 @@ export type EffectOutput =
   | MirrorModifierOutput
   | PactModifierOutput
   | PartnerAutoClickOutput
+  | AutoClickOutput
   | ResourceStealOutput
   | AttackStatOutput
   | BatteryStatOutput

@@ -10,6 +10,7 @@ import {
   attackSteals,
   collectModifiers,
   createInitialState,
+  computeClickIncome,
   computePassiveRates,
   getAttackPrepareCost,
   getGeneratorSellRefund,
@@ -3431,6 +3432,37 @@ describe('Match', () => {
           expect(latestUpdate(ws2).opponent.pacts).toEqual(['p3'])
         }, true)
       })
+    })
+
+    it("credits a player's own autoClick effect, and moves no peak CPS", () => {
+      const base = getModeDefinition('test')
+      const CLICKS_PER_SEC = 4
+      const auto: ModeDefinition = {
+        ...base,
+        effects: [...(base.effects ?? []), { type: 'autoClick', clicksPerSec: CLICKS_PER_SEC }],
+      }
+      validateModeDefinition('test', auto)
+      registerMode('test', auto)
+      try {
+        enterPlaying()
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        const before = latestUpdate(ws1).player
+        const modifiers = collectModifiers(before, base)
+        const perClick = computeClickIncome(modifiers)
+        expect(perClick).toBeGreaterThan(0)
+        vi.advanceTimersByTime(BROADCAST_INTERVAL_MS)
+        const { player, incomingAutoClicksPerSec } = latestUpdate(ws1)
+        const passive = computePassiveRates(modifiers, base.resources).r0
+        expect(player.resources.r0 - before.resources.r0).toBeCloseTo(
+          (passive + perClick * CLICKS_PER_SEC) * (BROADCAST_INTERVAL_MS / 1000),
+          6,
+        )
+        expect((player.meta.peakCps as number | undefined) ?? 0).toBe(0)
+        // The client works its own rate out, so only a gift goes on the wire.
+        expect(incomingAutoClicksPerSec).toBeUndefined()
+      } finally {
+        registerMode('test', base)
+      }
     })
 
     it('freezes the window while paused', () => {

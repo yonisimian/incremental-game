@@ -30,6 +30,7 @@ import {
   shiftHighlight,
   sweepDebuffWindows,
 } from '../attacks.js'
+import { collectAutoClicks } from '../auto-clicks.js'
 import { sweepCooldowns } from '../cooldowns.js'
 import { readGameSec } from '../game-clock.js'
 import { recordResourceSample } from '../resource-history.js'
@@ -571,11 +572,13 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     const modifiers = incomeModifiers()
     applyPassiveTick(state, modeDef.resources, modeDef.scoreResource, modifiers, tickSec)
 
-    // 1b) clicks gifted by the opponent's pacts, priced with the same modifiers
-    // and landing where the player last clicked (`Match.applyAutoClicks`).
-    if (autoClicksPerSec > 0 && isClickUnlocked(state, modeDef)) {
-      const gift = computeClickIncome(modifiers) * autoClicksPerSec * tickSec
-      creditResource(state, lastClickResource ?? modeDef.scoreResource, gift, modeDef.scoreResource)
+    // 1b) automatic clicks — the opponent's pacts' gift and the player's own —
+    // priced with the same modifiers and landing where the player last clicked
+    // (`Match.applyAutoClicks`).
+    const autoCps = autoClicksPerSec + collectAutoClicks(state, modeDef)
+    if (autoCps > 0 && isClickUnlocked(state, modeDef)) {
+      const gain = computeClickIncome(modifiers) * autoCps * tickSec
+      creditResource(state, lastClickResource ?? modeDef.scoreResource, gain, modeDef.scoreResource)
     }
 
     // 2) background clicking at the current policy rate

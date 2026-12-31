@@ -85,6 +85,7 @@ export function renderPurchasePreviewRows(preview: PurchasePreview, flavor: Mode
     rows.push(rateRow(`${title} Total`, change.total, ' /s', true))
   }
   if (preview.click) rows.push(rateRow('👆 Per click', preview.click, '', true))
+  if (preview.autoClicks) rows.push(rateRow('👆 Auto-clicks', preview.autoClicks, ' /s', false))
   for (const [id, cost] of Object.entries(preview.generatorCosts ?? {})) {
     const icon = escapeAttr(getResourceIcon(flavor, cost.currency))
     const value = `${formatNumber(cost.before)} → ${formatNumber(cost.after)} ${icon}`

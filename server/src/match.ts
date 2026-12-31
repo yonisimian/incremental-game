@@ -48,6 +48,7 @@ import {
   sweepPactWindows,
   resolveAttackStrike,
   sweepCooldowns,
+  collectAutoClicks,
   collectPartnerAutoClicks,
   hasEnemyDataAccess,
   enemyDataKeysFor,
@@ -1136,12 +1137,13 @@ export class Match {
   }
 
   /**
-   * Credit the automatic clicks the opponent's open `partnerAutoClick` pacts
-   * grant `player` this tick (the rate cached by {@link syncPactBonuses}):
+   * Credit `player`'s automatic clicks this tick: those the opponent's open
+   * `partnerAutoClick` pacts grant (the rate cached by {@link syncPactBonuses})
+   * plus those their own `autoClick` effects make —
    * `clicksPerSec × tickSec` clicks, each worth `player`'s own click income,
    * onto what they last clicked on (the score resource before their first
-   * click). Nothing while `player` has not unlocked clicking — the gift has no
-   * one to click for. Not a real click: `peakCps`, `totalClicks` and the rate
+   * click). Nothing while `player` has not unlocked clicking — there is no one
+   * to click for. Not a real click: `peakCps`, `totalClicks` and the rate
    * limit never see it.
    */
   private applyAutoClicks(
@@ -1149,7 +1151,8 @@ export class Match {
     modifiers: readonly Modifier[],
     tickSec: number,
   ): void {
-    const clicksPerSec = player.incomingAutoClicksPerSec
+    const clicksPerSec =
+      player.incomingAutoClicksPerSec + collectAutoClicks(player.state, this.modeDef)
     if (clicksPerSec <= 0 || !isClickUnlocked(player.state, this.modeDef)) return
     const income = computeClickIncome(modifiers) * clicksPerSec * tickSec
     const target = player.lastClickResource ?? this.modeDef.scoreResource

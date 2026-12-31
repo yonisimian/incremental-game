@@ -263,6 +263,18 @@ describe('effects editor — generator picker with "allGenerators"', () => {
     expect(saved()).toEqual({ type: 'generatorRefund', generator: 'allGenerators', add: 0.1 })
   })
 
+  it("lets an auto-clicker name no generator, or one of the tree's", () => {
+    const { attackSelect: generatorSelect, saved } = mount(testTree(), {
+      type: 'autoClick',
+      clicksPerSec: 1,
+    })
+    const select = generatorSelect()
+    expect(select.value).toBe('')
+    select.value = 'g0'
+    select.dispatchEvent(new Event('change'))
+    expect(saved()).toEqual({ type: 'autoClick', clicksPerSec: 1, generator: 'g0' })
+  })
+
   it('offers no "allGenerators" where an effect needs one generator', () => {
     const { attackSelect: generatorSelect } = mount(testTree(), {
       type: 'generatorCost',
