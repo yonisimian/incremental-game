@@ -1,6 +1,6 @@
 # Generators that produce generators
 
-## Status: WIP · `feat/generator-of-generators` · [#N](https://github.com/yonisimian/incremental-game/pull/N)
+## Status: WIP · `feat/generator-of-generators` · [#266](https://github.com/yonisimian/incremental-game/pull/266)
 
 Grows from the board card _generator of generators_ (deleted in this branch): an extra, higher-tier generator whose output is copies of a first-tier generator.
 
