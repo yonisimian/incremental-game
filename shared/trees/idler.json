@@ -115,7 +115,7 @@
         }
       },
       "prepareTimeSec": 6,
-      "stealthPoints": 3,
+      "stealthPoints": 1,
       "cooldownSec": 10,
       "effects": [
         {
@@ -137,7 +137,7 @@
         }
       },
       "prepareTimeSec": 3,
-      "stealthPoints": 4,
+      "stealthPoints": 1,
       "effects": [
         {
           "type": "stealResource",
@@ -167,7 +167,7 @@
         }
       },
       "prepareTimeSec": 10,
-      "stealthPoints": 2,
+      "stealthPoints": 1,
       "effects": [
         {
           "type": "stealGenerator",
@@ -294,7 +294,7 @@
         }
       },
       "prepareTimeSec": 15,
-      "stealthPoints": 1,
+      "stealthPoints": 3,
       "durationSec": 67,
       "effects": [
         {
@@ -317,7 +317,7 @@
         }
       },
       "prepareTimeSec": 10,
-      "stealthPoints": 2,
+      "stealthPoints": 1,
       "durationSec": 10,
       "effects": [
         {
@@ -338,7 +338,7 @@
         }
       },
       "prepareTimeSec": 6,
-      "stealthPoints": 3,
+      "stealthPoints": 4,
       "cooldownSec": 20,
       "effects": [
         {
@@ -366,7 +366,7 @@
         }
       },
       "prepareTimeSec": 2,
-      "stealthPoints": 5,
+      "stealthPoints": 10,
       "cooldownSec": 15,
       "effects": [
         {

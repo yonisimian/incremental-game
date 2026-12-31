@@ -54,16 +54,18 @@ The `attackAlert` param and output field `leadSec` are renamed to `alertPoints`.
 
 ### 5. Idler authoring
 
-Alert: `d-alert` 10 points, `d-as` +2 per level (5 levels, max 20). Stealth: the slow, heavy attacks are loud, the cheap, fast ones quiet. The same values are in the test tree.
+Alert: `d-alert` 10 points, `d-as` +2 per level (5 levels, max 20). Stealth is independent of prepare time. An attack's hiding power is `prepare × stealth`: the alert that sees it the moment it fires. At most 10, it's loud: even the first alert sees all of it. Between 10 and 20, it's hidden until the alert is upgraded. Above 20, part of it stays hidden even at max alert. The test tree keeps its own values, since its tests pin them.
 
-| Attack                           | Prepare | Stealth | Warning at 10 | Warning at 20    |
-| -------------------------------- | ------- | ------- | ------------- | ---------------- |
-| Termite Swarm                    | 15s     | 1       | 10s           | 15s (whole prep) |
-| Raid Woodcutters (`a4`), Embargo | 10s     | 2       | 5s            | 10s              |
-| Poach Sawmill (`a5`), Numb Hands | 8s      | 2       | 5s            | 8s               |
-| Steal Wood (`a0`), Rewind        | 6s      | 3       | 3.3s          | 6s               |
-| Ale Heist (`a1`), Fog of War     | 3s      | 4       | 2.5s          | 3s               |
-| Misdirection                     | 2s      | 5       | 2s            | 2s               |
+| Attack | Prepare | Stealth | Hiding power | Warning at 10 | Warning at 20 |
+| --- | --- | --- | --- | --- | --- |
+| Ale Heist (`a1`) | 3s | 1 | 3 | whole prep | whole prep |
+| Steal Wood (`a0`) | 6s | 1 | 6 | whole prep | whole prep |
+| Raid Woodcutters (`a4`), Embargo | 10s | 1 | 10 | whole prep | whole prep |
+| Fog of War | 3s | 4 | 12 | 2.5s | whole prep |
+| Poach Sawmill (`a5`), Numb Hands | 8s | 2 | 16 | 5s | whole prep |
+| Misdirection | 2s | 10 | 20 | 1s | whole prep |
+| Rewind | 6s | 4 | 24 | 2.5s | 5s |
+| Termite Swarm | 15s | 3 | 45 | 3.3s | 6.7s |
 
 Flavor text:
 
