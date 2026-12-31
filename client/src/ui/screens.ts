@@ -129,8 +129,10 @@ function drawWaitingScreen(state: WaitingState): void {
     : ''
   app.innerHTML = `
     <div class="screen waiting-screen">
-      <button class="quit-btn" id="cancel-queue-btn">← Cancel</button>
-      <h1>incremen<span class="brand-t">T</span>al</h1>
+      <div class="screen-head">
+        <button class="quit-btn" id="cancel-queue-btn">← Cancel</button>
+        <h1>incremen<span class="brand-t">T</span>al</h1>
+      </div>
       <p class="status-text">Looking for opponent…</p>
       ${goalHtml}
       <div class="spinner"></div>
@@ -210,8 +212,10 @@ export function renderRoomScreen(state: Readonly<GameState>): void {
 
   app.innerHTML = `
     <div class="screen room-screen">
-      <button class="quit-btn" id="leave-room-btn">← Leave</button>
-      <h1>incremen<span class="brand-t">T</span>al</h1>
+      <div class="screen-head">
+        <button class="quit-btn" id="leave-room-btn">← Leave</button>
+        <h1>incremen<span class="brand-t">T</span>al</h1>
+      </div>
       <div class="room-code-display">
         <span class="room-code-label">Room Code</span>
         <span class="room-code" id="room-code">${roomCode}</span>
