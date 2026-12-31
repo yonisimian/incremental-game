@@ -34,7 +34,7 @@ Once the condition is met, the player claims the reward with a button. Nothing i
 - **A new effect host, `'milestone'`.** It's added to exactly the effects that list `'perk'`, for the same reason: their collectors read through the walk. Boot rejects any other effect on a milestone. A separate host, rather than reusing `'perk'`, lets the two drift apart later; for example, a timed bonus fits a milestone but not a perk.
 - **`reward` is an object: `{ effects: EffectRef[] }`.** The later reward kinds (instant resources or generators, "your next upgrade is free") become sibling fields, like a perk's `start` beside its `effects`, without reshaping the tree files. This is the one piece of shape added for later; it costs one level of nesting.
 - **No `type` field yet.** Every milestone is regular. Race and timed milestones will add the field, defaulting to regular, so existing files keep loading.
-- **The tab is always unlocked** in a mode that has milestones, and absent in one that has none. It sits before Data, so Data moves from slot 6 to slot 7. Its attention hint shows while a card is claimable ("something to claim"); like every tab hint, it shows until the player first opens the tab. The panel joins `ALL_PANELS`, so a later tree can gate it with `panelUnlock` without code changes.
+- **The tab is always unlocked** in a mode that has milestones, and absent in one that has none. It sits before Data, so Data moves from slot 6 to slot 7. Its attention hint (the blue dot) shows whenever a card is claimable and the tab isn't open ("something to claim"). Other tab hints stop for the match once their tab is opened; this one would then miss every card that becomes claimable later, so tab hints gained a `repeat` flag that keeps them showing whenever their condition holds. The panel joins `ALL_PANELS`, so a later tree can gate it with `panelUnlock` without code changes.
 - **The opponent's milestones are hidden.** The opponent view of `STATE_UPDATE` is a projection that copies only what intel allows, so it doesn't carry them; nothing had to be redacted. Revealing them through espionage is for later.
 - **The bot claims last in its tick, after its clicks.** A replay credits a tick's recorded clicks before that tick's actions. A claim that boosts clicks must therefore land after the clicks on the server too, or the replay of a bot's round drifts (the match-log replay test caught this).
 
@@ -122,7 +122,7 @@ A first set in [idler.json](../../../shared/trees/idler.json), with values to tu
   - Claim is disabled until the condition is met;
   - clicking it sends the action and shows the card as claimed at once;
   - the tab hint shows while a card is claimable.
-- **e2e:** MIL-01 reaches Woodpile by clicking, claims it, sees the card claimed and the claim in the server's next snapshot. The e2e tests that opened Data by slot now use slot 7.
+- **e2e:** MIL-01 opens the Milestones tab, reaches Woodpile by clicking, sees the tab's dot, claims it, sees the card claimed and the claim in the server's next snapshot, and sees the dot gone. The e2e tests that opened Data by slot now use slot 7.
 
 ## Implementation order
 

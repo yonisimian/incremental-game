@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 //
 // A tab's hint marks it until the player first opens it in a match, and so does
-// a tab unlocking mid-match. News marks a tab until it is next opened, even one
+// a tab unlocking mid-match. A repeating hint marks it whenever its condition
+// holds and the tab isn't open. News marks a tab until it is next opened, even one
 // already opened. DOM tier because what fails is the class on a live
 // tab button and a real click.
 
@@ -89,6 +90,53 @@ describe('tab hint', () => {
     unlocked = true
     frame()
     expect(tab(2).classList.contains('hint')).toBe(true)
+  })
+})
+
+describe('repeating hint', () => {
+  const repeating = { when: () => hinting, title: 'something to claim', repeat: true }
+
+  function mountRepeating(): void {
+    configurePanels([
+      { index: 0, panel: stub('play') },
+      { index: 1, panel: stub('milestones'), hint: repeating },
+    ])
+    document.body.innerHTML = renderTabGrid(state)
+    bindTabEvents()
+  }
+
+  it('comes back after the tab is opened and left, while its condition holds', () => {
+    mountRepeating()
+    expect(tab(1).classList.contains('hint')).toBe(true)
+    tab(1).click()
+    frame()
+    expect(tab(1).classList.contains('hint')).toBe(false)
+    tab(0).click()
+    frame()
+    expect(tab(1).classList.contains('hint')).toBe(true)
+    expect(tab(1).title).toBe('milestones — something to claim')
+  })
+
+  it('shows when its condition turns true after the tab was opened', () => {
+    hinting = false
+    mountRepeating()
+    tab(1).click()
+    tab(0).click()
+    frame()
+    expect(tab(1).classList.contains('hint')).toBe(false)
+    hinting = true
+    frame()
+    expect(tab(1).classList.contains('hint')).toBe(true)
+  })
+
+  it('never marks the open tab', () => {
+    mountRepeating()
+    tab(1).click()
+    hinting = false
+    frame()
+    hinting = true
+    frame()
+    expect(tab(1).classList.contains('hint')).toBe(false)
   })
 })
 

@@ -101,6 +101,8 @@ export function getModeUI(mode: GameMode): ModeUI {
       hint: {
         when: (state) => claimableMilestones(state.player, modeDef).length > 0,
         title: 'something to claim',
+        // Not once a match: a card can become claimable after the tab was opened.
+        repeat: true,
       },
     })
   }

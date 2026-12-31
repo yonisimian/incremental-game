@@ -34,6 +34,8 @@ test('MIL-01 a reached milestone is claimed by hand and the server keeps the cla
   // Woodpile: earn 250 wood. The 50 the round starts with are held, not earned.
   await earn(actor.page, 300)
   await expect.poll(() => latestPlayer(wire)?.earned?.r0 ?? 0).toBeGreaterThanOrEqual(250)
+  // The tab was opened before, yet still shows its dot: a claim is waiting.
+  await expect(actor.page.locator(`#tab-${MILESTONES_TAB}`)).toHaveClass(/\bhint\b/u)
 
   await openPanel(actor.page, MILESTONES_TAB)
   const claim = woodpile.locator('.milestone-claim')
@@ -41,4 +43,8 @@ test('MIL-01 a reached milestone is claimed by hand and the server keeps the cla
   await claim.click()
   await expect(woodpile.locator('.milestone-claimed')).toBeVisible()
   await expect.poll(() => latestPlayer(wire)?.milestones).toEqual(['woodpile'])
+
+  // Nothing else to claim yet, so no dot once the player leaves the tab.
+  await openClicker(actor.page)
+  await expect(actor.page.locator(`#tab-${MILESTONES_TAB}`)).not.toHaveClass(/\bhint\b/u)
 })
