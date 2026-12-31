@@ -70,6 +70,8 @@ function makeState(locks?: PurchaseLock[]): GameState {
     roomSettings: null,
     roomPlayers: [],
     isRoomCreator: false,
+    roomSeatToken: null,
+    roomOpponentAway: false,
     serverActiveRooms: 0,
     onlinePlayers: 0,
     queuedGoals: [],

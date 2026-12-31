@@ -214,6 +214,7 @@ describe('perk pick (client)', () => {
     const shared = await import('@game/shared')
     game.handleServerMessage({
       type: 'ROOM_CREATED',
+      seatToken: 'seat',
       code: 'ABCDEF',
       settings: {
         mode: 'test',

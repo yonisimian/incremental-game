@@ -199,14 +199,14 @@ function renderSettings(isCreator: boolean, settings: RoomSettings): string {
 }
 
 export function renderRoomScreen(state: Readonly<GameState>): void {
-  const { roomCode, roomSettings, roomPlayers, isRoomCreator } = state
+  const { roomCode, roomSettings, isRoomCreator } = state
   if (!roomCode || !roomSettings) return
 
   lastSettingsSig = settingsSignature(isRoomCreator, roomSettings)
   const shareUrl = `${location.origin}${location.pathname}?room=${roomCode}`
-  const playerSlots = renderPlayerSlots(roomPlayers, isRoomCreator)
+  const playerSlots = renderPlayerSlots(state)
   const settingsHtml = renderSettings(isRoomCreator, roomSettings)
-  const actionsSig = roomActionsSignature(isRoomCreator, roomPlayers.length)
+  const actionsSig = roomActionsSignature(state)
 
   app.innerHTML = `
     <div class="screen room-screen">
@@ -220,7 +220,7 @@ export function renderRoomScreen(state: Readonly<GameState>): void {
       </div>
       <div class="room-players" id="room-players">${playerSlots}</div>
       ${settingsHtml}
-      <div class="room-actions" id="room-actions" data-sig="${actionsSig}">${renderRoomActions(isRoomCreator, roomPlayers.length)}</div>
+      <div class="room-actions" id="room-actions" data-sig="${actionsSig}">${renderRoomActions(state)}</div>
     </div>
   `
 
@@ -253,7 +253,7 @@ export function updateRoomScreen(state: Readonly<GameState>): void {
   // Re-render the player slots and settings in-place
   const playersEl = document.getElementById('room-players')
   if (playersEl) {
-    playersEl.innerHTML = renderPlayerSlots(state.roomPlayers, state.isRoomCreator)
+    playersEl.innerHTML = renderPlayerSlots(state)
   }
 
   // Settings section: re-render only when its inputs would actually differ.
@@ -274,26 +274,34 @@ export function updateRoomScreen(state: Readonly<GameState>): void {
   // Call to action: swap it only when the role or head count changed.
   const actionsEl = document.getElementById('room-actions')
   if (actionsEl) {
-    const sig = roomActionsSignature(state.isRoomCreator, state.roomPlayers.length)
+    const sig = roomActionsSignature(state)
     if (actionsEl.dataset.sig !== sig) {
       actionsEl.dataset.sig = sig
-      actionsEl.innerHTML = renderRoomActions(state.isRoomCreator, state.roomPlayers.length)
+      actionsEl.innerHTML = renderRoomActions(state)
       wireRoomActions()
     }
   }
 }
 
+type RoomView = Pick<GameState, 'isRoomCreator' | 'roomPlayers' | 'roomOpponentAway'>
+
 /** Identifies everything the room's call-to-action block renders from. */
-function roomActionsSignature(isCreator: boolean, playerCount: number): string {
-  return `${isCreator ? 'c' : 'j'}|${playerCount}`
+function roomActionsSignature(state: Readonly<RoomView>): string {
+  const away = state.roomOpponentAway ? '|away' : ''
+  return `${state.isRoomCreator ? 'c' : 'j'}|${state.roomPlayers.length}${away}`
 }
 
 /**
  * The room's call to action: alone, the creator can summon a bot; once the
- * second player is in, the creator starts the match and the joiner waits.
+ * second player is in, the creator starts the match and the joiner waits. The
+ * creator can't start while the guest's dropped connection holds their seat.
  */
-function renderRoomActions(isCreator: boolean, playerCount: number): string {
-  if (playerCount < 2) return isCreator ? botButtonHtml('room-bot-btn') : ''
+function renderRoomActions(state: Readonly<RoomView>): string {
+  const isCreator = state.isRoomCreator
+  if (state.roomPlayers.length < 2) return isCreator ? botButtonHtml('room-bot-btn') : ''
+  if (isCreator && state.roomOpponentAway) {
+    return '<p class="status-text" id="room-opponent-away">Waiting for your opponent to reconnect…</p>'
+  }
   if (isCreator) return '<button class="start-btn" id="room-start-btn">▶ Start game</button>'
   return '<p class="status-text" id="room-waiting">Waiting for the host to start…</p>'
 }
@@ -309,18 +317,23 @@ function wireRoomActions(): void {
  * The two seats. The host always sits first (the server lists the creator
  * first, and promotion keeps it that way). A seated player with no name shows
  * a role label instead, so an empty name never reads as an empty seat. Each
- * seat also carries tags: "Lobby owner" on the host's seat for everyone, and
- * "(you)" on whichever seat is the viewer's.
+ * seat also carries tags: "Lobby owner" on the host's seat for everyone,
+ * "(you)" on whichever seat is the viewer's, and "Reconnecting…" on the other
+ * seat while its player's connection is down.
  */
-function renderPlayerSlots(players: string[], isRoomCreator: boolean): string {
+function renderPlayerSlots(state: Readonly<RoomView>): string {
+  const { roomPlayers: players, isRoomCreator, roomOpponentAway } = state
   const host = players[0] ?? ''
   const guest = players.length > 1 ? (players[1] ?? '') : null
   const guestLabel = guest === null ? 'Waiting…' : guest ? escapeAttr(guest) : 'Guest'
   const you = '(you)'
+  const away = roomOpponentAway ? ['Reconnecting…'] : []
+  const hostTags = ['Lobby owner', ...(isRoomCreator ? [you] : away)]
+  const guestTags = guest === null ? [] : isRoomCreator ? away : [you]
   return `
-    ${renderPlayerSlot(true, host ? escapeAttr(host) : 'Host', ['Lobby owner', ...(isRoomCreator ? [you] : [])])}
+    ${renderPlayerSlot(true, host ? escapeAttr(host) : 'Host', hostTags)}
     <div class="player-slot-vs">vs</div>
-    ${renderPlayerSlot(guest !== null, guestLabel, guest !== null && !isRoomCreator ? [you] : [])}
+    ${renderPlayerSlot(guest !== null, guestLabel, guestTags)}
   `
 }
 

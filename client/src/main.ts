@@ -13,6 +13,7 @@ import {
   getState,
   setRoomJoinResolvedCallback,
   resumeMatch,
+  resumeLobby,
   seatReplaced,
 } from './game.js'
 import { render, handleConnectionChange } from './ui/index.js'
@@ -44,8 +45,9 @@ setRoomJoinResolvedCallback(clearRoomParam)
 setSeatReplacedHandler(seatReplaced)
 setConnectionStateHandler((connState) => {
   // A tab that was in a match (reloaded, or its connection dropped) asks for
-  // its seat back first, so the menu never flashes up in between.
-  const resuming = connState === 'connected' && resumeMatch()
+  // its seat back first, so the menu never flashes up in between. One that was
+  // in a room or the queue goes back to it.
+  const resuming = connState === 'connected' && (resumeMatch() || resumeLobby())
   handleConnectionChange(connState)
 
   // Auto-join room when connected, if a ?room= param was present

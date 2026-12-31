@@ -67,7 +67,7 @@ A real-time head-to-head incremental game playable on any device via the browser
    ```text
    Client → Server:
      ACTION_BATCH   { actions, seq }                 ← batched player actions
-     QUICK_MATCH    { name, goal? }                   ← enter quick-match queue (again: change goal)
+     QUICK_MATCH    { name, goal?, ticket? }          ← enter quick-match queue (again: change goal; ticket: see below)
      ROOM_CREATE    { name }                          ← create a room (private)
      ROOM_JOIN      { code, name }                    ← join room by 6-char code
      ROOM_BROWSE    {}                                ← list the public rooms (polled)
@@ -79,6 +79,7 @@ A real-time head-to-head incremental game playable on any device via the browser
      BOT_REQUEST    {}                                ← request a bot opponent
      REMATCH        { name, matchId, seatToken }      ← rematch the same opponent
      RESUME         { matchId, seatToken }            ← take the seat back after a dropped connection
+     ROOM_RESUME    { code, seatToken }               ← take the room seat back after a dropped connection
 
    Server → Client:
      STATE_UPDATE   { tick, ackSeq, player, opponent, timeLeft, paused }
@@ -89,13 +90,14 @@ A real-time head-to-head incremental game playable on any device via the browser
      ROUND_END      { matchId?, winner, reason, finalScores, durationSec?, stats }  ← matchId/durationSec optional on the wire (deploy skew)
 
    Server → Client (room lifecycle):
-     ROOM_CREATED       { code, settings, players }   ← confirms creation
-     ROOM_JOINED        { code, settings, players }   ← confirms join
+     ROOM_CREATED       { code, settings, players, seatToken, opponentAway? }  ← confirms creation (or the host's ROOM_RESUME)
+     ROOM_JOINED        { code, settings, players, seatToken, opponentAway? }  ← confirms join (or the guest's ROOM_RESUME)
      ROOM_UPDATED       { settings }                  ← settings changed
      ROOM_PLAYER_JOINED { name }                      ← someone entered
      ROOM_PLAYER_LEFT   { name, promoted }            ← someone left
+     ROOM_PLAYER_CONNECTION { name, connected }       ← the other player dropped (seat held) or came back
      ROOM_CLOSED        { reason }                    ← room expired / TTL
-     ROOM_ERROR         { reason }                    ← full / not_found / etc.
+     ROOM_ERROR         { reason }                    ← full / not_found / seat_lost / etc.
      ROOM_LIST          { rooms, activeRooms }        ← public rooms with a free seat, and how many rooms are open
      SERVER_STATUS      { activeRooms, onlinePlayers } ← periodic status, and once on connect
 
@@ -158,6 +160,10 @@ ModeDefinition (mechanics)          ModeFlavor (display)
    │   that filled or closed is refused with a ROOM_ERROR and the list refreshes
    ├─► Creator, while still alone, can request a bot opponent instead (starts the match at once)
    ├─► Room has a TTL (10 min); expires automatically if the match never starts
+   ├─► A dropped connection holds the player's seat, role and the room's code for 30 s: the tab
+   │   reconnects and sends ROOM_RESUME with the seat token from its ROOM_CREATED/ROOM_JOINED. The other
+   │   player sees them as reconnecting, and the host can't start meanwhile. Past the grace they leave as
+   │   if they had quit (an empty room closes), and the tab lands on the Rooms screen with a seat_lost error
    └─► Match starts when the creator presses Start with both players present
 
 3. COUNTDOWN
@@ -381,7 +387,7 @@ Both services deploy from the **same GitHub repo** (monorepo). Render's `buildFi
 - Serves both HTTP (health check at `/`) and WebSocket (upgrade at `/ws`) on the same port
 - **Idle spin-down**: Sleeps after 15 minutes without traffic; wakes in ~60 seconds on next request
 - **Heartbeat**: Server pings all clients every 30 seconds; Render does not impose a max WebSocket duration, but connections close when the instance restarts (deploys, maintenance)
-- **Reconnection**: Client must implement reconnect with exponential backoff (1s, 2s, 4s, 8s… up to 60s)
+- **Reconnection**: Client must implement reconnect with exponential backoff (1s, 2s, 4s, 8s… up to 60s). A lost network can leave the server holding the old socket for up to two heartbeats, so a reconnecting client proves who it is rather than relying on the server having seen the drop: a match or room seat token (the new socket takes the seat over and the old one is closed), or for the quick-match queue the `ticket` the tab sent with `QUICK_MATCH`, which replaces the stale entry instead of pairing the player with themselves
 - **Cold-start UX**: When the server is asleep (idle >15 min), the first WebSocket connection will fail while the instance wakes (~60s). The client should detect this and show a "Waking up server…" message instead of the generic "Looking for opponent…" screen. Approach: send an HTTP `GET /` (health check) before attempting the WebSocket connection — if it fails or takes >2s, display the cold-start message. Only open the WebSocket after the health check succeeds.
 
 #### Infrastructure-as-Code: `render.yaml`

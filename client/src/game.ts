@@ -16,6 +16,8 @@ import {
   type QuickGoal,
   type RoomSettings,
   type RoomErrorReason,
+  type RoomCreatedMessage,
+  type RoomJoinedMessage,
   type RoomVisibility,
   type RoundEndMessage,
   type MatchResumedMessage,
@@ -82,6 +84,7 @@ import {
   sendRoomBrowse,
   sendRoomCreate,
   sendRoomJoin,
+  sendRoomResume,
   sendRoomStart,
   sendRoomUpdate,
   sendPerkPick,
@@ -217,6 +220,10 @@ export interface GameState {
   roomPlayers: string[]
   /** Whether the local player is the room creator. */
   isRoomCreator: boolean
+  /** This player's room seat token, to take the seat back after a dropped connection. */
+  roomSeatToken: string | null
+  /** The other player in the room lost their connection; their seat is held for them. */
+  roomOpponentAway: boolean
   /** Latest server-reported active room count. */
   serverActiveRooms: number
   /** Latest server-reported count of connected players; 0 until the first status. */
@@ -318,6 +325,8 @@ const state: GameState = {
   roomSettings: null,
   roomPlayers: [],
   isRoomCreator: false,
+  roomSeatToken: null,
+  roomOpponentAway: false,
   serverActiveRooms: 0,
   onlinePlayers: 0,
   queuedGoals: [],
@@ -345,6 +354,8 @@ let countdownTimer: ReturnType<typeof setInterval> | null = null
 /** How often the browse screen asks for the public rooms again. */
 export const BROWSE_POLL_MS = 3000
 let browseTimer: ReturnType<typeof setInterval> | null = null
+/** This stay in the quick-match queue, sent with every `QUICK_MATCH` (see `QuickMatchMessage.ticket`). */
+let queueTicket: string | undefined
 
 /**
  * Client-only: which resource the Space hotkey (and, in the single-button click
@@ -467,23 +478,11 @@ export function handleServerMessage(msg: ServerMessage): void {
       handleRoundEnd(msg)
       break
     case 'ROOM_CREATED':
-      state.screen = 'room'
-      state.roomCode = msg.code
-      state.roomSettings = msg.settings
-      state.roomPlayers = msg.players
-      state.isRoomCreator = true
-      state.roomError = null
-      state.publicRooms = null
+      enterRoom(msg, true)
       notify()
       break
     case 'ROOM_JOINED':
-      state.screen = 'room'
-      state.roomCode = msg.code
-      state.roomSettings = msg.settings
-      state.roomPlayers = msg.players
-      state.isRoomCreator = false
-      state.roomError = null
-      state.publicRooms = null
+      enterRoom(msg, false)
       onRoomJoinResolved?.()
       notify()
       break
@@ -502,14 +501,29 @@ export function handleServerMessage(msg: ServerMessage): void {
       if (msg.promoted) {
         state.isRoomCreator = true
       }
+      state.roomOpponentAway = false
       notify()
       break
     }
+    case 'ROOM_PLAYER_CONNECTION':
+      if (state.screen !== 'room') break
+      state.roomOpponentAway = !msg.connected
+      notify()
+      break
     case 'ROOM_CLOSED':
       resetRoom()
       openBrowse()
       break
     case 'ROOM_ERROR':
+      if (msg.reason === 'seat_lost') {
+        // The room closed, or let the seat go, before this tab came back.
+        if (state.screen !== 'room') break
+        resetRoom()
+        openBrowse()
+        state.roomError = msg.reason
+        notify()
+        break
+      }
       state.roomError = msg.reason
       if (state.screen === 'browse') {
         // A room picked from the list filled or closed: show why, drop it from the list.
@@ -536,15 +550,35 @@ export function handleServerMessage(msg: ServerMessage): void {
   }
 }
 
+/** Take a seat in a room: created, joined, reopened for a rematch, or taken back. */
+function enterRoom(msg: RoomCreatedMessage | RoomJoinedMessage, isCreator: boolean): void {
+  state.screen = 'room'
+  state.roomCode = msg.code
+  state.roomSettings = msg.settings
+  state.roomPlayers = msg.players
+  state.isRoomCreator = isCreator
+  state.roomSeatToken = msg.seatToken
+  state.roomOpponentAway = msg.opponentAway === true
+  state.roomError = null
+  state.publicRooms = null
+}
+
 /** Set the lobby's quick-match goal pick. */
 export function setQuickGoal(goal: QuickGoal): void {
   state.quickGoal = goal
 }
 
+/** A random queue ticket. `getRandomValues`, unlike `randomUUID`, works off HTTPS too. */
+function newQueueTicket(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
 /** Enter the quick-match queue, waiting on the lobby's goal pick. */
 export function quickMatch(): void {
   if (state.screen !== 'lobby') return
-  if (!sendQuickMatch(state.playerName, state.quickGoal)) return // not connected
+  queueTicket = newQueueTicket()
+  if (!sendQuickMatch(state.playerName, state.quickGoal, queueTicket)) return // not connected
   state.roomError = null
   state.queuedGoal = state.quickGoal
   state.screen = 'waiting'
@@ -558,7 +592,7 @@ export function quickMatch(): void {
 export function queueForAnyGoal(): void {
   if (state.screen !== 'waiting' || state.queuedGoal === null) return
   if (state.queuedGoal === 'random') return
-  if (!sendQuickMatch(state.playerName, 'random')) return // not connected
+  if (!sendQuickMatch(state.playerName, 'random', queueTicket)) return // not connected
   state.queuedGoal = 'random'
   notify()
 }
@@ -966,11 +1000,39 @@ export function resumeMatch(): boolean {
 }
 
 /**
- * The server closed this connection because the match was resumed elsewhere
- * (a duplicated tab). Give the match up here, so this tab doesn't take the
- * seat back when it reconnects.
+ * After the connection came back, pick up where a room or the quick-match
+ * queue left off: the server let go of this player when the socket closed.
+ * A room seat is held for the reconnect grace, so ask for it back; the queue
+ * is joined again, at its end, under the same ticket so an entry the server
+ * still holds for the old connection can't pair with this one. A wait for a
+ * rematch can't be picked up again, so it goes back to the menu. Returns
+ * whether there was anything to resume.
+ */
+export function resumeLobby(): boolean {
+  if (state.screen === 'room' && state.roomCode !== null && state.roomSeatToken !== null) {
+    return sendRoomResume(state.roomCode, state.roomSeatToken)
+  }
+  if (state.screen !== 'waiting') return false
+  if (state.queuedGoal !== null) {
+    return sendQuickMatch(state.playerName, state.queuedGoal, queueTicket)
+  }
+  resetForMatch()
+  spawnToast('The connection dropped, so the rematch was called off', 'warning')
+  return false
+}
+
+/**
+ * The server closed this connection because the match or room seat was taken
+ * back elsewhere (a duplicated tab). Give it up here, so this tab doesn't take
+ * the seat back when it reconnects.
  */
 export function seatReplaced(): void {
+  if (state.screen === 'room') {
+    resetRoom()
+    openBrowse()
+    spawnToast('This room continued in another tab', 'warning')
+    return
+  }
   clearResumeToken()
   if (state.matchId === null) return
   resetForMatch()
@@ -1091,6 +1153,8 @@ function resetRoom(): void {
   state.roomSettings = null
   state.roomPlayers = []
   state.isRoomCreator = false
+  state.roomSeatToken = null
+  state.roomOpponentAway = false
   state.roomError = null
 }
 
