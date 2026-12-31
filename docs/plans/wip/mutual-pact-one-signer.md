@@ -1,6 +1,6 @@
 # One signer per mutual passive pact
 
-## Status: WIP · `feat/mutual-pact-one-signer`
+## Status: WIP · `feat/mutual-pact-one-signer` · [#262](https://github.com/yonisimian/incremental-game/pull/262)
 
 Grows from the board card "One signer per mutual passive pact" (first filed as the question "Mutual pacts does not double when bought by two players"), deleted in this branch.
 
