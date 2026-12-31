@@ -1,6 +1,6 @@
 # Scalable active attack
 
-## Status: WIP · `feat/scalable-active-attack` · [#N](https://github.com/yonisimian/incremental-game/pull/N)
+## Status: WIP · `feat/scalable-active-attack` · [#273](https://github.com/yonisimian/incremental-game/pull/273)
 
 From the board card "Scalable active attack". Every decision below was made without review, at the user's request.
 
