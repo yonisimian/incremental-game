@@ -202,7 +202,7 @@ The simplest version that proves the concept:
 - [x] Idler game mode with two-resource economy and highlight mechanic
 - [x] Bot opponent support
 - [x] Visual effects (click popups, ripples)
-- [x] Keyboard hotkeys (Space to click, Tab to cycle highlight, number keys for upgrades)
+- [x] Keyboard hotkeys (Space to click, Tab to cycle highlight, number keys for tabs)
 - [x] Flavor abstraction: abstract IDs for mechanics, display data (names, icons, descriptions) in separate `ModeFlavor` objects
 
 ### What's OUT (future)
@@ -543,7 +543,7 @@ incremental-game/
 │           ├── index.ts         ← screen router + render dispatch
 │           ├── components.ts    ← reusable UI components (timer, progress bars, upgrades)
 │           ├── helpers.ts       ← DOM utilities (setText, formatScore, canBuy, etc.)
-│           ├── hotkeys.ts       ← keyboard shortcuts (Space, Tab, number keys)
+│           ├── hotkeys.ts       ← keyboard shortcuts (Space, Tab, number keys for tabs)
 │           ├── mode-ui.ts       ← derives panel configuration from ModeDefinition
 │           ├── panels.ts        ← panel registry + tab-grid management
 │           ├── panels/          ← per-panel implementations

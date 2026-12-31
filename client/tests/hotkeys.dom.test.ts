@@ -1,14 +1,16 @@
 // @vitest-environment happy-dom
 //
 // In a match, Escape opens the Settings panel (where Resign now lives) instead
-// of resigning, and a focused volume slider must not swallow it. DOM tier
-// because the failure is a real keydown on a real focused element.
+// of resigning, and a focused volume slider must not swallow it. Plain 1…0 and
+// ← → switch tabs, by physical key and without modifiers. DOM tier because the
+// failure is a real keydown on a real focused element.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 let current: { screen: string; mode: string | null }
 const resignMatch = vi.fn<() => void>()
 const switchToPanel = vi.fn<(index: number) => void>()
+const switchToPanelRelative = vi.fn<(delta: number) => void>()
 
 vi.mock('../src/game.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../src/game.js')>()),
@@ -23,6 +25,9 @@ vi.mock('../src/ui/panels.js', async (importOriginal) => ({
   switchToPanel: (i: number) => {
     switchToPanel(i)
   },
+  switchToPanelRelative: (delta: number) => {
+    switchToPanelRelative(delta)
+  },
 }))
 
 const { initHotkeys } = await import('../src/ui/hotkeys.js')
@@ -32,14 +37,21 @@ const { openModal } = await import('../src/ui/modal.js')
 
 initHotkeys()
 
-function press(key: string, target: EventTarget = document.body): void {
-  target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+function press(
+  key: string,
+  target: EventTarget = document.body,
+  init: KeyboardEventInit = {},
+): KeyboardEvent {
+  const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
+  target.dispatchEvent(e)
+  return e
 }
 
 beforeEach(() => {
   current = { screen: 'playing', mode: 'test' }
   resignMatch.mockClear()
   switchToPanel.mockClear()
+  switchToPanelRelative.mockClear()
 })
 
 afterEach(() => {
@@ -83,6 +95,78 @@ describe('Escape hotkey', () => {
     document.body.appendChild(input)
     press('Escape', input)
     expect(switchToPanel).not.toHaveBeenCalled()
+  })
+})
+
+describe('Tab hotkeys', () => {
+  it('opens tabs 1…9 with the digit keys, and Settings with 0', () => {
+    press('4', document.body, { code: 'Digit4' })
+    expect(switchToPanel).toHaveBeenLastCalledWith(3)
+    press('0', document.body, { code: 'Digit0' })
+    expect(switchToPanel).toHaveBeenLastCalledWith(SETTINGS_PANEL_INDEX)
+  })
+
+  it('goes by the physical key, so AZERTY works without Shift', () => {
+    press("'", document.body, { code: 'Digit4' })
+    expect(switchToPanel).toHaveBeenCalledWith(3)
+  })
+
+  it('leaves Ctrl, Cmd and Alt with a digit to the browser', () => {
+    for (const mod of ['ctrlKey', 'metaKey', 'altKey'] as const) {
+      const e = press('4', document.body, { code: 'Digit4', [mod]: true })
+      expect(e.defaultPrevented).toBe(false)
+    }
+    expect(switchToPanel).not.toHaveBeenCalled()
+  })
+
+  it('ignores a held digit', () => {
+    press('4', document.body, { code: 'Digit4', repeat: true })
+    expect(switchToPanel).not.toHaveBeenCalled()
+  })
+
+  it('leaves digits in a text input alone', () => {
+    const input = document.createElement('input')
+    input.type = 'text'
+    document.body.appendChild(input)
+    press('4', input, { code: 'Digit4' })
+    expect(switchToPanel).not.toHaveBeenCalled()
+  })
+
+  it('does nothing outside a match', () => {
+    current = { screen: 'lobby', mode: null }
+    press('4', document.body, { code: 'Digit4' })
+    expect(switchToPanel).not.toHaveBeenCalled()
+  })
+
+  it('steps to the previous and next tab with the arrows', () => {
+    press('ArrowRight', document.body, { code: 'ArrowRight' })
+    expect(switchToPanelRelative).toHaveBeenLastCalledWith(1)
+    press('ArrowLeft', document.body, { code: 'ArrowLeft' })
+    expect(switchToPanelRelative).toHaveBeenLastCalledWith(-1)
+  })
+
+  it('leaves Ctrl with an arrow to the OS', () => {
+    press('ArrowRight', document.body, { code: 'ArrowRight', ctrlKey: true })
+    expect(switchToPanelRelative).not.toHaveBeenCalled()
+  })
+
+  it('leaves the arrows to a focused volume slider', () => {
+    const slider = document.createElement('input')
+    slider.type = 'range'
+    document.body.appendChild(slider)
+    const e = press('ArrowRight', slider, { code: 'ArrowRight' })
+    expect(switchToPanelRelative).not.toHaveBeenCalled()
+    expect(e.defaultPrevented).toBe(false)
+  })
+
+  it('leaves the arrows to the tab grid', () => {
+    const grid = document.createElement('div')
+    grid.id = 'tab-grid'
+    const tab = document.createElement('button')
+    grid.appendChild(tab)
+    document.body.appendChild(grid)
+    press('ArrowRight', tab, { code: 'ArrowRight' })
+    expect(switchToPanelRelative).not.toHaveBeenCalled()
   })
 })
 

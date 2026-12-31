@@ -19,8 +19,8 @@ export const HOTKEY_HELP: readonly { keys: readonly string[]; does: string; botO
   { keys: ['Space'], does: 'Click' },
   { keys: ['Z'], does: 'Change what Space clicks' },
   { keys: ['Tab'], does: 'Move the highlight' },
-  { keys: ['Ctrl', '1…0'], does: 'Open a tab' },
-  { keys: ['Ctrl', '← →'], does: 'Previous / next tab' },
+  { keys: ['1…0'], does: 'Open a tab' },
+  { keys: ['← →'], does: 'Previous / next tab' },
   { keys: ['Backspace'], does: 'Zoom out to the whole map' },
   { keys: ['P'], does: 'Pause', botOnly: true },
   { keys: ['Esc'], does: 'Settings, then Resign' },
@@ -101,38 +101,33 @@ export function initHotkeys(): void {
     // Everything below requires the playing screen
     if (state.screen !== 'playing' || !state.mode) return
 
-    const modeDef = getModeDefinition(state.mode)
-
-    // ── Ctrl + digit/arrow — panel switching ──
-    // Only intercept Ctrl (not Cmd/Meta on Mac — let macOS shortcuts pass through)
-    if (e.ctrlKey && !e.metaKey) {
-      // Ctrl+1…9 → panels 0…8, Ctrl+0 → panel 9
-      if (e.key >= '0' && e.key <= '9') {
-        e.preventDefault()
-        const index = e.key === '0' ? 9 : Number(e.key) - 1
-        switchToPanel(index)
-        return
-      }
-      // Ctrl+ArrowLeft/Right → prev/next panel
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault()
-        switchToPanelRelative(-1)
-        return
-      }
-      if (e.key === 'ArrowRight') {
-        e.preventDefault()
-        switchToPanelRelative(1)
-        return
-      }
-      // Don't intercept other Ctrl shortcuts (Ctrl+R, Ctrl+W, etc.)
-      return
-    }
-
-    // Don't intercept Meta/Alt combos
-    if (e.metaKey || e.altKey) return
+    // Leave every Ctrl/Cmd/Alt combo to the browser and the OS (Cmd+1 switches
+    // browser tabs on macOS, Ctrl+arrows switch desktops).
+    if (e.ctrlKey || e.metaKey || e.altKey) return
 
     // Let the tab grid handle its own keyboard events (Space activates tab, arrows navigate)
     const inTabGrid = target.closest('#tab-grid') !== null
+
+    // ── 1…0 — open a tab: 1…9 → panels 0…8, 0 → panel 9 (Settings) ──
+    // By physical key, so layouts whose top row types other characters
+    // without Shift (AZERTY's & é " …) work too.
+    const digit = /^Digit(\d)$/.exec(e.code)?.[1]
+    if (digit !== undefined) {
+      e.preventDefault()
+      if (!e.repeat) switchToPanel(digit === '0' ? 9 : Number(digit) - 1)
+      return
+    }
+
+    // ── ← → — previous / next tab ──
+    // Not from the tab grid (its own roving focus) or a focused slider (moves it).
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (inTabGrid || (target as HTMLInputElement).type === 'range') return
+      e.preventDefault()
+      switchToPanelRelative(e.key === 'ArrowLeft' ? -1 : 1)
+      return
+    }
+
+    const modeDef = getModeDefinition(state.mode)
 
     // Space — click (clicks-enabled modes), unless focus is inside the tab grid
     if (e.key === ' ' || e.code === 'Space') {

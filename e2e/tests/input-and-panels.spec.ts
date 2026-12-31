@@ -14,7 +14,9 @@ import {
 import { expectUnchanged } from './fixtures/assertions.js'
 import { WireObserver } from './fixtures/wire-observer.js'
 
-test('INPUT-01 Ctrl panel navigation skips locks and maintains ARIA', async ({ players }) => {
+test('INPUT-01 digit and arrow panel navigation skips locks and maintains ARIA', async ({
+  players,
+}) => {
   test.slow()
   const actor = await players.create('Panel-A')
   const observer = await players.create('Panel-B')
@@ -26,10 +28,10 @@ test('INPUT-01 Ctrl panel navigation skips locks and maintains ARIA', async ({ p
   await buyUpgrade(actor.page, 'ir-unlock')
   await buyUpgrade(actor.page, 'e-se-mr')
 
-  await actor.page.keyboard.press('Control+4')
+  await actor.page.keyboard.press('4')
   await expect(actor.page.locator('#tab-3')).toHaveAttribute('aria-selected', 'true')
   await expect(actor.page.locator('#panel-container')).toHaveAttribute('aria-labelledby', 'tab-3')
-  await actor.page.keyboard.press('Control+ArrowRight')
+  await actor.page.keyboard.press('ArrowRight')
   await expect(actor.page.locator('#tab-4')).toHaveAttribute('aria-selected', 'true')
 })
 
