@@ -693,6 +693,110 @@ describe('game.ts', () => {
     })
   })
 
+  describe('doClaimMilestone', () => {
+    /** A snapshot of a player who has earned `earned` r0. */
+    function earnerSnapshot(earned: number): StateUpdateMessage {
+      return makeStateUpdate({
+        player: {
+          score: earned,
+          resources: { r0: 0 },
+          upgrades: { ...defaultUpgrades },
+          generators: {},
+          pendingAttacks: [],
+          meta: { gameSec: 5 },
+          earned: { r0: earned },
+        },
+      })
+    }
+
+    it('predicts a met claim and queues it', async () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(earnerSnapshot(100))
+      const { queueAction } = await import('../src/network.js')
+      vi.mocked(queueAction).mockClear()
+
+      game.doClaimMilestone('earn-r0')
+
+      expect(game.getState().player.milestones).toEqual(['earn-r0'])
+      expect(vi.mocked(queueAction)).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'claim_milestone', milestoneId: 'earn-r0' }),
+      )
+    })
+
+    it('refuses a claim whose condition is not met', async () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(earnerSnapshot(99))
+      const { queueAction } = await import('../src/network.js')
+      vi.mocked(queueAction).mockClear()
+
+      game.doClaimMilestone('earn-r0')
+
+      expect(game.getState().player.milestones).toBeUndefined()
+      expect(vi.mocked(queueAction)).not.toHaveBeenCalled()
+    })
+
+    it('replays an unacked claim on the next snapshot, without touching the snapshot', () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(earnerSnapshot(100))
+      game.doClaimMilestone('earn-r0')
+
+      const next = earnerSnapshot(120)
+      game.handleServerMessage(next)
+      expect(game.getState().player.milestones).toEqual(['earn-r0'])
+      expect(game.getState().player.earned).toEqual({ r0: 120 })
+      expect(next.player.milestones).toBeUndefined()
+    })
+
+    /** A snapshot of a player with `patch` on a bare test-mode state. */
+    function snapshot(patch: Record<string, unknown>): StateUpdateMessage {
+      return makeStateUpdate({
+        player: {
+          score: 0,
+          resources: { r0: 0 },
+          upgrades: { ...defaultUpgrades },
+          generators: {},
+          pendingAttacks: [],
+          meta: { gameSec: 5 },
+          ...patch,
+        },
+      })
+    }
+
+    it('predicts a grant with the claim', () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(snapshot({ counts: { clicks: 3 } }))
+      game.doClaimMilestone('click-grant')
+      const { player } = game.getState()
+      expect(player.resources.r0).toBe(40)
+      expect(player.earned?.r0).toBe(40)
+      expect(player.generators.g0).toBe(1)
+    })
+
+    it('counts predicted clicks, and replays them on top of the snapshot', () => {
+      enterTestPlaying(game)
+      // Clicking unlocked (`sc-unlock`).
+      const unlocked = { upgrades: { ...defaultUpgrades, 'sc-unlock': 1 }, counts: { clicks: 1 } }
+      game.handleServerMessage(snapshot(unlocked))
+      game.doClick()
+      game.doClick()
+      expect(game.getState().player.counts?.clicks).toBe(3)
+      game.handleServerMessage(snapshot(unlocked))
+      expect(game.getState().player.counts?.clicks).toBe(3)
+    })
+
+    it('claims a race only once the server has settled it for the player', () => {
+      enterTestPlaying(game)
+      game.handleServerMessage(snapshot({ counts: { clicks: 5 } }))
+      game.doClaimMilestone('race-clicks')
+      expect(game.getState().player.milestones).toBeUndefined()
+      game.handleServerMessage(
+        snapshot({ counts: { clicks: 5 }, races: { won: ['race-clicks'], lost: [] } }),
+      )
+      game.doClaimMilestone('race-clicks')
+      expect(game.getState().player.milestones).toEqual(['race-clicks'])
+    })
+  })
+
   describe('STATE_UPDATE', () => {
     it('adopts server state when no pending actions', () => {
       enterPlaying(game)

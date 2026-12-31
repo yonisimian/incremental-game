@@ -12,25 +12,17 @@
 
 import {
   addPerk,
-  addPerkGrant,
   listPerks,
   perkEffects,
-  perkGrantKeys,
   removePerk,
   renamePerk,
   setPerkEffects,
   setPerkFlavor,
-  setPerkGrant,
-  setPerkGrantKey,
-  listGenerators,
-  listResources,
-  nodeFlavor,
-  type PerkGrantKind,
-  type PerkGrantRow,
   type PerkRow,
 } from '../model.js'
 import { buildEffectsSection } from '../effects-editor.js'
-import { addButton, numberInput, removeButton, renameInput } from './controls.js'
+import { addButton, removeButton, renameInput } from './controls.js'
+import { buildGrantSections } from './grants.js'
 import { el, labeled, labeledInput } from './dom.js'
 import type { EditorContext, EditorView } from './types.js'
 
@@ -128,7 +120,13 @@ function buildRow(ctx: EditorContext, row: PerkRow, render: () => void): HTMLEle
   card.append(fields)
 
   // ── Start grants: one section per kind ──
-  for (const kind of GRANT_KINDS) card.append(buildGrantSection(ctx, row, kind.kind, render))
+  card.append(
+    ...buildGrantSections(
+      ctx,
+      { owner: 'perk', id: row.id, grants: row.grants, title: (noun) => `Start with ${noun}` },
+      render,
+    ),
+  )
 
   // ── Effects held for the whole round ──
   card.append(
@@ -144,107 +142,4 @@ function buildRow(ctx: EditorContext, row: PerkRow, render: () => void): HTMLEle
   )
 
   return card
-}
-
-const GRANT_KINDS: readonly { kind: PerkGrantKind; title: string; add: string }[] = [
-  { kind: 'resources', title: 'Start with resources', add: '+ resource' },
-  { kind: 'generators', title: 'Start with generators', add: '+ generator' },
-  { kind: 'upgrades', title: 'Start with upgrades', add: '+ upgrade' },
-]
-
-/** The grants of one kind: a row per granted key plus an add button. */
-function buildGrantSection(
-  ctx: EditorContext,
-  perk: PerkRow,
-  kind: PerkGrantKind,
-  render: () => void,
-): HTMLElement {
-  const tree = ctx.tree
-  const meta = GRANT_KINDS.find((k) => k.kind === kind)!
-  const section = el('div', 'ed-section')
-  section.append(el('h4', 'ed-section-title', meta.title))
-
-  const granted = perk.grants[kind]
-  const taken = new Set(granted.map((g) => g.key))
-  const rows = el('div', 'ed-rows')
-  for (const grant of granted) rows.append(buildGrantRow(ctx, perk.id, kind, grant, taken, render))
-
-  const add = el('button', 'ed-btn', meta.add)
-  add.type = 'button'
-  add.disabled = taken.size >= perkGrantKeys(tree, kind).length
-  add.addEventListener('click', () => {
-    const key = addPerkGrant(tree, perk.id, kind)
-    if (key === null) return
-    ctx.markDirty()
-    ctx.setStatus(`${perk.id} now grants ${key}`)
-    render()
-  })
-
-  section.append(rows, add)
-  return section
-}
-
-/** One grant: what (a select excluding the perk's other grants) + how many + remove. */
-function buildGrantRow(
-  ctx: EditorContext,
-  perkId: string,
-  kind: PerkGrantKind,
-  grant: PerkGrantRow,
-  taken: ReadonlySet<string>,
-  render: () => void,
-): HTMLElement {
-  const tree = ctx.tree
-  const row = el('div', 'ed-attack-cost-row')
-
-  const labels = grantLabels(ctx, kind)
-  const select = el('select', 'ed-input')
-  for (const key of perkGrantKeys(tree, kind)) {
-    if (key !== grant.key && taken.has(key)) continue
-    const opt = el('option', undefined, labels.get(key) ?? key)
-    opt.value = key
-    if (key === grant.key) opt.selected = true
-    select.append(opt)
-  }
-  select.addEventListener('change', () => {
-    if (!setPerkGrantKey(tree, perkId, kind, grant.key, select.value)) return
-    ctx.markDirty()
-    render()
-  })
-
-  const amount = numberInput(
-    ctx,
-    grant.count,
-    (n) => {
-      if (n <= 0) return false
-      setPerkGrant(tree, perkId, kind, grant.key, n)
-    },
-    { step: kind === 'resources' ? 'any' : '1', min: kind === 'resources' ? '0' : '1' },
-  )
-
-  const remove = el('button', 'ed-btn ed-btn-remove', '✕')
-  remove.type = 'button'
-  remove.title = `Stop granting ${grant.key}`
-  remove.addEventListener('click', () => {
-    setPerkGrant(tree, perkId, kind, grant.key, 0)
-    ctx.markDirty()
-    render()
-  })
-
-  row.append(select, amount, remove)
-  return row
-}
-
-/** Display labels (icon + name + id) for the keys a grant of `kind` may name. */
-function grantLabels(ctx: EditorContext, kind: PerkGrantKind): Map<string, string> {
-  const tree = ctx.tree
-  if (kind === 'resources')
-    return new Map(listResources(tree).map((r) => [r.key, `${r.icon} ${r.displayName} (${r.key})`]))
-  if (kind === 'generators')
-    return new Map(listGenerators(tree).map((g) => [g.id, `${g.icon} ${g.name} (${g.id})`]))
-  return new Map(
-    perkGrantKeys(tree, 'upgrades').map((id) => {
-      const f = nodeFlavor(tree, id)
-      return [id, `${f.icon} ${f.name} (${id})`]
-    }),
-  )
 }

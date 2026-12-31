@@ -48,6 +48,7 @@ import {
   makeEmptyStrategy,
   modeDefOf,
   moveAction,
+  milestoneOptions,
   pactOptions,
   perkOptions,
   setStrategyPerk,
@@ -93,6 +94,7 @@ const ACTION_KINDS: { value: SimAction['kind']; label: string }[] = [
   { value: 'wait', label: 'Wait' },
   { value: 'activate_attack', label: 'Activate attack' },
   { value: 'activate_pact', label: 'Activate pact' },
+  { value: 'claim_milestone', label: 'Claim milestone' },
 ]
 
 /** Mount the Queue tab into `pane` for mode `modeId` (the dev panel's selected tree). */
@@ -119,6 +121,12 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
   const listEl = pane.querySelector<HTMLDivElement>('#q-list')!
   const nameInput = pane.querySelector<HTMLInputElement>('#q-name')!
   const perksEl = pane.querySelector<HTMLDivElement>('#q-perks')!
+  const autoClaimEl = pane.querySelector<HTMLLabelElement>('#q-auto-claim')!
+  const autoClaimInput = autoClaimEl.querySelector<HTMLInputElement>('input')!
+  autoClaimInput.addEventListener('change', () => {
+    if (autoClaimInput.checked) current().autoClaimMilestones = true
+    else delete current().autoClaimMilestones
+  })
   const tableBody = pane.querySelector<HTMLTableSectionElement>('#q-rows')!
   const kindSelect = pane.querySelector<HTMLSelectElement>('#q-kind')!
   const paramsEl = pane.querySelector<HTMLDivElement>('#q-params')!
@@ -250,9 +258,16 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
     }
   }
 
+  /** The auto-claim toggle; hidden in a mode without milestones. */
+  function renderAutoClaim(): void {
+    autoClaimEl.classList.toggle('hidden', milestoneOptions(mode).length === 0)
+    autoClaimInput.checked = current().autoClaimMilestones === true
+  }
+
   function renderEditor(): void {
     nameInput.value = current().name
     renderPerks()
+    renderAutoClaim()
     tableBody.innerHTML = ''
     const actions = current().actions
     actions.forEach((action, i) => {
@@ -401,6 +416,9 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
       case 'activate_pact':
         set('#q-pact', action.pactId)
         break
+      case 'claim_milestone':
+        set('#q-milestone', action.milestoneId)
+        break
     }
   }
 
@@ -460,6 +478,11 @@ export function initQueueSim(pane: HTMLElement, modeId: GameMode): void {
         const pactId = val('#q-pact')
         if (!pactId) return fail('This mode has no active pact.')
         return { kind, pactId }
+      }
+      case 'claim_milestone': {
+        const milestoneId = val('#q-milestone')
+        if (!milestoneId) return fail('This mode has no milestone.')
+        return { kind, milestoneId }
       }
     }
   }
@@ -993,6 +1016,8 @@ function paramsHtml(kind: SimAction['kind'], mode: ModeDefinition): string {
       return `<label>Attack <select id="q-attack">${optionsHtml(attackOptions(mode))}</select></label>`
     case 'activate_pact':
       return `<label>Pact <select id="q-pact">${optionsHtml(pactOptions(mode))}</select></label>`
+    case 'claim_milestone':
+      return `<label>Milestone <select id="q-milestone">${optionsHtml(milestoneOptions(mode))}</select></label>`
   }
 }
 
@@ -1038,6 +1063,9 @@ function layout(): string {
       <div class="q-editor">
         <label class="q-name-label">Name <input id="q-name" type="text" /></label>
         <div class="q-perks" id="q-perks"></div>
+        <label class="q-auto-claim" id="q-auto-claim" title="Claim every milestone the moment it is reached, without queuing each claim">
+          <input type="checkbox" /> Auto-claim milestones
+        </label>
         <table class="q-table">
           <thead>
             <tr><th>#</th><th>Kind</th><th>Target</th><th>Params</th><th></th></tr>

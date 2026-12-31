@@ -42,6 +42,8 @@ import {
   resolveEnemyDebuffs,
 } from '../modes/index.js'
 import { pactModifiers, sweepPactWindows } from '../pacts.js'
+import { applyMilestoneClaim, claimableMilestones, settleRaces } from '../milestones.js'
+import { countClicks } from '../counts.js'
 import type { PactBonus } from '../pacts.js'
 import { ATTACKS_SUFFERED_META_KEY } from '../prerequisites.js'
 import { isClickUnlocked } from '../unlock-gates.js'
@@ -224,6 +226,9 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
   let incomingIdx = 0
   const inbound = strategy.incoming?.inbound ?? []
   let inboundIdx = 0
+  // A replay takes its race results from the log, as the server settled them
+  // against the opponent; a strategy with no opponent wins every race it meets.
+  const soloRaces = strategy.incoming === undefined
   let debuffs: readonly Modifier[] = []
   let pactBonuses: readonly PactBonus[] = []
   let autoClicksPerSec = 0
@@ -289,6 +294,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
         return `attack:${action.attackId}`
       case 'activate_pact':
         return `pact:${action.pactId}`
+      case 'claim_milestone':
+        return `milestone:${action.milestoneId}`
     }
   }
 
@@ -361,7 +368,8 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
           }
           return // predicate not met yet — block
         case 'activate_attack':
-        case 'activate_pact': {
+        case 'activate_pact':
+        case 'claim_milestone': {
           const result = applySimAction(state, action, modeDef, upgradeMap)
           if (result.status === 'transient') {
             lastBlock = result.reason
@@ -485,6 +493,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
       if (change.debuffs) debuffs = change.debuffs
       if (change.pactBonuses) pactBonuses = change.pactBonuses
       if (change.autoClicksPerSec !== undefined) autoClicksPerSec = change.autoClicksPerSec
+      if (change.races) state.races = { won: [...change.races.won], lost: [...change.races.lost] }
       // Stamped on the state, where every price check reads them — as the
       // server's `syncCostFactors` does. Absent rather than empty, likewise.
       const { incomingCostFactors, incomingPurchaseLocks, incomingRefundFactor, pactCostFactors } =
@@ -529,6 +538,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
         : modeDef.scoreResource
       const income = computeClickIncome(incomeModifiers())
       creditResource(state, res, income * bucket.count, modeDef.scoreResource)
+      countClicks(state, bucket.count)
       lastClickResource = res
     }
   }
@@ -548,7 +558,13 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
     landIncomingStrikes(timeSec)
     applyInbound(timeSec)
     creditRecordedClicks(timeSec)
+    if (soloRaces) settleRaces([state], modeDef)
+    if (strategy.autoClaimMilestones) {
+      for (const milestone of claimableMilestones(state, modeDef))
+        applyMilestoneClaim(state, milestone.id, modeDef)
+    }
     processCursor(timeSec)
+    if (soloRaces) settleRaces([state], modeDef)
   }
 
   // The starting amounts, as the server seeds them before any action.
@@ -592,6 +608,7 @@ export function simulate(strategy: QueueStrategy, options?: SimulateOptions): Si
           ? clickResource
           : modeDef.scoreResource
       creditResource(state, res, gain, modeDef.scoreResource)
+      countClicks(state, cps * tickSec)
       lastClickResource = res
     }
 

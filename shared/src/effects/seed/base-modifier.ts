@@ -43,5 +43,5 @@ function apply(p: BaseModifierParams): BaseModifierOutput {
 export const baseModifier: EffectDef<BaseModifierParams> = {
   schema,
   apply,
-  hosts: ['mode', 'upgrade', 'perk'],
+  hosts: ['mode', 'upgrade', 'perk', 'milestone'],
 }

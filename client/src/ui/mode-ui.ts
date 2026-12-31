@@ -1,5 +1,10 @@
 import type { GameMode } from '@game/shared'
-import { getModeDefinition, isHighlightActive, isPanelUnlocked } from '@game/shared'
+import {
+  claimableMilestones,
+  getModeDefinition,
+  isHighlightActive,
+  isPanelUnlocked,
+} from '@game/shared'
 import type { PanelSlot } from './panels.js'
 import { canBuy } from './helpers.js'
 import { playPanel } from './panels/play-panel.js'
@@ -9,6 +14,7 @@ import { upgradeTreePanel } from './panels/upgrade-tree-panel.js'
 import { attackPanel } from './panels/attack-panel.js'
 import { internationalRelationshipPanel } from './panels/international-relationship-panel.js'
 import { espionagePanel } from './panels/espionage-panel.js'
+import { milestonesPanel } from './panels/milestones-panel.js'
 import { settingsPanel } from './panels/settings-panel.js'
 
 // ─── Types ───────────────────────────────────────────────────────────
@@ -27,6 +33,7 @@ export const ALL_PANELS = [
   attackPanel,
   internationalRelationshipPanel,
   espionagePanel,
+  milestonesPanel,
 ] as const
 
 /**
@@ -81,6 +88,22 @@ export function getModeUI(mode: GameMode): ModeUI {
       index: panels.length,
       panel,
       isUnlocked: (state) => isPanelUnlocked(state.player, modeDef, panel.id),
+    })
+  }
+
+  // Milestones — present only when the mode has some. Ungated unless a
+  // `panelUnlock` upgrade names it, like the gated panels above.
+  if ((modeDef.milestones ?? []).length > 0) {
+    panels.push({
+      index: panels.length,
+      panel: milestonesPanel,
+      isUnlocked: (state) => isPanelUnlocked(state.player, modeDef, milestonesPanel.id),
+      hint: {
+        when: (state) => claimableMilestones(state.player, modeDef).length > 0,
+        title: 'something to claim',
+        // Not once a match: a card can become claimable after the tab was opened.
+        repeat: true,
+      },
     })
   }
 

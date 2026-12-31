@@ -39,5 +39,5 @@ function apply(p: HighlightMultiplierParams): BaseModifierOutput {
 export const highlightMultiplier: EffectDef<HighlightMultiplierParams> = {
   schema,
   apply,
-  hosts: ['mode', 'upgrade', 'perk'],
+  hosts: ['mode', 'upgrade', 'perk', 'milestone'],
 }

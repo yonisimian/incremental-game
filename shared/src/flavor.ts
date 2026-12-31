@@ -1,4 +1,4 @@
-import type { ModeDefinition, ModeFlavor, PerkFlavor } from './modes/types.js'
+import type { MilestoneFlavor, ModeDefinition, ModeFlavor, PerkFlavor } from './modes/types.js'
 
 // ─── Flavor resolution ───────────────────────────────────────────────
 
@@ -36,6 +36,7 @@ const pactNameCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const pactIconCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const pactDescCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const perkCache = new WeakMap<ModeFlavor, Map<string, PerkFlavor>>()
+const milestoneCache = new WeakMap<ModeFlavor, Map<string, MilestoneFlavor>>()
 const categoryNameCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const categoryIconCache = new WeakMap<ModeFlavor, Map<string, string>>()
 const categoryColorCache = new WeakMap<ModeFlavor, Map<string, string>>()
@@ -262,5 +263,20 @@ export function getPerkFlavor(flavor: ModeFlavor, id: string): PerkFlavor {
   const m = getOrBuild(perkCache, flavor, () => new Map((flavor.perks ?? []).map((p) => [p.id, p])))
   const v = m.get(id)
   if (v === undefined) warnMissing('perk', id)
+  return v ?? { id, name: id, icon: id, description: '' }
+}
+
+/**
+ * Display data for a milestone id within the given flavor: its name, icon and
+ * reward description. An unknown id falls back to the id as name and icon.
+ */
+export function getMilestoneFlavor(flavor: ModeFlavor, id: string): MilestoneFlavor {
+  const m = getOrBuild(
+    milestoneCache,
+    flavor,
+    () => new Map((flavor.milestones ?? []).map((p) => [p.id, p])),
+  )
+  const v = m.get(id)
+  if (v === undefined) warnMissing('milestone', id)
   return v ?? { id, name: id, icon: id, description: '' }
 }

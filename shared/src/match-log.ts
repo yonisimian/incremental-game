@@ -62,7 +62,9 @@ const EnemyCostFactorSchema = z.strictObject({
  * new value; an absent field is unchanged. Debuffs and pact bonuses are kept
  * **unresolved** (as `STATE_UPDATE` carries them), so a replay resolves them
  * against its own state: a highlight debuff lands on whatever the replayed
- * player highlights.
+ * player highlights. `races` is the player's settled race milestones
+ * (`PlayerState.races`), which only the server, holding both players, can
+ * decide.
  */
 export const InboundChangeSchema = z.strictObject({
   t: z.number().min(0),
@@ -81,6 +83,7 @@ export const InboundChangeSchema = z.strictObject({
     .array(EnemyCostFactorSchema.extend({ id: z.string(), pact: z.string() }))
     .optional(),
   autoClicksPerSec: z.number().min(0).optional(),
+  races: z.strictObject({ won: z.array(z.string()), lost: z.array(z.string()) }).optional(),
 })
 
 export type ClickBucket = z.infer<typeof ClickBucketSchema>
@@ -119,6 +122,11 @@ const LoggedActionSchema = z.discriminatedUnion('kind', [
     attackId: z.string(),
   }),
   z.strictObject({ t: z.number().min(0), kind: z.literal('activate_pact'), pactId: z.string() }),
+  z.strictObject({
+    t: z.number().min(0),
+    kind: z.literal('claim_milestone'),
+    milestoneId: z.string(),
+  }),
 ])
 
 /** Score at a whole round second, rounded to 6 significant digits (the round's last sample is exact). */

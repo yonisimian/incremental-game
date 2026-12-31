@@ -9,12 +9,12 @@ import {
   addCategory,
   addGenerator,
   addPerk,
-  addPerkGrant,
+  addGrant,
   cloneTree,
   generatorReferences,
   listPerks,
   perkEffects,
-  perkGrantKeys,
+  grantKeys,
   removeCategory,
   removeNode,
   removePerk,
@@ -25,8 +25,8 @@ import {
   resourceReferences,
   setPerkEffects,
   setPerkFlavor,
-  setPerkGrant,
-  setPerkGrantKey,
+  setGrant,
+  setGrantKey,
 } from '../src/dev/editor/model.js'
 
 function testTree(): TreeFile {
@@ -47,7 +47,7 @@ describe('editor perks', () => {
     const id = addPerk(tree)
     for (const f of tree.flavors) expect(f.perks.some((p) => p.id === id)).toBe(true)
     expect(() => toModeDefinition(tree)).toThrow(/grants nothing/)
-    expect(addPerkGrant(tree, id, 'resources')).toBe(tree.resources[0])
+    expect(addGrant(tree, 'perk', id, 'resources')).toBe(tree.resources[0])
     expect(() => toModeDefinition(tree)).not.toThrow()
   })
 
@@ -89,26 +89,26 @@ describe('editor perks', () => {
 
   it('drops a zeroed grant, and the emptied record and start with it', () => {
     const tree = withPerk()
-    setPerkGrant(tree, 'p', 'resources', 'r0', 0)
+    setGrant(tree, 'perk', 'p', 'resources', 'r0', 0)
     expect(tree.perks[0].start).toEqual({ upgrades: { 'sh-unlock': 1 } })
-    setPerkGrant(tree, 'p', 'upgrades', 'sh-unlock', 0)
+    setGrant(tree, 'perk', 'p', 'upgrades', 'sh-unlock', 0)
     expect(tree.perks[0].start).toBeUndefined()
   })
 
   it('adds the first key not yet granted, until every key is', () => {
     const tree = withPerk()
-    const resources = perkGrantKeys(tree, 'resources')
+    const resources = grantKeys(tree, 'resources')
     for (const key of resources.filter((k) => k !== 'r0'))
-      expect(addPerkGrant(tree, 'p', 'resources')).toBe(key)
-    expect(addPerkGrant(tree, 'p', 'resources')).toBeNull()
+      expect(addGrant(tree, 'perk', 'p', 'resources')).toBe(key)
+    expect(addGrant(tree, 'perk', 'p', 'resources')).toBeNull()
   })
 
   it('re-points a grant, keeping its amount and place; refuses a key already granted', () => {
     const tree = withPerk()
-    setPerkGrant(tree, 'p', 'resources', 'r1', 5)
-    expect(setPerkGrantKey(tree, 'p', 'resources', 'r0', 'r1')).toBe(false)
-    setPerkGrant(tree, 'p', 'resources', 'r1', 0)
-    expect(setPerkGrantKey(tree, 'p', 'resources', 'r0', 'r1')).toBe(true)
+    setGrant(tree, 'perk', 'p', 'resources', 'r1', 5)
+    expect(setGrantKey(tree, 'perk', 'p', 'resources', 'r0', 'r1')).toBe(false)
+    setGrant(tree, 'perk', 'p', 'resources', 'r1', 0)
+    expect(setGrantKey(tree, 'perk', 'p', 'resources', 'r0', 'r1')).toBe(true)
     expect(tree.perks[0].start?.resources).toEqual({ r1: 100 })
   })
 
@@ -137,14 +137,14 @@ describe('editor perks', () => {
       const tree = withPerk()
       expect(resourceReferences(tree, 'r0')).toContain("perk 'p' start")
       const gen = addGenerator(tree)
-      setPerkGrant(tree, 'p', 'generators', gen, 2)
+      setGrant(tree, 'perk', 'p', 'generators', gen, 2)
       expect(generatorReferences(tree, gen)).toContain("perk 'p' start")
     })
 
     it('follows a generator rename into grants', () => {
       const tree = withPerk()
       const gen = tree.generators[0].id
-      setPerkGrant(tree, 'p', 'generators', gen, 2)
+      setGrant(tree, 'perk', 'p', 'generators', gen, 2)
       expect(renameGenerator(tree, gen, 'mill')).toBe(true)
       expect(tree.perks[0].start?.generators).toEqual({ mill: 2 })
       expect(() => toModeDefinition(tree)).not.toThrow()

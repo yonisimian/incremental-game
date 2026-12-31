@@ -24,6 +24,7 @@ import {
   resolveGeneratorDef,
   upgradeCostFactors,
   attackBlockReason,
+  claimableMilestones,
   collectAttackParams,
   getAttackPrepareCost,
   unlockedAttacks,
@@ -40,6 +41,7 @@ type BotAction =
   | { type: 'buy_generator'; generatorId: string }
   | { type: 'set_highlight'; highlight: string | null }
   | { type: 'activate_attack'; attackId: string }
+  | { type: 'claim_milestone'; milestoneId: string }
 
 /** Strategy interface — one `decide` call per game tick. */
 export interface BotStrategy {
@@ -546,6 +548,12 @@ export class IdlerBot implements BotStrategy {
 
     // Raid from whatever surplus is left.
     this.fireAttack(state, wallet, actions)
+
+    // Claim every milestone reached: a claim is free, so there's no reason to
+    // wait. Last, after the clicks: a replay credits a tick's clicks before its
+    // actions, so a claim that boosts clicks must land after them here too.
+    for (const m of claimableMilestones(state, this.modeDef))
+      actions.push({ type: 'claim_milestone', milestoneId: m.id })
 
     return actions
   }

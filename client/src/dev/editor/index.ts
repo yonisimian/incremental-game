@@ -30,6 +30,7 @@ import { createGeneratorsView } from './views/generators.js'
 import { createAttacksView } from './views/attacks.js'
 import { createPactsView } from './views/pacts.js'
 import { createPerksView } from './views/perks.js'
+import { createMilestonesView } from './views/milestones.js'
 import { createStartingEffectsView } from './views/starting-effects.js'
 
 type Section =
@@ -38,6 +39,7 @@ type Section =
   | 'attacks'
   | 'pacts'
   | 'perks'
+  | 'milestones'
   | 'starting-effects'
   | 'tree'
 
@@ -47,6 +49,7 @@ const SECTIONS: readonly { id: Section; label: string }[] = [
   { id: 'attacks', label: '💥 Attacks' },
   { id: 'pacts', label: '🤝 Pacts' },
   { id: 'perks', label: '✨ Perks' },
+  { id: 'milestones', label: '🏆 Milestones' },
   { id: 'starting-effects', label: '⚙️ Starting Effects' },
   { id: 'tree', label: '🌳 Upgrade Tree' },
 ]
@@ -57,6 +60,7 @@ const VIEW_FACTORIES: Record<Section, () => EditorView> = {
   attacks: createAttacksView,
   pacts: createPactsView,
   perks: createPerksView,
+  milestones: createMilestonesView,
   'starting-effects': createStartingEffectsView,
   tree: createTreeView,
 }

@@ -1,5 +1,11 @@
 import type { ModeDefinition } from '../modes/types.js'
-import type { EffectRef, PerkDefinition, PlayerState, UpgradeDefinition } from '../types.js'
+import type {
+  EffectRef,
+  MilestoneDefinition,
+  PerkDefinition,
+  PlayerState,
+  UpgradeDefinition,
+} from '../types.js'
 import type { EffectDef, EffectHost, EffectOutput } from './types.js'
 
 const registry = new Map<string, EffectDef<unknown>>()
@@ -135,6 +141,19 @@ function perkById(mode: ModeDefinition): ReadonlyMap<string, PerkDefinition> {
   return index
 }
 
+/** Milestone id → definition, built once per mode (read on every held-effect walk). */
+const milestoneByIdCache = new WeakMap<ModeDefinition, ReadonlyMap<string, MilestoneDefinition>>()
+
+/** A mode's milestones by id, built once per mode. */
+export function milestoneById(mode: ModeDefinition): ReadonlyMap<string, MilestoneDefinition> {
+  let index = milestoneByIdCache.get(mode)
+  if (!index) {
+    index = new Map((mode.milestones ?? []).map((m) => [m.id, m]))
+    milestoneByIdCache.set(mode, index)
+  }
+  return index
+}
+
 /** The effect lists in a mode that hold at least one ref of a given type. */
 interface TypeHolders {
   readonly refs: ReadonlySet<readonly EffectRef[]>
@@ -156,6 +175,7 @@ function holdersOf(mode: ModeDefinition, type: string): TypeHolders {
     for (const list of [
       mode.effects,
       ...[...mode.upgrades, ...(mode.perks ?? [])].map((s) => s.effects),
+      ...(mode.milestones ?? []).map((m) => m.reward.effects),
     ]) {
       if (list?.some((r) => r.type === type)) refs.add(list)
     }
@@ -169,7 +189,8 @@ function holdersOf(mode: ModeDefinition, type: string): TypeHolders {
 /**
  * Visit every source of effects a player holds, with the level it is held at:
  * the mode's own effects (at `owned = 1`), each owned upgrade's (at its owned
- * count), then each of the player's perks (at 1). The one walk every
+ * count), each of the player's perks (at 1), then each milestone they have
+ * claimed (its reward effects, at 1). The one walk every
  * held-effect collector shares, so a new kind of source is added here rather
  * than to each of them. With `type`, only sources holding a ref of it are visited.
  */
@@ -187,11 +208,19 @@ export function forEachHeldEffectSource(
     const owned = state.upgrades[upgrade.id] ?? 0
     if (owned > 0 && held(upgrade.effects)) visit(upgrade.effects, owned)
   }
-  if (!state.perks) return
-  const perks = perkById(mode)
-  for (const id of state.perks) {
-    const effects = perks.get(id)?.effects
-    if (held(effects)) visit(effects, 1)
+  if (state.perks) {
+    const perks = perkById(mode)
+    for (const id of state.perks) {
+      const effects = perks.get(id)?.effects
+      if (held(effects)) visit(effects, 1)
+    }
+  }
+  if (state.milestones) {
+    const milestones = milestoneById(mode)
+    for (const id of state.milestones) {
+      const effects = milestones.get(id)?.reward.effects
+      if (held(effects)) visit(effects, 1)
+    }
   }
 }
 

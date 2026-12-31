@@ -17,9 +17,25 @@ describe('getModeUI', () => {
       'attack',
       'international-relationship',
       'espionage',
+      'milestones',
       'data',
       'settings',
     ])
+  })
+
+  it('leaves the milestones tab out of a mode without milestones', async () => {
+    const shared = await import('@game/shared')
+    const base = shared.getModeDefinition('test')
+    shared.registerMode('test', {
+      ...base,
+      milestones: undefined,
+      flavors: base.flavors.map((f) => ({ ...f, milestones: undefined })),
+    })
+    try {
+      expect(getModeUI('test').panels.map((p) => p.panel.id)).not.toContain('milestones')
+    } finally {
+      shared.registerMode('test', base)
+    }
   })
 
   it('pins the always-available settings panel to the bottom-right slot', () => {

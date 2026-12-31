@@ -52,6 +52,13 @@ export const ENEMY_DATA_PURCHASE_GENERATOR_KEY = 'purchaseGeneratorId'
 export const ENEMY_DATA_PERKS_KEY = 'perks'
 
 /**
+ * Intel key revealing which milestones the opponent has claimed
+ * (`OpponentView.milestones`). A lost race already says the opponent met it
+ * first; this says what they took, races or not.
+ */
+export const ENEMY_DATA_MILESTONES_KEY = 'milestones'
+
+/**
  * Intel keys that name no resource — their display data lives in a flavor's
  * `intel` list rather than `resources`, and `validateModeDefinition` accepts
  * them on an `accessEnemyData` effect without resolving them to a resource. New
@@ -64,6 +71,7 @@ export const NON_RESOURCE_INTEL_KEYS: readonly string[] = [
   ENEMY_DATA_PURCHASE_UPGRADE_KEY,
   ENEMY_DATA_PURCHASE_GENERATOR_KEY,
   ENEMY_DATA_PERKS_KEY,
+  ENEMY_DATA_MILESTONES_KEY,
 ]
 
 /** The two intel keys a resource exposes: its stockpile and its per-second rate. */

@@ -179,6 +179,13 @@ const PerkFlavorSchema = z.strictObject({
   description: z.string(),
 })
 
+const MilestoneFlavorSchema = z.strictObject({
+  id: z.string(),
+  name: z.string(),
+  icon: z.string(),
+  description: z.string(),
+})
+
 const ModeFlavorSchema = z.strictObject({
   /** Stable flavor key, unique within the mode (e.g. 'medieval', 'scifi'). */
   id: z.string(),
@@ -197,6 +204,8 @@ const ModeFlavorSchema = z.strictObject({
   categories: z.array(CategoryFlavorSchema),
   /** Perk display data. Optional in the file (defaults to none). */
   perks: z.array(PerkFlavorSchema).default([]),
+  /** Milestone display data. Optional in the file (defaults to none). */
+  milestones: z.array(MilestoneFlavorSchema).default([]),
 })
 
 // ─── Upgrade tree node (serializable authoring form) ─────────────────
@@ -260,20 +269,66 @@ const CategorySchema = z.strictObject({
 
 // ─── Perk ────────────────────────────────────────────────────────────
 
-/** Counts a perk grants at round start: positive whole numbers. */
+/** Counts a grant gives: positive whole numbers. */
 const GrantCountsSchema = z.record(z.string(), z.number().int().positive())
+
+/** Holdings given once (see `Grant`): a perk's start, a milestone's reward. */
+const GrantSchema = z.strictObject({
+  resources: z.record(z.string(), z.number().positive()).optional(),
+  generators: GrantCountsSchema.optional(),
+  upgrades: GrantCountsSchema.optional(),
+})
 
 /** A perk: what it grants once at round start, and the effects it holds all round. */
 const PerkSchema = z.strictObject({
   id: z.string().min(1),
-  start: z
-    .strictObject({
-      resources: z.record(z.string(), z.number().positive()).optional(),
-      generators: GrantCountsSchema.optional(),
-      upgrades: GrantCountsSchema.optional(),
-    })
-    .optional(),
+  start: GrantSchema.optional(),
   effects: z.array(EffectRefSchema).optional(),
+})
+
+// ─── Milestone ───────────────────────────────────────────────────────
+
+/** What a milestone asks for (see `MilestoneCondition`). */
+const MilestoneConditionSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('earned'),
+    resource: z.string(),
+    amount: z.number().positive(),
+  }),
+  z.strictObject({
+    type: z.literal('generators'),
+    generator: z.string().optional(),
+    count: z.number().int().positive(),
+  }),
+  z.strictObject({
+    type: z.literal('upgrades'),
+    upgrade: z.string().optional(),
+    count: z.number().int().positive(),
+  }),
+  z.strictObject({ type: z.literal('clicks'), count: z.number().int().positive() }),
+  z.strictObject({ type: z.literal('attacks'), count: z.number().int().positive() }),
+  z.strictObject({
+    type: z.literal('generatorsBought'),
+    generator: z.string().optional(),
+    count: z.number().int().positive(),
+  }),
+  z.strictObject({
+    type: z.literal('upgradesBought'),
+    upgrade: z.string().optional(),
+    count: z.number().int().positive(),
+  }),
+])
+
+/** A milestone: its condition, and the reward a player claims once it is met. */
+const MilestoneSchema = z.strictObject({
+  id: z.string().min(1),
+  type: z.enum(['regular', 'race', 'timed']).optional(),
+  untilSec: z.number().positive().optional(),
+  condition: MilestoneConditionSchema,
+  reward: z.strictObject({
+    effects: z.array(EffectRefSchema).default([]),
+    grant: GrantSchema.optional(),
+  }),
 })
 
 // ─── Top-level tree file ─────────────────────────────────────────────
@@ -318,6 +373,8 @@ export const TreeFileSchema = z.strictObject({
   pacts: z.array(PactSchema).default([]),
   /** Perks a player may pick before the round. Optional in the file (defaults to none). */
   perks: z.array(PerkSchema).default([]),
+  /** Milestones a player may claim during the round. Optional in the file (defaults to none). */
+  milestones: z.array(MilestoneSchema).default([]),
   goals: z.array(GoalSchema),
   /**
    * Cosmetic skins for this mode (at least one). Mechanics are keyed by stable

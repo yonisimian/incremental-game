@@ -42,6 +42,7 @@ function minimalTree(): TreeFile {
     attacks: [],
     pacts: [],
     perks: [],
+    milestones: [],
     goals: [{ type: 'timed', label: 'Timed', durationSec: 60 }],
     flavors: [
       {
@@ -57,6 +58,7 @@ function minimalTree(): TreeFile {
         pacts: [],
         categories: [{ id: 'c0', name: 'C0', icon: '📁', color: '#808080' }],
         perks: [],
+        milestones: [],
       },
     ],
     categories: [{ id: 'c0', upgrades: [] }],

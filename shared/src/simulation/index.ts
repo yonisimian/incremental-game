@@ -17,6 +17,7 @@ export type {
   WaitAction,
   ActivateAttackAction,
   ActivatePactAction,
+  ClaimMilestoneAction,
 } from './strategy.js'
 export { matchLogToStrategy, compareReplay } from './match-log-import.js'
 export type { LogSeat, ReplayGap } from './match-log-import.js'

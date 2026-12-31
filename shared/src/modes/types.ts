@@ -4,6 +4,7 @@ import type {
   Goal,
   GeneratorDefinition,
   PactDefinition,
+  MilestoneDefinition,
   PerkDefinition,
   UpgradeDefinition,
 } from '../types.js'
@@ -78,6 +79,16 @@ export interface PerkFlavor {
   readonly description: string
 }
 
+/** Display metadata for a milestone. */
+export interface MilestoneFlavor {
+  /** Milestone id (matches MilestoneDefinition.id). */
+  readonly id: string
+  readonly name: string
+  readonly icon: string
+  /** What the reward does, shown on the milestone's card. The condition text is generated. */
+  readonly description: string
+}
+
 /** Display metadata for an upgrade category. */
 export interface CategoryFlavor {
   /** Category id (matches CategoryDefinition.id). */
@@ -116,6 +127,8 @@ export interface ModeFlavor {
   readonly categories?: readonly CategoryFlavor[]
   /** Perk display data. Absent = the mode has no perks. */
   readonly perks?: readonly PerkFlavor[]
+  /** Milestone display data. Absent = the mode has no milestones. */
+  readonly milestones?: readonly MilestoneFlavor[]
 }
 
 /** A group of upgrades, drawn as one island on the tree map. */
@@ -177,6 +190,8 @@ export interface ModeDefinition {
   readonly pacts: readonly PactDefinition[]
   /** Perks a player may pick before the round (see `PerkDefinition`). Absent = none. */
   readonly perks?: readonly PerkDefinition[]
+  /** Milestones a player may claim during the round (see `MilestoneDefinition`). Absent = none. */
+  readonly milestones?: readonly MilestoneDefinition[]
   /**
    * Declarative effects applied to every player in this mode — the bonuses a
    * round starts with (a flat base rate is a `baseModifier` ref here, applied

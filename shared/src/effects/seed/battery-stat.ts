@@ -67,5 +67,5 @@ function apply(p: BatteryStatParams): BatteryStatOutput {
 export const batteryStat: EffectDef<BatteryStatParams> = {
   schema,
   apply,
-  hosts: ['mode', 'upgrade', 'perk'],
+  hosts: ['mode', 'upgrade', 'perk', 'milestone'],
 }

@@ -47,6 +47,12 @@ interface RegisteredSlot {
 interface TabHint {
   readonly when: (state: Readonly<GameState>) => boolean
   readonly title: string
+  /**
+   * Keep marking the tab whenever `when` holds, even after the player has
+   * opened it (never while it is the open tab). For a hint that says something
+   * waits there now, such as a milestone to claim, rather than "come look once".
+   */
+  readonly repeat?: boolean
 }
 
 const slots: (RegisteredSlot | null)[] = Array.from<RegisteredSlot | null>({
@@ -66,7 +72,8 @@ export interface PanelSlot {
   readonly isUnlocked?: (state: Readonly<GameState>) => boolean
   /**
    * Optional attention hint: while `when` holds, the tab is marked until the
-   * player first opens it this match. After that it never shows again.
+   * player first opens it this match. After that it never shows again, unless
+   * the hint `repeat`s: then it shows whenever `when` holds and the tab isn't open.
    */
   readonly hint?: TabHint
   /**
@@ -126,14 +133,14 @@ export function configurePanels(panelSlots: readonly PanelSlot[]): void {
   activeIndex = 0
   for (const { index, panel, isUnlocked, hint, news } of panelSlots) {
     slots[index] = { panel, isUnlocked, hint, news }
-    if (hint && index !== activeIndex) hintSlots.set(index, null)
+    if (hint && (hint.repeat || index !== activeIndex)) hintSlots.set(index, null)
     if (news) newsSlots.add(index)
   }
 }
 
 /** The hint a slot should show (unvisited, unlocked, and its condition holds or it just unlocked), or null. */
 function hintTitle(index: number, state: Readonly<GameState>): string | null {
-  if (!hintSlots.has(index) || prevLocked[index]) return null
+  if (!hintSlots.has(index) || prevLocked[index] || index === activeIndex) return null
   const hint = slots[index]?.hint
   if (hint?.when(state)) return hint.title
   return freshSlots.get(index) ?? null
@@ -274,7 +281,8 @@ function switchToTab(idx: number): void {
   activeIndex = idx
   if (hintSlots.has(idx)) {
     setHint(idx, null)
-    hintSlots.delete(idx)
+    // A repeating hint stays tracked, to show again once the player leaves.
+    if (!slots[idx]?.hint?.repeat) hintSlots.delete(idx)
   }
   freshSlots.delete(idx)
 

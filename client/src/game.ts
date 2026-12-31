@@ -46,12 +46,9 @@ import {
   generatorBlockReason,
   generatorRoom,
   resolveGeneratorDef,
-  getUpgradeNextCost,
-  upgradeCostFactors,
   applyPurchase,
   purchaseBlockReason,
   upgradeLimit,
-  grantUpgradeLevel,
   isClickUnlocked,
   isHighlightActive,
   readHighlight,
@@ -61,6 +58,10 @@ import {
   applyAttackActivation,
   attackSteals,
   applyPactActivation,
+  applyMilestoneClaim,
+  countClicks,
+  getMilestoneFlavor,
+  isValidMilestoneClaim,
   getPactPrepareTimeSec,
   isValidPactActivation,
   getModeFlavor,
@@ -259,6 +260,7 @@ type PredictedAction =
   | { kind: 'set_highlight'; highlight: string | null }
   | { kind: 'activate_attack'; attackId: string }
   | { kind: 'activate_pact'; pactId: string }
+  | { kind: 'claim_milestone'; milestoneId: string }
 
 /** Pending actions whose seq > ackSeq (for optimistic reconciliation). */
 interface PendingBatch {
@@ -707,6 +709,7 @@ export function doClick(target?: string): void {
   // Optimistic local update
   const income = computeClickIncome(state.player)
   creditResource(state.player, resource, income, modeDef.scoreResource)
+  countClicks(state.player)
   lastClickResource = resource
 
   // Local click telemetry (data panel) — counted once per real click, never in
@@ -943,6 +946,22 @@ export function doActivatePact(pactId: string): void {
   })
   queueAction({ type: 'activate_pact', timestamp: Date.now(), pactId })
   trackPredicted({ kind: 'activate_pact', pactId })
+  notify()
+}
+
+/**
+ * Claim a milestone (optimistic): its reward is held at once, exactly as the
+ * server will apply it, since a claim reads only the player's own state.
+ */
+export function doClaimMilestone(milestoneId: string): void {
+  if (!canAct() || !state.mode) return
+  const modeDef = getModeDefinition(state.mode)
+  if (!isValidMilestoneClaim(state.player, milestoneId, modeDef)) return
+  applyMilestoneClaim(state.player, milestoneId, modeDef)
+  const flavor = getMilestoneFlavor(getModeFlavor(modeDef), milestoneId)
+  spawnToast(`${flavor.name} claimed`, 'success', { icon: flavor.icon })
+  queueAction({ type: 'claim_milestone', timestamp: Date.now(), milestoneId })
+  trackPredicted({ kind: 'claim_milestone', milestoneId })
   notify()
 }
 
@@ -1341,6 +1360,7 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           const target = modeDef.resources.includes(action.resource) ? action.resource : undefined
           if (!target) break
           creditResource(reconciled, target, income, modeDef.scoreResource)
+          countClicks(reconciled)
           break
         }
         case 'buy': {
@@ -1350,18 +1370,7 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           // snapshot.
           const { upgradeId, costOption } = action
           if (upgradeBlockReason(state, upgradeId, reconciled, costOption) !== null) break
-          const def = state.upgrades.find((u) => u.id === upgradeId)!
-          const owned = reconciled.upgrades[upgradeId] ?? 0
-          const cost = getUpgradeNextCost(
-            def,
-            owned,
-            upgradeCostFactors(reconciled, modeDef, upgradeId),
-            costOption,
-          )
-          for (const [currency, amount] of Object.entries(cost)) {
-            reconciled.resources[currency] = (reconciled.resources[currency] ?? 0) - amount
-          }
-          grantUpgradeLevel(reconciled, action.upgradeId, modeDef)
+          applyPurchase(reconciled, upgradeId, modeDef, costOption)
           break
         }
         case 'sell_generator': {
@@ -1395,6 +1404,12 @@ function handleStateUpdate(msg: StateUpdateMessage): void {
           if (!modeDef) break
           if (!isValidPactActivation(reconciled, action.pactId, modeDef)) break
           applyPactActivation(reconciled, action.pactId, modeDef)
+          break
+        }
+        case 'claim_milestone': {
+          if (!modeDef) break
+          if (!isValidMilestoneClaim(reconciled, action.milestoneId, modeDef)) break
+          applyMilestoneClaim(reconciled, action.milestoneId, modeDef)
           break
         }
       }
@@ -1752,6 +1767,15 @@ function clonePlayerState(s: Readonly<PlayerState>): PlayerState {
     // Fixed for the round, and every held effect reads them: without them a
     // prediction would price and produce as if the player had no perks.
     ...(s.perks ? { perks: [...s.perks] } : {}),
+    // Predicted and replayed (a claim appends), and held like perks.
+    ...(s.milestones ? { milestones: [...s.milestones] } : {}),
+    // Replayed clicks add to it, and milestone progress reads it.
+    ...(s.earned ? { earned: { ...s.earned } } : {}),
+    // Replayed clicks, buys and attacks add to it, and milestone progress reads it.
+    ...(s.counts ? { counts: { ...s.counts } } : {}),
+    // Never predicted, only carried: the server settles races, and a replayed
+    // claim of a race must be judged against what it settled.
+    ...(s.races ? { races: { won: [...s.races.won], lost: [...s.races.lost] } } : {}),
     meta: structuredClone(s.meta),
   }
 }

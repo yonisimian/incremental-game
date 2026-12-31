@@ -6,6 +6,7 @@ import type {
   LoggedAction,
   LoggedStrike,
   MatchLog,
+  MilestoneRaces,
   PlayerLog,
   PlayerState,
 } from '@game/shared'
@@ -13,8 +14,8 @@ import type {
 /** A seat index: player 1 is `0`, player 2 is `1`. */
 export type Seat = 0 | 1
 
-/** Everything an {@link InboundChange} can carry, all fields present. */
-export type InboundState = Required<Omit<InboundChange, 't'>>
+/** Everything an {@link InboundChange} can carry but race results (see `races`), all fields present. */
+export type InboundState = Required<Omit<InboundChange, 't' | 'races'>>
 
 const INBOUND_FIELDS = [
   'debuffs',
@@ -108,6 +109,14 @@ export class MatchRecorder {
       changed = true
     }
     if (changed) this.players[seat].inbound.push(change)
+  }
+
+  /**
+   * `seat`'s settled race milestones at round time `t`, logged whole each time
+   * they change: a replay has no opponent to race against.
+   */
+  races(seat: Seat, t: number, races: MilestoneRaces): void {
+    this.players[seat].inbound.push({ t, races: { won: [...races.won], lost: [...races.lost] } })
   }
 
   /** Sample `seat`'s score once per whole round second. */

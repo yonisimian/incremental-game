@@ -44,6 +44,10 @@ import {
   dueAttacks,
   applyPactActivation,
   isValidPactActivation,
+  applyMilestoneClaim,
+  countClicks,
+  settleRaces,
+  isValidMilestoneClaim,
   sweepDebuffWindows,
   sweepPactWindows,
   resolveAttackStrike,
@@ -54,6 +58,7 @@ import {
   ENEMY_DATA_CPS_KEY,
   ENEMY_DATA_PURCHASES_KEY,
   ENEMY_DATA_PERKS_KEY,
+  ENEMY_DATA_MILESTONES_KEY,
   ENEMY_DATA_PURCHASE_KIND_KEY,
   ENEMY_DATA_PURCHASE_UPGRADE_KEY,
   ENEMY_DATA_PURCHASE_GENERATOR_KEY,
@@ -765,6 +770,7 @@ export class Match {
       // income advances `meta.gameSec` (so a strike due this tick fires) and before
       // the win check (so a stolen resource is reflected in the same tick).
       this.resolveDueAttacks()
+      this.settleRaces()
 
       // Bot decision (always player index 1)
       if (this.bot) {
@@ -958,9 +964,13 @@ export class Match {
         // tick's — when the window opens at once. A window still preparing is in force
         // from the first tick that reaches its `opensAtSec`, like every bonus change.
         this.syncPactBonuses()
+      } else if (action.type === 'claim_milestone' && action.milestoneId) {
+        if (!isValidMilestoneClaim(player.state, action.milestoneId, this.modeDef)) continue
+        this.applyMilestoneClaim(player, action.milestoneId)
       }
     }
     player.ackSeq = seq
+    this.settleRaces()
   }
 
   /** Returns true if this purchase ended the match via trophy — caller should stop processing further actions. */
@@ -1007,11 +1017,30 @@ export class Match {
         // The same gate a human's activation passes — the bot gets no shortcut.
         if (!isValidAttackActivation(botPlayer.state, action.attackId, this.modeDef)) continue
         this.applyAttackActivation(botPlayer, action.attackId)
+      } else if (action.type === 'claim_milestone') {
+        if (!isValidMilestoneClaim(botPlayer.state, action.milestoneId, this.modeDef)) continue
+        this.applyMilestoneClaim(botPlayer, action.milestoneId)
       } else {
         // set_highlight — same validator as processActions, by construction now.
         this.applyHighlight(botPlayer, action.highlight)
       }
     }
+    this.settleRaces()
+  }
+
+  /**
+   * Settle the race milestones either player now meets (see `settleRaces`),
+   * and log each player's new results as an inbound change, since a replay
+   * has no opponent to race. Run after every change that can meet a
+   * condition: an action batch, the bot's actions, and the income tick with
+   * its strikes.
+   */
+  private settleRaces(): void {
+    const states = this.players.map((p) => p.state)
+    if (!settleRaces(states, this.modeDef)) return
+    states.forEach((state, i) => {
+      if (state.races) this.recorder.races(i as Seat, readGameSec(state), state.races)
+    })
   }
 
   /**
@@ -1326,6 +1355,7 @@ export class Match {
     const res =
       resource && this.modeDef.resources.includes(resource) ? resource : this.modeDef.scoreResource
     creditResource(player.state, res, income, this.modeDef.scoreResource)
+    countClicks(player.state)
     player.lastClickResource = res
     player.stats.totalClicks++
     this.recorder.click(this.seatOf(player), readGameSec(player.state), res)
@@ -1348,6 +1378,11 @@ export class Match {
   private applyAttackActivation(player: MatchPlayer, attackId: string): void {
     applyAttackActivation(player.state, attackId, this.modeDef)
     this.logAction(player, { kind: 'activate_attack', attackId })
+  }
+
+  private applyMilestoneClaim(player: MatchPlayer, milestoneId: string): void {
+    applyMilestoneClaim(player.state, milestoneId, this.modeDef)
+    this.logAction(player, { kind: 'claim_milestone', milestoneId })
   }
 
   /** Apply a highlight selection, logging it only when the game took it. */
@@ -1517,6 +1552,10 @@ export class Match {
 
     if (hasEnemyDataAccess(viewer.state, mode, ENEMY_DATA_PERKS_KEY)) {
       view.perks = [...(opponent.state.perks ?? [])]
+    }
+
+    if (hasEnemyDataAccess(viewer.state, mode, ENEMY_DATA_MILESTONES_KEY)) {
+      view.milestones = [...(opponent.state.milestones ?? [])]
     }
 
     this.projectIncomingAttacks(viewer, opponent, view)

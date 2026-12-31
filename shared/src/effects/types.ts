@@ -683,6 +683,12 @@ export type EffectHost =
    * that never looks at perks.
    */
   | 'perk'
+  /**
+   * A claimed milestone's reward, held from the claim to the end of the round
+   * at level 1. Opt-in for the same reason as `'perk'`: the claimed milestones
+   * are read by `forEachHeldEffectSource` only.
+   */
+  | 'milestone'
 
 /**
  * A registered effect: a zod schema describing its params, plus how to turn

@@ -14,6 +14,7 @@ import type {
   GeneratorDefinition,
   Goal,
   GoalChoice,
+  Grant,
   PlayerState,
   PurchaseLock,
   PurchaseTarget,
@@ -34,6 +35,7 @@ import {
 import { ATTACK_STATS, attackStatsFor, collectAttackParams } from '../attacks.js'
 import { scaleCostFactor, scaleDebuffValue } from '../modifiers/value-guard.js'
 import { recordPurchaseTime } from '../game-clock.js'
+import { countUpgradeBought } from '../counts.js'
 import { isTimeEffectType, timedUpgradeIds } from '../time-bonus.js'
 import { getPrerequisiteUpgradeIds, validateUpgradePrerequisites } from '../prerequisites.js'
 import { validateUpgradeChoiceGroups } from '../upgrade-groups.js'
@@ -96,6 +98,7 @@ const HOST_LABELS: Record<EffectHost, string> = {
   passivePact: 'a passive pact',
   activePact: 'an active pact',
   perk: 'a perk',
+  milestone: 'a milestone',
 }
 
 /**
@@ -189,6 +192,17 @@ function validateFlavor(id: string, def: ModeDefinition, f: ModeFlavor): void {
   for (const fp of flavorPerks) {
     if (!(def.perks ?? []).some((p) => p.id === fp.id))
       throw new Error(`[${id}] ${where}: references unknown perk '${fp.id}'`)
+  }
+
+  // Milestones: a flavor entry for each, none for an unknown one
+  const flavorMilestones = f.milestones ?? []
+  for (const m of def.milestones ?? []) {
+    if (!flavorMilestones.some((fm) => fm.id === m.id))
+      throw new Error(`[${id}] ${where}: missing flavor for milestone '${m.id}'`)
+  }
+  for (const fm of flavorMilestones) {
+    if (!(def.milestones ?? []).some((m) => m.id === fm.id))
+      throw new Error(`[${id}] ${where}: references unknown milestone '${fm.id}'`)
   }
 
   // Categories: a name for each, none for an unknown one
@@ -432,7 +446,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   const generatorHosts = [
     { where: 'mode', refs: def.effects },
     ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects })),
-    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects })),
+    ...levelOneSources(def),
   ]
   for (const { where, refs } of generatorHosts) {
     for (const ref of refs ?? []) {
@@ -677,8 +691,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
     for (const ref of u.effects ?? [])
       checkBatteryStat(`upgrade '${u.id}'`, ref, upgradeLimits.get(u.id) ?? u.purchaseLimit)
   }
-  for (const p of def.perks ?? []) {
-    for (const ref of p.effects ?? []) checkBatteryStat(`perk '${p.id}'`, ref, 1)
+  for (const { where, refs } of levelOneSources(def)) {
+    for (const ref of refs) checkBatteryStat(where, ref, 1)
   }
 
   // A `drawback` `increased` `baseModifier` subtracts from its target's
@@ -838,8 +852,8 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   for (const a of def.attacks) {
     for (const ref of a.effects ?? []) checkBaseModifier(`attack '${a.id}'`, ref)
   }
-  for (const p of def.perks ?? []) {
-    for (const ref of p.effects ?? []) checkBaseModifier(`perk '${p.id}'`, ref)
+  for (const { where, refs } of levelOneSources(def)) {
+    for (const ref of refs) checkBaseModifier(where, ref)
   }
 
   // Time-clock effects (`timeScaledModifier` / `timeFactorBoost` /
@@ -1251,6 +1265,7 @@ export function validateModeDefinition(id: string, def: ModeDefinition): void {
   }
 
   validatePerks(id, def)
+  validateMilestones(id, def)
   validateTradeOffs(id, def)
 }
 
@@ -1275,6 +1290,78 @@ function effectLevers(ref: EffectRef): string[] {
 }
 
 /**
+ * The effect sources held at level 1 besides the mode itself — each perk, and
+ * each milestone's reward — labelled for boot errors. The checks that run over
+ * every held source read these beside the mode and the upgrades.
+ */
+function levelOneSources(def: ModeDefinition): { where: string; refs: readonly EffectRef[] }[] {
+  return [
+    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+    ...(def.milestones ?? []).map((m) => ({
+      where: `milestone '${m.id}'`,
+      refs: m.reward.effects,
+    })),
+  ]
+}
+
+/**
+ * Milestones: unique ids; a condition names a known resource, generator or
+ * upgrade (the schema already holds its number positive); a deadline is
+ * positive and only on a timed milestone, which must have one; and the reward
+ * grants something or holds an effect, each effect one a milestone may carry.
+ */
+function validateMilestones(id: string, def: ModeDefinition): void {
+  const resources = new Set(def.resources)
+  const generators = new Set(def.generators.map((g) => g.id))
+  const upgrades = new Set(def.upgrades.map((u) => u.id))
+  const seen = new Set<string>()
+  for (const milestone of def.milestones ?? []) {
+    const where = `[${id}] milestone '${milestone.id}'`
+    if (seen.has(milestone.id)) throw new Error(`[${id}] duplicate milestone id '${milestone.id}'`)
+    seen.add(milestone.id)
+    const { condition, reward, untilSec } = milestone
+    const timed = milestone.type === 'timed'
+    if (timed && untilSec === undefined) throw new Error(`${where} is timed but has no untilSec`)
+    if (!timed && untilSec !== undefined)
+      throw new Error(`${where} has an untilSec but isn't timed — it would do nothing`)
+    if (untilSec !== undefined && !(Number.isFinite(untilSec) && untilSec > 0))
+      throw new Error(`${where} has untilSec ${untilSec} — it must be positive`)
+    const target = condition.type === 'earned' ? condition.amount : condition.count
+    if (!(Number.isFinite(target) && target > 0))
+      throw new Error(`${where} asks for ${target} — it must be positive`)
+    if (condition.type !== 'earned' && !Number.isInteger(target))
+      throw new Error(`${where} asks for ${target} — a count must be a whole number`)
+    if (condition.type === 'earned' && !resources.has(condition.resource))
+      throw new Error(`${where} names unknown resource '${condition.resource}'`)
+    if (
+      (condition.type === 'generators' || condition.type === 'generatorsBought') &&
+      condition.generator !== undefined &&
+      !generators.has(condition.generator)
+    )
+      throw new Error(`${where} names unknown generator '${condition.generator}'`)
+    if (
+      (condition.type === 'upgrades' || condition.type === 'upgradesBought') &&
+      condition.upgrade !== undefined &&
+      !upgrades.has(condition.upgrade)
+    )
+      throw new Error(`${where} names unknown upgrade '${condition.upgrade}'`)
+    if (!validateGrant(where, reward.grant, def) && reward.effects.length === 0)
+      throw new Error(`${where} rewards nothing`)
+    for (const ref of reward.effects) {
+      if (isEffectAllowedOn(ref.type, 'milestone')) {
+        prepareEffect(ref)
+        continue
+      }
+      throw new Error(
+        `${where} carries a '${ref.type}' effect, which only applies on ${effectHosts(ref.type)
+          .map((h) => HOST_LABELS[h])
+          .join(' / ')} — here it would silently do nothing`,
+      )
+    }
+  }
+}
+
+/**
  * A bonus and a `drawback` on the same lever of one upgrade or perk net to a
  * single change — a smaller bonus, a disguised nerf, or nothing at all — so the
  * trade-off is empty. A real one pulls a different lever (a cheaper generator
@@ -1283,7 +1370,7 @@ function effectLevers(ref: EffectRef): string[] {
 function validateTradeOffs(id: string, def: ModeDefinition): void {
   const hosts = [
     ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects ?? [] })),
-    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+    ...levelOneSources(def),
   ]
   for (const { where, refs } of hosts) {
     const bonusLevers = new Set(refs.filter((r) => r.drawback !== true).flatMap(effectLevers))
@@ -1299,6 +1386,45 @@ function validateTradeOffs(id: string, def: ModeDefinition): void {
 }
 
 /**
+ * A grant (a perk's start, a milestone's reward) names known resources,
+ * generators and upgrades, never a goal or coming-soon upgrade, each with a
+ * positive amount (a whole number for a count). Returns whether it grants
+ * anything.
+ */
+function validateGrant(where: string, grant: Grant | undefined, def: ModeDefinition): boolean {
+  if (!grant) return false
+  const resources = new Set(def.resources)
+  const generators = new Set(def.generators.map((g) => g.id))
+  const upgrades = new Map(def.upgrades.map((u) => [u.id, u]))
+  for (const [key, amount] of Object.entries(grant.resources ?? {})) {
+    if (!resources.has(key)) throw new Error(`${where} grants unknown resource '${key}'`)
+    if (!(Number.isFinite(amount) && amount > 0))
+      throw new Error(`${where} grants ${amount} of '${key}' — it must be positive`)
+  }
+  const checkCount = (kind: string, key: string, count: number): void => {
+    if (!(Number.isInteger(count) && count > 0))
+      throw new Error(
+        `${where} grants ${count} of ${kind} '${key}' — it must be a positive whole number`,
+      )
+  }
+  for (const [key, count] of Object.entries(grant.generators ?? {})) {
+    if (!generators.has(key)) throw new Error(`${where} grants unknown generator '${key}'`)
+    checkCount('generator', key, count)
+  }
+  for (const [key, count] of Object.entries(grant.upgrades ?? {})) {
+    const upgrade = upgrades.get(key)
+    if (!upgrade) throw new Error(`${where} grants unknown upgrade '${key}'`)
+    // A goal trophy only wins when bought, so a granted one could never be won.
+    if (upgrade.goalType !== undefined || upgrade.comingSoon)
+      throw new Error(`${where} grants '${key}', a goal or coming-soon upgrade`)
+    checkCount('upgrade', key, count)
+  }
+  return [grant.resources, grant.generators, grant.upgrades].some(
+    (part) => Object.keys(part ?? {}).length > 0,
+  )
+}
+
+/**
  * Perks: unique ids; each grants something at the start or holds an effect; a
  * start grant names known resources, generators and upgrades (never a goal or
  * coming-soon one); and every held effect is one a perk may carry. A player may
@@ -1308,7 +1434,6 @@ function validateTradeOffs(id: string, def: ModeDefinition): void {
  * category.
  */
 function validatePerks(id: string, def: ModeDefinition): void {
-  const resources = new Set(def.resources)
   const generators = new Map(def.generators.map((g) => [g.id, g]))
   const upgrades = new Map(def.upgrades.map((u) => [u.id, u]))
   const generatorTotals = new Map<string, number>()
@@ -1319,38 +1444,12 @@ function validatePerks(id: string, def: ModeDefinition): void {
     if (seen.has(perk.id)) throw new Error(`[${id}] duplicate perk id '${perk.id}'`)
     seen.add(perk.id)
     const { start, effects = [] } = perk
-    const grants = [
-      ...Object.keys(start?.resources ?? {}),
-      ...Object.keys(start?.generators ?? {}),
-      ...Object.keys(start?.upgrades ?? {}),
-    ]
-    if (grants.length === 0 && effects.length === 0)
+    if (!validateGrant(where, start, def) && effects.length === 0)
       throw new Error(`${where} grants nothing and holds no effect`)
-    for (const [key, amount] of Object.entries(start?.resources ?? {})) {
-      if (!resources.has(key)) throw new Error(`${where} grants unknown resource '${key}'`)
-      if (!(Number.isFinite(amount) && amount > 0))
-        throw new Error(`${where} grants ${amount} of '${key}' — it must be positive`)
-    }
-    const checkCount = (kind: string, key: string, count: number): void => {
-      if (!(Number.isInteger(count) && count > 0))
-        throw new Error(
-          `${where} grants ${count} of ${kind} '${key}' — it must be a positive whole number`,
-        )
-    }
-    for (const [key, count] of Object.entries(start?.generators ?? {})) {
-      if (!generators.has(key)) throw new Error(`${where} grants unknown generator '${key}'`)
-      checkCount('generator', key, count)
+    for (const [key, count] of Object.entries(start?.generators ?? {}))
       generatorTotals.set(key, (generatorTotals.get(key) ?? 0) + count)
-    }
-    for (const [key, count] of Object.entries(start?.upgrades ?? {})) {
-      const upgrade = upgrades.get(key)
-      if (!upgrade) throw new Error(`${where} grants unknown upgrade '${key}'`)
-      // A goal trophy only wins when bought, so a granted one could never be won.
-      if (upgrade.goalType !== undefined || upgrade.comingSoon)
-        throw new Error(`${where} grants '${key}', a goal or coming-soon upgrade`)
-      checkCount('upgrade', key, count)
+    for (const [key, count] of Object.entries(start?.upgrades ?? {}))
       upgradeTotals.set(key, (upgradeTotals.get(key) ?? 0) + count)
-    }
     for (const ref of effects) {
       if (isEffectAllowedOn(ref.type, 'perk')) {
         prepareEffect(ref)
@@ -1383,7 +1482,7 @@ function validatePerks(id: string, def: ModeDefinition): void {
   const hosts = [
     { where: 'the mode', refs: def.effects ?? [] },
     ...def.upgrades.map((u) => ({ where: `upgrade '${u.id}'`, refs: u.effects ?? [] })),
-    ...(def.perks ?? []).map((p) => ({ where: `perk '${p.id}'`, refs: p.effects ?? [] })),
+    ...levelOneSources(def),
   ]
   for (const { where, refs } of hosts) {
     for (const ref of refs) {
@@ -2496,6 +2595,7 @@ export function applyPurchase(
 
   // Grant upgrade
   grantUpgradeLevel(state, upgradeId, mode)
+  countUpgradeBought(state, upgradeId)
 
   // Date the purchase. Every level is kept for the upgrades a time clock reads
   // (`timedUpgradeIds`), whose levels are priced individually; everything else
