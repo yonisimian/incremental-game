@@ -1,4 +1,5 @@
 import type { Panel } from '../panels.js'
+import { pactBonusesShown } from '../helpers.js'
 import type { GameState } from '../../game.js'
 import { doActivatePact } from '../../game.js'
 import {
@@ -255,7 +256,7 @@ function renderRelations(state: Readonly<GameState>): string {
   if (unlocked.length === 0 && shared.length === 0) return renderLocked()
 
   const pactById = new Map(modeDef.pacts.map((p) => [p.id, p]))
-  const bonusById = new Map(state.pactBonuses.map((b) => [b.pact, b]))
+  const bonusById = new Map(pactBonusesShown(state, modeDef).map((b) => [b.pact, b]))
   const active = unlocked.filter((id) => pactById.get(id)?.kind === 'active')
   const passive = unlocked.filter((id) => pactById.get(id)?.kind === 'passive')
 

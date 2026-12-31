@@ -1976,6 +1976,64 @@ describe('game.ts', () => {
       }
     })
 
+    describe('the player’s own window, before the server mentions it', () => {
+      const accord = getModeDefinition('test').pacts.find((p) => p.id === 'drum-accord')!
+      /** A snapshot of a signer whose Drum Accord window opens at 15, 0.2s from now. */
+      const beforeOpening = (patch: Partial<StateUpdateMessage> = {}) =>
+        makeStateUpdate({
+          player: {
+            score: 0,
+            resources: { r0: 0, r1: 0 },
+            upgrades: { 'sc-unlock': 1 },
+            generators: {},
+            pendingAttacks: [],
+            activePacts: [
+              { pact: accord.id, opensAtSec: 15, expiresAtSec: 15 + accord.durationSec! },
+            ],
+            meta: { highlight: 'r0', gameSec: 14.8 },
+          },
+          ...patch,
+        })
+
+      it('prices a click with the bonus from the moment the window opens', () => {
+        const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+        try {
+          enterTestPlaying(game)
+          game.handleServerMessage(beforeOpening())
+          game.doClick()
+          expect(game.getState().player.resources.r0).toBe(1)
+          now.mockReturnValue(1300)
+          game.doClick()
+          // ×2 on the second click, with no snapshot in between.
+          expect(game.getState().player.resources.r0).toBe(3)
+        } finally {
+          now.mockRestore()
+        }
+      })
+
+      it('counts the bonus once when the server lists it too', () => {
+        const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
+        try {
+          enterTestPlaying(game)
+          game.handleServerMessage(
+            beforeOpening({
+              pactBonuses: [
+                {
+                  pact: accord.id,
+                  modifiers: [{ stage: 'multiplicative', field: 'clickIncome', value: 2 }],
+                },
+              ],
+            }),
+          )
+          now.mockReturnValue(1300)
+          game.doClick()
+          expect(game.getState().player.resources.r0).toBe(2)
+        } finally {
+          now.mockRestore()
+        }
+      })
+    })
+
     it('does not count an own window still preparing as keeping the bonus', () => {
       const now = vi.spyOn(performance, 'now').mockReturnValue(1000)
       try {

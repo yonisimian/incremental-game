@@ -269,7 +269,7 @@ describe('relations panel', () => {
 
     const drumsCard = (html: string): string => {
       const start = html.indexOf(`data-pact="${DRUMS}"`)
-      return html.slice(start, html.indexOf('</li>', start))
+      return html.slice(start, html.indexOf('</button>', start))
     }
 
     it('quotes the price on an enabled button when the pact can be signed', () => {

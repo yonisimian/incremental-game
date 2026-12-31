@@ -2,7 +2,13 @@ import type { Panel } from '../panels.js'
 import type { GameState } from '../../game.js'
 import { roundStats } from '../../stats/round-stats.js'
 import { formatDecimal, formatMultiplier, formatNumber, formatSec } from '../format-number.js'
-import { describePurchaseTarget, formatCostSum, formatPercentChange, setText } from '../helpers.js'
+import {
+  describePurchaseTarget,
+  formatCostSum,
+  formatPercentChange,
+  pactBonusesShown,
+  setText,
+} from '../helpers.js'
 import { attackLifecycle, pactLifecycle } from '../lifecycle.js'
 import { formatModifierValue, modifierTargetLabel } from '../modifier-label.js'
 import { countdownSpan } from '../counters.js'
@@ -696,7 +702,7 @@ function renderPactRows(
 ): string {
   const held = new Set(unlockedPacts(state.player, modeDef))
   const defs = modeDef.pacts.filter((p) => held.has(p.id))
-  const bonusById = new Map(state.pactBonuses.map((b) => [b.pact, b]))
+  const bonusById = new Map(pactBonusesShown(state, modeDef).map((b) => [b.pact, b]))
   return [...defs.filter((p) => p.kind === 'active'), ...defs.filter((p) => p.kind === 'passive')]
     .map((pact) => {
       const worth = [
@@ -1026,7 +1032,11 @@ function updateNumbers(state: Readonly<GameState>): void {
   // in force ride beside them into every total, but not into the
   // before/after pairs, which report what the enemy is *taking*.
   const debuffs = resolveEnemyDebuffs(state.debuffs, state.player, modeDef)
-  const bonuses = resolveEnemyDebuffs(pactModifiers(state.pactBonuses), state.player, modeDef)
+  const bonuses = resolveEnemyDebuffs(
+    pactModifiers(pactBonusesShown(state, modeDef)),
+    state.player,
+    modeDef,
+  )
 
   // Production + source breakdown (debuffs and bonuses folded in so totals match the header).
   const breakdown = computeRateBreakdown(state.player, modeDef, [...debuffs, ...bonuses])
